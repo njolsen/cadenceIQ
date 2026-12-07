@@ -53,18 +53,22 @@ API routes: `GET /api/activities` (merged Zwift+Garmin+Whoop, 30-min in-memory c
 - **Schema lives in `supabase/migrations/*.sql`** — the repo is the source of truth. To change the schema: add a new timestamped migration file (never edit one that's been applied), apply the same SQL with `apply_migration`, then run `get_advisors` (security + performance) and fix anything it flags in a further migration.
 - Tables (v1): `profiles` (1 per user, auto-created at sign-up), `seasons`, `races` (also the calendar's "event" items), `workouts` (planned calendar items: bike / gym / plan, structure in `jsonb`), `schedule_days` (wake/bed + blocks per date), `bikes`, `components`, `activities` (completed rides from any source; `unique (user_id, source, external_id)` makes syncs idempotent), `recovery_days` (per date per source).
 - Rules: every row has `user_id`; **RLS on every table**, policies are "own rows only" (`(select auth.uid()) = user_id`). Children reference parents by `(id, user_id)` so a row can't point at another user's data. Units are metric (m, kg, s) — convert for display per `profiles.units`. Derived values (wear status, bike mileage, CTL/ATL/TSB, zones) are computed, not stored.
+- **Sign-in (CIQ-46):** Supabase Auth, passwordless email link (`signInWithOtp`, `shouldCreateUser: false`). `AuthProvider` (`context/AuthContext.jsx`, `useAuth()` → `{ enabled, loading, session, user, signOut }`) wraps the app; `AuthGate` shows `SignInScreen` until there's a session. No Supabase keys → `enabled: false` and the app runs local-only with no sign-in. Accounts are created in the Supabase dashboard (public sign-up is off); the profile row is created by trigger. Data code should read `user.id` from `useAuth()`.
 - Keys: the frontend uses only the **publishable** key, from `.env.local` (gitignored). The secret / service_role key never goes in the frontend or the repo.
 
 ## File map
 
 ```
 src/
-  App.jsx                     routes: / → /athlete, /athlete, /equipment, /social; /analytics → /athlete
+  App.jsx                     AuthProvider → AuthGate → ProfileProvider → routes: / → /athlete, /athlete, /equipment, /social; /analytics → /athlete
   main.jsx                    React root
   components/
     Avatar.jsx
+    Logo.jsx                  CadenceIQ wordmark (nav + sign-in)
+    auth/AuthGate.jsx         sign-in wall; auth/SignInScreen.jsx (email link form)
     layout/AppShell.jsx       TopNav + <Outlet>
     layout/TopNav.jsx         nav (Athlete / Social / My Garage), profile + settings modals (FTP, zones, Garmin)
+  context/AuthContext.jsx     Supabase session; useAuth()
   context/ProfileContext.jsx  profile + Garmin status; useProfile()
   hooks/useBikeRegEvents.js   fetch BikeReg events for a region while enabled
   lib/                        pure helpers, no React
@@ -165,7 +169,7 @@ Status colors used inline: red `#E85555`, amber `#F5A623`, blue `#1B6FD8`, gym p
 - `/analytics` redirects to `/athlete`; Analytics is rendered as a tab inside the Athlete page.
 - Largest remaining files, candidates for the next split: `EquipmentSection.jsx` (~1,180 lines), `DailyReadiness.jsx` (~620), `SocialSection.jsx` (~530), `AnalyticsSection.jsx` (~510), `TopNav.jsx` (~500), `WorkoutBuilder.jsx` (~500).
 - Vite 4 / Tailwind 3 were originally pinned for Node 16. The project builds on Node 22; upgrade deliberately, not incidentally.
-- Supabase schema v1 is live, but nothing reads or writes it yet, and there's no sign-in screen. Persistence stories (CIQ-7+) wire the screens to it.
+- Supabase schema v1 and sign-in are live, but no screen reads or writes the database yet. Persistence stories (CIQ-7+) wire the screens to it.
 
 ## Roadmap
 
