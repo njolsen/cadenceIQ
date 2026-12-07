@@ -156,7 +156,8 @@ Status colors used inline: red `#E85555`, amber `#F5A623`, blue `#1B6FD8`, gym p
 - Numbers get `.data-value` (DM Mono); small uppercase labels get `.section-title`; surfaces get `.card`.
 - Borders: Tailwind's `border` is 1px — use `style={{ border: 'var(--border)' }}` or `.border-thin`.
 - Inline `style={{ color: 'var(--color-...)' }}` is fine for one-offs. Much existing code still has raw hex literals; prefer the tokens in new code.
-- Fonts load from Google Fonts (`index.html` + `tokens.css`); no npm font packages.
+- Fonts load from Google Fonts in `index.html`; no npm font packages.
+- `global.css` must `@import` `tokens.css` before anything else — an `@import` after other rules is silently ignored (that kept every token unset until CIQ-47).
 
 ## Known gaps & quirks
 

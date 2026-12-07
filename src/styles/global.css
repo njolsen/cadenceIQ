@@ -1,8 +1,9 @@
+/* @import must come before every other rule, or browsers ignore it (tokens never loaded before CIQ-47). */
+@import './tokens.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-
-@import './tokens.css';
 
 @layer base {
   *, *::before, *::after {
