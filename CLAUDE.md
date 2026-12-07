@@ -2,13 +2,14 @@
 
 Cycling training platform for self-coached athletes: daily readiness, a training & racing calendar, load/performance/health analytics, equipment ("My Garage") tracking, and a social feed. Design philosophy: **data-dense but calm** — numbers everywhere, visual noise nowhere.
 
-Single-user, local-first prototype. Most data is sample data in component modules; real data comes from a local Express server that reads Zwift `.fit` files, Garmin Connect, Whoop, and BikeReg.
+Single-user, local-first prototype moving to a hosted backend. Most data is sample data in component modules; real data comes from a local Express server that reads Zwift `.fit` files, Garmin Connect, Whoop, and BikeReg. A Supabase (Postgres) database with schema v1 exists but the screens don't read or write it yet (CIQ-7 onward).
 
 ## Commands
 
 ```bash
 npm run dev       # Vite frontend on :5173 (proxies /api and /auth to :3001)
 npm run api       # Express API on :3001 (api/server.cjs); needs .env for Whoop
+# Supabase keys: copy .env.example → .env.local and fill VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY
 npm run dev:all   # both
 npm run lint      # ESLint, zero warnings allowed — must pass
 npm run build     # production build — must pass
@@ -37,11 +38,22 @@ Express (api/server.cjs, CommonJS)
   ├─ api/garmin.cjs  unofficial garmin-connect login; token cached in .garmin-session.json
   ├─ api/whoop.cjs   OAuth 2.0; tokens cached in .whoop-session.json
   └─ /api/bikereg/search  proxies BikeReg's public search
+
+Browser ──supabase-js (src/services/supabase.js)──▶ Supabase project "cadenceiq" (us-east-1, free tier)
+  Postgres 17 + Auth + row-level security. Not wired into the screens yet.
 ```
 
 API routes: `GET /api/activities` (merged Zwift+Garmin+Whoop, 30-min in-memory cache), `POST /api/garmin/{connect,disconnect}`, `GET /api/garmin/status`, `GET /auth/whoop/{login,callback}`, `GET /api/whoop/{status,recovery,history}`, `POST /api/whoop/disconnect`, `GET /api/bikereg/search?region=`.
 
-**State:** no database. `ProfileContext` (`src/context/ProfileContext.jsx`) holds the athlete profile (`firstName, lastName, location, ftp, weight, zones, avatarUrl`) and Garmin connection status — read it with `useProfile()`. Everything else is component state. The only persisted client state is `localStorage['ciq_user_workouts']` (calendar workouts, keyed by date). Season/races, schedule blocks, and garage edits reset on reload.
+**State:** the database isn't used by the screens yet (see Database). `ProfileContext` (`src/context/ProfileContext.jsx`) holds the athlete profile (`firstName, lastName, location, ftp, weight, zones, avatarUrl`) and Garmin connection status — read it with `useProfile()`. Everything else is component state. The only persisted client state is `localStorage['ciq_user_workouts']` (calendar workouts, keyed by date). Season/races, schedule blocks, and garage edits reset on reload.
+
+## Database (Supabase)
+
+- Project `cadenceiq`, ref `bmjccelvqgzfkkudlyxq`, org "CadenceIQ", region us-east-1. Claude can reach it through the Supabase MCP tools (`apply_migration`, `execute_sql`, `list_tables`, `get_advisors`).
+- **Schema lives in `supabase/migrations/*.sql`** — the repo is the source of truth. To change the schema: add a new timestamped migration file (never edit one that's been applied), apply the same SQL with `apply_migration`, then run `get_advisors` (security + performance) and fix anything it flags in a further migration.
+- Tables (v1): `profiles` (1 per user, auto-created at sign-up), `seasons`, `races` (also the calendar's "event" items), `workouts` (planned calendar items: bike / gym / plan, structure in `jsonb`), `schedule_days` (wake/bed + blocks per date), `bikes`, `components`, `activities` (completed rides from any source; `unique (user_id, source, external_id)` makes syncs idempotent), `recovery_days` (per date per source).
+- Rules: every row has `user_id`; **RLS on every table**, policies are "own rows only" (`(select auth.uid()) = user_id`). Children reference parents by `(id, user_id)` so a row can't point at another user's data. Units are metric (m, kg, s) — convert for display per `profiles.units`. Derived values (wear status, bike mileage, CTL/ATL/TSB, zones) are computed, not stored.
+- Keys: the frontend uses only the **publishable** key, from `.env.local` (gitignored). The secret / service_role key never goes in the frontend or the repo.
 
 ## File map
 
@@ -60,6 +72,7 @@ src/
     powerZones.js             computeZones(ftp) → 7 Coggan zones
     races.js                  RACE_EVENT_TYPES, RACE_PRIORITIES
   services/                   all fetch() calls live here
+    supabase.js               shared Supabase client (null when env keys are missing)
     activitiesApi.js          activities + Garmin connect/status/disconnect
     whoopApi.js               Whoop status/connect/recovery/disconnect
     bikeregApi.js             BikeReg search, regions, result filtering
@@ -95,6 +108,7 @@ src/
     equipment/EquipmentSection.jsx  bikes, components/wear, bike fit, local shops, DIY maintenance
     social/SocialSection.jsx        sample activity feed
 api/                          Express server (see Architecture)
+supabase/migrations/          database schema as SQL migrations (see Database)
 ```
 
 ## Where to change things
@@ -151,7 +165,7 @@ Status colors used inline: red `#E85555`, amber `#F5A623`, blue `#1B6FD8`, gym p
 - `/analytics` redirects to `/athlete`; Analytics is rendered as a tab inside the Athlete page.
 - Largest remaining files, candidates for the next split: `EquipmentSection.jsx` (~1,180 lines), `DailyReadiness.jsx` (~620), `SocialSection.jsx` (~530), `AnalyticsSection.jsx` (~510), `TopNav.jsx` (~500), `WorkoutBuilder.jsx` (~500).
 - Vite 4 / Tailwind 3 were originally pinned for Node 16. The project builds on Node 22; upgrade deliberately, not incidentally.
-- Production plans (multi-user auth, Postgres, Garmin Health API, Zwift upload flow) are not started.
+- Supabase schema v1 is live, but nothing reads or writes it yet, and there's no sign-in screen. Persistence stories (CIQ-7+) wire the screens to it.
 
 ## Roadmap
 
