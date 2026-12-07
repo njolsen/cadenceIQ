@@ -30,43 +30,55 @@ const ZWIFT_DIR = path.join(os.homedir(), 'Documents', 'Zwift', 'Activities')
 // In-memory cache: filename → parsed activity
 const cache = new Map()
 
-function parseFitFile(filePath, ftp) {
-  const cacheKey = filePath
-  if (cache.has(cacheKey)) return Promise.resolve(cache.get(cacheKey))
+function localIso(d) {
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
+}
 
-  return new Promise((resolve, reject) => {
+// Parse a raw FIT buffer. Used both for local file scanning and uploaded files.
+// dateOverride: ISO string (YYYY-MM-DD) to use instead of deriving from start_time (Zwift filenames are authoritative)
+// source/idPrefix: how to tag the resulting activity
+function parseFitBuffer(buf, ftp, { dateOverride = null, source = 'upload', idPrefix = 'upload' } = {}) {
+  return new Promise((resolve) => {
     const parser = new FitParser({ force: true, mode: 'list', lengthUnit: 'm', speedUnit: 'm/s' })
-    let buf
-    try {
-      buf = fs.readFileSync(filePath)
-    } catch (e) {
-      return resolve(null)
-    }
     parser.parse(buf, (err, data) => {
       if (err || !data?.sessions?.length) return resolve(null)
       const s = data.sessions[0]
 
-      const filename = path.basename(filePath, '.fit')
-      const dateStr = filename.substring(0, 10) // YYYY-MM-DD from filename (local time)
+      const startDt = s.start_time
+      const dateStr = dateOverride
+        ?? (startDt instanceof Date && !isNaN(startDt) ? localIso(startDt) : null)
+      if (!dateStr) return resolve(null)
 
       const movingSecs = Math.round(s.total_timer_time || s.total_elapsed_time || 0)
-      if (movingSecs < 300) return resolve(null) // skip files under 5 min
+      if (movingSecs < 300) return resolve(null)
 
       const avgPower  = s.avg_power || 0
-      // Zwift doesn't write NP to the session record — compute it from per-second records
       const normPower = computeNP(data.records || []) || avgPower
-      const tss = estTSS(movingSecs, normPower, ftp)
+      const tss       = estTSS(movingSecs, normPower, ftp)
       const intensity = inferIntensity(avgPower, ftp)
-      const ifVal = ftp > 0 && normPower > 0 ? parseFloat((normPower / ftp).toFixed(3)) : null
+      const ifVal     = ftp > 0 && normPower > 0 ? parseFloat((normPower / ftp).toFixed(3)) : null
 
-      const result = {
-        id: `zwift_${filename}`,
-        source: 'zwift',
-        name: 'Zwift · Virtual Ride',
-        sport: 'cycling',
-        sport_type: 'virtual_ride',
+      // Detect sport — sub_sport 'virtual_activity' = Zwift-style indoor ride
+      const fitSport    = (s.sport || 'cycling').toLowerCase()
+      const fitSubSport = (s.sub_sport || '').toLowerCase()
+      const isVirtual   = fitSubSport.includes('virtual') || source === 'zwift'
+      const sportType   = isVirtual ? 'virtual_ride' : fitSport
+      const name        = source === 'zwift' ? 'Zwift · Virtual Ride'
+                        : isVirtual          ? 'Indoor · Virtual Ride'
+                        : `${fitSport.charAt(0).toUpperCase() + fitSport.slice(1)} · Uploaded`
+
+      // Stable ID: use start timestamp so same file uploaded twice deduplicates
+      const ts = startDt instanceof Date ? startDt.getTime() : Date.now()
+      const id = `${idPrefix}_${ts}`
+
+      resolve({
+        id,
+        source,
+        name,
+        sport: fitSport,
+        sport_type: sportType,
         date: dateStr,
-        start_time: s.start_time,
+        start_time: startDt,
         moving_time_s: movingSecs,
         duration: fmtTime(movingSecs),
         distance_mi: metersToMiles(s.total_distance || 0),
@@ -79,11 +91,19 @@ function parseFitFile(filePath, ftp) {
         intensity,
         est_tss: tss,
         intensity_factor: ifVal,
-      }
-      cache.set(cacheKey, result)
-      resolve(result)
+      })
     })
   })
+}
+
+function parseFitFile(filePath, ftp) {
+  if (cache.has(filePath)) return Promise.resolve(cache.get(filePath))
+  let buf
+  try { buf = fs.readFileSync(filePath) } catch { return Promise.resolve(null) }
+  const filename    = path.basename(filePath, '.fit')
+  const dateOverride = filename.substring(0, 10) // Zwift filenames are local-time YYYY-MM-DD
+  return parseFitBuffer(buf, ftp, { dateOverride, source: 'zwift', idPrefix: `zwift_${filename}` })
+    .then(result => { if (result) cache.set(filePath, result); return result })
 }
 
 async function getZwiftActivities(startDate, endDate, ftp = 260) {
@@ -91,6 +111,12 @@ async function getZwiftActivities(startDate, endDate, ftp = 260) {
   try {
     files = fs.readdirSync(ZWIFT_DIR)
   } catch (e) {
+    if (e.code === 'ENOENT') {
+      return { activities: [], error: 'Zwift Activities folder not found — is Zwift installed?' }
+    }
+    if (e.code === 'EPERM' || e.code === 'EACCES') {
+      return { activities: [], error: 'Permission denied reading Zwift Activities — grant Full Disk Access to Terminal in System Settings › Privacy & Security, then restart the dev server' }
+    }
     return { activities: [], error: `Cannot read Zwift directory: ${e.message}` }
   }
 
@@ -109,4 +135,4 @@ async function getZwiftActivities(startDate, endDate, ftp = 260) {
   return { activities, count: activities.length, dir: ZWIFT_DIR }
 }
 
-module.exports = { getZwiftActivities }
+module.exports = { getZwiftActivities, parseFitBuffer }

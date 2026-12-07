@@ -5,12 +5,16 @@ export default {
     extend: {
       colors: {
         header:  '#0F1F1C',
-        accent:  '#00C896',
-        'accent-dim': '#00A87E',
+        accent:  '#FF2D78',
+        'accent-dim': '#D91A60',
+        positive: '#00C896',
+        warning:  '#F5A623',
+        negative: '#E85555',
         bg:      '#F0F2F1',
         surface: '#FFFFFF',
         ink:     '#1A2421',
         muted:   '#637068',
+        'surface-raised': '#2C3634',
       },
       fontFamily: {
         ui:   ['DM Sans', 'system-ui', 'sans-serif'],

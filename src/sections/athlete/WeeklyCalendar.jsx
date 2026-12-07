@@ -1,5 +1,8 @@
-import { useState, useRef, useEffect } from 'react'
-import { SeasonArc } from './AthleteSection'
+import { useState, useRef, useEffect, forwardRef, useImperativeHandle } from 'react'
+import { zoneColor } from './trainingRec'
+import { estTSSFromSegs } from '../../utils/trainingLoad'
+import { uploadFitFile } from '../../services/activitiesApi'
+import { useUserWorkouts } from '../../context/WorkoutsContext'
 
 function BikeIcon({ size = 11, color = 'currentColor' }) {
   const s = { stroke: color }
@@ -56,6 +59,17 @@ function CalendarIcon({ size = 11, color = 'currentColor' }) {
   )
 }
 
+function UploadIcon({ size = 10, color = 'currentColor' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 20 20" fill="none"
+      stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+      style={{ display: 'block', flexShrink: 0 }}>
+      <path d="M10 13V4M6 8l4-4 4 4"/>
+      <line x1="3" y1="16" x2="17" y2="16"/>
+    </svg>
+  )
+}
+
 function SportIcon({ sport, type, size = 11, color }) {
   const s = (sport || type || '').toLowerCase()
   if (s.includes('cycling') || s.includes('bike') || s.includes('virtual') || s.includes('ride')) {
@@ -87,29 +101,6 @@ const LIFE_EVENTS = [
   { date: '2026-06-02', name: 'Team dinner', type: 'social', time: 'Evening' },
   { date: '2026-06-05', name: 'School play', type: 'family', time: 'Evening' },
 ]
-
-const LIFE_TYPE_STYLE = {
-  social:  { bg: '#FEF3E0', text: '#9A5800' },
-  family:  { bg: '#F0ECFA', text: '#5C3A9A' },
-  illness: { bg: '#FDECEA', text: '#B02A20' },
-  travel:  { bg: '#EEF2F7', text: '#3D5166' },
-  work:    { bg: '#FEF3E0', text: '#9A5800' },
-  sleep:   { bg: '#F0ECFA', text: '#5C3A9A' },
-  other:   { bg: '#F0F2F1', text: '#637068' },
-}
-
-const STATUS_STYLE = {
-  'On plan':       { bg: 'rgba(0,200,150,0.10)',    text: '#00A87E' },
-  'Key session':   { bg: 'rgba(255,45,120,0.10)',   text: '#CC1A5C' },
-  'Auto-adjusted': { bg: 'rgba(245,166,35,0.12)',   text: '#B87000' },
-  'Protected':     { bg: 'rgba(92,58,154,0.10)',    text: '#5C3A9A' },
-}
-
-const INTENSITY_COLOR = {
-  low:  { bar: '#00C896', bg: 'rgba(0,200,150,0.07)' },
-  med:  { bar: '#F5A623', bg: 'rgba(245,166,35,0.07)' },
-  high: { bar: '#E85555', bg: 'rgba(232,85,85,0.07)' },
-}
 
 // ─── Life event modal data ────────────────────────────────────────────────────
 
@@ -160,238 +151,64 @@ function isoDate(d) {
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
 }
 
-function getMonthDays(year, month) {
-  const first  = new Date(year, month, 1)
-  const last   = new Date(year, month + 1, 0)
-  const offset = (first.getDay() + 6) % 7 // Mon-first
-  const days   = Array(offset).fill(null)
-  for (let d = 1; d <= last.getDate(); d++) days.push(new Date(year, month, d))
-  return days
-}
-
 const MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December']
 const DAY_NAMES   = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun']
 
-// ─── Workout session types ────────────────────────────────────────────────────
-
-const WO_TYPES = ['Endurance','Threshold','Intervals','VO2max','Tempo','Recovery','Race Sim','Custom']
-const WO_ZONES = ['Z1','Z2','Z3','Z3–4','Z4','Z4–5','Z5']
-
-// ─── Today's workout recommendation ──────────────────────────────────────────
-
-function TodayRecommendation({ readinessScore, activityByDate, userWorkouts, athleteFtp, seasonData, scheduleBlocks = [] }) {
-  const d = new Date(TODAY + 'T12:00:00')
-  d.setDate(d.getDate() - 1)
-  const yesterdayStr = isoDate(d)
-
-  const stravaYest = activityByDate[yesterdayStr] ?? []
-  const userYest   = userWorkouts[yesterdayStr] ?? []
-
-  const stravaTSS  = stravaYest.reduce((s, a) => s + (a.est_tss || 0), 0)
-  const stravaSecs = stravaYest.reduce((s, a) => s + (a.moving_time_s || 0), 0)
-  const userBikeMins = userYest.filter(w => w.type === 'bike').reduce((s, w) => s + (w.totalMin || 0), 0)
-
-  const yesterdayTSS   = Math.round(stravaTSS)
-  const hadWorkout     = stravaSecs > 0 || userBikeMins > 0 || userYest.some(w => w.type !== 'event' && w.type !== 'plan')
-  const isHighIntensity = yesterdayTSS > 100 ||
-    stravaYest.some(a => a.est_tss && a.moving_time_s && (a.est_tss / (a.moving_time_s / 3600)) > 70)
-
-  let yesterdayLabel = 'Rest day'
-  if (hadWorkout) {
-    const mins = Math.round(stravaSecs / 60) || userBikeMins
-    const h = Math.floor(mins / 60), m = mins % 60
-    const durStr = h ? (m ? `${h}h ${m}m` : `${h}h`) : (m ? `${m}m` : '')
-    const name = stravaYest[0]?.name || userYest.find(w => w.type !== 'event')?.name || 'Workout'
-    yesterdayLabel = [name, durStr && `· ${durStr}`, yesterdayTSS && `· ${yesterdayTSS} TSS`].filter(Boolean).join(' ')
-  }
-
-  const today = new Date(TODAY + 'T12:00:00')
-  const nextRace = (seasonData?.races ?? [])
-    .map(r => ({ ...r, days: Math.ceil((new Date(r.date + 'T12:00:00') - today) / 86400000) }))
-    .filter(r => r.days >= 0)
-    .sort((a, b) => a.days - b.days)[0] ?? null
-
-  const ftp = athleteFtp || 295
-  const W = (lo, hi) => ({ lo: Math.round(ftp * lo), hi: Math.round(ftp * hi) })
-  const daysToRace = nextRace?.days ?? null
-
-  const todayPlanEvent = (userWorkouts[TODAY] ?? []).find(w => w.type === 'plan')
-
-  let rec
-  if (todayPlanEvent) {
-    const emoji = todayPlanEvent.name === 'Travel' ? '✈️' : todayPlanEvent.name === 'Vacation' ? '🌴' : todayPlanEvent.name === 'Event' ? '🎉' : '😴'
-    rec = { type: `${emoji} ${todayPlanEvent.name}`, duration: null, zone: null, watts: null,
-      rationale: `${todayPlanEvent.name} day — take the day completely off from training. Come back fresh tomorrow.`,
-      color: '#F59E0B' }
-  } else if (daysToRace === 0) {
-    rec = { type: 'Race day', duration: null, zone: null, watts: null,
-      rationale: `Today is ${nextRace.name}. Rest until your start — do a short warm-up only, keep legs fresh.`,
-      color: '#FF2D78' }
-  } else if (daysToRace !== null && daysToRace <= 2) {
-    rec = { type: 'Race openers', duration: '45 min', zone: 'Z2 + Z4–5', watts: W(0.55, 1.20),
-      rationale: `Race in ${daysToRace} day${daysToRace === 1 ? '' : 's'} — ${nextRace.name}. Short activation with a few 30-sec efforts to keep legs snappy without adding fatigue.`,
-      color: '#FF2D78' }
-  } else if (daysToRace !== null && daysToRace <= 6) {
-    rec = { type: 'Easy endurance', duration: '1h', zone: 'Z2', watts: W(0.55, 0.75),
-      rationale: `Race in ${daysToRace} days. Accumulate easy aerobic work — no intensity this close to ${nextRace.name}.`,
-      color: '#00C896' }
-  } else if (readinessScore < 50) {
-    rec = { type: 'Rest day', duration: null, zone: null, watts: null,
-      rationale: 'Recovery score is below 50. A rest day compounds fitness faster than any session — let your body adapt from recent training.',
-      color: '#E85555' }
-  } else if (isHighIntensity) {
-    rec = readinessScore >= 75
-      ? { type: 'Endurance ride', duration: '1h 30m', zone: 'Z2', watts: W(0.55, 0.75),
-          rationale: 'High-intensity effort yesterday. Even with good readiness, stay aerobic today — adaptation from yesterday\'s work happens during recovery, not more intensity.',
-          color: '#00C896' }
-      : { type: 'Recovery spin', duration: '30–45 min', zone: 'Z1', watts: W(0.45, 0.55),
-          rationale: 'Hard effort yesterday with moderate readiness. A short, easy spin flushes lactate without adding training stress.',
-          color: '#00C896' }
-  } else if (!hadWorkout) {
-    rec = readinessScore >= 80
-      ? { type: 'Threshold intervals', duration: '1h 15m', zone: 'Z4', watts: W(0.90, 1.05),
-          rationale: 'Rest day yesterday + high readiness — optimal conditions for structured intensity. This is your best adaptation window this week.',
-          color: '#E85555' }
-      : readinessScore >= 65
-        ? { type: 'Sweet spot', duration: '1h 30m', zone: 'Z3–4', watts: W(0.84, 0.97),
-            rationale: 'Fresh legs after rest with solid readiness. Sustained effort in sweet spot maximises aerobic adaptation per hour.',
-            color: '#F5A623' }
-        : { type: 'Endurance ride', duration: '1h 30m', zone: 'Z2', watts: W(0.55, 0.75),
-            rationale: 'Rest day yesterday but readiness is moderate. Build aerobic base steadily — save intensity for when you\'re more recovered.',
-            color: '#00C896' }
-  } else if (yesterdayTSS > 60) {
-    rec = readinessScore >= 75
-      ? { type: 'Endurance ride', duration: '1h 30m', zone: 'Z2', watts: W(0.55, 0.75),
-          rationale: 'Solid effort yesterday. High readiness supports aerobic work — no intensity today, let the adaptation from yesterday settle.',
-          color: '#00C896' }
-      : { type: 'Easy ride', duration: '1h', zone: 'Z1–Z2', watts: W(0.45, 0.70),
-          rationale: 'Solid effort yesterday with moderate readiness. Keep the legs moving without adding stress.',
-          color: '#00C896' }
-  } else {
-    rec = readinessScore >= 75
-      ? { type: 'Tempo / Sweet spot', duration: '1h 30m', zone: 'Z3–4', watts: W(0.84, 0.97),
-          rationale: 'Light load yesterday + good readiness. Sweet spot work sits in your optimal adaptation window today.',
-          color: '#F5A623' }
-      : { type: 'Endurance ride', duration: '1h 15m', zone: 'Z2', watts: W(0.55, 0.75),
-          rationale: 'Light load from yesterday. Steady aerobic work — keep intensity in check and give the body room to recover.',
-          color: '#00C896' }
-  }
-
-  // Compute largest free training window from today's schedule blocks
-  if (scheduleBlocks.length > 0 && rec.type !== 'Race day' && rec.type !== 'Race openers') {
-    const tD = s => { const [h, m] = (s || '00:00').split(':').map(Number); return h + m / 60 }
-    const wakeH = tD('05:32'), bedH = tD('21:30')
-    const busy = scheduleBlocks
-      .map(b => ({ start: tD(b.start), end: tD(b.end) }))
-      .filter(b => b.end > b.start)
-      .sort((a, z) => a.start - z.start)
-    let cur = wakeH, bestGap = 0
-    for (const blk of busy) {
-      if (blk.start > cur + 0.25) bestGap = Math.max(bestGap, blk.start - cur)
-      cur = Math.max(cur, blk.end)
-    }
-    if (bedH > cur + 0.25) bestGap = Math.max(bestGap, bedH - cur)
-    const avail = bestGap
-    if (avail < 0.75 && rec.type !== 'Rest day') {
-      rec = { type: 'No time today', duration: null, zone: null, color: 'var(--color-text-muted)',
-        rationale: `Only ${Math.round(avail * 60)} min gap in today's schedule. Log it as a rest day.` }
-    } else if (avail < 1.25 && !['Rest day', 'No time today', 'Easy spin · 45–60 min'].includes(rec.type)) {
-      rec = { ...rec, duration: '45–60 min', zone: 'Z1–Z2',
-        rationale: `${rec.rationale} Schedule only allows ~${avail.toFixed(1)}h today.` }
-    } else if (avail < 2 && rec.duration && (rec.duration.includes('2h') || rec.duration.includes('3h'))) {
-      rec = { ...rec, duration: `${Math.floor(avail)}h ${Math.round((avail % 1) * 60)}m max`,
-        rationale: `${rec.rationale} Capped to your ${avail.toFixed(1)}h window today.` }
-    }
-  }
-
-  const rColor = readinessScore >= 75 ? '#00C896' : readinessScore >= 50 ? '#F5A623' : '#E85555'
-  const rBg    = readinessScore >= 75 ? 'rgba(0,200,150,0.10)' : readinessScore >= 50 ? 'rgba(245,166,35,0.10)' : 'rgba(232,85,85,0.10)'
-
-  return (
-    <div className="flex items-center gap-4 w-full min-w-0">
-
-      {/* Yesterday */}
-      <div className="flex items-center gap-2 shrink-0">
-        <span className="text-[9px] font-medium uppercase tracking-widest"
-          style={{ color: 'rgba(15,31,28,0.28)' }}>Yesterday</span>
-        <span className="text-xs font-medium" style={{ color: 'var(--color-text)' }}>{yesterdayLabel}</span>
-      </div>
-
-      {/* Thin vertical rule */}
-      <div className="shrink-0 w-px h-3.5 rounded-full" style={{ backgroundColor: 'rgba(15,31,28,0.13)' }} />
-
-      {/* Today */}
-      <div className="flex items-center gap-2.5 flex-1 min-w-0">
-        <span className="text-[9px] font-medium uppercase tracking-widest shrink-0"
-          style={{ color: 'rgba(15,31,28,0.28)' }}>Today</span>
-        <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: rec.color }} />
-        <span className="text-sm font-semibold shrink-0" style={{ color: 'var(--color-text)' }}>{rec.type}</span>
-        {rec.duration && (
-          <span className="data-value text-xs shrink-0" style={{ color: 'var(--color-text-muted)' }}>{rec.duration}</span>
-        )}
-        {rec.zone && (
-          <span className="data-value text-[10px] font-medium px-1.5 py-0.5 rounded shrink-0"
-            style={{ backgroundColor: `${rec.color}13`, color: rec.color }}>{rec.zone}</span>
-        )}
-      </div>
-
-      {/* Readiness ring — no label, the circle is self-evident */}
-      <span className="data-value text-[11px] font-bold w-6 h-6 rounded-full flex items-center justify-center shrink-0"
-        style={{ backgroundColor: rBg, color: rColor }}>{readinessScore}</span>
-
-    </div>
-  )
-}
-
-// ─── Commitment blocks (mirrors Overview defaults) ────────────────────────────
-
-const CALENDAR_BLOCKS = [
-  { id: 1, type: 'work',   label: 'Work',   start: '08:00', end: '17:00' },
-  { id: 2, type: 'family', label: 'Family', start: '19:00', end: '20:30' },
-]
-const COMMITMENT_COLOR = {
-  work: '#1B6FD8', school: '#A78BFA', social: '#F5A623', family: '#E86D2E', other: '#94A3B8'
-}
-function fmtBlock(start, end) {
-  function fmt(t) {
-    const [h, m] = t.split(':').map(Number)
-    const ap = h >= 12 ? 'PM' : 'AM'
-    return `${h % 12 || 12}${m ? ':' + String(m).padStart(2,'0') : ''} ${ap}`
-  }
-  return `${fmt(start)} – ${fmt(end)}`
-}
-
 // ─── Main component ───────────────────────────────────────────────────────────
 
-export default function WeeklyCalendar({
+const WeeklyCalendar = forwardRef(function WeeklyCalendar({
   seasonData,
-  onSetupSeason,
-  highlightDay = null,
-  onClearHighlight,
   activityByDate = {},
   athleteFtp = 295,
-  readinessScore = 78,
   onAddCalendarEvent,
   onRemoveCalendarEvent,
-  onAddPlanEvent,
-  onRemovePlanEvent,
   scheduleBlocks = [],
   onActivitySelect,
-}) {
-  const [currentMonth, setCurrentMonth] = useState({ year: 2026, month: 5 }) // June 2026
+  onFitUpload,
+}, ref) {
+  const [currentMonth] = useState(() => { const n = new Date(); return { year: n.getFullYear(), month: n.getMonth() } })
   const [showModal, setShowModal]   = useState(false)
   const [pendingEvents, setPendingEvents] = useState([])
   const [dayModal, setDayModal] = useState(null)   // null | { date, mode: 'pick'|'bike'|'gym'|'event'|'plan' }
-  const [userWorkouts, setUserWorkouts] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('ciq_user_workouts') ?? '{}') }
-    catch { return {} }
-  }) // { dateStr: [workout] }
+  const { userWorkouts, updateWorkouts, addWorkout, removeWorkout, replaceWorkout } = useUserWorkouts()
   const [sessionOverrides, setSessionOverrides] = useState({}) // { dateStr: { ...override fields } }
   const [copiedItem, setCopiedItem] = useState(null) // item copied for paste to another day
+  // Pre-populate with all race IDs present at mount so removals are detected after reload
+  const syncedRaceIdsRef = useRef(new Set((seasonData?.races ?? []).map(r => r.id).filter(Boolean)))
 
-  function persist(next) {
-    try { localStorage.setItem('ciq_user_workouts', JSON.stringify(next)) } catch {}
-  }
+  // Sync races added/removed via "View My Season" into the calendar grid
+  useEffect(() => {
+    const races = seasonData?.races ?? []
+    const raceIds = new Set(races.map(r => r.id).filter(Boolean))
+    updateWorkouts(prev => {
+      let changed = false
+      const next = { ...prev }
+      // Add new races not yet in calendar
+      for (const r of races) {
+        if (!r.date || !r.id || syncedRaceIdsRef.current.has(r.id)) continue
+        const dayItems = next[r.date] ?? []
+        syncedRaceIdsRef.current.add(r.id)
+        if (dayItems.some(w => w.id === r.id)) continue
+        next[r.date] = [...dayItems, { id: r.id, type: 'event', name: r.name, eventType: r.eventType ?? r.distance, priority: r.priority, location: r.location, url: r.url }]
+        changed = true
+      }
+      // Remove races deleted from seasonData
+      for (const syncedId of [...syncedRaceIdsRef.current]) {
+        if (raceIds.has(syncedId)) continue
+        for (const dateStr of Object.keys(next)) {
+          const filtered = (next[dateStr] ?? []).filter(w => !(w.id === syncedId && w.type === 'event'))
+          if (filtered.length !== (next[dateStr] ?? []).length) {
+            next[dateStr] = filtered
+            if (next[dateStr].length === 0) delete next[dateStr]
+            changed = true
+          }
+        }
+        syncedRaceIdsRef.current.delete(syncedId)
+      }
+      if (!changed) return prev
+      return next
+    })
+  }, [seasonData?.races, updateWorkouts])
 
   function handleUpdateSession(dateStr, updates) {
     setSessionOverrides(prev => ({ ...prev, [dateStr]: { ...(prev[dateStr] ?? {}), ...updates } }))
@@ -399,29 +216,23 @@ export default function WeeklyCalendar({
 
   function handleSaveWorkout(dateStr, workout) {
     const id = Date.now()
-    const next = { ...userWorkouts, [dateStr]: [...(userWorkouts[dateStr] ?? []), { id, ...workout }] }
-    setUserWorkouts(next)
-    persist(next)
+    addWorkout(dateStr, { id, ...workout })
     if (workout.type === 'event') {
-      onAddCalendarEvent?.({ id, date: dateStr, name: workout.name, distance: workout.eventType, priority: workout.priority, location: workout.location, goal: '' })
-    }
-    if (workout.type === 'plan') {
-      onAddPlanEvent?.({ id, date: dateStr, name: workout.name })
+      onAddCalendarEvent?.({ id, date: dateStr, name: workout.name, eventType: workout.eventType, priority: workout.priority, location: workout.location, url: workout.url ?? null, registered: false })
     }
   }
   function handleRemoveWorkout(dateStr, workoutId) {
     const removed = userWorkouts[dateStr]?.find(w => w.id === workoutId)
-    const next = { ...userWorkouts, [dateStr]: (userWorkouts[dateStr] ?? []).filter(w => w.id !== workoutId) }
-    setUserWorkouts(next)
-    persist(next)
+    removeWorkout(dateStr, workoutId)
     if (removed?.type === 'event') onRemoveCalendarEvent?.(workoutId)
-    if (removed?.type === 'plan') onRemovePlanEvent?.(workoutId)
   }
   function handleUpdateWorkout(dateStr, updatedWorkout) {
-    const next = { ...userWorkouts, [dateStr]: (userWorkouts[dateStr] ?? []).map(w => w.id === updatedWorkout.id ? updatedWorkout : w) }
-    setUserWorkouts(next)
-    persist(next)
+    replaceWorkout(dateStr, updatedWorkout)
   }
+
+  useImperativeHandle(ref, () => ({
+    addWorkoutToToday: (workout) => handleSaveWorkout(TODAY, workout),
+  }))
 
   const allEvents = [...LIFE_EVENTS, ...pendingEvents]
 
@@ -440,7 +251,7 @@ export default function WeeklyCalendar({
   useEffect(() => {
     const el = todayRowRef.current
     if (el && scrollRef.current) scrollRef.current.scrollTop = getRelativeTop(el) - 8
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [])
 
   useEffect(() => {
     const root = scrollRef.current
@@ -488,8 +299,6 @@ export default function WeeklyCalendar({
   }
 
   // Week view derived state
-  const WEEK_START = new Date('2026-05-31') // Sunday before Mon May 26?
-  const TODAY_STR  = TODAY
 
   function handleDaySelect(dateStr) {
     const hasUserItems = (userWorkouts[dateStr]?.length ?? 0) > 0
@@ -512,23 +321,14 @@ export default function WeeklyCalendar({
   }
 
   return (
-    <div className="h-full flex flex-col overflow-hidden rounded-2xl"
-      style={{ backgroundColor: '#FFFFFF', border: 'var(--border)', boxShadow: '0 1px 6px rgba(15,31,28,0.07)' }}>
+    <div className="h-full flex flex-col">
+
+      {/* Calendar card — fills all available height */}
+      <div className="flex-1 overflow-hidden flex flex-col rounded-2xl"
+        style={{ backgroundColor: '#FFFFFF', border: 'var(--border)', boxShadow: '0 1px 6px rgba(15,31,28,0.07)' }}>
 
       {/* ── FROZEN: everything above the day grid ── */}
       <div className="shrink-0">
-
-        {/* Yesterday → Today recommendation */}
-        <div className="px-4 py-2.5" style={{ borderBottom: 'var(--border)' }}>
-          <TodayRecommendation
-            readinessScore={readinessScore}
-            activityByDate={activityByDate}
-            userWorkouts={userWorkouts}
-            athleteFtp={athleteFtp}
-            seasonData={seasonData}
-            scheduleBlocks={scheduleBlocks}
-          />
-        </div>
 
         {/* Month nav — centered */}
         <div className="flex items-center justify-center gap-2 py-1.5" style={{ borderBottom: 'var(--border)' }}>
@@ -576,6 +376,8 @@ export default function WeeklyCalendar({
           sessionOverrides={sessionOverrides}
           scheduleBlocks={scheduleBlocks}
           onActivitySelect={onActivitySelect}
+          onFitUpload={onFitUpload}
+          athleteFtp={athleteFtp}
         />
       </div>
 
@@ -609,102 +411,13 @@ export default function WeeklyCalendar({
           onConfirm={evt => { setPendingEvents(prev => [...prev, evt]); setShowModal(false) }}
         />
       )}
-    </div>
-  )
-}
 
-// ─── Week view ────────────────────────────────────────────────────────────────
-
-const WEEK_DAYS = [
-  { label: 'Mon', date: '2026-06-01' },
-  { label: 'Tue', date: '2026-06-02' },
-  { label: 'Wed', date: '2026-06-03' },
-  { label: 'Thu', date: '2026-06-04' },
-  { label: 'Fri', date: '2026-06-05' },
-  { label: 'Sat', date: '2026-06-06' },
-  { label: 'Sun', date: '2026-06-07' },
-]
-
-function WeekView({ allEvents, selectedDate, onDaySelect, buildingDate, onBuild, getDaySummary }) {
-  const maxTSS = Math.max(...WEEK_DAYS.map(d => {
-    const act = getDaySummary(d.date)
-    return Math.max(TRAINING_PLAN[d.date]?.tss ?? 0, act?.totalTSS ?? 0)
-  }))
-  const totalTSS = WEEK_DAYS.reduce((s, d) => {
-    const act = getDaySummary(d.date)
-    return s + (act?.totalTSS ?? TRAINING_PLAN[d.date]?.tss ?? 0)
-  }, 0)
-
-  return (
-    <div>
-      <div className="flex items-center justify-between mb-3">
-        <p className="font-medium text-sm">May 26 – Jun 1, 2026</p>
-        <div className="flex items-center gap-3">
-          <span className="data-value text-sm font-semibold">
-            {totalTSS} <span className="font-normal text-xs" style={{ color: 'var(--color-text-muted)' }}>TSS</span>
-          </span>
-          <button className="btn-primary text-xs px-3 py-1.5">+ Log Workout</button>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-7 gap-2">
-        {WEEK_DAYS.map(({ label, date }) => {
-          const session    = TRAINING_PLAN[date]
-          const actDay     = getDaySummary(date)
-
-          // Actual wins over planned for display
-          const displayTSS       = actDay?.totalTSS ?? session?.tss
-          const displayDuration  = actDay?.totalDuration ?? session?.duration
-          const displayType      = actDay ? actDay.primary.sport : session?.type
-          const displayIntensity = actDay ? actDay.primary.intensity : session?.intensity
-
-          const hasActivity = !!session?.type || !!actDay
-          const colors      = hasActivity && displayIntensity ? INTENSITY_COLOR[displayIntensity] : null
-          const isActive    = selectedDate === date
-          const dayEvents   = allEvents.filter(e => e.date === date)
-
-          const isToday   = date === TODAY
-          const selBg     = hasActivity ? colors.bg.replace(/[\d.]+\)$/, '0.22)') : 'rgba(15,31,28,0.10)'
-          const selBorder = hasActivity ? colors.bar : 'rgba(15,31,28,0.35)'
-
-          return (
-            <button
-              key={date}
-              onClick={() => onDaySelect(date)}
-              className="flex flex-col rounded-xl p-3 text-left transition-all"
-              style={{
-                backgroundColor: '#FFFFFF',
-                border: isToday ? '1.5px solid #FF2D78' : '1px solid #0A1628',
-              }}
-            >
-              <div className="flex items-center justify-between w-full mb-1.5">
-                <span className="text-xs font-medium" style={{ color: 'var(--color-text-muted)' }}>{label}</span>
-                {actDay && (
-                  <span className="text-[9px] font-bold leading-none" style={{ color: '#00A87E' }}>✓</span>
-                )}
-              </div>
-              {hasActivity ? (
-                <>
-                  <span className="text-xs font-semibold data-value" style={{ color: 'var(--color-text)' }}>
-                    {displayTSS}<span className="font-normal text-[10px] ml-0.5" style={{ opacity: 0.6 }}>TSS</span>
-                  </span>
-                  <span className="text-[11px] mt-0.5 font-medium truncate w-full" style={{ color: 'var(--color-text-muted)' }}>
-                    {displayType}
-                  </span>
-                  <span className="text-[11px] data-value" style={{ color: 'var(--color-text-muted)' }}>
-                    {displayDuration}
-                  </span>
-                </>
-              ) : (
-                <span className="text-[11px]" style={{ color: 'var(--color-text-muted)', opacity: 0.5 }}>Rest</span>
-              )}
-            </button>
-          )
-        })}
       </div>
     </div>
   )
-}
+})
+
+export default WeeklyCalendar
 
 // ─── Months range (static, centered on today June 2026) ─────────────────────
 
@@ -722,10 +435,14 @@ const MONTHS_RANGE = (() => {
 // ─── Month view (continuous scroll) ──────────────────────────────────────────
 
 // MonthView renders only the scrollable grid content — nav/headers live in WeeklyCalendar
-function MonthView({ dividerRefs, todayRowRef, allEvents, seasonData, onDaySelect, onDayAdd, onDaySelectItem, onRemoveItem, onCopyItem, onSkipSession, onPasteToDay, getDaySummary, userWorkouts, sessionOverrides, copiedItem, scheduleBlocks = [], onActivitySelect }) {
+function MonthView({ dividerRefs, todayRowRef, seasonData, onDaySelect, onDayAdd, onDaySelectItem, onRemoveItem, onCopyItem, onSkipSession, onPasteToDay, getDaySummary, userWorkouts, sessionOverrides, copiedItem, scheduleBlocks = [], onActivitySelect, onFitUpload, athleteFtp = 260 }) {
   const today = TODAY
   const races = seasonData?.races ?? []
   const [contextMenu, setContextMenu] = useState(null)
+  const [uploadingDate,   setUploadingDate]   = useState(null)
+  const [uploadErrorDate, setUploadErrorDate] = useState(null)
+  const fileInputRef   = useRef(null)
+  const pendingDateRef = useRef(null)
 
   useEffect(() => {
     if (!contextMenu) return
@@ -769,8 +486,8 @@ function MonthView({ dividerRefs, todayRowRef, allEvents, seasonData, onDaySelec
           const planTSS  = weekDays.reduce((s, d) => { const ses = TRAINING_PLAN[isoDate(d)]; return s + (ses?.tss ?? 0) }, 0) + userWorkoutTSS
           const planSecs = userBikeMins > 0 ? userBikeMins * 60 : weekDays.reduce((s, d) => { const ses = TRAINING_PLAN[isoDate(d)]; return s + (ses ? parsePlanSecs(ses.duration) : 0) }, 0)
           const actTSS   = weekDays.reduce((s, d) => { const a = getDaySummary(isoDate(d)); return s + (a?.totalTSS ?? 0) }, 0)
-          const stravaActSecs = weekDays.reduce((s, d) => { const a = getDaySummary(isoDate(d)); return s + (a ? parsePlanSecs(a.totalDuration) : 0) }, 0)
-          const actSecs  = stravaActSecs > 0 ? stravaActSecs : userBikeMins * 60
+          const weekActSecs = weekDays.reduce((s, d) => { const a = getDaySummary(isoDate(d)); return s + (a ? parsePlanSecs(a.totalDuration) : 0) }, 0)
+          const actSecs  = weekActSecs > 0 ? weekActSecs : userBikeMins * 60
           const actMiles = weekDays.reduce((s, d) => { const a = getDaySummary(isoDate(d)); return s + parseFloat(a?.totalDist ?? 0) }, 0)
 
           const isThisWeek = weekDays.some(d => isoDate(d) === today)
@@ -788,14 +505,12 @@ function MonthView({ dividerRefs, todayRowRef, allEvents, seasonData, onDaySelec
               <div ref={isThisWeek ? todayRowRef : null} className="flex"
                 style={{ borderBottom: '1px solid rgba(15,31,28,0.20)', borderTop: wi === 0 ? '1px solid rgba(15,31,28,0.20)' : 'none' }}>
                 <div className="grid flex-1" style={{ gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' }}>
-                {weekDays.map((date, i) => {
+                {weekDays.map((date) => {
                   const dateStr = isoDate(date)
                   const session = TRAINING_PLAN[dateStr]
                   const actDay  = getDaySummary(dateStr)
                   const isToday = dateStr === today
                   const race    = races.find(r => r.date === dateStr && !r.id)
-                  const displayIntensity = actDay ? actDay.primary.intensity : session?.intensity
-                  const dotColor = displayIntensity ? INTENSITY_COLOR[displayIntensity].bar : null
                   const isSecondaryMonth = date.getMonth() !== primaryMonth || date.getFullYear() !== primaryYear
                   return (
                           <button
@@ -811,16 +526,44 @@ function MonthView({ dividerRefs, todayRowRef, allEvents, seasonData, onDaySelec
                               overflow: 'hidden',
                             }}
                           >
-                            {/* Date + tick */}
-                            <div className="flex items-center justify-between w-full mb-1.5">
-                              <span className={`data-value text-sm font-bold${isToday ? ' w-6 h-6 rounded-full flex items-center justify-center text-white text-xs' : ''}`}
-                                style={{ backgroundColor: isToday ? '#FF2D78' : 'transparent', color: isToday ? '#FFFFFF' : 'var(--color-text-muted)' }}>
-                                {date.getDate()}
-                              </span>
-                              {actDay && !race && (
-                                <span className="text-[10px] font-bold" style={{ color: '#00A87E' }}>✓</span>
-                              )}
-                            </div>
+                            {/* Date + readiness badge + activity tick */}
+                            {(() => {
+                              return (
+                                <div className="flex items-center justify-between w-full mb-1.5">
+                                  <span className={`data-value text-sm font-bold${isToday ? ' w-6 h-6 rounded-full flex items-center justify-center text-white text-xs' : ''}`}
+                                    style={{ backgroundColor: isToday ? '#FF2D78' : 'transparent', color: isToday ? '#FFFFFF' : 'var(--color-text-muted)' }}>
+                                    {date.getDate()}
+                                  </span>
+                                  <div className="flex items-center gap-1.5">
+                                    {actDay && !race && (
+                                      <span className="text-[10px] font-bold" style={{ color: '#00A87E' }}>✓</span>
+                                    )}
+                                    {/* FIT upload — past/today only, appears on hover */}
+                                    {dateStr <= TODAY && onFitUpload && (
+                                      <div
+                                        role="button"
+                                        tabIndex={0}
+                                        className={`flex items-center justify-center rounded transition-opacity${uploadingDate === dateStr ? '' : ' opacity-0 group-hover:opacity-100'}`}
+                                        style={{ width: 16, height: 16, background: 'transparent', padding: 0, border: 'none', cursor: uploadingDate === dateStr ? 'default' : 'pointer' }}
+                                        title="Upload .fit file for this day"
+                                        onClick={e => {
+                                          e.stopPropagation()
+                                          if (uploadingDate) return
+                                          pendingDateRef.current = dateStr
+                                          fileInputRef.current?.click()
+                                        }}
+                                        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.stopPropagation(); if (!uploadingDate) { pendingDateRef.current = dateStr; fileInputRef.current?.click() } } }}
+                                      >
+                                        {uploadingDate === dateStr
+                                          ? <span style={{ fontSize: 8, color: 'var(--color-text-muted)' }}>…</span>
+                                          : <UploadIcon size={10} color={uploadErrorDate === dateStr ? '#E85555' : 'var(--color-text-muted)'} />
+                                        }
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                              )
+                            })()}
 
                             {/* Race — its own mini-box */}
                             {race && (
@@ -865,20 +608,33 @@ function MonthView({ dividerRefs, todayRowRef, allEvents, seasonData, onDaySelec
                               </div>
                             )}
 
-                            {/* Today's schedule blocks (work/family/etc from Overview) */}
-                            {isToday && scheduleBlocks.length > 0 && (
-                              <div className="flex flex-wrap gap-1 mb-1">
-                                {scheduleBlocks.map(blk => {
-                                  const blkColor = { work: '#1B6FD8', family: '#E86D2E', school: '#A78BFA', social: '#F5A623', commitment: '#94A3B8' }[blk.type] ?? '#637068'
-                                  return (
-                                    <span key={blk.id} className="text-[9px] font-medium px-1.5 py-0.5 rounded"
-                                      style={{ backgroundColor: `${blkColor}14`, color: blkColor }}>
-                                      {blk.label || blk.type}
-                                    </span>
-                                  )
-                                })}
-                              </div>
-                            )}
+                            {/* Schedule blocks — today from props, past days from localStorage */}
+                            {(() => {
+                              const BLK_COLOR = { work: '#1B6FD8', family: '#E86D2E', school: '#A78BFA', social: '#F5A623', other: '#94A3B8' }
+                              let blks = []
+                              if (isToday) {
+                                blks = scheduleBlocks
+                              } else {
+                                try {
+                                  const saved = JSON.parse(localStorage.getItem(`ciq_readiness_${dateStr}`) ?? '{}')
+                                  if (saved.hasCheckedIn && saved.blocks?.length) blks = saved.blocks
+                                } catch { /* ignore */ }
+                              }
+                              if (!blks.length) return null
+                              return (
+                                <div className="flex flex-wrap gap-1 mb-1">
+                                  {blks.map((blk, bi) => {
+                                    const blkColor = BLK_COLOR[blk.type] ?? '#637068'
+                                    return (
+                                      <span key={blk.id ?? bi} className="text-[9px] font-medium px-1.5 py-0.5 rounded"
+                                        style={{ backgroundColor: `${blkColor}14`, color: blkColor }}>
+                                        {blk.label || blk.type}
+                                      </span>
+                                    )
+                                  })}
+                                </div>
+                              )
+                            })()}
 
                             {/* User-added items — each in its own mini-box */}
                             {(userWorkouts[dateStr] ?? []).map((w, wi2) => {
@@ -915,7 +671,7 @@ function MonthView({ dividerRefs, todayRowRef, allEvents, seasonData, onDaySelec
                               title="Add to this day"
                             >
                               <span className="w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold leading-none"
-                                style={{ backgroundColor: '#0F1F1C', color: '#ffffff' }}>
+                                style={{ backgroundColor: 'var(--color-header)', color: '#ffffff' }}>
                                 +
                               </span>
                             </div>
@@ -952,7 +708,7 @@ function MonthView({ dividerRefs, todayRowRef, allEvents, seasonData, onDaySelec
                               )}
                             </div>
                             <div>
-                              <p className="text-[10px] uppercase tracking-wide mb-1" style={{ color: '#00A87E', letterSpacing: '0.06em' }}>Actual</p>
+                              <p className="text-[10px] uppercase tracking-wide mb-1" style={{ color: 'var(--color-text-muted)', letterSpacing: '0.06em' }}>Actual</p>
                               {actSecs > 0 ? (
                                 <>
                                   {actTSS > 0 && (
@@ -1021,6 +777,35 @@ function MonthView({ dividerRefs, todayRowRef, allEvents, seasonData, onDaySelec
           </button>
         </div>
       )}
+
+      {/* Hidden file input — one per MonthView, triggered by per-cell upload buttons */}
+      {onFitUpload && (
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".fit"
+          style={{ display: 'none' }}
+          onChange={async e => {
+            const file    = e.target.files?.[0]
+            const dateStr = pendingDateRef.current
+            e.target.value = ''
+            if (!file || !dateStr) return
+            setUploadingDate(dateStr)
+            setUploadErrorDate(null)
+            try {
+              const { activity } = await uploadFitFile(file, athleteFtp)
+              onFitUpload(activity)
+            } catch (err) {
+              console.error('FIT upload failed:', err.message)
+              setUploadErrorDate(dateStr)
+              setTimeout(() => setUploadErrorDate(null), 3000)
+            } finally {
+              setUploadingDate(null)
+              pendingDateRef.current = null
+            }
+          }}
+        />
+      )}
     </div>
   )
 }
@@ -1028,10 +813,10 @@ function MonthView({ dividerRefs, todayRowRef, allEvents, seasonData, onDaySelec
 
 // ─── Day Add Modal ────────────────────────────────────────────────────────────
 
-const ITEM_TYPE_COLOR = { bike: '#00C896', gym: '#A78BFA', event: '#FF2D78', plan: '#F59E0B' }
+const ITEM_TYPE_COLOR = { bike: '#3897D4', gym: '#A78BFA', event: '#FF2D78', plan: '#F59E0B' }
 const ITEM_TYPE_ICON  = { bike: '🚴', gym: '🏋️', event: '🏁', plan: '📅' }
 
-function DayAddModal({ date, mode, onSetMode, onSave, onClose, athleteFtp, dayWorkouts = [], onRemoveWorkout, onUpdateWorkout, plannedSession = null, sessionOverride = null, onUpdateSession, addMode = true, selectedItemId = null, copiedItem = null, onCopyItem, onPasteItem, seasonRaces = [] }) {
+function DayAddModal({ date, mode, onSetMode, onSave, onClose, athleteFtp, dayWorkouts = [], onRemoveWorkout, onUpdateWorkout, plannedSession = null, sessionOverride = null, onUpdateSession, addMode = true, selectedItemId = null, onCopyItem, seasonRaces = [] }) {
   const [editingId, setEditingId] = useState(null)
   const [editDraft, setEditDraft] = useState(null)
   const [editBikeItem, setEditBikeItem] = useState(null)
@@ -1121,7 +906,7 @@ function DayAddModal({ date, mode, onSetMode, onSave, onClose, athleteFtp, dayWo
                               </p>
                             )}
                             {w.type === 'event' && w.eventType && !isEditing && <p className="text-[10px]" style={{ color: 'var(--color-text-muted)' }}>{w.eventType} · {w.priority}</p>}
-                            {w.type === 'plan' && !isEditing && <p className="text-[10px]" style={{ color: '#B45309' }}>Appears in today's schedule</p>}
+                            {w.type === 'plan' && !isEditing && <p className="text-[10px]" style={{ color: '#B45309' }}>Appears in today&apos;s schedule</p>}
                           </div>
                           {!isEditing && (
                             <div className="flex items-center gap-2">
@@ -1254,7 +1039,7 @@ function DayAddModal({ date, mode, onSetMode, onSave, onClose, athleteFtp, dayWo
                             )}
                             <div className="flex gap-2 mt-3">
                               <button className="flex-1 text-xs font-semibold py-1.5 rounded-lg"
-                                style={{ backgroundColor: 'var(--color-accent)', color: '#0F1F1C' }}
+                                style={{ backgroundColor: 'var(--color-accent)', color: 'var(--color-header)' }}
                                 onClick={saveEdit}>Save</button>
                               <button className="flex-1 text-xs font-medium py-1.5 rounded-lg"
                                 style={{ backgroundColor: 'rgba(15,31,28,0.06)', color: 'var(--color-text-muted)' }}
@@ -1447,183 +1232,6 @@ function DayAddModal({ date, mode, onSetMode, onSave, onClose, athleteFtp, dayWo
           </button>
         </div>
       )}
-    </div>
-  )
-}
-
-// ─── (legacy) MonthDayDetail — kept for reference ────────────────────────────
-
-function MonthDayDetail({ dateStr, session, activityDay, lifeEvents, race, buildingDate, onBuild, onCloseBuild, athleteFtp, dayUserWorkouts = [], onSaveWorkout, onRemoveWorkout }) {
-  const [addingType, setAddingType] = useState(null) // 'gym'|'race'|null
-
-  const d = new Date(dateStr + 'T00:00:00')
-  const label = d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
-
-  if (buildingDate === dateStr) {
-    return <WorkoutBuilder dateStr={dateStr} existing={session} onClose={onCloseBuild} ftp={athleteFtp} />
-  }
-
-  const tssVariance = activityDay && session ? activityDay.totalTSS - session.tss : null
-  const tssVarColor = tssVariance === null ? null
-    : Math.abs(tssVariance) <= 10 ? '#00A87E'
-    : tssVariance > 0 ? '#F5A623'
-    : '#E85555'
-  const sourceLabel = activityDay?.primary?.source
-    ? activityDay.primary.source.charAt(0).toUpperCase() + activityDay.primary.source.slice(1)
-    : 'Actual'
-
-  return (
-    <div className="rounded-2xl" style={{ border: 'var(--border)', backgroundColor: '#FFFFFF' }}>
-      <div className="flex items-start justify-between p-4 pb-3">
-        <div>
-          <p className="font-semibold text-sm">{label}</p>
-          {race && <p className="text-xs mt-0.5 font-medium" style={{ color: '#0A1628' }}>🏁 {race.name} · {race.distance} · {race.priority}</p>}
-        </div>
-        <div className="flex items-center gap-2">
-          {activityDay && (
-            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full flex items-center gap-1"
-              style={{ backgroundColor: 'rgba(0,200,150,0.10)', color: '#00A87E' }}>
-              ✓ Done
-            </span>
-          )}
-          <button onClick={onBuild}
-            className="text-xs px-3 py-1.5 rounded-full font-medium transition-colors"
-            style={{ backgroundColor: 'rgba(10,22,40,0.07)', color: 'var(--color-text)' }}>
-            {session ? 'Edit workout' : '+ Plan workout'}
-          </button>
-        </div>
-      </div>
-
-      {/* Planned session */}
-      {session && (
-        <div className="px-4 pb-3">
-          {activityDay && <p className="section-title mb-2">Planned</p>}
-          <div className="grid grid-cols-4 gap-2 mb-2">
-            {[['Duration', session.duration], ['TSS', session.tss], ['IF', session.if_], ['Zone', session.zone]].map(([l, v]) => (
-              <div key={l} className="rounded-xl px-3 py-2" style={{ backgroundColor: 'rgba(15,31,28,0.03)', border: 'var(--border)' }}>
-                <p className="text-[10px] uppercase tracking-wider mb-1" style={{ color: 'var(--color-text-muted)' }}>{l}</p>
-                <p className="data-value text-sm font-semibold">{v}</p>
-              </div>
-            ))}
-          </div>
-          {!activityDay && <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-muted)' }}>{session.note}</p>}
-        </div>
-      )}
-
-      {/* Actual section */}
-      {activityDay && (
-        <div className="px-4 py-3" style={{ borderTop: 'var(--border)', backgroundColor: 'rgba(0,200,150,0.025)' }}>
-          <p className="section-title mb-2">Strava · Actual</p>
-          {activityDay.all.map(act => (
-            <div key={act.id} className="mb-2 last:mb-0">
-              <p className="text-[11px] font-medium mb-1.5 truncate" style={{ color: 'var(--color-text)' }}>
-                {act.pr_count > 0 && <span className="mr-1">🏅 {act.pr_count} PR ·</span>}
-                {act.name}
-              </p>
-              <div className="grid grid-cols-4 gap-1.5">
-                {[['Time', act.duration], ['Dist', `${act.distance_mi} mi`], ['Elev', `${act.elevation_ft} ft`], ['Cal', act.calories]].map(([l, v]) => (
-                  <div key={l} className="rounded-lg px-2 py-1.5" style={{ backgroundColor: 'rgba(0,200,150,0.06)', border: '0.5px solid rgba(0,200,150,0.15)' }}>
-                    <p className="text-[9px] uppercase tracking-wider mb-0.5" style={{ color: 'var(--color-text-muted)' }}>{l}</p>
-                    <p className="data-value text-xs font-semibold">{v}</p>
-                  </div>
-                ))}
-              </div>
-              {act.desc && <p className="text-[11px] mt-1 italic" style={{ color: 'var(--color-text-muted)' }}>{act.desc}</p>}
-            </div>
-          ))}
-          {session && tssVariance !== null && (
-            <div className="flex items-center gap-4 mt-2 pt-2" style={{ borderTop: '0.5px solid rgba(0,200,150,0.15)' }}>
-              <span className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
-                TSS: <span className="data-value font-semibold" style={{ color: tssVarColor }}>
-                  {tssVariance > 0 ? '+' : ''}{tssVariance}
-                </span> vs {session.tss} planned
-              </span>
-              <span className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
-                Time: <span className="data-value font-semibold">{activityDay.totalDuration}</span> vs {session.duration}
-              </span>
-            </div>
-          )}
-        </div>
-      )}
-
-      {!session && !activityDay && dayUserWorkouts.length === 0 && (
-        <p className="text-xs px-4 pb-2" style={{ color: 'var(--color-text-muted)' }}>Rest day — no training planned.</p>
-      )}
-
-      {/* ── Commitments for the day ── */}
-      <div className="px-4 py-3" style={{ borderTop: 'var(--border)', backgroundColor: 'rgba(15,31,28,0.02)' }}>
-        <p className="section-title mb-2">Today's commitments</p>
-        <div className="flex flex-wrap gap-2">
-          {CALENDAR_BLOCKS.map(b => (
-            <div key={b.id} className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium"
-              style={{ backgroundColor: COMMITMENT_COLOR[b.type] + '18', color: COMMITMENT_COLOR[b.type] }}>
-              <span className="w-1.5 h-1.5 rounded-sm" style={{ backgroundColor: COMMITMENT_COLOR[b.type] }} />
-              {b.label} · {fmtBlock(b.start, b.end)}
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* ── User-added workouts ── */}
-      {dayUserWorkouts.length > 0 && (
-        <div className="px-4 py-3" style={{ borderTop: 'var(--border)' }}>
-          <p className="section-title mb-2">Added to this day</p>
-          <div className="space-y-1.5">
-            {dayUserWorkouts.map(w => {
-              const dotColor = w.type === 'gym' ? '#A78BFA' : w.type === 'race' ? '#FF2D78' : '#00C896'
-              const typeLabel = w.type === 'gym' ? 'Gym / Strength' : w.type === 'race' ? 'Race / Event' : 'Ride'
-              return (
-                <div key={w.id} className="flex items-center gap-2.5 px-3 py-2 rounded-xl"
-                  style={{ border: 'var(--border)', backgroundColor: '#FFFFFF' }}>
-                  <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: dotColor }} />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs font-semibold">{w.name}</p>
-                    <p className="text-[10px]" style={{ color: 'var(--color-text-muted)' }}>
-                      {typeLabel}{w.duration ? ` · ${w.duration}m` : ''}{w.distance ? ` · ${w.distance}` : ''}
-                    </p>
-                  </div>
-                  <button onClick={() => onRemoveWorkout(w.id)}
-                    className="text-[11px] w-5 h-5 rounded-full flex items-center justify-center"
-                    style={{ backgroundColor: 'rgba(15,31,28,0.06)', color: 'var(--color-text-muted)' }}>✕</button>
-                </div>
-              )
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* ── Add to this day ── */}
-      <div className="px-4 py-3" style={{ borderTop: 'var(--border)' }}>
-        {addingType === null && (
-          <>
-            <p className="section-title mb-2">Add to this day</p>
-            <div className="flex gap-2 flex-wrap">
-              <button onClick={() => { setAddingType(null); onBuild() }}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium transition-colors"
-                style={{ border: 'var(--border)', backgroundColor: '#FFFFFF', color: 'var(--color-text)' }}>
-                <span style={{ color: '#00C896' }}>🚴</span> Bike Workout
-              </button>
-              <button onClick={() => setAddingType('gym')}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium transition-colors"
-                style={{ border: 'var(--border)', backgroundColor: '#FFFFFF', color: 'var(--color-text)' }}>
-                <span style={{ color: '#A78BFA' }}>🏋️</span> Gym / Strength
-              </button>
-              <button onClick={() => setAddingType('race')}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium transition-colors"
-                style={{ border: 'var(--border)', backgroundColor: '#FFFFFF', color: 'var(--color-text)' }}>
-                <span style={{ color: '#FF2D78' }}>🏁</span> Race / Event
-              </button>
-            </div>
-          </>
-        )}
-
-        {addingType === 'gym' && (
-          <GymForm onSave={w => { onSaveWorkout(w); setAddingType(null) }} onCancel={() => setAddingType(null)} />
-        )}
-        {addingType === 'race' && (
-          <RaceForm onSave={w => { onSaveWorkout(w); setAddingType(null) }} onCancel={() => setAddingType(null)} />
-        )}
-      </div>
     </div>
   )
 }
@@ -1931,6 +1539,8 @@ const US_STATES = [
   'DC',
 ]
 
+const BR_REGIONS_CAL = ['Northeast', 'New England', 'Mid Atlantic', 'Southeast', 'South Central', 'Midwest', 'Rocky Mountain', 'Northwest', 'Southwest']
+
 function EventForm({ onSave, onCancel, seasonRaces = [] }) {
   const [tab,       setTab]       = useState('manual')  // 'manual' | 'bikereg'
   const [name,      setName]      = useState('')
@@ -1943,11 +1553,11 @@ function EventForm({ onSave, onCancel, seasonRaces = [] }) {
   const [brEvents,  setBrEvents]  = useState([])
   const [brLoading, setBrLoading] = useState(false)
   const [brError,   setBrError]   = useState(null)
+  const [brUrl,     setBrUrl]     = useState(null)
   const EVENT_TYPES = ['Crit', 'Road Race', 'Time Trial', 'Gran Fondo', 'Other']
   const PRIORITIES  = ['A Race', 'B Race', 'C Race']
   const canSubmit = name.trim().length > 0
   const location  = [city.trim(), stateCode].filter(Boolean).join(', ')
-  const BR_REGIONS_CAL = ['Northeast', 'New England', 'Mid Atlantic', 'Southeast', 'South Central', 'Midwest', 'Rocky Mountain', 'Northwest', 'Southwest']
 
   useEffect(() => {
     if (tab !== 'bikereg') return
@@ -1997,6 +1607,7 @@ function EventForm({ onSave, onCancel, seasonRaces = [] }) {
     setCity(loc ?? '')
     setStateCode(st ?? '')
     setEventType(BR_TO_APP_TYPE[e.eventType] ?? e.eventType)
+    setBrUrl(e.url ?? null)
     setTab('manual')
   }
 
@@ -2163,7 +1774,7 @@ function EventForm({ onSave, onCancel, seasonRaces = [] }) {
               className="flex-1 py-2.5 rounded-full text-sm font-medium"
               style={{ backgroundColor: 'rgba(15,31,28,0.05)', color: 'var(--color-text-muted)' }}>Cancel</button>
             <button
-              onClick={() => { if (canSubmit) onSave({ type: 'event', name: name.trim(), location, eventType, priority }) }}
+              onClick={() => { if (canSubmit) onSave({ type: 'event', name: name.trim(), location, eventType, priority, url: brUrl }) }}
               className="flex-1 py-2.5 rounded-full text-sm font-semibold"
               style={{ backgroundColor: '#FF2D78', color: '#fff', opacity: canSubmit ? 1 : 0.45 }}>
               Add event
@@ -2176,57 +1787,6 @@ function EventForm({ onSave, onCancel, seasonRaces = [] }) {
 }
 
 
-// ─── Recommendations logic ────────────────────────────────────────────────────
-
-function buildRecommendations(session, lifeEvents) {
-  const recs = []
-
-  if (session.adjusted) {
-    recs.push({
-      icon: '⚡', color: '#B87000', bg: 'rgba(245,166,35,0.07)', border: 'rgba(245,166,35,0.25)',
-      title: 'Session auto-adjusted',
-      body: session.adjustedReason,
-    })
-  }
-
-  lifeEvents.forEach(e => {
-    const timing = e.time?.toLowerCase() ?? 'today'
-    const ls = LIFE_TYPE_STYLE[e.type] ?? LIFE_TYPE_STYLE.other
-    const suggestions = {
-      social:  `${e.name} ${timing} — try to complete the session in the morning before the event to avoid arriving fatigued.`,
-      family:  `${e.name} ${timing} — plan your training window before this commitment. Light snack 30 min pre-ride if timing is tight.`,
-      illness: `${e.name} flagged — listen to your body. Drop to easy spin or rest if energy or breathing feels off during warm-up.`,
-      travel:  `Travel day — if training on the road, focus on effort feel over power targets. A hotel treadmill or bike count.`,
-      work:    `High work load today — if fatigue is elevated by the session window, reduce intensity by one zone rather than skip.`,
-      sleep:   `Poor sleep noted — start easy and reassess at the 15-min mark. Quality at reduced load beats forcing full intensity.`,
-      other:   `${e.name} today — factor this into how you pace the session.`,
-    }
-    recs.push({
-      icon: '●', color: ls.text, bg: ls.bg + '99', border: ls.text + '33',
-      title: e.name,
-      body: suggestions[e.type] ?? suggestions.other,
-    })
-  })
-
-  if (PRIOR_DAY_LOAD.impact === 'moderate' || PRIOR_DAY_LOAD.impact === 'high') {
-    recs.push({
-      icon: '◷', color: '#637068', bg: 'rgba(15,31,28,0.04)', border: 'rgba(15,31,28,0.10)',
-      title: 'Prior day load',
-      body: `Yesterday: ${PRIOR_DAY_LOAD.totalHours}h of commitments. If you feel flat in the warm-up, drop intensity by one zone — don't fight a tired system.`,
-    })
-  }
-
-  if (session.status === 'Key session' && recs.length === 0) {
-    recs.push({
-      icon: '★', color: '#CC1A5C', bg: 'rgba(255,45,120,0.06)', border: 'rgba(255,45,120,0.2)',
-      title: 'Key session',
-      body: 'Prioritize quality over completion. End an interval early rather than reduce power across all sets — a partial rep at target intensity is worth more than a full rep below it.',
-    })
-  }
-
-  return recs
-}
-
 // ─── Helpers for plan/actual comparison ──────────────────────────────────────
 
 function parsePlanSecs(str) {
@@ -2237,200 +1797,6 @@ function parsePlanSecs(str) {
   if (h) s += parseInt(h[1]) * 3600
   if (m) s += parseInt(m[1]) * 60
   return s
-}
-
-function fmtDurDelta(secs) {
-  const abs  = Math.abs(secs)
-  const h    = Math.floor(abs / 3600)
-  const m    = Math.floor((abs % 3600) / 60)
-  const sign = secs >= 0 ? '+' : '−'
-  if (h > 0 && m > 0) return `${sign}${h}h ${m}m`
-  if (h > 0) return `${sign}${h}h`
-  return `${sign}${m}m`
-}
-
-// ─── Session Drawer (week view) ───────────────────────────────────────────────
-
-function SessionDrawer({ dateStr, session, activityDay, lifeEvents, onClose, onBuild }) {
-  const d        = new Date(dateStr + 'T00:00:00')
-  const dayLabel = d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
-  const ss       = session ? (STATUS_STYLE[session.status] ?? STATUS_STYLE['On plan']) : null
-  const recs     = session && !activityDay ? buildRecommendations(session, lifeEvents) : []
-
-  const title = session?.type ?? activityDay?.primary?.sport ?? 'Activity'
-  const sport = session?.sport ?? activityDay?.primary?.sport
-
-  const sourceLabel = activityDay?.primary?.source
-    ? activityDay.primary.source.charAt(0).toUpperCase() + activityDay.primary.source.slice(1)
-    : 'Actual'
-
-  // Aggregate actual totals across all activities that day
-  const actSecs   = activityDay?.all.reduce((s, a) => s + (a.moving_time_s || 0), 0) ?? 0
-  const actElevFt = activityDay?.all.reduce((s, a) => s + (a.elevation_ft || 0), 0) ?? 0
-  const actCals   = activityDay?.all.reduce((s, a) => s + (a.calories || 0), 0) ?? 0
-  const actPower  = activityDay?.primary?.avg_power || 0
-  const actIF     = activityDay?.primary?.intensity_factor ?? null
-
-  // Comparison rows — built when both plan and actual exist
-  let compRows = []
-  if (session && activityDay) {
-    const planSecs = parsePlanSecs(session.duration)
-    const durDelta = actSecs - planSecs
-    const tssDelta = activityDay.totalTSS - session.tss
-    const durColor = Math.abs(durDelta) < 600 ? '#00A87E' : durDelta > 0 ? '#F5A623' : '#E85555'
-    const tssColor = Math.abs(tssDelta) <= 10 ? '#00A87E' : tssDelta > 0 ? '#F5A623' : '#E85555'
-
-    compRows = [
-      { label: 'Duration',     planned: session.duration,           actual: activityDay.totalDuration,                       delta: fmtDurDelta(durDelta),                    deltaColor: durColor },
-      { label: 'TSS',          planned: String(session.tss),        actual: String(activityDay.totalTSS),                    delta: `${tssDelta >= 0 ? '+' : ''}${tssDelta}`, deltaColor: tssColor },
-      { label: 'Zone / Power', planned: `${session.zone} · ${session.if_} IF`, actual: actPower > 0 ? `${actPower}W${actIF != null ? ` · ${actIF} IF` : ''}` : null, delta: null },
-      { label: 'Distance',     planned: null, actual: parseFloat(activityDay.totalDist) > 0 ? `${activityDay.totalDist} mi` : null, delta: null },
-      { label: 'Elevation',    planned: null, actual: actElevFt > 0 ? `${actElevFt} ft` : null, delta: null },
-      { label: 'Calories',     planned: null, actual: actCals   > 0 ? String(actCals)   : null, delta: null },
-    ].filter(r => r.planned != null || r.actual != null)
-  }
-
-  const COL = '1.5fr 1fr 1fr 0.65fr'
-
-  return (
-    <div className="rounded-2xl overflow-hidden" style={{ border: 'var(--border)', boxShadow: '0 4px 20px rgba(15,31,28,0.10)', backgroundColor: '#FFFFFF' }}>
-
-      {/* ── Header ── */}
-      <div className="px-5 pt-5 pb-4">
-        <div className="flex items-start justify-between">
-          <div>
-            <div className="flex items-center gap-2 mb-1 flex-wrap">
-              <p className="font-semibold text-base">{title}</p>
-              {ss && (
-                <span className="text-xs px-2.5 py-0.5 rounded-full font-medium" style={{ backgroundColor: ss.bg, color: ss.text }}>
-                  {session.status}
-                </span>
-              )}
-              {activityDay && (
-                <span className="text-xs px-2.5 py-0.5 rounded-full font-medium" style={{ backgroundColor: 'rgba(0,200,150,0.10)', color: '#00A87E' }}>
-                  ✓ Done
-                </span>
-              )}
-            </div>
-            <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
-              {dayLabel}{sport ? ` · ${sport}` : ''}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <button onClick={onBuild}
-              className="text-xs px-3 py-1.5 rounded-full font-medium transition-colors"
-              style={{ backgroundColor: 'rgba(10,22,40,0.07)', color: 'var(--color-text)' }}>
-              {session ? 'Edit workout' : '+ Plan workout'}
-            </button>
-            <button onClick={onClose}
-              className="w-7 h-7 rounded-full flex items-center justify-center text-sm"
-              style={{ backgroundColor: 'rgba(15,31,28,0.06)', color: 'var(--color-text-muted)' }}>✕</button>
-          </div>
-        </div>
-      </div>
-
-      {/* ── CASE 1: Comparison table (plan + actual on same day) ── */}
-      {session && activityDay && (
-        <div className="px-5 pb-5">
-          <div className="rounded-xl overflow-hidden" style={{ border: 'var(--border)' }}>
-            {/* Column headers */}
-            <div className="grid px-4 py-2.5"
-              style={{ gridTemplateColumns: COL, borderBottom: 'var(--border)', backgroundColor: 'rgba(15,31,28,0.03)' }}>
-              <span />
-              <p className="section-title text-right">Planned</p>
-              <p className="section-title text-right">{sourceLabel}</p>
-              <p className="section-title text-right">vs plan</p>
-            </div>
-            {compRows.map((row, i) => (
-              <div key={i} className="grid px-4 py-3 items-baseline"
-                style={{ gridTemplateColumns: COL, borderBottom: i < compRows.length - 1 ? 'var(--border)' : 'none' }}>
-                <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>{row.label}</span>
-                <span className="data-value text-sm text-right"
-                  style={{ color: 'var(--color-text)', opacity: row.planned != null ? 0.45 : 0 }}>
-                  {row.planned ?? ''}
-                </span>
-                <span className="data-value text-sm font-semibold text-right">
-                  {row.actual ?? '—'}
-                </span>
-                <span className="data-value text-xs font-semibold text-right"
-                  style={{ color: row.deltaColor }}>
-                  {row.delta ?? ''}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* ── CASE 2: Plan only (future / unstarted session) ── */}
-      {session && !activityDay && (
-        <div className="px-5 pb-5">
-          <div className="grid grid-cols-4 gap-2 mb-4">
-            {[['Duration', session.duration], ['TSS', session.tss], ['IF', session.if_], ['Zone', session.zone]].map(([l, v]) => (
-              <div key={l} className="rounded-xl px-3 py-2.5" style={{ backgroundColor: 'rgba(15,31,28,0.03)', border: 'var(--border)' }}>
-                <p className="text-[10px] uppercase tracking-wider font-medium mb-1" style={{ color: 'var(--color-text-muted)' }}>{l}</p>
-                <p className="data-value text-base font-semibold">{v}</p>
-              </div>
-            ))}
-          </div>
-          <p className="text-sm leading-relaxed" style={{ color: 'var(--color-text-muted)' }}>{session.note}</p>
-        </div>
-      )}
-
-      {/* ── CASE 3: Actual only (unplanned completed day) ── */}
-      {!session && activityDay && (
-        <div className="px-5 pb-5">
-          <div className="grid grid-cols-4 gap-2 mb-3">
-            {[
-              ['Duration', activityDay.totalDuration],
-              ['Distance', `${activityDay.totalDist} mi`],
-              ['Elevation', `${actElevFt} ft`],
-              ['Calories', actCals],
-            ].map(([l, v]) => (
-              <div key={l} className="rounded-xl px-3 py-2.5"
-                style={{ backgroundColor: 'rgba(0,200,150,0.05)', border: '0.5px solid rgba(0,200,150,0.15)' }}>
-                <p className="text-[10px] uppercase tracking-wider font-medium mb-1" style={{ color: 'var(--color-text-muted)' }}>{l}</p>
-                <p className="data-value text-base font-semibold">{v}</p>
-              </div>
-            ))}
-          </div>
-          <div className="flex items-center gap-4">
-            {actPower > 0 && <span className="text-[11px] data-value" style={{ color: 'var(--color-text-muted)' }}>{actPower}W avg</span>}
-            {activityDay.primary?.cadence > 0 && <span className="text-[11px] data-value" style={{ color: 'var(--color-text-muted)' }}>{activityDay.primary.cadence} rpm</span>}
-            <span className="text-[11px] data-value" style={{ color: 'var(--color-text-muted)' }}>~{activityDay.totalTSS} TSS</span>
-          </div>
-        </div>
-      )}
-
-      {/* ── Recommendations (future sessions only) ── */}
-      {session && !activityDay && (
-        <div style={{ borderTop: 'var(--border)', backgroundColor: 'rgba(15,31,28,0.02)' }} className="px-5 py-4">
-          <p className="section-title mb-3">Recommendations</p>
-          {recs.length === 0 ? (
-            <div className="flex items-center gap-2">
-              <span style={{ color: '#00A87E' }}>✓</span>
-              <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
-                Session looks good — no adjustments needed. Execute as planned.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {recs.map((r, i) => (
-                <div key={i} className="rounded-xl px-4 py-3 flex items-start gap-3"
-                  style={{ backgroundColor: r.bg, border: `0.5px solid ${r.border}` }}>
-                  <span className="text-xs mt-0.5 shrink-0" style={{ color: r.color }}>{r.icon}</span>
-                  <div>
-                    <p className="text-xs font-semibold mb-0.5" style={{ color: r.color }}>{r.title}</p>
-                    <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-muted)' }}>{r.body}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  )
 }
 
 // ─── Workout Builder ──────────────────────────────────────────────────────────
@@ -2447,37 +1813,7 @@ const INTERVAL_TYPES = [
 ]
 
 const ATHLETE_FTP    = 360
-const ATHLETE_MAX_HR = 187
-
-const INTERVAL_DEFAULTS = {
-  warmup:           15,
-  cooldown:         10,
-  recovery:         20,
-  hard:             10,
-  hard_easy:        28,
-  hard_harder_easy: 24,
-  ramp_up:          20,
-  ramp_down:        15,
-}
-
-const INTERVAL_SHAPE = {
-  warmup:           [{ dur: 1, v: 0.15 }, { dur: 1, v: 0.30 }, { dur: 1, v: 0.48 }, { dur: 1, v: 0.64 }, { dur: 1, v: 0.78 }],
-  cooldown:         [{ dur: 1, v: 0.78 }, { dur: 1, v: 0.64 }, { dur: 1, v: 0.48 }, { dur: 1, v: 0.30 }, { dur: 1, v: 0.15 }],
-  recovery:         [{ dur: 1, v: 0.22 }],
-  hard:             [{ dur: 1, v: 0.92 }],
-  hard_easy:        [{ dur: 2, v: 0.88 }, { dur: 1.5, v: 0.28 }, { dur: 2, v: 0.88 }, { dur: 1.5, v: 0.28 }],
-  hard_harder_easy: [{ dur: 1.5, v: 0.78 }, { dur: 1, v: 0.96 }, { dur: 1.5, v: 0.22 }],
-  ramp_up:          [{ dur: 1, v: 0.35 }, { dur: 1, v: 0.52 }, { dur: 1, v: 0.70 }, { dur: 1, v: 0.88 }],
-  ramp_down:        [{ dur: 1, v: 0.88 }, { dur: 1, v: 0.70 }, { dur: 1, v: 0.52 }, { dur: 1, v: 0.35 }],
-}
-
-function zoneColor(v) {
-  if (v < 0.56) return '#9CA8A4'   // Z1 — grey
-  if (v < 0.76) return '#4A9EE8'   // Z2 — blue
-  if (v < 0.88) return '#22C55E'   // Z3 — green
-  if (v < 1.06) return '#F5A623'   // Z4 — yellow
-  return '#E85555'                  // Z5+ — red
-}
+// zoneColor, recWorkoutSegs, recWorkoutBlocks, calcBlockDurationStandalone imported from trainingRec.js
 
 function fmtDurShort(min) {
   const totalSec = Math.round(min * 60)
@@ -2553,27 +1889,6 @@ function DurInput({ val, onChange, minVal = 0.25, maxVal = 30 }) {
   )
 }
 
-function DropGap({ index, dragOverIndex, setDragOverIndex, onDrop }) {
-  const active = dragOverIndex === index
-  return (
-    <div
-      onDragOver={e => { e.preventDefault(); setDragOverIndex(index) }}
-      onDragLeave={() => setDragOverIndex(null)}
-      onDrop={e => onDrop(e, index)}
-      style={{
-        height: active ? '28px' : '6px',
-        borderRadius: 8,
-        backgroundColor: active ? 'rgba(0,200,150,0.07)' : 'transparent',
-        border: active ? '1.5px dashed var(--color-accent)' : '1.5px solid transparent',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        transition: 'all 0.15s',
-      }}
-    >
-      {active && <p className="text-[10px]" style={{ color: 'var(--color-accent)' }}>Drop here</p>}
-    </div>
-  )
-}
-
 function WorkoutBuilder({ dateStr, existing, onClose, onSave, ftp = ATHLETE_FTP }) {
   const d = new Date(dateStr + 'T00:00:00')
   const dayLabel = d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
@@ -2632,13 +1947,13 @@ function WorkoutBuilder({ dateStr, existing, onClose, onSave, ftp = ATHLETE_FTP 
   const [name,          setName]          = useState(existing?.name ?? existing?.type ?? '')
   const [blocks,        setBlocks]        = useState(existing?.blocks ?? [])
   // Workout-level intensity
-  const [intensityMode, setIntensityMode] = useState(existing?.intensityMode ?? 'ftp_pct')
-  const [ftpPct,        setFtpPct]        = useState(existing?.ftpPct ?? 80)
-  const [powerLow,      setPowerLow]      = useState(existing?.powerLow ?? 200)
-  const [powerHigh,     setPowerHigh]     = useState(existing?.powerHigh ?? 250)
-  const [hrPct,         setHrPct]         = useState(existing?.hrPct ?? 75)
-  const [hrLow,         setHrLow]         = useState(existing?.hrLow ?? 140)
-  const [hrHigh,        setHrHigh]        = useState(existing?.hrHigh ?? 160)
+  const [intensityMode]  = useState(existing?.intensityMode ?? 'ftp_pct')
+  const [ftpPct]                = useState(existing?.ftpPct ?? 80)
+  const [powerLow]            = useState(existing?.powerLow ?? 200)
+  const [powerHigh]          = useState(existing?.powerHigh ?? 250)
+  const [hrPct]                  = useState(existing?.hrPct ?? 75)
+  const [hrLow]                  = useState(existing?.hrLow ?? 140)
+  const [hrHigh]                = useState(existing?.hrHigh ?? 160)
 
   const totalMin = blocks.reduce((s, b) => s + calcBlockDuration(b), 0)
 
@@ -2667,8 +1982,7 @@ function WorkoutBuilder({ dateStr, existing, onClose, onSave, ftp = ATHLETE_FTP 
   // Preview: flatten all blocks into proportional segments
   const allPreviewSegs = blocks.flatMap(b => getBlockShape(b))
   const previewTotal   = allPreviewSegs.reduce((s, x) => s + x.dur, 0)
-  // Auto-TSS: TSS = sum of (durHours × IF² × 100) per segment, where IF = v (FTP fraction)
-  const autoTSS = Math.round(allPreviewSegs.reduce((s, seg) => s + (seg.dur / 60) * seg.v * seg.v * 100, 0))
+  const autoTSS = estTSSFromSegs(allPreviewSegs)
   const PH = 52
 
   return (
@@ -2691,7 +2005,7 @@ function WorkoutBuilder({ dateStr, existing, onClose, onSave, ftp = ATHLETE_FTP 
         <span className="text-xs mt-0.5">⚡</span>
         <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-muted)' }}>
           <span className="font-medium" style={{ color: '#B87000' }}>Prior day load moderate.</span>
-          {' '}Yesterday's 10.5h of commitments may reduce adaptability — consider keeping intensity at the lower end of the target range.
+          {' '}Yesterday&apos;s 10.5h of commitments may reduce adaptability — consider keeping intensity at the lower end of the target range.
         </p>
       </div>
 
@@ -3049,16 +2363,28 @@ function WorkoutBuilder({ dateStr, existing, onClose, onSave, ftp = ATHLETE_FTP 
             Cancel
           </button>
           <button
-            className="px-4 py-2 rounded-full text-sm font-medium flex items-center gap-2 opacity-50 cursor-not-allowed"
+            className="px-4 py-2 rounded-full text-sm font-medium flex items-center gap-2"
             style={{ backgroundColor: '#FC6719', color: '#fff' }}
-            disabled
-            title="Zwift integration coming soon">
-            <span className="text-base">⚡</span> Send to Zwift
+            title="Download as .zwo — drag into ~/Documents/Zwift/Workouts to load in Zwift"
+            onClick={() => {
+              const segs = allPreviewSegs
+              if (!segs.length) return
+              const items = segs.map(s =>
+                `    <SteadyState Duration="${Math.round(s.dur * 60)}" Power="${s.v.toFixed(3)}"/>`
+              ).join('\n')
+              const xml = `<?xml version="1.0" encoding="utf-8"?>\n<workout_file>\n  <author>CadenceIQ</author>\n  <name>${(name || 'CadenceIQ Workout').replace(/[<>&"]/g, '')}</name>\n  <description></description>\n  <sportType>bike</sportType>\n  <tags/>\n  <workout>\n${items}\n  </workout>\n</workout_file>`
+              const a = document.createElement('a')
+              a.href = URL.createObjectURL(new Blob([xml], { type: 'application/xml' }))
+              a.download = `${(name || 'cadenceiq-workout').replace(/\s+/g, '-').toLowerCase()}.zwo`
+              a.click()
+              URL.revokeObjectURL(a.href)
+            }}>
+            <span className="text-base">⚡</span> Export .zwo
           </button>
           <button
             onClick={() => { if (onSave) onSave({ name, blocks, intensityMode, ftpPct, powerLow, powerHigh, hrPct, hrLow, hrHigh, totalMin, tss: autoTSS }); else onClose() }}
             className="flex-1 py-2 rounded-full text-sm font-semibold"
-            style={{ backgroundColor: 'var(--color-header)', color: 'var(--color-accent)' }}>
+            style={{ backgroundColor: 'var(--color-header)', color: '#ffffff' }}>
             Save workout
           </button>
         </div>

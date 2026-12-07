@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import DemoBadge from '../../components/shared/DemoBadge'
 
 function localToday() {
   const d = new Date()
@@ -8,9 +9,9 @@ function localToday() {
 // ─── Data ────────────────────────────────────────────────────────────────────
 
 const INITIAL_BIKES = [
-  { id: 'speedmax', name: 'Canyon Speedmax', type: 'TT',      color: '#1B6FD8', miles: 2100, purchasedOn: '2022-03-10',
+  { id: 'speedmax', name: 'Canyon Speedmax', type: 'TT',      color: '#1B6FD8', miles: 2100, purchasedOn: '2022-03-10', image: '/bikes/speedmax.avif',
     groupset: { brand: 'Shimano', group: 'Ultegra', actuation: 'Di2' }, wheelset: { brand: 'HED Jet', depth: '90mm' } },
-  { id: 'emonda',   name: 'Trek Emonda',     type: 'Road',    color: '#E85555', miles: 890,  purchasedOn: '2021-08-15',
+  { id: 'emonda',   name: 'Trek Emonda',     type: 'Road',    color: '#E85555', miles: 890,  purchasedOn: '2021-08-15', image: '/bikes/emonda.avif',
     groupset: { brand: 'Shimano', group: 'Dura-Ace', actuation: 'Di2' }, wheelset: { brand: 'Bontrager Aeolus', depth: '51mm' } },
   { id: 'zwift',    name: 'Zwift / Trainer', type: 'Trainer', color: '#00C896', miles: 6200, purchasedOn: '2020-11-01' },
   { id: 'shoes',    name: 'Cycling Shoes',   type: 'Shoes',   color: '#7C5CBF', miles: 3200, purchasedOn: '2023-02-20' },
@@ -41,6 +42,50 @@ const DIY_TASKS = [
 ]
 
 const BIKE_TYPES      = ['Road', 'TT', 'Gravel Bike', 'Mountain Bike']
+
+// Component positions stored as natural image pixel coordinates (nx, ny).
+// Dots are rendered as % of the rendered image (left: nx/W*100%, top: ny/H*100%),
+// so they stay accurate regardless of card/viewport width.
+// Speedmax natural: 543×305  ·  Emonda natural: 1080×608
+// Bikes face RIGHT in both images — front wheel is on the RIGHT, rear on the LEFT.
+const BIKE_DIAGRAM_POSITIONS = {
+  speedmax: {
+    naturalW: 543, naturalH: 305,
+    components: [
+      // TT aero bars / cockpit — upper-RIGHT (front of bike)
+      { name: 'Bar Tape',               nx: 475, ny: 88,  side: 'right' },
+      // Front disc brake caliper — lower-right fork leg
+      { name: 'Brake Pads',             nx: 425, ny: 192, side: 'right' },
+      // Front wheel center — RIGHT side
+      { name: 'Front Tyre (GP5000 TT)', nx: 425, ny: 245, side: 'right' },
+      // Bottom bracket / chainring — lower-center
+      { name: 'Chain',                  nx: 270, ny: 262, side: 'left'  },
+      // Rear cassette hub — LEFT side
+      { name: 'Cassette (11-28)',       nx: 112, ny: 255, side: 'left'  },
+      // Rear wheel center — LEFT side
+      { name: 'Rear Tyre (GP5000 TT)',  nx: 112, ny: 218, side: 'left'  },
+    ],
+  },
+  emonda: {
+    naturalW: 1080, naturalH: 608,
+    components: [
+      // Drop bar tape at the hoods — upper-RIGHT (front of bike)
+      { name: 'Handlebar Tape',         nx: 848, ny: 170, side: 'right' },
+      // Front rim brake caliper — top of front (right) wheel
+      { name: 'Brake Pads (Rim)',       nx: 842, ny: 290, side: 'right' },
+      // Front wheel center — RIGHT side
+      { name: 'Front Tyre (GP5000)',    nx: 842, ny: 415, side: 'right' },
+      // Cable routing along down tube from bars toward rear derailleur
+      { name: 'Cables & Housing',       nx: 530, ny: 252, side: 'left'  },
+      // Bottom bracket / chainring — lower-center
+      { name: 'Chain',                  nx: 540, ny: 478, side: 'left'  },
+      // Rear wheel center — LEFT side
+      { name: 'Rear Tyre (GP5000)',     nx: 232, ny: 415, side: 'left'  },
+    ],
+  },
+}
+
+const DIAGRAM_STATUS_COLOR = { good: '#00C896', soon: '#F5A623', overdue: '#E85555', now: '#E85555' }
 const EQUIPMENT_TYPES = ['Trainer', 'Stationary Bike', 'Shoes', 'Helmet']
 const TYPE_COLORS   = { Road: '#E85555', TT: '#1B6FD8', 'Gravel Bike': '#C07A3A', 'Mountain Bike': '#7C5CBF', Trainer: '#00C896', 'Stationary Bike': '#F5A623', Shoes: '#7C5CBF', Helmet: '#F5A623' }
 const TYPE_PLACEHOLDERS = {
@@ -428,7 +473,7 @@ function computeOwned(dateStr) {
   return remMonths > 0 ? `${years}y ${remMonths}mo` : `${years} year${years !== 1 ? 's' : ''}`
 }
 
-function ComponentAccordion({ bikes, setBikes, components, setComponents }) {
+function ComponentAccordion({ bikes, setBikes, components, setComponents, onlyGroup }) {
   const [openBike,      setOpenBike]      = useState(null)
   const [openComp,      setOpenComp]      = useState(null)
   const [edits,         setEdits]         = useState({})
@@ -439,6 +484,7 @@ function ComponentAccordion({ bikes, setBikes, components, setComponents }) {
   const [purchasedEdits, setPurchasedEdits] = useState({})
   const [groupsetEdits,  setGroupsetEdits]  = useState({})
   const [wheelsetEdits,  setWheelsetEdits]  = useState({})
+  const [highlighted,    setHighlighted]    = useState(null) // { bikeId, name }
 
   function getComps(bikeId, bike) {
     const purchased = purchasedEdits[bikeId] ?? bike?.purchasedOn ?? ''
@@ -471,10 +517,11 @@ function ComponentAccordion({ bikes, setBikes, components, setComponents }) {
     setEdits(prev => ({ ...prev, [key]: { ...prev[key], miles: 0, lastReplaced: localToday() } }))
   }
 
-  const groups = [
+  const allGroups = [
     { label: 'My Bikes',     bikes: bikes.filter(b => BIKE_TYPES.includes(b.type))      },
     { label: 'My Equipment', bikes: bikes.filter(b => EQUIPMENT_TYPES.includes(b.type)) },
   ]
+  const groups = onlyGroup ? allGroups.filter(g => g.label === onlyGroup) : allGroups
 
   function handleAddBike(newBike) {
     setBikes(prev => [...prev, newBike])
@@ -551,9 +598,22 @@ function ComponentAccordion({ bikes, setBikes, components, setComponents }) {
             {/* ── Bike header ── */}
             <div
               onClick={() => { setOpenBike(isOpen ? null : bike.id); setOpenComp(null); setConfirmDel(null) }}
-              className="w-full px-5 py-4 flex items-center gap-3 cursor-pointer transition-colors"
+              className="w-full px-5 py-4 flex items-center gap-3 cursor-pointer transition-colors relative overflow-hidden"
               style={{ backgroundColor: isOpen ? '#0A1628' : '#FFFFFF' }}
             >
+              {bike.image && (
+                <img
+                  src={bike.image}
+                  alt={bike.name}
+                  draggable={false}
+                  style={{
+                    position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)',
+                    height: 90, width: 'auto', objectFit: 'contain',
+                    opacity: isOpen ? 0.28 : 0.18,
+                    pointerEvents: 'none', userSelect: 'none',
+                  }}
+                />
+              )}
               <span className="font-semibold text-sm" style={{ color: isOpen ? '#FFFFFF' : '#1A2421' }}>
                 {bike.name}
               </span>
@@ -619,6 +679,76 @@ function ComponentAccordion({ bikes, setBikes, components, setComponents }) {
                 <path d="M1 1l4 4 4-4" stroke={isOpen ? '#fff' : '#1A2421'} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
               </svg>
             </div>
+
+            {/* ── Bike Component Diagram ── */}
+            {isOpen && bike.image && (() => {
+              const diagramData = BIKE_DIAGRAM_POSITIONS[bike.id]
+              if (!diagramData) return null
+              const { naturalW, naturalH, components: positions } = diagramData
+              const IMG_H = 155
+              return (
+                <div style={{
+                  height: 200, backgroundColor: '#F0F2F1',
+                  borderTop: '0.5px solid rgba(15,31,28,0.08)',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  overflow: 'visible',
+                }}>
+                  {/* Wrapper matches rendered image size — dots are % of this */}
+                  <div style={{ position: 'relative', height: IMG_H, flexShrink: 0, overflow: 'visible' }}>
+                    <img src={bike.image} alt={bike.name} draggable={false}
+                      style={{ height: IMG_H, width: 'auto', display: 'block', pointerEvents: 'none' }} />
+                    {positions.map(pos => {
+                      const comp = comps.find(c => c.name === pos.name)
+                      if (!comp) return null
+                      const color = DIAGRAM_STATUS_COLOR[comp.status] ?? '#637068'
+                      const isRight = pos.side === 'right'
+                      const compRowId = `comp-row-${bike.id}-${comp.name.replace(/[^a-z0-9]/gi, '-').toLowerCase()}`
+                      const leftPct = (pos.nx / naturalW * 100).toFixed(2)
+                      const topPct  = (pos.ny / naturalH * 100).toFixed(2)
+                      return (
+                        <button
+                          key={pos.name}
+                          onClick={() => {
+                            setHighlighted({ bikeId: bike.id, name: comp.name })
+                            setTimeout(() => setHighlighted(null), 1800)
+                            document.getElementById(compRowId)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                          }}
+                          style={{
+                            position: 'absolute', left: `${leftPct}%`, top: `${topPct}%`,
+                            zIndex: 10, background: 'none', border: 'none', padding: 0, cursor: 'pointer',
+                          }}
+                        >
+                          {/* Dot centered on component */}
+                          <div style={{
+                            position: 'absolute', width: 8, height: 8, borderRadius: '50%',
+                            backgroundColor: color, border: '1.5px solid rgba(255,255,255,0.95)',
+                            boxShadow: `0 0 0 2.5px ${color}45, 0 1px 4px rgba(0,0,0,0.22)`,
+                            left: -4, top: -4,
+                          }} />
+                          {/* Label + connector */}
+                          <div style={{
+                            position: 'absolute', top: -9,
+                            display: 'flex', alignItems: 'center',
+                            ...(isRight ? { left: 4 } : { right: 4, flexDirection: 'row-reverse' }),
+                          }}>
+                            <div style={{ width: 18, height: 1, backgroundColor: color, opacity: 0.6, flexShrink: 0 }} />
+                            <div style={{
+                              fontSize: 9, fontWeight: 600, letterSpacing: 0.25,
+                              color: '#fff', backgroundColor: color,
+                              padding: '2px 7px', borderRadius: 10,
+                              whiteSpace: 'nowrap', lineHeight: '14px',
+                              boxShadow: '0 1px 4px rgba(0,0,0,0.18)',
+                            }}>
+                              {comp.name}
+                            </div>
+                          </div>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )
+            })()}
 
             {/* ── Date Purchased ── */}
             {isOpen && (() => {
@@ -730,15 +860,20 @@ function ComponentAccordion({ bikes, setBikes, components, setComponents }) {
               const ePct      = eLimit ? Math.min(Math.round((eMiles / eLimit) * 100), 100) : 0
               const eStatus   = STATUS[deriveStatus(eMiles, eLimit)]
 
+              const isHighlighted = highlighted?.bikeId === bike.id && highlighted?.name === c.name
               return (
                 <div key={c.name}>
                   {/* Row */}
                   <button
+                    id={`comp-row-${bike.id}-${c.name.replace(/[^a-z0-9]/gi, '-').toLowerCase()}`}
                     onClick={() => toggleComp(bike.id, c)}
                     className="w-full flex items-center gap-4 px-5 py-3 text-left transition-colors hover:bg-black/[0.015]"
                     style={{
                       borderTop: '0.5px solid rgba(15,31,28,0.07)',
-                      backgroundColor: editOpen ? 'rgba(15,31,28,0.025)' : 'transparent',
+                      backgroundColor: isHighlighted
+                        ? `${DIAGRAM_STATUS_COLOR[c.status] ?? '#00C896'}18`
+                        : editOpen ? 'rgba(15,31,28,0.025)' : 'transparent',
+                      transition: 'background-color 0.4s ease',
                     }}
                   >
                     {/* Name */}
@@ -1074,7 +1209,7 @@ function LocalBikeShops() {
         <p className="text-xs py-4 text-center" style={{ color: '#637068' }}>Location access was denied. Enable it in your browser to use this feature.</p>
       )}
       {state.status === 'error' && (
-        <p className="text-xs py-4 text-center" style={{ color: '#637068' }}>Couldn't load shops. Check your connection and try again.</p>
+        <p className="text-xs py-4 text-center" style={{ color: '#637068' }}>Couldn&apos;t load shops. Check your connection and try again.</p>
       )}
       {state.status === 'done' && state.shops.length === 0 && (
         <p className="text-xs py-4 text-center" style={{ color: '#637068' }}>No bike shops found in OpenStreetMap within 12 km. Try a local search instead.</p>
@@ -1150,35 +1285,903 @@ function DIYMaintenance() {
   )
 }
 
+// ─── Bike Builds icons ───────────────────────────────────────────────────────
+
+function IconMyEquipment({ size = 56 }) {
+  return (
+    <svg width={size} height={size * 0.78} viewBox="0 0 56 44" fill="none" aria-hidden="true">
+      <path d="M6 28 C6 14 14 4 28 3 C42 2 50 12 50 24 L50 28 L34 32 C31 34 29 35 26 35 C20 35 14 32 10 29 Z"
+        fill="currentColor"/>
+      <path d="M15 13 L24 10" stroke="white" strokeWidth="2.5" strokeLinecap="round" opacity="0.7"/>
+      <path d="M20 9 L34 6"  stroke="white" strokeWidth="2.5" strokeLinecap="round" opacity="0.7"/>
+      <path d="M31 5 L42 8"  stroke="white" strokeWidth="2.5" strokeLinecap="round" opacity="0.7"/>
+      <path d="M10 29 C8 31 7 33 6 36" stroke="currentColor" strokeWidth="3" strokeLinecap="round"/>
+    </svg>
+  )
+}
+
+function IconMyBikes({ size = 64 }) {
+  return (
+    <svg width={size} height={size * 0.69} viewBox="0 0 64 44" fill="none" aria-hidden="true">
+      <circle cx="13" cy="31" r="10" stroke="currentColor" strokeWidth="3.5" fill="none"/>
+      <circle cx="51" cy="31" r="10" stroke="currentColor" strokeWidth="3.5" fill="none"/>
+      <path d="M13 31 L24 10 L36 10 L32 22 L51 31" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" fill="none"/>
+      <path d="M24 10 L32 31" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" fill="none"/>
+      <path d="M36 10 C38 10 40 8 40 6" stroke="currentColor" strokeWidth="3" strokeLinecap="round" fill="none"/>
+      <path d="M20 8 L28 8" stroke="currentColor" strokeWidth="3" strokeLinecap="round"/>
+    </svg>
+  )
+}
+
+function IconBikeBuilds({ size = 52 }) {
+  return (
+    <svg width={size * 0.85} height={size} viewBox="0 0 44 52" fill="none" aria-hidden="true">
+      <path d="M22 40 L8 50" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round"/>
+      <path d="M22 40 L36 50" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round"/>
+      <path d="M8 50 L36 50"  stroke="currentColor" strokeWidth="3.5" strokeLinecap="round"/>
+      <path d="M22 40 L22 16" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round"/>
+      <path d="M22 22 L28 16" stroke="currentColor" strokeWidth="3" strokeLinecap="round"/>
+      <path d="M12 8 L26 2 L38 14 L24 20 Z" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" fill="none"/>
+      <path d="M38 14 L42 20 M38 14 L42 10" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"/>
+    </svg>
+  )
+}
+
+// ─── Bike Builds section ──────────────────────────────────────────────────────
+
+const PART_TYPES = ['Frameset', 'Frame', 'Fork', 'Groupset', 'Rear Derailleur', 'Front Derailleur', 'Shifters', 'Crankset', 'Cassette', 'Chain', 'Wheels', 'Tires', 'Saddle', 'Seatpost', 'Cockpit', 'Handlebars', 'Stem', 'Bar Tape', 'Pedals', 'Brakes', 'Rotor', 'Bottom Bracket', 'Battery', 'Headset', 'Other']
+
+function getPartImage(part) {
+  const n = `${part.name} ${part.brand} ${part.type}`.toLowerCase()
+  if (n.includes('enve'))                                      return '/parts/wheels/enve.png'
+  if (n.includes('zipp'))                                      return '/parts/wheels/zipp.png'
+  if (n.includes('roval'))                                     return '/parts/wheels/roval.png'
+  if (n.includes('groupset') || n.includes('group set'))       return '/parts/shimano/groupset.png'
+  if (n.includes('chain'))                                     return '/parts/shimano/chain.png'
+  if (n.includes('cassette'))                                  return '/parts/shimano/cassette.png'
+  if (n.includes('brake pad'))                                 return '/parts/shimano/brake-pads.png'
+  if (n.includes('press fit') || n.includes('pressfit'))       return '/parts/shimano/bottom-bracket-pf.png'
+  if (n.includes('bottom bracket') || n.includes('bsa bb'))   return '/parts/shimano/bottom-bracket-bsa.png'
+  if (n.includes('crankset') || n.includes('crank arm'))       return '/parts/shimano/crankset.png'
+  if (n.includes('battery'))                                   return '/parts/shimano/battery.png'
+  if (n.includes('rotor') || n.includes('disc rotor'))         return '/parts/shimano/rotor.png'
+  if (n.includes('caliper'))                                   return '/parts/shimano/caliper.png'
+  if (n.includes('lever') || n.includes('shifter') || n.includes('sti')) return '/parts/shimano/levers.png'
+  if (n.includes('rear derailleur') || n.includes('rear der')) return '/parts/shimano/rear-derailleur.png'
+  if (n.includes('front derailleur') || n.includes('front der')) return '/parts/shimano/front-derailleur.png'
+  return null
+}
+
+const PART_TYPE_COLOR = {
+  Frameset: '#1459BB', Frame: '#1B6FD8', Fork: '#2B8BE0',
+  Groupset: '#7C5CBF', 'Rear Derailleur': '#6A4AB0', 'Front Derailleur': '#8C6AD0',
+  Shifters: '#A07FE0', Crankset: '#9B7FD4', 'Bottom Bracket': '#B898E8',
+  Cassette: '#C07A3A', Chain: '#B8862A', Wheels: '#E85555', Tires: '#C04040',
+  Saddle: '#00C896', Seatpost: '#00A87E',
+  Cockpit: '#E5920A', Handlebars: '#F5A623', Stem: '#D48C10',
+  'Bar Tape': '#E05580', Pedals: '#637068', Brakes: '#4A8A7A', Headset: '#8A6A4A', Other: '#9AA4A0',
+}
+
+const INITIAL_PARTS = [
+  { id: 'p1', name: 'Shimano Dura-Ace R9200 Groupset', type: 'Groupset', brand: 'Shimano', cost: 2800, status: 'owned', condition: 'New in box', note: 'Bought on sale — waiting for the right frame.' },
+  { id: 'p2', name: 'Enve SES 4.5 Carbon Wheelset', type: 'Wheels', brand: 'Enve', cost: 3200, status: 'owned', condition: 'New', note: '25mm internal width, clincher.' },
+  { id: 'p3', name: 'Shimano Dura-Ace Cassette 11-30T', type: 'Cassette', brand: 'Shimano', cost: 280, status: 'owned', condition: 'New', note: '12-speed CS-R9200.' },
+  { id: 'p4', name: 'Shimano Dura-Ace R9200 Chain', type: 'Chain', brand: 'Shimano', cost: 55, status: 'owned', condition: 'New', note: '' },
+  { id: 'p5', name: 'Specialized Aethos Frameset', type: 'Frameset', brand: 'Specialized', cost: 3500, status: 'wishlist', condition: '', note: 'S-Works carbon, size 54. Target for next season build.' },
+  { id: 'p6', name: 'Fizik Antares R1 Saddle', type: 'Saddle', brand: 'Fizik', cost: 340, status: 'owned', condition: 'Lightly used', note: '' },
+  { id: 'p7', name: 'Shimano RT-MT800 Rotors', type: 'Rotor', brand: 'Shimano', cost: 90, status: 'owned', condition: 'New', note: '160mm front + rear pair.' },
+]
+
+// Expandable slot groups — merged ↔ split toggle per build
+const SLOT_GROUPS = {
+  frameset: {
+    label: 'Frameset',  mergedSlot: 'Frameset',
+    splitSlots: ['Frame', 'Fork'],  defaultExpanded: false,
+  },
+  groupset: {
+    label: 'Groupset',  mergedSlot: 'Groupset',
+    splitSlots: ['Rear Derailleur', 'Front Derailleur', 'Shifters', 'Crankset', 'Bottom Bracket'],
+    defaultExpanded: false,
+  },
+  cockpit: {
+    label: 'Cockpit',   mergedSlot: 'Cockpit',
+    splitSlots: ['Handlebars', 'Stem'],  defaultExpanded: true,
+  },
+}
+
+// Reverse-lookup: any slot name → its group key (if it belongs to one)
+const SLOT_TO_GROUP = Object.fromEntries(
+  Object.entries(SLOT_GROUPS).flatMap(([k, g]) =>
+    [g.mergedSlot, ...g.splitSlots].map(s => [s, k])
+  )
+)
+
+// Build templates use merged slot names; SLOT_GROUPS controls expand/collapse
+const BUILD_TEMPLATES = {
+  Road:           ['Frameset', 'Groupset', 'Cassette', 'Chain', 'Wheels', 'Tires', 'Saddle', 'Seatpost', 'Cockpit', 'Bar Tape', 'Pedals'],
+  TT:             ['Frameset', 'Groupset', 'Cassette', 'Chain', 'Wheels', 'Tires', 'Saddle', 'Seatpost', 'Aero Bars', 'Pedals'],
+  Gravel:         ['Frameset', 'Groupset', 'Cassette', 'Chain', 'Wheels', 'Tires', 'Saddle', 'Seatpost', 'Cockpit', 'Bar Tape', 'Pedals'],
+  'Mountain Bike':['Frameset', 'Groupset', 'Cassette', 'Chain', 'Wheels', 'Tires', 'Saddle', 'Seatpost', 'Cockpit', 'Grips', 'Pedals', 'Brakes'],
+}
+
+const PART_PRICE_EST = {
+  Frameset:            '$1,200–$9,000', Frame:              '$800–$8,000',
+  Fork:                '$200–$1,200',   Groupset:           '$500–$3,500',
+  'Rear Derailleur':   '$80–$700',      'Front Derailleur': '$40–$250',
+  Shifters:            '$150–$600',     Crankset:           '$150–$800',
+  'Bottom Bracket':    '$30–$200',      Cassette:           '$40–$400',
+  Chain:               '$25–$80',       Wheels:             '$400–$4,000',
+  Tires:               '$40–$200 ea',   Saddle:             '$80–$500',
+  Seatpost:            '$40–$600',      Cockpit:            '$100–$800',
+  Handlebars:          '$50–$500',      Stem:               '$30–$300',
+  'Bar Tape':          '$15–$60',       Pedals:             '$30–$500',
+  'Aero Bars':         '$150–$800',     Grips:              '$15–$60',
+  Brakes:              '$80–$400',
+}
+
+function shopUrl(slotType) {
+  return `https://duckduckgo.com/?q=${encodeURIComponent(`cycling ${slotType} buy`)}`
+}
+
+const INITIAL_BUILDS = [
+  {
+    id: 'b1',
+    name: 'Lightweight Climber',
+    budget: 10000,
+    bikeType: 'Road',
+    expandedGroups: ['cockpit'], // cockpit default is split (Handlebars + Stem separate)
+    slots: { Frameset: 'p5', Groupset: 'p1', Wheels: 'p2', Cassette: 'p3', Chain: 'p4', Saddle: 'p6' },
+  },
+]
+
+function BikeBuildSection() {
+  const [parts,        setParts]        = useState(INITIAL_PARTS)
+  const [builds,       setBuilds]       = useState(INITIAL_BUILDS)
+  const [buildOpen,    setBuildOpen]    = useState('b1')
+  const [addingPart,   setAddingPart]   = useState(false)
+  const [showNewBuild, setShowNewBuild] = useState(false)
+  const [assigningSlot, setAssigningSlot] = useState(null) // { buildId, slotType }
+  const [draggingPartId, setDraggingPartId] = useState(null)
+  const [dragOverSlot, setDragOverSlot]   = useState(null) // { buildId, slotType }
+  const [editingCost,   setEditingCost]   = useState(null) // { partId, value }
+  const [newPart,      setNewPart]      = useState({ name: '', type: 'Frame', brand: '', cost: '', status: 'owned', condition: '', note: '' })
+  const [newBuild,     setNewBuild]     = useState({ name: '', budget: '', bikeType: 'Road' })
+
+  function addPart() {
+    if (!newPart.name.trim()) return
+    const part = { ...newPart, id: `p-${Date.now()}`, cost: Number(newPart.cost) || 0 }
+    setParts(prev => [...prev, part])
+    setNewPart({ name: '', type: 'Frame', brand: '', cost: '', status: 'owned', condition: '', note: '' })
+    setAddingPart(false)
+  }
+
+  function removePart(id) {
+    setParts(prev => prev.filter(p => p.id !== id))
+    setBuilds(prev => prev.map(b => {
+      const slots = { ...b.slots }
+      Object.keys(slots).forEach(k => { if (slots[k] === id) delete slots[k] })
+      return { ...b, slots }
+    }))
+  }
+
+  function createBuild() {
+    if (!newBuild.name.trim()) return
+    const build = {
+      id: `b-${Date.now()}`,
+      name: newBuild.name.trim(),
+      budget: Number(newBuild.budget) || 0,
+      bikeType: newBuild.bikeType,
+      slots: {},
+    }
+    setBuilds(prev => [...prev, build])
+    setBuildOpen(build.id)
+    setNewBuild({ name: '', budget: '', bikeType: 'Road' })
+    setShowNewBuild(false)
+  }
+
+  function assignSlot(buildId, slotType, partId) {
+    setBuilds(prev => prev.map(b => {
+      if (b.id !== buildId) return b
+      const slots = { ...b.slots }
+      if (partId === null) { delete slots[slotType] } else { slots[slotType] = partId }
+      return { ...b, slots }
+    }))
+    setAssigningSlot(null)
+  }
+
+  function toggleGroup(buildId, groupKey) {
+    setBuilds(prev => prev.map(b => {
+      if (b.id !== buildId) return b
+      const expandedGroups = b.expandedGroups ?? []
+      const isExpanded = expandedGroups.includes(groupKey)
+      const group = SLOT_GROUPS[groupKey]
+      const slots = { ...b.slots }
+      if (isExpanded) {
+        group.splitSlots.forEach(s => delete slots[s])
+      } else {
+        delete slots[group.mergedSlot]
+      }
+      return {
+        ...b,
+        slots,
+        expandedGroups: isExpanded
+          ? expandedGroups.filter(g => g !== groupKey)
+          : [...expandedGroups, groupKey],
+      }
+    }))
+  }
+
+  const ownedParts    = parts.filter(p => p.status === 'owned')
+  const wishlistParts = parts.filter(p => p.status === 'wishlist')
+
+  return (
+    <div>
+      {/* ── New Build Modal ── */}
+      {showNewBuild && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ backgroundColor: 'rgba(10,22,40,0.55)', backdropFilter: 'blur(4px)' }}
+          onClick={e => { if (e.target === e.currentTarget) setShowNewBuild(false) }}>
+          <div className="w-full max-w-sm rounded-2xl p-6"
+            style={{ backgroundColor: '#FFFFFF', boxShadow: '0 8px 40px rgba(15,31,28,0.18)' }}>
+            <div className="flex items-center justify-between mb-5">
+              <div>
+                <p className="section-title mb-0.5">New Build</p>
+                <p className="font-semibold text-base">Plan your build</p>
+              </div>
+              <button onClick={() => setShowNewBuild(false)}
+                className="w-7 h-7 rounded-full flex items-center justify-center text-sm"
+                style={{ backgroundColor: 'rgba(15,31,28,0.06)', color: '#637068' }}>✕</button>
+            </div>
+            <div className="space-y-4">
+              <div>
+                <p className="section-title mb-2">Build name</p>
+                <input autoFocus value={newBuild.name} onChange={e => setNewBuild(b => ({ ...b, name: e.target.value }))}
+                  placeholder="e.g. Dream Aero Build"
+                  className="w-full rounded-xl px-3 py-2.5 text-sm outline-none"
+                  style={{ border: '0.5px solid rgba(15,31,28,0.14)', backgroundColor: 'rgba(15,31,28,0.02)', color: '#1A2421' }}
+                  onKeyDown={e => { if (e.key === 'Enter' && newBuild.name.trim()) createBuild() }}/>
+              </div>
+              <div>
+                <p className="section-title mb-2">Budget</p>
+                <div className="relative">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold" style={{ color: '#637068' }}>$</span>
+                  <input type="number" min="0" value={newBuild.budget}
+                    onChange={e => setNewBuild(b => ({ ...b, budget: e.target.value }))}
+                    placeholder="0"
+                    className="w-full rounded-xl pl-7 pr-3 py-2.5 text-sm outline-none data-value"
+                    style={{ border: '0.5px solid rgba(15,31,28,0.14)', backgroundColor: 'rgba(15,31,28,0.02)', color: '#1A2421' }}/>
+                </div>
+              </div>
+              <div>
+                <p className="section-title mb-2">Bike type</p>
+                <div className="grid grid-cols-2 gap-2">
+                  {Object.keys(BUILD_TEMPLATES).map(t => (
+                    <button key={t} onClick={() => setNewBuild(b => ({ ...b, bikeType: t }))}
+                      className="px-3 py-2 rounded-xl text-sm font-medium text-left transition-all"
+                      style={{
+                        border: `0.5px solid ${newBuild.bikeType === t ? '#0A1628' : 'rgba(15,31,28,0.10)'}`,
+                        backgroundColor: newBuild.bikeType === t ? 'rgba(10,22,40,0.05)' : 'transparent',
+                        color: newBuild.bikeType === t ? '#1A2421' : '#637068',
+                      }}>{t}</button>
+                  ))}
+                </div>
+              </div>
+              <button onClick={createBuild} disabled={!newBuild.name.trim()}
+                className="btn-primary w-full justify-center mt-2"
+                style={{ opacity: newBuild.name.trim() ? 1 : 0.4 }}>
+                Create build
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div className="grid gap-5" style={{ gridTemplateColumns: '1fr 1.4fr' }}>
+
+        {/* ── Parts Inventory ── */}
+        <div>
+          <div className="flex items-center justify-between mb-3">
+            <div>
+              <p className="section-title mb-0">Parts Inventory</p>
+              <p className="text-xs mt-0.5" style={{ color: '#637068' }}>{ownedParts.length} owned · {wishlistParts.length} on wishlist</p>
+            </div>
+            <button onClick={() => setAddingPart(v => !v)}
+              className="btn-primary text-xs px-3 py-1.5 rounded-full flex items-center gap-1.5">
+              <svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M5 1v8M1 5h8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>
+              Add Part
+            </button>
+          </div>
+
+          {/* Add part form */}
+          {addingPart && (
+            <div className="card p-4 mb-3">
+              <p className="section-title mb-3">New Part</p>
+              <div className="space-y-2.5">
+                <div className="grid gap-2" style={{ gridTemplateColumns: '1fr 1fr' }}>
+                  <div>
+                    <p className="text-[10px] uppercase tracking-wider font-semibold mb-1" style={{ color: '#637068' }}>Part Type</p>
+                    <select value={newPart.type} onChange={e => setNewPart(p => ({ ...p, type: e.target.value }))}
+                      className="w-full rounded-xl px-3 py-2 text-sm outline-none"
+                      style={{ border: '0.5px solid rgba(15,31,28,0.12)', backgroundColor: 'rgba(15,31,28,0.03)', color: '#1A2421' }}>
+                      {PART_TYPES.map(t => <option key={t}>{t}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <p className="text-[10px] uppercase tracking-wider font-semibold mb-1" style={{ color: '#637068' }}>Status</p>
+                    <div className="flex gap-2 pt-1">
+                      {['owned', 'wishlist'].map(s => (
+                        <button key={s} onClick={() => setNewPart(p => ({ ...p, status: s }))}
+                          className="flex-1 rounded-xl py-1.5 text-xs font-semibold capitalize transition-all"
+                          style={{
+                            backgroundColor: newPart.status === s ? (s === 'owned' ? 'rgba(0,200,150,0.12)' : 'rgba(245,166,35,0.12)') : 'rgba(15,31,28,0.03)',
+                            color: newPart.status === s ? (s === 'owned' ? '#00A87E' : '#B87000') : '#637068',
+                            border: `0.5px solid ${newPart.status === s ? (s === 'owned' ? 'rgba(0,200,150,0.3)' : 'rgba(245,166,35,0.3)') : 'rgba(15,31,28,0.10)'}`,
+                          }}>
+                          {s === 'owned' ? 'Owned' : 'Wishlist'}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+                <div>
+                  <p className="text-[10px] uppercase tracking-wider font-semibold mb-1" style={{ color: '#637068' }}>Part Name</p>
+                  <input autoFocus value={newPart.name} onChange={e => setNewPart(p => ({ ...p, name: e.target.value }))}
+                    placeholder="e.g. Shimano Dura-Ace R9200 groupset"
+                    className="w-full rounded-xl px-3 py-2 text-sm outline-none"
+                    style={{ border: '0.5px solid rgba(15,31,28,0.12)', backgroundColor: 'rgba(15,31,28,0.03)', color: '#1A2421' }}/>
+                </div>
+                <div className="grid gap-2" style={{ gridTemplateColumns: '1fr 1fr' }}>
+                  <div>
+                    <p className="text-[10px] uppercase tracking-wider font-semibold mb-1" style={{ color: '#637068' }}>Brand</p>
+                    <input value={newPart.brand} onChange={e => setNewPart(p => ({ ...p, brand: e.target.value }))}
+                      placeholder="e.g. Shimano"
+                      className="w-full rounded-xl px-3 py-2 text-sm outline-none"
+                      style={{ border: '0.5px solid rgba(15,31,28,0.12)', backgroundColor: 'rgba(15,31,28,0.03)', color: '#1A2421' }}/>
+                  </div>
+                  <div>
+                    <p className="text-[10px] uppercase tracking-wider font-semibold mb-1" style={{ color: '#637068' }}>Cost (USD)</p>
+                    <input type="number" min="0" value={newPart.cost} onChange={e => setNewPart(p => ({ ...p, cost: e.target.value }))}
+                      placeholder="0"
+                      className="w-full rounded-xl px-3 py-2 text-sm outline-none data-value"
+                      style={{ border: '0.5px solid rgba(15,31,28,0.12)', backgroundColor: 'rgba(15,31,28,0.03)', color: '#1A2421' }}/>
+                  </div>
+                </div>
+                <div>
+                  <p className="text-[10px] uppercase tracking-wider font-semibold mb-1" style={{ color: '#637068' }}>Condition / Notes</p>
+                  <input value={newPart.note} onChange={e => setNewPart(p => ({ ...p, note: e.target.value }))}
+                    placeholder="New in box, used, etc."
+                    className="w-full rounded-xl px-3 py-2 text-sm outline-none"
+                    style={{ border: '0.5px solid rgba(15,31,28,0.12)', backgroundColor: 'rgba(15,31,28,0.03)', color: '#1A2421' }}/>
+                </div>
+                <div className="flex gap-2 pt-1">
+                  <button onClick={addPart} disabled={!newPart.name.trim()}
+                    className="btn-primary flex-1 justify-center text-sm"
+                    style={{ opacity: newPart.name.trim() ? 1 : 0.4 }}>
+                    Add to inventory
+                  </button>
+                  <button onClick={() => setAddingPart(false)} className="btn-ghost px-4 text-sm rounded-xl">Cancel</button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Parts list */}
+          {['owned', 'wishlist'].map(status => {
+            const filtered = parts.filter(p => p.status === status)
+            if (filtered.length === 0) return null
+            return (
+              <div key={status} className="mb-4">
+                <p className="text-[10px] uppercase tracking-wider font-semibold mb-2 px-1"
+                  style={{ color: status === 'owned' ? '#00A87E' : '#B87000' }}>
+                  {status === 'owned' ? 'Owned' : 'Wishlist'}
+                </p>
+                <div className="card overflow-hidden">
+                  {filtered.map((part, i) => {
+                    const img = getPartImage(part)
+                    const isDragging = draggingPartId === part.id
+                    return (
+                      <div key={part.id}
+                        draggable
+                        onDragStart={e => { e.dataTransfer.setData('partId', part.id); setDraggingPartId(part.id) }}
+                        onDragEnd={() => setDraggingPartId(null)}
+                        style={{
+                          borderTop: i > 0 ? '0.5px solid rgba(15,31,28,0.07)' : 'none',
+                          opacity: isDragging ? 0.45 : 1,
+                          cursor: 'grab',
+                          transition: 'opacity 0.15s',
+                        }}
+                        className="px-4 py-3 flex items-center gap-3">
+                        {img ? (
+                          <div className="shrink-0 flex items-center justify-center rounded-xl overflow-hidden"
+                            style={{ width: 52, height: 52, backgroundColor: 'rgba(15,31,28,0.03)', border: '0.5px solid rgba(15,31,28,0.07)' }}>
+                            <img src={img} alt={part.type} style={{ width: 44, height: 44, objectFit: 'contain' }} draggable={false}/>
+                          </div>
+                        ) : (
+                          <span className="w-2 h-2 rounded-full shrink-0"
+                            style={{ backgroundColor: PART_TYPE_COLOR[part.type] ?? '#9AA4A0' }}/>
+                        )}
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-baseline gap-2 flex-wrap">
+                            <p className="text-sm font-medium" style={{ color: '#1A2421' }}>{part.name}</p>
+                            <span className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-full"
+                              style={{ backgroundColor: 'rgba(15,31,28,0.05)', color: '#637068' }}>
+                              {part.type}
+                            </span>
+                          </div>
+                          {part.note && <p className="text-xs mt-0.5" style={{ color: '#637068' }}>{part.note}</p>}
+                        </div>
+                        <div className="flex items-center gap-3 shrink-0">
+                          <div className="text-right">
+                            {part.status === 'owned' && (
+                              <p className="text-[9px] uppercase tracking-wider font-semibold" style={{ color: '#9AA4A0' }}>Value</p>
+                            )}
+                            {editingCost?.partId === part.id ? (
+                              <input
+                                autoFocus
+                                type="number"
+                                min="0"
+                                value={editingCost.value}
+                                onChange={e => setEditingCost(c => ({ ...c, value: e.target.value }))}
+                                onBlur={() => {
+                                  setParts(prev => prev.map(p => p.id === part.id ? { ...p, cost: Number(editingCost.value) || 0 } : p))
+                                  setEditingCost(null)
+                                }}
+                                onKeyDown={e => {
+                                  if (e.key === 'Enter') e.currentTarget.blur()
+                                  if (e.key === 'Escape') setEditingCost(null)
+                                }}
+                                className="data-value text-sm font-semibold text-right outline-none rounded-lg px-2 py-0.5"
+                                style={{ width: 88, border: '0.5px solid rgba(0,200,150,0.4)', backgroundColor: 'rgba(0,200,150,0.06)', color: '#1A2421' }}
+                              />
+                            ) : (
+                              <button
+                                onClick={() => setEditingCost({ partId: part.id, value: part.cost })}
+                                title="Click to edit"
+                                className="data-value text-sm font-semibold transition-colors"
+                                style={{ color: part.status === 'owned' ? '#637068' : '#1A2421', background: 'none', border: 'none', cursor: 'text', padding: 0 }}>
+                                {part.cost > 0 ? `$${part.cost.toLocaleString()}` : <span style={{ color: '#B0BAB7' }}>Add price</span>}
+                              </button>
+                            )}
+                          </div>
+                          <button onClick={() => removePart(part.id)}
+                            className="w-6 h-6 rounded-full flex items-center justify-center opacity-30 hover:opacity-70 transition-opacity"
+                            style={{ color: '#637068' }}>
+                            <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
+                              <path d="M2 2l6 6M8 2l-6 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
+                            </svg>
+                          </button>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )
+          })}
+
+          {parts.length === 0 && (
+            <div className="card px-6 py-10 text-center">
+              <p className="text-sm font-medium mb-1">No parts yet</p>
+              <p className="text-xs" style={{ color: '#637068' }}>Add parts you own or want to buy, then assign them to a build slot.</p>
+            </div>
+          )}
+        </div>
+
+        {/* ── Build Projects ── */}
+        <div>
+          <div className="flex items-center justify-between mb-3">
+            <div>
+              <p className="section-title mb-0">Build Projects</p>
+              <p className="text-xs mt-0.5" style={{ color: '#637068' }}>{builds.length} build{builds.length !== 1 ? 's' : ''}</p>
+            </div>
+            <button onClick={() => setShowNewBuild(true)}
+              className="btn-primary text-xs px-3 py-1.5 rounded-full flex items-center gap-1.5">
+              <svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M5 1v8M1 5h8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>
+              New Build
+            </button>
+          </div>
+
+          <div className="space-y-3">
+            {builds.map(build => {
+              const isOpen        = buildOpen === build.id
+              const expandedGroups = build.expandedGroups ?? []
+              // Expand template slots based on which groups are split
+              const effectiveSlots = (BUILD_TEMPLATES[build.bikeType] ?? []).flatMap(tSlot => {
+                const gk = SLOT_TO_GROUP[tSlot]
+                const g  = gk ? SLOT_GROUPS[gk] : null
+                return g && g.mergedSlot === tSlot && expandedGroups.includes(gk) ? g.splitSlots : [tSlot]
+              })
+              const assigned    = effectiveSlots.map(s => ({ slot: s, part: parts.find(p => p.id === build.slots[s]) ?? null }))
+              // Only wishlist parts count toward spend — owned parts are already paid for
+              const stillNeeded = assigned.reduce((sum, { part }) => sum + (part?.status === 'wishlist' ? (part.cost ?? 0) : 0), 0)
+              const ownedValue  = assigned.reduce((sum, { part }) => sum + (part?.status === 'owned'    ? (part.cost ?? 0) : 0), 0)
+              const budget      = build.budget || 0
+              const remaining   = budget - stillNeeded
+              const overBudget  = budget > 0 && remaining < 0
+              const filledCount = assigned.filter(({ part }) => part !== null).length
+              const fillPct     = effectiveSlots.length > 0 ? Math.round(filledCount / effectiveSlots.length * 100) : 0
+              const budgetPct   = budget > 0 ? Math.min(Math.round(stillNeeded / budget * 100), 100) : 0
+
+              return (
+                <div key={build.id} className="card overflow-hidden">
+                  {/* Build header */}
+                  <button onClick={() => setBuildOpen(b => b === build.id ? null : build.id)}
+                    className="w-full flex items-center gap-4 px-5 py-4 text-left"
+                    style={{ borderBottom: isOpen ? '0.5px solid rgba(15,31,28,0.08)' : 'none' }}>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <p className="text-sm font-semibold" style={{ color: '#1A2421' }}>{build.name}</p>
+                        <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full"
+                          style={{ backgroundColor: 'rgba(15,31,28,0.06)', color: '#637068' }}>
+                          {build.bikeType}
+                        </span>
+                      </div>
+                      <p className="text-xs mt-0.5" style={{ color: '#637068' }}>
+                        {filledCount}/{effectiveSlots.length} slots filled
+                        {budget > 0 && <span> · Budget <span className="data-value">${budget.toLocaleString()}</span></span>}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <div className="h-1.5 rounded-full overflow-hidden" style={{ width: 48, backgroundColor: 'rgba(15,31,28,0.08)' }}>
+                        <div className="h-full rounded-full" style={{ width: `${fillPct}%`, backgroundColor: '#00C896' }}/>
+                      </div>
+                      <span className="data-value text-xs" style={{ color: '#637068' }}>{fillPct}%</span>
+                    </div>
+                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none"
+                      style={{ color: '#637068', transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s', flexShrink: 0 }}>
+                      <path d="M3 5l4 4 4-4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
+                    </svg>
+                  </button>
+
+                  {isOpen && (
+                    <div className="p-4 space-y-4">
+
+
+                      {/* Budget bar */}
+                      {budget > 0 && (
+                        <div className="rounded-xl p-3 space-y-3"
+                          style={{ backgroundColor: 'rgba(15,31,28,0.02)', border: '0.5px solid rgba(15,31,28,0.07)' }}>
+                          <div className="grid gap-3" style={{ gridTemplateColumns: '1fr 1fr 1fr 1fr' }}>
+                            <div>
+                              <p className="section-title mb-1">Budget</p>
+                              <p className="data-value text-base font-semibold" style={{ color: '#1A2421' }}>${budget.toLocaleString()}</p>
+                            </div>
+                            <div>
+                              <p className="section-title mb-1">Owned Value</p>
+                              <p className="data-value text-base font-semibold" style={{ color: '#637068' }}>${ownedValue.toLocaleString()}</p>
+                            </div>
+                            <div>
+                              <p className="section-title mb-1">Still to Buy</p>
+                              <p className="data-value text-base font-semibold" style={{ color: overBudget ? '#C02020' : '#1A2421' }}>${stillNeeded.toLocaleString()}</p>
+                            </div>
+                            <div>
+                              <p className="section-title mb-1">{overBudget ? 'Over by' : 'Remaining'}</p>
+                              <p className="data-value text-base font-semibold"
+                                style={{ color: overBudget ? '#C02020' : remaining === 0 ? '#637068' : '#00A87E' }}>
+                                ${Math.abs(remaining).toLocaleString()}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="h-2 rounded-full overflow-hidden" style={{ backgroundColor: 'rgba(15,31,28,0.08)' }}>
+                            <div className="h-full rounded-full transition-all"
+                              style={{ width: `${budgetPct}%`, backgroundColor: overBudget ? '#C02020' : '#00C896' }}/>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Slots — compact row list */}
+                      <div className="rounded-xl overflow-hidden"
+                        style={{ border: '0.5px solid rgba(15,31,28,0.10)' }}>
+                        <p className="section-title px-3 pt-2.5 pb-1.5"
+                          style={{ borderBottom: '0.5px solid rgba(15,31,28,0.07)' }}>Build slots</p>
+                        {(() => {
+                          // Render one row for a slot
+                          const renderRow = (slot, indented = false) => {
+                            const part = parts.find(p => p.id === build.slots[slot]) ?? null
+                            const img = part ? getPartImage(part) : null
+                            const isAssigning = assigningSlot?.buildId === build.id && assigningSlot?.slotType === slot
+                            const isOver = dragOverSlot?.buildId === build.id && dragOverSlot?.slotType === slot
+                            const matchingParts = parts.filter(p => p.type === slot)
+                            const dotColor = PART_TYPE_COLOR[slot] ?? '#9AA4A0'
+
+                            return (
+                              <div key={slot} className="relative"
+                                onDragOver={e => { if (!part) { e.preventDefault(); setDragOverSlot({ buildId: build.id, slotType: slot }) } }}
+                                onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget)) setDragOverSlot(null) }}
+                                onDrop={e => {
+                                  e.preventDefault()
+                                  const partId = e.dataTransfer.getData('partId')
+                                  if (partId) assignSlot(build.id, slot, partId)
+                                  setDragOverSlot(null)
+                                }}
+                                style={{
+                                  borderBottom: '0.5px solid rgba(15,31,28,0.06)',
+                                  backgroundColor: isOver ? 'rgba(0,200,150,0.04)' : 'transparent',
+                                  transition: 'background-color 0.1s',
+                                }}>
+                                <div className="flex items-center gap-2.5"
+                                  style={{ padding: indented ? '7px 12px 7px 20px' : '7px 12px' }}>
+                                  {/* Color dot */}
+                                  <span className="shrink-0 rounded-full"
+                                    style={{ width: 6, height: 6, backgroundColor: part ? dotColor : '#D4DAD8' }}/>
+                                  {/* Slot label */}
+                                  <p className="shrink-0 font-semibold uppercase tracking-wider"
+                                    style={{ fontSize: 9, color: part ? '#8A9490' : '#B8C2BE', width: 88 }}>{slot}</p>
+                                  {/* Part name / empty state */}
+                                  {part ? (
+                                    <div className="flex items-center gap-1.5 flex-1 min-w-0">
+                                      {img && <img src={img} alt="" draggable={false}
+                                        style={{ width: 20, height: 20, objectFit: 'contain', flexShrink: 0,
+                                          filter: part.status === 'wishlist' ? 'grayscale(0.4) opacity(0.65)' : 'none' }}/>}
+                                      <p className="text-xs font-medium truncate" style={{ color: '#1A2421' }} title={part.name}>
+                                        {part.name}
+                                      </p>
+                                    </div>
+                                  ) : (
+                                    <p className="text-xs flex-1 min-w-0 truncate" style={{ color: isOver ? '#00A87E' : '#C0CAC6' }}>
+                                      {isOver ? 'Drop to assign' : (PART_PRICE_EST[slot] ?? '—')}
+                                    </p>
+                                  )}
+                                  {/* Right side */}
+                                  {part ? (
+                                    <div className="flex items-center gap-2 shrink-0">
+                                      <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full shrink-0"
+                                        style={{
+                                          backgroundColor: part.status === 'owned' ? 'rgba(0,200,150,0.10)' : 'rgba(245,166,35,0.10)',
+                                          color: part.status === 'owned' ? '#00A87E' : '#B87000',
+                                        }}>
+                                        {part.status === 'owned' ? 'Owned' : 'Need'}
+                                      </span>
+                                      {part.cost > 0 && (
+                                        <span className="data-value text-xs font-semibold shrink-0" style={{ color: '#637068' }}>
+                                          ${part.cost.toLocaleString()}
+                                        </span>
+                                      )}
+                                      <button onClick={() => assignSlot(build.id, slot, null)}
+                                        className="w-4 h-4 flex items-center justify-center rounded-full shrink-0 opacity-30 hover:opacity-60 transition-opacity"
+                                        style={{ color: '#637068' }}>
+                                        <svg width="7" height="7" viewBox="0 0 7 7" fill="none">
+                                          <path d="M1 1l5 5M6 1L1 6" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
+                                        </svg>
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <div className="flex items-center gap-2 shrink-0">
+                                      {matchingParts.length > 0 && (
+                                        <button onClick={() => setAssigningSlot(isAssigning ? null : { buildId: build.id, slotType: slot })}
+                                          className="text-[9px] font-semibold"
+                                          style={{ color: '#00A87E', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
+                                          Assign
+                                        </button>
+                                      )}
+                                      <a href={shopUrl(slot)} target="_blank" rel="noopener noreferrer"
+                                        className="text-[9px] font-medium"
+                                        style={{ color: '#B8C2BE', textDecoration: 'none' }}
+                                        onMouseEnter={e => e.currentTarget.style.color = '#637068'}
+                                        onMouseLeave={e => e.currentTarget.style.color = '#B8C2BE'}>
+                                        Shop →
+                                      </a>
+                                    </div>
+                                  )}
+                                </div>
+                                {/* Assign dropdown */}
+                                {isAssigning && (
+                                  <div className="absolute right-0 z-20 rounded-xl shadow-lg"
+                                    style={{ top: '100%', marginTop: 2, minWidth: 260, backgroundColor: '#FFFFFF', border: '0.5px solid rgba(15,31,28,0.12)' }}>
+                                    {matchingParts.map(p => (
+                                      <button key={p.id} onClick={() => assignSlot(build.id, slot, p.id)}
+                                        className="w-full flex items-center gap-2 px-3 py-2 text-left"
+                                        style={{ background: 'none', border: 'none', cursor: 'pointer', borderBottom: '0.5px solid rgba(15,31,28,0.06)' }}
+                                        onMouseEnter={e => e.currentTarget.style.backgroundColor = 'rgba(15,31,28,0.03)'}
+                                        onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}>
+                                        <span className="w-1.5 h-1.5 rounded-full shrink-0"
+                                          style={{ backgroundColor: p.status === 'owned' ? '#00C896' : '#F5A623' }}/>
+                                        <span className="text-xs flex-1 min-w-0 truncate" style={{ color: '#1A2421' }}>{p.name}</span>
+                                        {p.cost > 0 && <span className="data-value text-xs shrink-0" style={{ color: '#637068' }}>${p.cost.toLocaleString()}</span>}
+                                      </button>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            )
+                          }
+
+                          // Build ordered section list
+                          const sections = []
+                          let soloSlots = []
+                          for (const tSlot of BUILD_TEMPLATES[build.bikeType] ?? []) {
+                            const gk = SLOT_TO_GROUP[tSlot]
+                            if (gk && SLOT_GROUPS[gk].mergedSlot === tSlot) {
+                              if (soloSlots.length > 0) { sections.push({ type: 'solo', slots: soloSlots }); soloSlots = [] }
+                              sections.push({ type: 'group', groupKey: gk })
+                            } else { soloSlots.push(tSlot) }
+                          }
+                          if (soloSlots.length > 0) sections.push({ type: 'solo', slots: soloSlots })
+
+                          return sections.map((section) => {
+                            if (section.type === 'solo') {
+                              return section.slots.map(slot => renderRow(slot, false))
+                            }
+                            const { groupKey } = section
+                            const group = SLOT_GROUPS[groupKey]
+                            const isExpanded = expandedGroups.includes(groupKey)
+                            const groupSlots = isExpanded ? group.splitSlots : [group.mergedSlot]
+                            return (
+                              <div key={groupKey}
+                                style={{ borderLeft: '2.5px solid rgba(15,31,28,0.22)', borderBottom: '0.5px solid rgba(15,31,28,0.06)' }}>
+                                {/* Group strip header */}
+                                <div className="flex items-center justify-between"
+                                  style={{ padding: '4px 12px 4px 10px', backgroundColor: 'rgba(15,31,28,0.04)' }}>
+                                  <p style={{ fontSize: 9, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#1A2421' }}>
+                                    {group.label}
+                                  </p>
+                                  <button onClick={() => toggleGroup(build.id, groupKey)}
+                                    style={{ fontSize: 9, fontWeight: 600, color: '#637068', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
+                                    {isExpanded ? '⊟ Merge' : '⊞ Split'}
+                                  </button>
+                                </div>
+                                {/* Group slot rows */}
+                                {groupSlots.map(slot => renderRow(slot, true))}
+                              </div>
+                            )
+                          })
+                        })()}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+
+            {builds.length === 0 && (
+              <div className="card px-6 py-10 text-center">
+                <p className="text-sm font-medium mb-1">No builds yet</p>
+                <p className="text-xs" style={{ color: '#637068' }}>Create a build to set a budget and start filling in parts slot by slot.</p>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 // ─── Main section ─────────────────────────────────────────────────────────────
+
+const TABS = [
+  {
+    key: 'equipment',
+    label: 'My Equipment',
+    sub: 'Trainers, shoes & gear',
+    Icon: IconMyEquipment,
+    iconSize: 62,
+  },
+  {
+    key: 'bikes',
+    label: 'My Bikes',
+    sub: 'Road, TT & race bikes',
+    Icon: IconMyBikes,
+    iconSize: 68,
+  },
+  {
+    key: 'builds',
+    label: 'Bike Builds',
+    sub: 'Plan your dream build',
+    Icon: IconBikeBuilds,
+    iconSize: 56,
+  },
+]
 
 export default function EquipmentSection() {
   const [bikes,      setBikes]      = useState(INITIAL_BIKES)
   const [components, setComponents] = useState(INITIAL_COMPONENTS)
+  const [garageTab,  setGarageTab]  = useState(null) // null = hub
+
+  const activeTab = TABS.find(t => t.key === garageTab)
 
   return (
     <div className="max-w-6xl mx-auto px-6 py-6">
-      {/* Header */}
-      <div className="mb-6">
-        <p className="section-title mb-1">Bikes and Equipment</p>
-        <h1 className="text-2xl font-semibold mb-1">My Garage</h1>
-        <p className="text-sm" style={{ color: '#637068' }}>
-          All your bikes in one place — expand any bike to check component wear and fit measurements.
-        </p>
+
+      {/* ── Header ── */}
+      <div className="mb-2">
+        <div className="flex items-center gap-2 mb-1">
+          <p className="section-title">Bikes and Equipment</p>
+          <DemoBadge />
+        </div>
+        {garageTab === null ? (
+          <h1 className="text-2xl font-semibold">My Garage</h1>
+        ) : (
+          <div className="flex items-center gap-3">
+            <button onClick={() => setGarageTab(null)}
+              className="flex items-center gap-1.5 text-sm font-medium transition-colors"
+              style={{ color: '#637068', background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
+              onMouseEnter={e => e.currentTarget.style.color = '#1A2421'}
+              onMouseLeave={e => e.currentTarget.style.color = '#637068'}>
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                <path d="M9 2L4 7l5 5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
+              </svg>
+              My Garage
+            </button>
+            <span style={{ color: 'rgba(15,31,28,0.2)', fontSize: 14 }}>/</span>
+            <h1 className="text-xl font-semibold" style={{ color: '#1A2421' }}>{activeTab?.label}</h1>
+          </div>
+        )}
       </div>
 
-      <ComponentAccordion
-        bikes={bikes}
-        setBikes={setBikes}
-        components={components}
-        setComponents={setComponents}
-      />
+      {/* ── Hub ── */}
+      {garageTab === null && (
+        <div>
+          <div className="flex gap-12 justify-center mt-16 mb-14">
+            {TABS.map(({ key, label, sub, Icon, iconSize }) => (
+              <button key={key} onClick={() => setGarageTab(key)}
+                className="flex flex-col items-center gap-4"
+                style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}>
+                <div className="flex items-center justify-center rounded-full transition-all duration-200"
+                  style={{
+                    width: 168, height: 168,
+                    backgroundColor: '#FFFFFF',
+                    boxShadow: '0 4px 24px rgba(15,31,28,0.10)',
+                    border: '0.5px solid rgba(15,31,28,0.08)',
+                    color: '#1A2421',
+                  }}
+                  onMouseEnter={e => {
+                    e.currentTarget.style.backgroundColor = 'var(--color-header)'
+                    e.currentTarget.style.color = '#FFFFFF'
+                    e.currentTarget.style.boxShadow = '0 8px 40px rgba(15,31,28,0.30)'
+                    e.currentTarget.style.transform = 'scale(1.04)'
+                  }}
+                  onMouseLeave={e => {
+                    e.currentTarget.style.backgroundColor = '#FFFFFF'
+                    e.currentTarget.style.color = '#1A2421'
+                    e.currentTarget.style.boxShadow = '0 4px 24px rgba(15,31,28,0.10)'
+                    e.currentTarget.style.transform = 'scale(1)'
+                  }}>
+                  <Icon size={iconSize} />
+                </div>
+                <div className="text-center">
+                  <p className="text-base font-semibold" style={{ color: '#1A2421' }}>{label}</p>
+                  <p className="text-sm mt-0.5" style={{ color: '#9AA4A0' }}>{sub}</p>
+                </div>
+              </button>
+            ))}
+          </div>
+          <div className="flex gap-5 items-start">
+            <LocalBikeShops />
+            <DIYMaintenance />
+          </div>
+        </div>
+      )}
 
-      {/* Bottom row */}
-      <div className="mt-6 flex gap-5 items-start">
-        <LocalBikeShops />
-        <DIYMaintenance />
-      </div>
+      {/* ── Section pages ── */}
+      {garageTab === 'equipment' && (
+        <div className="mt-6">
+          <ComponentAccordion
+            bikes={bikes}
+            setBikes={setBikes}
+            components={components}
+            setComponents={setComponents}
+            onlyGroup="My Equipment"
+          />
+        </div>
+      )}
+
+      {garageTab === 'bikes' && (
+        <div className="mt-6">
+          <ComponentAccordion
+            bikes={bikes}
+            setBikes={setBikes}
+            components={components}
+            setComponents={setComponents}
+            onlyGroup="My Bikes"
+          />
+        </div>
+      )}
+
+      {garageTab === 'builds' && (
+        <div className="mt-6">
+          <BikeBuildSection />
+        </div>
+      )}
     </div>
   )
 }

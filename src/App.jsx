@@ -5,11 +5,13 @@ import EquipmentSection from './sections/equipment/EquipmentSection'
 import AnalyticsSection from './sections/analytics/AnalyticsSection'
 import SocialSection from './sections/social/SocialSection'
 import { ProfileProvider } from './context/ProfileContext'
+import { WorkoutsProvider } from './context/WorkoutsContext'
 import './styles/global.css'
 
 export default function App() {
   return (
     <ProfileProvider>
+    <WorkoutsProvider>
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<AppShell />}>
@@ -17,10 +19,11 @@ export default function App() {
             <Route path="athlete"   element={<AthleteSection />} />
             <Route path="equipment" element={<EquipmentSection />} />
             <Route path="social"    element={<SocialSection />} />
-            <Route path="analytics" element={<Navigate to="/athlete" replace />} />
+            <Route path="analytics" element={<AnalyticsSection />} />
           </Route>
         </Routes>
       </BrowserRouter>
+    </WorkoutsProvider>
     </ProfileProvider>
   )
 }

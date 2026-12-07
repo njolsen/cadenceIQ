@@ -22,6 +22,7 @@ function inferIntensity(avgPower, ftp) {
   return 'low'
 }
 
+// Client-side mirror: src/utils/trainingLoad.js:estTSS — keep both in sync.
 function estTSS(movingSecs, avgPower, ftp) {
   if (avgPower > 0 && ftp > 0) {
     const ifVal = avgPower / ftp
@@ -31,4 +32,11 @@ function estTSS(movingSecs, avgPower, ftp) {
   return Math.round((movingSecs / 3600) * 52)
 }
 
-module.exports = { fmtTime, metersToMiles, metersToFeet, inferIntensity, estTSS }
+// Verbose logging for OAuth / upstream API debugging. Off unless DEBUG=true —
+// these lines can include request URLs and session details.
+const DEBUG = process.env.DEBUG === 'true'
+function debugLog(...args) {
+  if (DEBUG) console.log(...args)
+}
+
+module.exports = { fmtTime, metersToMiles, metersToFeet, inferIntensity, estTSS, debugLog }

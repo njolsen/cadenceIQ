@@ -210,7 +210,8 @@ function ProfileModal({ onClose }) {
 
 function SettingsModal({ onClose }) {
   const { garminStatus, handleGarminConnect, handleGarminDisconnect } = useProfile()
-  const [showGarminForm, setShowGarminForm] = useState(false)
+  const garminExpired = !garminStatus.connected && garminStatus.expired
+  const [showGarminForm, setShowGarminForm] = useState(garminExpired)
   const [garminUser, setGarminUser]         = useState('')
   const [garminPass, setGarminPass]         = useState('')
   const [connecting, setConnecting]         = useState(false)
@@ -279,18 +280,25 @@ function SettingsModal({ onClose }) {
 
           {/* Garmin */}
           <div className="rounded-2xl p-4"
-            style={{ border: 'var(--border)', backgroundColor: 'rgba(26,111,216,0.03)' }}>
+            style={{
+              border: garminExpired ? '0.5px solid rgba(245,166,35,0.35)' : 'var(--border)',
+              backgroundColor: garminExpired ? 'rgba(245,166,35,0.04)' : 'rgba(26,111,216,0.03)',
+            }}>
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-xl flex items-center justify-center text-lg shrink-0"
-                style={{ backgroundColor: 'rgba(26,111,216,0.10)' }}>
+                style={{ backgroundColor: garminExpired ? 'rgba(245,166,35,0.12)' : 'rgba(26,111,216,0.10)' }}>
                 ⌚
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-semibold">Garmin Connect</p>
-                <p className="text-[11px] truncate" style={{ color: 'var(--color-text-muted)' }}>
+                <p className="text-[11px] truncate" style={{
+                  color: garminExpired ? '#B07800' : 'var(--color-text-muted)',
+                }}>
                   {garminStatus.connected
-                    ? `Connected as ${garminStatus.name ?? 'Athlete'}`
-                    : 'Not connected'}
+                    ? (garminStatus.validating ? 'Verifying session…' : `Connected as ${garminStatus.name ?? 'Athlete'}`)
+                    : garminExpired
+                      ? `Session expired${garminStatus.name ? ` · ${garminStatus.name}` : ''} — reconnect below`
+                      : 'Not connected'}
                 </p>
               </div>
               {garminStatus.connected ? (
@@ -302,8 +310,10 @@ function SettingsModal({ onClose }) {
               ) : (
                 <button onClick={() => setShowGarminForm(v => !v)}
                   className="text-[11px] px-2.5 py-1 rounded-full font-medium shrink-0 transition-colors"
-                  style={{ backgroundColor: 'rgba(26,111,216,0.10)', color: '#1B6FD8', border: '0.5px solid rgba(26,111,216,0.25)' }}>
-                  {showGarminForm ? 'Cancel' : 'Connect'}
+                  style={garminExpired
+                    ? { backgroundColor: 'rgba(245,166,35,0.12)', color: '#8A6000', border: '0.5px solid rgba(245,166,35,0.4)' }
+                    : { backgroundColor: 'rgba(26,111,216,0.10)', color: '#1B6FD8', border: '0.5px solid rgba(26,111,216,0.25)' }}>
+                  {showGarminForm ? 'Cancel' : garminExpired ? 'Reconnect' : 'Connect'}
                 </button>
               )}
             </div>
@@ -333,7 +343,7 @@ function SettingsModal({ onClose }) {
                   disabled={connecting || !garminUser || !garminPass}
                   className="btn-primary w-full justify-center"
                   style={{ opacity: connecting || !garminUser || !garminPass ? 0.5 : 1 }}>
-                  {connecting ? 'Connecting…' : 'Connect Garmin'}
+                  {connecting ? 'Connecting…' : garminExpired ? 'Reconnect Garmin' : 'Connect Garmin'}
                 </button>
               </form>
             )}

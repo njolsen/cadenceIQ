@@ -5,11 +5,14 @@ require('dotenv').config()
 const express   = require('express')
 const cors      = require('cors')
 const fetch     = require('node-fetch')
-const { getZwiftActivities }                                                        = require('./zwift.cjs')
-const { connectGarmin, getGarminStatus, disconnectGarmin, getGarminActivities }    = require('./garmin.cjs')
+const fs        = require('fs')
+const path      = require('path')
+const { getZwiftActivities, parseFitBuffer }                                        = require('./zwift.cjs')
+const { connectGarmin, getGarminStatus, validateGarminSession, disconnectGarmin, getGarminActivities } = require('./garmin.cjs')
 const { getAuthUrl, connectWhoop, getWhoopStatus, disconnectWhoop,
         getLatestRecovery, getLatestSleep, getWhoopActivities,
         getWhoopHistory }                                                            = require('./whoop.cjs')
+const { debugLog }                                                                  = require('./utils.cjs')
 
 const app  = express()
 const PORT = 3001
@@ -41,10 +44,11 @@ let activityCache = null   // { data, ts }
 let activityInFlight = null  // shared Promise while a parse is running
 
 async function buildActivities(start, end, ftp) {
+  // Each source resolves independently — one failing never blocks the others.
   const [zwiftResult, garminResult, whoopResult] = await Promise.all([
-    getZwiftActivities(start, end, ftp),
-    getGarminActivities(start, end, ftp),
-    getWhoopActivities(start ?? '2020-01-01', end ?? new Date().toISOString().substring(0, 10), ftp),
+    getZwiftActivities(start, end, ftp).catch(err => ({ activities: [], error: err.message })),
+    getGarminActivities(start, end, ftp).catch(err => ({ activities: [], connected: false, error: err.message })),
+    getWhoopActivities(start ?? '2020-01-01', end ?? new Date().toISOString().substring(0, 10), ftp).catch(err => ({ activities: [], connected: false, error: err.message })),
   ])
   const all = [...zwiftResult.activities, ...garminResult.activities, ...whoopResult.activities]
   return {
@@ -88,7 +92,11 @@ app.post('/api/garmin/connect', async (req, res) => {
     return res.status(400).json({ error: 'username and password required' })
   }
   try {
-    res.json(await connectGarmin(username, password))
+    const result = await connectGarmin(username, password)
+    // Bust the activity cache so fresh rides appear immediately after reconnect
+    activityCache    = null
+    activityInFlight = null
+    res.json(result)
   } catch (err) {
     console.error('/api/garmin/connect error:', err.message)
     res.status(401).json({ error: err.message || 'Login failed' })
@@ -100,8 +108,17 @@ app.get('/api/garmin/status', async (_req, res) => {
   catch (err) { res.status(500).json({ error: err.message }) }
 })
 
+// Explicit token probe — confirms the session token still works right now.
+app.get('/api/garmin/validate', async (_req, res) => {
+  try { res.json(await validateGarminSession()) }
+  catch (err) { res.status(500).json({ error: err.message }) }
+})
+
 app.post('/api/garmin/disconnect', (_req, res) => {
   disconnectGarmin()
+  // Bust the cache so Garmin rides stop appearing immediately
+  activityCache    = null
+  activityInFlight = null
   res.json({ success: true })
 })
 
@@ -119,13 +136,13 @@ app.get('/auth/whoop/login', (_req, res) => {
 // Step 2 — Whoop redirects back here with ?code=...
 app.get('/auth/whoop/callback', async (req, res) => {
   const { code, error } = req.query
-  console.log('[Whoop callback] hit — code:', code ? code.substring(0, 8) + '...' : 'none', 'error:', error || 'none')
+  debugLog('[Whoop callback] hit — code present:', Boolean(code), 'error:', error || 'none')
   if (error || !code) {
     return res.redirect(`${FRONTEND_ORIGIN}/athlete?whoop_error=${encodeURIComponent(error || 'no_code')}`)
   }
   try {
     await connectWhoop(code)
-    console.log('[Whoop callback] session stored OK —', JSON.stringify(getWhoopStatus()))
+    debugLog('[Whoop callback] session stored OK —', JSON.stringify(getWhoopStatus()))
     res.redirect(`${FRONTEND_ORIGIN}/athlete?whoop=connected`)
   } catch (err) {
     console.error('/auth/whoop/callback error:', err.message)
@@ -161,6 +178,65 @@ app.get('/api/whoop/history', async (req, res) => {
   } catch (err) {
     console.error('/api/whoop/history error:', err.message)
     res.json({ recovery: [], sleep: [] })
+  }
+})
+
+// ─── FIT file upload ──────────────────────────────────────────────────────────
+// Accepts a raw .fit file binary and returns the parsed activity in the same
+// shape as Garmin/Zwift results. Also injects it into the live activity cache
+// so the calendar reflects it without waiting for the next full refresh.
+
+app.post('/api/activities/upload',
+  express.raw({ type: '*/*', limit: '25mb' }),
+  async (req, res) => {
+    const ftp = parseInt(req.query.ftp || '260', 10)
+    if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+      return res.status(400).json({ error: 'No file received' })
+    }
+    try {
+      const activity = await parseFitBuffer(req.body, ftp, { source: 'upload', idPrefix: 'upload' })
+      if (!activity) {
+        return res.status(400).json({ error: 'Could not parse FIT file — make sure it is a valid .fit recording' })
+      }
+      // Inject into the in-memory cache so the calendar shows it immediately
+      if (activityCache) {
+        const byDate = activityCache.data.byDate
+        if (!byDate[activity.date]) byDate[activity.date] = []
+        if (!byDate[activity.date].find(a => a.id === activity.id)) {
+          byDate[activity.date].push(activity)
+          byDate[activity.date].sort((a, b) => b.moving_time_s - a.moving_time_s)
+        }
+      }
+      console.log(`[Upload] ${activity.date} — ${activity.name} (${activity.duration}, ${activity.est_tss} TSS)`)
+      res.json({ activity })
+    } catch (err) {
+      console.error('/api/activities/upload error:', err.message)
+      res.status(400).json({ error: err.message || 'Upload failed' })
+    }
+  }
+)
+
+// ─── User workouts (planned calendar items) ────────────────────────────────────
+// Persists to data/user-workouts.json so browser clears never lose calendar data.
+
+const USER_WORKOUTS_FILE = path.join(__dirname, '..', 'data', 'user-workouts.json')
+
+function readUserWorkouts() {
+  try { return JSON.parse(fs.readFileSync(USER_WORKOUTS_FILE, 'utf8')) } catch { return {} }
+}
+
+app.get('/api/user-workouts', (_req, res) => {
+  res.json(readUserWorkouts())
+})
+
+app.post('/api/user-workouts', (req, res) => {
+  try {
+    fs.mkdirSync(path.dirname(USER_WORKOUTS_FILE), { recursive: true })
+    fs.writeFileSync(USER_WORKOUTS_FILE, JSON.stringify(req.body, null, 2))
+    res.json({ ok: true })
+  } catch (err) {
+    console.error('/api/user-workouts write error:', err.message)
+    res.status(500).json({ error: err.message })
   }
 })
 

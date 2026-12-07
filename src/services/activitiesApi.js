@@ -31,3 +31,20 @@ export async function disconnectGarmin() {
   const r = await fetch('/api/garmin/disconnect', { method: 'POST' })
   return r.json()
 }
+
+export async function uploadFitFile(file, ftp = 260) {
+  const r = await fetch(`/api/activities/upload?ftp=${ftp}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream' },
+    body: file,
+  })
+  const data = await r.json()
+  if (!r.ok) throw new Error(data.error || 'Upload failed')
+  return data  // { activity }
+}
+
+export async function validateGarminSession() {
+  const r = await fetch('/api/garmin/validate')
+  if (!r.ok) return { connected: false }
+  return r.json()
+}

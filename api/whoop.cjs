@@ -3,7 +3,7 @@
 const fetch = require('node-fetch')
 const fs    = require('fs')
 const path  = require('path')
-const { fmtTime, inferIntensity, estTSS } = require('./utils.cjs')
+const { fmtTime, inferIntensity, estTSS, debugLog } = require('./utils.cjs')
 
 const WHOOP_BASE    = 'https://api.prod.whoop.com/developer/v2'
 const TOKEN_URL     = 'https://api.prod.whoop.com/oauth/oauth2/token'
@@ -103,13 +103,13 @@ async function whoopFetch(path, params = {}) {
   const token = await getAccessToken()
   const url = new URL(`${WHOOP_BASE}${path}`)
   Object.entries(params).forEach(([k, v]) => v != null && url.searchParams.set(k, v))
-  console.log('[Whoop fetch]', url.toString())
+  debugLog('[Whoop fetch]', url.toString())
   const res = await fetch(url.toString(), {
     headers: { Authorization: `Bearer ${token}` },
   })
   if (!res.ok) {
     const txt = await res.text()
-    console.log('[Whoop fetch] error body:', txt.substring(0, 200))
+    debugLog('[Whoop fetch] error body:', txt.substring(0, 200))
     throw new Error(`Whoop API ${res.status}: ${txt}`)
   }
   return res.json()

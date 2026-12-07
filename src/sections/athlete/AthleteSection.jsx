@@ -1,13 +1,16 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
+import { computeRec, recWorkoutSegs, recWorkoutBlocks, zoneColor, calcBlockDurationStandalone } from './trainingRec'
+import { estTSSFromSegs } from '../../utils/trainingLoad'
 import { createPortal } from 'react-dom'
 import WeeklyCalendar from './WeeklyCalendar'
 import SeasonSetupModal from './SeasonSetupModal'
-import TrainingAdaptation from './TrainingAdaptation'
 import AnalyticsSection from '../analytics/AnalyticsSection'
 import { fetchActivities } from '../../services/activitiesApi'
 import { getWhoopStatus, getWhoopRecovery, connectWhoop, disconnectWhoop } from '../../services/whoopApi'
 import { useProfile } from '../../context/ProfileContext'
+import { useUserWorkouts } from '../../context/WorkoutsContext'
 import Avatar from '../../components/Avatar'
+import SeasonArc from '../../components/shared/SeasonArc'
 
 function localToday() {
   const d = new Date()
@@ -15,23 +18,6 @@ function localToday() {
 }
 
 const TABS = ['Overview', 'Training & Racing Calendar', 'Analytics']
-
-// Shared week data (used by Overview glance + Calendar)
-export const SESSIONS = [
-  { day: 'Mon', type: 'Endurance', intensity: 'low' },
-  { day: 'Tue', type: 'Intervals', intensity: 'high' },
-  { day: 'Wed', type: 'Recovery',  intensity: 'low', adjusted: true },
-  { day: 'Thu', type: 'Threshold', intensity: 'med' },
-  { day: 'Fri', type: null,        intensity: null },
-  { day: 'Sat', type: 'Long Ride', intensity: 'med' },
-  { day: 'Sun', type: 'Easy Spin', intensity: 'low' },
-]
-
-const INTENSITY_COLOR = {
-  low:  { bar: '#00C896' },
-  med:  { bar: '#F5A623' },
-  high: { bar: '#E85555' },
-}
 
 // Default season — pre-seeded so the arc renders immediately
 const DEFAULT_SEASON = {
@@ -45,7 +31,6 @@ function sourceLabel(src) {
   if (src === 'zwift')  return 'Zwift'
   if (src === 'garmin') return 'Garmin'
   if (src === 'whoop')  return 'Whoop'
-  if (src === 'strava') return 'Strava'
   return src ?? 'Unknown'
 }
 
@@ -160,26 +145,44 @@ const DEFAULT_TODAY_BLOCKS = []
 
 export default function AthleteSection() {
   const { profile, garminStatus } = useProfile()
+  const calendarRef = useRef(null)
   const [activeTab, setActiveTab]       = useState('Overview')
   const [highlightDay, setHighlightDay] = useState(null)
   const [seasonData, setSeasonData]     = useState(DEFAULT_SEASON)
   const [showSeasonModal, setShowSeasonModal]         = useState(false)
   const [showSeasonDateModal, setShowSeasonDateModal] = useState(false)
   const [activityByDate, setActivityByDate] = useState({})
-  const [todayBlocks, setTodayBlocks]   = useState(DEFAULT_TODAY_BLOCKS)
-  const [planEvents, setPlanEvents]     = useState(() => {
-    try {
-      const todayStr = new Date().toISOString().substring(0, 10)
-      const all = JSON.parse(localStorage.getItem('ciq_user_workouts') ?? '{}')
-      return (all[todayStr] ?? []).filter(w => w.type === 'plan')
-    } catch { return [] }
-  })
-  const [activityModal, setActivityModal] = useState(null) // { all: [...], primary: {...}, ... }
+
+  // Readiness + schedule state — persisted to localStorage per day so navigating away and back restores inputs
+  const _readinessKey = `ciq_readiness_${localToday()}`
+  const _readSaved = (field, fallback) => {
+    try { const v = JSON.parse(localStorage.getItem(_readinessKey) ?? '{}')[field]; return v !== undefined ? v : fallback } catch { return fallback }
+  }
+  const [todayBlocks,  setTodayBlocks]  = useState(() => _readSaved('blocks', DEFAULT_TODAY_BLOCKS))
+  const [stress,       setStress]       = useState(() => _readSaved('stress',       'none'))
+  const [injury,       setInjury]       = useState(() => _readSaved('injury',       'none'))
+  const [hasCheckedIn, setHasCheckedIn] = useState(() => _readSaved('hasCheckedIn', false))
+  const [bed,          setBed]          = useState(() => _readSaved('bed',          null))
+
+  // Today's 'plan' items come from the shared workouts store (also edited by WeeklyCalendar)
+  const { userWorkouts } = useUserWorkouts()
+  const planEvents = useMemo(
+    () => (userWorkouts[localToday()] ?? []).filter(w => w.type === 'plan'),
+    [userWorkouts],
+  )
+  const [activityModal, setActivityModal] = useState(null)
 
   // Whoop live data — null = not connected / not yet fetched
   const [whoopStatus, setWhoopStatus] = useState({ connected: false })
   const [whoopLive,   setWhoopLive]   = useState(null)
   const [whoopError,  setWhoopError]  = useState(null)
+
+  // Persist readiness state for the day — restores inputs when navigating away and back
+  useEffect(() => {
+    try {
+      localStorage.setItem(_readinessKey, JSON.stringify({ stress, injury, hasCheckedIn, bed, blocks: todayBlocks }))
+    } catch { /* storage unavailable */ }
+  }, [_readinessKey, stress, injury, hasCheckedIn, bed, todayBlocks])
 
   // On mount: check for OAuth redirect (?whoop=connected or ?whoop_error=...) + fetch status
   useEffect(() => {
@@ -210,9 +213,10 @@ export default function AthleteSection() {
     })
   }
 
+  // Re-fetch only when the Garmin connection changes
   useEffect(() => {
     refreshActivities()
-  }, [garminStatus.connected])
+  }, [garminStatus.connected]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function refreshActivities() {
     const today = new Date()
@@ -223,6 +227,18 @@ export default function AthleteSection() {
     fetchActivities(start, end, profile.ftp)
       .then(data => setActivityByDate(data.byDate || {}))
       .catch(() => {})
+  }
+
+  function handleFitUpload(activity) {
+    setActivityByDate(prev => {
+      const date    = activity.date
+      const current = prev[date] ?? []
+      if (current.find(a => a.id === activity.id)) return prev // deduplicate
+      return {
+        ...prev,
+        [date]: [...current, activity].sort((a, b) => b.moving_time_s - a.moving_time_s),
+      }
+    })
   }
 
   function goToCalendar(dayIndex) {
@@ -244,14 +260,27 @@ export default function AthleteSection() {
     }))
   }
 
-  function handleAddPlanEvent({ id, date, name }) {
-    const todayStr = new Date().toISOString().substring(0, 10)
-    if (date === todayStr) setPlanEvents(prev => [...prev, { id, name }])
-  }
-
-  function handleRemovePlanEvent(id) {
-    setPlanEvents(prev => prev.filter(e => e.id !== id))
-  }
+  // Unified recommendation — computed once, shared between Overview and Calendar tabs
+  const _whoopConnected  = whoopStatus.connected && whoopLive != null
+  const _wake            = (_whoopConnected && whoopLive.wakeTime) ? whoopLive.wakeTime : '06:00'
+  const _effectiveBed    = bed ?? '22:00'
+  const _windows         = gapsFromBlocks(_wake, _effectiveBed, todayBlocks)
+  const _totalFreeHours  = _windows.reduce((s, w) => s + w.duration, 0)
+  const _modPenalty      = STRESS_PENALTY[stress] + INJURY_PENALTY[injury]
+  const _externalScore   = Math.max(0, Math.min(100, Math.round((_totalFreeHours / 7) * 100) - _modPenalty))
+  const _whoopRecovery   = _whoopConnected ? (whoopLive.recovery ?? null) : null
+  const _effectiveReadiness = hasCheckedIn
+    ? (_whoopRecovery != null
+        ? Math.round((_whoopRecovery + _externalScore) / 2)
+        : _externalScore)
+    : _whoopRecovery
+  const unifiedRec = computeRec({
+    readinessScore: _effectiveReadiness,
+    activityByDate,
+    athleteFtp:     profile.ftp,
+    seasonData,
+    scheduleBlocks: todayBlocks,
+  })
 
   const pageHeader = (
     <div className="flex items-end justify-between mb-6">
@@ -264,9 +293,9 @@ export default function AthleteSection() {
       </div>
       <span
         className="text-xs px-3 py-1 rounded-full font-medium"
-        style={{ backgroundColor: 'rgba(0,200,150,0.12)', color: 'var(--color-accent-dim)' }}
+        style={{ backgroundColor: 'var(--color-header)', color: '#ffffff' }}
       >
-        Cat 1 Road
+        {profile.category || 'Cat 1 Road'}
       </span>
     </div>
   )
@@ -303,32 +332,104 @@ export default function AthleteSection() {
   }
 
   if (activeTab === 'Training & Racing Calendar') {
+    // Yesterday
+    const _yd = new Date(); _yd.setDate(_yd.getDate() - 1)
+    const yesterdayStr = `${_yd.getFullYear()}-${String(_yd.getMonth()+1).padStart(2,'0')}-${String(_yd.getDate()).padStart(2,'0')}`
+    const actYest = activityByDate[yesterdayStr] ?? []
+    const yesterdayTSS  = Math.round(actYest.reduce((s, a) => s + (a.est_tss || 0), 0))
+    const yesterdaySecs = actYest.reduce((s, a) => s + (a.moving_time_s || 0), 0)
+    const yesterdayName = yesterdaySecs > 0 ? (actYest[0]?.name || 'Workout') : 'Rest day'
+    const _yMin = Math.round(yesterdaySecs / 60)
+    const yesterdayDur  = _yMin > 0 ? (_yMin >= 60 ? `${Math.floor(_yMin/60)}h ${_yMin%60}m`.replace(' 0m','') : `${_yMin}m`) : null
+
+    // Today's recommendation — unified with Overview tab
+    const rec = unifiedRec
+    const recSegs = recWorkoutSegs(rec.type)
+    const recSegsTotal = recSegs ? recSegs.reduce((s, x) => s + x.dur, 0) : 0
+    const recBlocks = recWorkoutBlocks(rec.type)
+    const recAutoTSS = estTSSFromSegs(recSegs)
+
+    const handleAddRecToToday = () => {
+      if (!recBlocks || !calendarRef.current) return
+      const totalMin = recBlocks.reduce((s, b) => s + calcBlockDurationStandalone(b), 0)
+      calendarRef.current.addWorkoutToToday({ type: 'bike', name: rec.type, blocks: recBlocks, totalMin, tss: recAutoTSS })
+    }
+
     return (
       <div className="h-full flex flex-col overflow-hidden">
-        {/* Static: header + tabs + season arc — constrained width */}
+        {/* Header + tabs — constrained width */}
         <div className="shrink-0 max-w-6xl w-full mx-auto px-6 pt-6">
           {pageHeader}
           {subTabs}
-          <div className="card mb-4 px-6 py-3">
-            <SeasonArc seasonData={seasonData} onEditDates={() => setShowSeasonDateModal(true)} />
+        </div>
+        {/* Season Timeline + Yesterday/Today — full width matching calendar */}
+        <div className="shrink-0 px-4 pb-4">
+          <div className="flex items-stretch gap-3">
+            {/* Season Timeline */}
+            <div className="card min-w-0" style={{ padding: '10px 14px', flex: '0 1 52%', boxShadow: '0 1px 3px rgba(15,31,28,0.07), 0 4px 14px rgba(15,31,28,0.08)' }}>
+              <SeasonArc seasonData={seasonData} onEditDates={() => setShowSeasonDateModal(true)} />
+            </div>
+            {/* Yesterday + Today side by side */}
+            <div className="card flex-1 flex items-stretch" style={{ padding: '9px 0', boxShadow: '0 1px 3px rgba(15,31,28,0.07), 0 4px 14px rgba(15,31,28,0.08)' }}>
+              {/* Yesterday */}
+              <div style={{ padding: '0 12px' }}>
+                <p className="section-title mb-0.5">Yesterday</p>
+                <p className="text-xs font-semibold" style={{ color: 'var(--color-text)' }}>{yesterdayName}</p>
+                <p className="data-value text-[10px]" style={{ color: 'var(--color-text-muted)' }}>
+                  {yesterdayDur ? `${yesterdayDur} · ${yesterdayTSS} TSS` : '0 TSS'}
+                </p>
+              </div>
+              {/* Divider */}
+              <div className="self-stretch w-px shrink-0" style={{ backgroundColor: 'rgba(15,31,28,0.10)' }} />
+              {/* Today */}
+              <div className="flex-1 min-w-0" style={{ padding: '0 12px' }}>
+                <p className="section-title mb-0.5">Today</p>
+                <div className="flex items-center gap-1.5 mb-1">
+                  <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: rec.color }} />
+                  <span className="text-xs font-semibold" style={{ color: 'var(--color-text)' }}>{rec.type}</span>
+                  {rec.duration && <span className="data-value text-[10px]" style={{ color: 'var(--color-text-muted)' }}>{rec.duration}</span>}
+                  {recSegs && (
+                    <div style={{ display: 'flex', height: 13, gap: '1px', alignItems: 'flex-end', flex: 1, minWidth: 40 }}>
+                      {recSegs.map((s, i) => (
+                        <div key={i} style={{ flex: s.dur / recSegsTotal, height: Math.max(s.v * 13, 1), backgroundColor: zoneColor(s.v), borderRadius: '1px 1px 0 0', minWidth: 1, opacity: 0.8 }} />
+                      ))}
+                    </div>
+                  )}
+                  {recBlocks && (
+                    <button onClick={handleAddRecToToday}
+                      className="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full"
+                      style={{ backgroundColor: 'var(--color-header)', color: '#ffffff' }}>
+                      Add →
+                    </button>
+                  )}
+                </div>
+                <p className="text-[10px] leading-snug" style={{ color: 'var(--color-text-muted)' }}>{rec.rationale}</p>
+                {!hasCheckedIn && (
+                  <p className="text-[10px] leading-snug mt-1.5 font-medium" style={{ color: '#B45309' }}>
+                    Based on yesterday&apos;s training only — log your external load on the Overview tab to personalise this.
+                  </p>
+                )}
+              </div>
+            </div>
           </div>
         </div>
         {/* Calendar fills all remaining height, stretches full width */}
         <div className="flex-1 overflow-hidden px-4 pb-4">
           <WeeklyCalendar
+            ref={calendarRef}
             seasonData={seasonData}
             onSetupSeason={() => setShowSeasonModal(true)}
             highlightDay={highlightDay}
             onClearHighlight={() => setHighlightDay(null)}
             activityByDate={activityByDate}
+            whoopLive={whoopLive}
             athleteFtp={profile.ftp}
-            readinessScore={whoopLive?.recovery ?? WHOOP_DATA.recovery}
+            readinessScore={whoopLive?.recovery ?? null}
             onAddCalendarEvent={handleAddCalendarEvent}
             onRemoveCalendarEvent={handleRemoveCalendarEvent}
-            onAddPlanEvent={handleAddPlanEvent}
-            onRemovePlanEvent={handleRemovePlanEvent}
             scheduleBlocks={todayBlocks}
             onActivitySelect={day => setActivityModal(day)}
+            onFitUpload={handleFitUpload}
           />
         </div>
         {showSeasonDateModal && (
@@ -380,6 +481,16 @@ export default function AthleteSection() {
           whoopLive={whoopLive}
           onConnectWhoop={connectWhoop}
           onDisconnectWhoop={handleDisconnectWhoop}
+          stress={stress} setStress={setStress}
+          injury={injury} setInjury={setInjury}
+          hasCheckedIn={hasCheckedIn} setHasCheckedIn={setHasCheckedIn}
+          bed={bed} setBed={setBed}
+          rec={unifiedRec}
+          externalScore={_externalScore}
+          modPenalty={_modPenalty}
+          totalFreeHours={_totalFreeHours}
+          windows={_windows}
+          bestWindow={_windows[0] ?? { duration: 0 }}
         />
       )}
       {showSeasonModal && (
@@ -388,138 +499,6 @@ export default function AthleteSection() {
           onConfirm={data => { setSeasonData(data); setShowSeasonModal(false) }}
         />
       )}
-    </div>
-  )
-}
-
-// ─── Season Arc (shared between Overview + Calendar) ─────────────────────────
-
-export function SeasonArc({ seasonData, onEditDates, onSetupSeason, onRaceClick }) {
-  if (!seasonData) {
-    return (
-      <div className="flex items-center gap-3 mb-1">
-        <span className="section-title whitespace-nowrap">Season</span>
-        <div className="flex-1 h-1.5 rounded-full" style={{ backgroundColor: 'rgba(15,31,28,0.08)' }} />
-        <button
-          onClick={onSetupSeason}
-          className="text-xs font-medium px-3 py-1 rounded-full transition-colors shrink-0"
-          style={{ backgroundColor: 'rgba(15,31,28,0.06)', color: 'var(--color-text-muted)', border: 'var(--border)' }}
-        >
-          Set up season
-        </button>
-      </div>
-    )
-  }
-
-  const today = new Date(localToday())
-  const start = new Date(seasonData.season.start)
-  const end   = new Date(seasonData.season.end)
-  const totalMs = end - start
-  const elapsed = today - start
-  const pct = Math.min(Math.max((elapsed / totalMs) * 100, 0), 100)
-
-  function racePct(dateStr) {
-    return Math.min(Math.max(((new Date(dateStr) - start) / totalMs) * 100, 0), 100)
-  }
-
-  function daysUntil(dateStr) {
-    const d = new Date(dateStr)
-    return Math.ceil((d - today) / (1000 * 60 * 60 * 24))
-  }
-
-  const upcoming = (seasonData.races ?? [])
-    .map(r => ({ ...r, days: daysUntil(r.date) }))
-    .filter(r => r.days >= 0)
-    .sort((a, b) => a.days - b.days)
-
-  function countdownLabel(days) {
-    if (days === 0) return 'Today'
-    if (days === 1) return 'Tomorrow'
-    return `${days}d`
-  }
-
-  const next = upcoming[0] ?? null
-
-  function fmtBarDate(dateStr) {
-    return new Date(dateStr + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-  }
-
-  return (
-    <div className="flex items-center gap-3">
-      <span className="section-title whitespace-nowrap">Season</span>
-
-      {/* Timeline bar + date labels */}
-      <div className="flex-1 min-w-0">
-        <div className="relative h-1.5 rounded-full" style={{ backgroundColor: 'rgba(15,31,28,0.08)' }}>
-          <div className="h-1.5 rounded-full" style={{ width: `${pct}%`, backgroundColor: '#FF2D78' }} />
-          {/* Race dot markers */}
-          {(seasonData.races ?? []).map((r, i) => {
-            const rp   = racePct(r.date)
-            const isA  = r.priority === 'A Race'
-            const past = r.date <= localToday()
-            const size = isA ? '10px' : '7px'
-            return (
-              <span
-                key={r.id ?? i}
-                title={`${r.name} · ${r.date}`}
-                style={{
-                  position: 'absolute', top: '50%', transform: 'translateY(-50%)',
-                  left: `${rp}%`, marginLeft: past ? '-5px' : '-4px',
-                  width: past ? size : (isA ? '10px' : '7px'),
-                  height: past ? size : (isA ? '10px' : '7px'),
-                  borderRadius: '50%',
-                  backgroundColor: past ? '#FF2D78' : 'rgba(15,31,28,0.22)',
-                  border: `2px solid white`,
-                  display: 'inline-block',
-                  zIndex: 1,
-                }}
-              />
-            )
-          })}
-          {/* Today marker */}
-          <span
-            className="absolute top-1/2 -translate-y-1/2"
-            style={{
-              left: `${pct}%`, marginLeft: '-4px',
-              width: '8px', height: '8px', borderRadius: '50%',
-              backgroundColor: '#FF2D78', border: '2px solid white',
-              display: 'inline-block', zIndex: 2,
-            }}
-          />
-        </div>
-        {/* Start / end date labels */}
-        <div className="flex justify-between mt-0.5">
-          <span className="data-value text-[9px]" style={{ color: 'var(--color-text-muted)' }}>
-            {fmtBarDate(seasonData.season.start)}
-          </span>
-          <span className="data-value text-[9px]" style={{ color: 'var(--color-text-muted)' }}>
-            {fmtBarDate(seasonData.season.end)}
-          </span>
-        </div>
-      </div>
-
-      <div className="flex items-center gap-2 shrink-0">
-        {next && (
-          <div className="flex items-center gap-1.5">
-            <span className="data-value text-xs font-semibold truncate max-w-[90px]" style={{ color: '#FF2D78' }}>
-              {next.name}
-            </span>
-            <span
-              className="data-value text-[11px] px-1.5 py-0.5 rounded-full font-medium shrink-0"
-              style={{ backgroundColor: 'rgba(255,45,120,0.10)', color: '#FF2D78' }}
-            >
-              {countdownLabel(next.days)}
-            </span>
-          </div>
-        )}
-        <button
-          onClick={onEditDates ?? onSetupSeason}
-          className="text-[11px] px-2.5 py-1 rounded-full font-medium transition-colors shrink-0"
-          style={{ backgroundColor: 'rgba(15,31,28,0.05)', color: 'var(--color-text-muted)', border: 'var(--border)' }}
-        >
-          View My Season
-        </button>
-      </div>
     </div>
   )
 }
@@ -547,7 +526,6 @@ function SeasonViewModal({ season, races, onClose, onSaveDates, onAddRace, onRem
   const [pendingPri,    setPendingPri]    = useState('B Race')
 
   useEffect(() => {
-    if (activeTab !== 'find_races') return
     let cancelled = false
     setBrLoading(true)
     setBrError(null)
@@ -567,7 +545,7 @@ function SeasonViewModal({ season, races, onClose, onSaveDates, onAddRace, onRem
       })
       .catch(e => { if (!cancelled) { setBrError(String(e)); setBrLoading(false) } })
     return () => { cancelled = true }
-  }, [activeTab, brRegion])
+  }, [brRegion])
 
   // New event form state
   const [adding,    setAdding]    = useState(false)
@@ -593,11 +571,28 @@ function SeasonViewModal({ season, races, onClose, onSaveDates, onAddRace, onRem
 
   const sortedRaces = [...races].sort((a, b) => a.date.localeCompare(b.date))
 
-  const addedNames = new Set(races.map(r => r.name.toLowerCase()))
+  const addedKeys      = new Set(races.map(r => `${r.name.toLowerCase()}|${r.date}`))
+  const addedRaceNames = new Set(races.map(r => r.name.toLowerCase()))
+  const addedStates    = new Set(races.map(r => r.location?.split(', ').pop()).filter(s => s?.length === 2))
   const ROAD_TYPES = new Set(['Criterium', 'Road Race'])
   const rawTypes = Array.from(new Set(brEvents.map(e => e.eventType)))
   const brTypeOptions = ['All', ...Array.from(new Set(rawTypes.map(t => ROAD_TYPES.has(t) ? 'Road' : t))).sort()]
   const todayIso = localToday()
+
+  // Suggestions for My Races tab
+  const seriesSuggestions = brEvents.filter(e => {
+    if (!e.date || e.date < todayIso) return false
+    if (addedKeys.has(`${e.name.toLowerCase()}|${e.date}`)) return false
+    return addedRaceNames.has(e.name.toLowerCase())
+  }).sort((a, b) => a.date.localeCompare(b.date))
+
+  const nearbySuggestions = brEvents.filter(e => {
+    if (!e.date || e.date < todayIso) return false
+    if (addedKeys.has(`${e.name.toLowerCase()}|${e.date}`)) return false
+    if (addedRaceNames.has(e.name.toLowerCase())) return false
+    const st = e.location?.split(', ').pop()
+    return st?.length === 2 && addedStates.has(st)
+  }).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 5)
   const filteredBR = brEvents.filter(e => {
     if (!e.date || e.date < todayIso) return false
     const matchType   = brType === 'All' || (brType === 'Road' ? ROAD_TYPES.has(e.eventType) : e.eventType === brType)
@@ -748,7 +743,7 @@ function SeasonViewModal({ season, races, onClose, onSaveDates, onAddRace, onRem
                 <p className="text-xs text-center py-8" style={{ color: 'var(--color-text-muted)' }}>No events match your search.</p>
               )}
               {!brLoading && !brError && filteredBR.map(e => {
-                const isAdded   = addedNames.has(e.name.toLowerCase())
+                const isAdded   = addedKeys.has(`${e.name.toLowerCase()}|${e.date}`)
                 const isPending = pendingAddId === e.id
                 const d = new Date(e.date + 'T12:00:00')
                 const dateStr   = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
@@ -938,6 +933,75 @@ function SeasonViewModal({ season, races, onClose, onSaveDates, onAddRace, onRem
               })}
             </div>
 
+            {/* Suggested section */}
+            {(seriesSuggestions.length > 0 || nearbySuggestions.length > 0) && (
+              <div className="mt-5 pt-4" style={{ borderTop: 'var(--border)' }}>
+                <p className="section-title mb-3">Suggested</p>
+                <div className="space-y-2">
+                  {[
+                    ...seriesSuggestions.map(e => ({ ...e, _hint: 'series' })),
+                    ...nearbySuggestions.map(e => ({ ...e, _hint: 'nearby' })),
+                  ].map(e => {
+                    const isPending = pendingAddId === e.id
+                    const d = new Date(e.date + 'T12:00:00')
+                    const dateStr = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+                    const inheritedPri = races.find(r => r.name.toLowerCase() === e.name.toLowerCase())?.priority ?? 'B Race'
+                    return (
+                      <div key={e.id} className="rounded-xl px-3 py-2.5"
+                        style={{ border: isPending ? '1px solid #0A1628' : 'var(--border)', backgroundColor: '#FFFFFF', boxShadow: '0 1px 4px rgba(15,31,28,0.05)' }}>
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="text-[9px] font-semibold px-1.5 py-px rounded"
+                                style={{ backgroundColor: e._hint === 'series' ? 'rgba(0,200,150,0.08)' : 'rgba(99,112,104,0.08)', color: e._hint === 'series' ? '#00C896' : 'var(--color-text-muted)', letterSpacing: '0.03em' }}>
+                                {e._hint === 'series' ? 'SERIES' : 'NEARBY'}
+                              </span>
+                              <span className="font-semibold text-[11px] truncate" style={{ color: 'var(--color-text)' }}>{e.name}</span>
+                            </div>
+                            <p className="text-[10px] mt-0.5" style={{ color: 'var(--color-text-muted)' }}>
+                              {dateStr} · {e.location}
+                            </p>
+                          </div>
+                          {isPending ? (
+                            <button onClick={() => setPendingAddId(null)} className="shrink-0 text-xs" style={{ color: 'var(--color-text-muted)' }}>Cancel</button>
+                          ) : (
+                            <button onClick={() => { setPendingAddId(e.id); setPendingPri(inheritedPri) }}
+                              className="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold"
+                              style={{ backgroundColor: 'var(--color-header)', color: '#ffffff' }}>+ Add</button>
+                          )}
+                        </div>
+                        {isPending && (
+                          <div className="mt-2.5 pt-2.5" style={{ borderTop: 'var(--border)' }}>
+                            <div className="flex gap-1.5 mb-2">
+                              {PRIORITIES.map(p => {
+                                const pc = p === 'A Race' ? '#FF2D78' : p === 'B Race' ? '#F5A623' : '#637068'
+                                const active = pendingPri === p
+                                return (
+                                  <button key={p} onClick={() => setPendingPri(p)}
+                                    className="flex-1 py-1 rounded-full text-[11px] font-semibold transition-all"
+                                    style={{ backgroundColor: active ? pc : 'rgba(15,31,28,0.06)', color: active ? '#fff' : 'var(--color-text)' }}>
+                                    {p}
+                                  </button>
+                                )
+                              })}
+                            </div>
+                            <button onClick={() => {
+                              onAddRace({ name: e.name, date: e.date, location: e.location, eventType: e.eventType, priority: pendingPri, url: e.url, registered: false })
+                              setPendingAddId(null)
+                            }}
+                              className="w-full py-1.5 rounded-full text-[11px] font-semibold"
+                              style={{ backgroundColor: '#0A1628', color: '#fff' }}>
+                              Add to My Races
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+
             {/* Inline add form */}
             {adding && (
               <div className="mt-3 rounded-xl p-4 space-y-3" style={{ backgroundColor: 'rgba(15,31,28,0.03)', border: 'var(--border)' }}>
@@ -1020,23 +1084,6 @@ function SeasonViewModal({ season, races, onClose, onSaveDates, onAddRace, onRem
   )
 }
 
-// ─── Overview tab ─────────────────────────────────────────────────────────────
-
-// Whoop mock data — in production this comes from the Whoop API
-const WHOOP_DATA = {
-  syncedAt: '6:42 am',
-  wakeTime: '05:32',      // Detected from sleep data — read-only
-  recovery: 78,           // Whoop Recovery % (0–100)
-  hrv: { value: 68, unit: 'ms',    baseline: 65, trend: 'up'   },
-  sleep: { value: 7.4, unit: 'h',  baseline: 8,  trend: 'down' },
-  sleepQuality: { value: 84, unit: '%', baseline: 80, trend: 'up' },
-  restingHR: { value: 48, unit: 'bpm', baseline: 51, trend: 'up' },
-  respiratoryRate: { value: 14.2, unit: '/min', baseline: 14.5, trend: 'flat' },
-}
-
-// Internal health score derived from Whoop recovery %
-const INTERNAL_HEALTH_SCORE = WHOOP_DATA.recovery  // 78
-
 function readinessColor(score) {
   if (score >= 75) return { stroke: '#00C896', text: '#00A87E', bg: 'rgba(0,200,150,0.08)' }
   if (score >= 50) return { stroke: '#F5A623', text: '#B87000', bg: 'rgba(245,166,35,0.08)' }
@@ -1083,89 +1130,6 @@ function toHHMM(dec) {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
 }
 
-// Parse human-typed times: "8am", "8:30pm", "9:30 pm", "17:00", "8:00", "8"
-function parseHuman(str) {
-  if (!str) return null
-  const s = str.trim().toLowerCase().replace(/\s+/g, '')
-  const ampm = s.match(/^(\d{1,2})(?::(\d{2}))?(am|pm)$/)
-  if (ampm) {
-    let h = parseInt(ampm[1], 10)
-    const m = ampm[2] ? parseInt(ampm[2], 10) : 0
-    if (ampm[3] === 'pm' && h !== 12) h += 12
-    if (ampm[3] === 'am' && h === 12) h = 0
-    if (h < 0 || h > 23 || m < 0 || m > 59) return null
-    return h + m / 60
-  }
-  const hhmm = s.match(/^(\d{1,2}):(\d{2})$/)
-  if (hhmm) {
-    const h = parseInt(hhmm[1], 10), m = parseInt(hhmm[2], 10)
-    if (h < 0 || h > 23 || m < 0 || m > 59) return null
-    return h + m / 60
-  }
-  const bare = s.match(/^(\d{1,2})$/)
-  if (bare) {
-    const h = parseInt(bare[1], 10)
-    if (h < 0 || h > 23) return null
-    return h
-  }
-  return null
-}
-
-// Generate time options in 30-min increments between two decimal hours
-function timeOptions(fromDec, toDec_) {
-  const opts = []
-  for (let t = fromDec; t <= toDec_; t += 0.5) {
-    const h = Math.floor(t)
-    const m = Math.round((t - h) * 60)
-    opts.push(`${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`)
-  }
-  return opts
-}
-
-// Detect free training windows in the waking day
-function detectWindows(wake, bed, workStart, workEnd, commitments) {
-  const wD  = toDec(wake)
-  const bD  = toDec(bed)
-  const wsD = toDec(workStart)
-  const weD = toDec(workEnd)
-
-  const busy = [
-    { start: wsD, end: weD },
-    ...commitments.map(c => ({ start: toDec(c.start), end: toDec(c.start) + c.duration })),
-  ].sort((a, b) => a.start - b.start)
-
-  const windows = []
-  let cur = wD
-
-  for (const block of busy) {
-    if (block.start > cur + 0.25) {
-      windows.push({ start: cur, end: block.start, duration: Math.round((block.start - cur) * 2) / 2 })
-    }
-    cur = Math.max(cur, block.end)
-  }
-  if (bD > cur + 0.25) {
-    windows.push({ start: cur, end: bD, duration: Math.round((bD - cur) * 2) / 2 })
-  }
-  return windows
-}
-
-// Detect windows from a unified blocks array (type: 'work' | 'commitment')
-function detectWindowsFromBlocks(wake, bed, blocks) {
-  const busy = blocks
-    .map(b => ({ start: toDec(b.start), end: toDec(b.end) }))
-    .filter(b => b.end > b.start)
-    .sort((a, z) => a.start - z.start)
-  return detectWindows(wake, bed,
-    busy[0]?.start ? String(Math.floor(busy[0].start)).padStart(2,'0') + ':' + String(Math.round((busy[0].start%1)*60)).padStart(2,'0') : wake,
-    busy[0]?.end   ? String(Math.floor(busy[0].end)).padStart(2,'0')   + ':' + String(Math.round((busy[0].end%1)*60)).padStart(2,'0')   : wake,
-    []
-  ).concat(
-    // Just re-run the proper way: build gap list directly
-    []
-  )
-  // Simpler re-implementation using raw busy list:
-}
-
 function gapsFromBlocks(wake, bed, blocks) {
   const wD = toDec(wake)
   const bD = toDec(bed)
@@ -1188,56 +1152,7 @@ function gapsFromBlocks(wake, bed, blocks) {
   return windows.sort((a, b) => b.duration - a.duration) // largest first
 }
 
-// External load penalty based on total committed waking hours
-function externalPenalty(workHours, commitHours) {
-  const committed = workHours + commitHours
-  return Math.min(25, Math.max(0, Math.round((committed - 8) * 2.2)))
-}
-
-function computeReadiness(workHours, commitHours) {
-  return Math.max(20, Math.min(100, INTERNAL_HEALTH_SCORE - externalPenalty(workHours, commitHours)))
-}
-
-function metricStatus(metric) {
-  const delta = metric.value - metric.baseline
-  if (metric.unit === 'bpm') {
-    // Lower resting HR = better
-    if (delta <= -2) return 'good'
-    if (delta <= 2)  return 'fair'
-    return 'poor'
-  }
-  if (metric.unit === '%' || metric.unit === 'ms' || metric.unit === 'h') {
-    if (delta >= 0)   return 'good'
-    if (delta >= -5)  return 'fair'
-    return 'poor'
-  }
-  // respiratory rate — closer to baseline is better
-  return Math.abs(delta) < 0.5 ? 'good' : Math.abs(delta) < 1 ? 'fair' : 'poor'
-}
-
-const STATUS_DOT = {
-  good: '#00C896',
-  fair: '#F5A623',
-  poor: '#E85555',
-}
-
 // Training recommendation based on best available window + readiness
-function trainingRec(availHours, readiness) {
-  if (readiness < 45) return { label: 'Rest day', desc: 'Readiness is low — even a short ride may compound fatigue. Prioritise sleep and recovery today.', color: '#E85555' }
-  if (availHours < 0.75) return { label: 'No time today', desc: 'Largest gap is under 45 min. Log it as a rest day — a rushed session adds stress without adaptation.', color: 'var(--color-text-muted)' }
-  if (availHours < 1.25) return { label: 'Easy spin · 45–60 min', desc: 'Short window. A Z1–Z2 spin keeps the legs moving without digging into fatigue.', color: '#00C896' }
-  if (availHours < 2) {
-    if (readiness >= 75) return { label: 'Intervals · 60–90 min', desc: 'Solid readiness + tight window. A structured interval session delivers quality over duration.', color: '#E85555' }
-    return { label: 'Endurance · 60–90 min', desc: 'Moderate readiness. Keep it Z2 — steady aerobic work fits your current recovery state.', color: '#00C896' }
-  }
-  if (availHours < 3) {
-    if (readiness >= 75) return { label: 'Threshold / tempo · 90–120 min', desc: 'Good readiness + 2h gap. Sweet spot or threshold work — your best adaptation window today.', color: '#F5A623' }
-    return { label: 'Endurance · 2h', desc: 'Moderate readiness. Long Z2 — don\'t force intensity on a tired system.', color: '#00C896' }
-  }
-  if (readiness >= 75) return { label: 'Long ride · 3h+', desc: '3h+ gap and high readiness. Build the aerobic base that race fitness is built on.', color: '#1B6FD8' }
-  return { label: 'Endurance · 2–3h', desc: 'Long window but moderate readiness. Cap at 2.5h in Z2 — volume without intensity suits your current state.', color: '#00C896' }
-}
-
 // Waking-day timeline bar using unified blocks array
 function buildSegs(wake, bed, blocks, windows) {
   const BLOCK_COLOR = { work: 'rgba(15,31,28,0.28)', school: 'rgba(15,31,28,0.28)', social: 'rgba(15,31,28,0.28)', family: 'rgba(15,31,28,0.28)', other: 'rgba(15,31,28,0.28)' }
@@ -1289,7 +1204,7 @@ function MiniTimeline({ wake, bed, blocks, windows, dark = false }) {
 
   const labelColor     = dark ? 'rgba(255,255,255,0.90)' : '#004d35'
   const subLabelColor  = dark ? 'rgba(255,255,255,0.60)' : '#006644'
-  const timeLabelColor = dark ? 'rgba(255,255,255,0.30)' : 'rgba(15,31,28,0.30)'
+  const timeLabelColor = dark ? 'rgba(255,255,255,0.90)' : 'rgba(15,31,28,0.45)'
 
   return (
     <div className="flex-1 flex flex-col gap-1">
@@ -1346,32 +1261,6 @@ function MiniTimeline({ wake, bed, blocks, windows, dark = false }) {
       <div className="flex justify-between">
         <span className="data-value text-[9px]" style={{ color: timeLabelColor }}>{toLabel(wD)}</span>
         <span className="data-value text-[9px]" style={{ color: timeLabelColor }}>{toLabel(bD)}</span>
-      </div>
-    </div>
-  )
-}
-
-function DayTimeline({ wake, bed, blocks, windows }) {
-  const wD = toDec(wake), bD = toDec(bed)
-  const { segs, span } = buildSegs(wake, bed, blocks, windows)
-  return (
-    <div>
-      <div className="flex justify-between mb-1">
-        <span className="data-value text-[10px]" style={{ color: 'var(--color-text-muted)' }}>{toLabel(wD)}</span>
-        <span className="data-value text-[10px]" style={{ color: 'var(--color-text-muted)' }}>{toLabel(bD)}</span>
-      </div>
-      <div className="flex h-3 rounded-full overflow-hidden gap-px">
-        {segs.map((s, i) => (
-          <div key={i} style={{ flex: Math.max((s.end - s.start) / span, 0.01), backgroundColor: s.color, transition: 'flex 0.3s ease' }} />
-        ))}
-      </div>
-      <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2">
-        {[{ color: '#1B6FD8', label: 'Work' }, { color: '#F5A623', label: 'Commitments' }, { color: '#00C896', label: 'Free gaps' }].map(l => (
-          <span key={l.label} className="flex items-center gap-1 text-[10px]" style={{ color: 'var(--color-text-muted)' }}>
-            <span className="w-1.5 h-1.5 rounded-sm inline-block shrink-0" style={{ backgroundColor: l.color }} />
-            {l.label}
-          </span>
-        ))}
       </div>
     </div>
   )
@@ -1463,143 +1352,7 @@ function TimeInput({ value, onChange }) {
   )
 }
 
-function DateInput({ value, onChange }) {
-  return (
-    <input
-      type="date"
-      value={value}
-      onChange={e => onChange(e.target.value)}
-      className="data-value text-xs rounded-lg px-2.5 py-1.5 outline-none"
-      style={{ border: 'var(--border)', backgroundColor: '#FFFFFF', color: 'var(--color-text)', cursor: 'pointer' }}
-    />
-  )
-}
-
-function ReadinessRing({ score }) {
-  const r = 38
-  const circ = 2 * Math.PI * r
-  const offset = circ - (score / 100) * circ
-  const c = readinessColor(score)
-  return (
-    <div className="relative shrink-0" style={{ width: 96, height: 96 }}>
-      <svg width="96" height="96" style={{ transform: 'rotate(-90deg)' }}>
-        <circle cx="48" cy="48" r={r} fill="none" stroke="rgba(15,31,28,0.07)" strokeWidth="9" />
-        <circle cx="48" cy="48" r={r} fill="none" stroke={c.stroke} strokeWidth="9" strokeLinecap="round"
-          strokeDasharray={circ} strokeDashoffset={offset} style={{ transition: 'stroke-dashoffset 0.5s ease' }} />
-      </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="data-value text-2xl font-bold leading-none" style={{ color: c.text }}>{score}</span>
-        <span className="text-[9px] uppercase tracking-wider mt-0.5" style={{ color: 'var(--color-text-muted)' }}>Ready</span>
-      </div>
-    </div>
-  )
-}
-
-function WhoopMetricRow({ label, metric }) {
-  const status = metricStatus(metric)
-  const dot    = STATUS_DOT[status]
-  const trendArrow = metric.trend === 'up' ? '↑' : metric.trend === 'down' ? '↓' : '→'
-  const trendColor = metric.unit === 'bpm'
-    ? (metric.trend === 'down' ? '#00A87E' : metric.trend === 'up' ? '#C94444' : 'var(--color-text-muted)')
-    : (metric.trend === 'up' ? '#00A87E' : metric.trend === 'down' ? '#C94444' : 'var(--color-text-muted)')
-  return (
-    <div className="flex items-center justify-between py-2" style={{ borderBottom: 'var(--border)' }}>
-      <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>{label}</span>
-      <div className="flex items-center gap-2">
-        <span className="data-value text-xs font-semibold">{metric.value}{metric.unit}</span>
-        <span className="text-[11px] font-medium" style={{ color: trendColor }}>{trendArrow}</span>
-        <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: dot }} />
-      </div>
-    </div>
-  )
-}
-
-// Duration stepper (for commitment duration)
-function DurationStepper({ value, onChange }) {
-  return (
-    <div className="flex items-center gap-1">
-      <button onClick={() => onChange(Math.max(0.5, value - 0.5))}
-        className="w-5 h-5 rounded-full flex items-center justify-center text-xs"
-        style={{ backgroundColor: 'rgba(15,31,28,0.06)', color: 'var(--color-text-muted)' }}>−</button>
-      <span className="data-value text-xs w-7 text-center">{value}h</span>
-      <button onClick={() => onChange(Math.min(8, value + 0.5))}
-        className="w-5 h-5 rounded-full flex items-center justify-center text-xs"
-        style={{ backgroundColor: 'rgba(15,31,28,0.06)', color: 'var(--color-text)' }}>+</button>
-    </div>
-  )
-}
-
-const BLOCK_DEFAULTS = { type: 'work', label: '', start: '08:00', end: '17:00' }
-
-// Shared form used for both Add and Edit
-function BlockForm({ initial, onSave, onCancel, onDelete, saveLabel = 'Save' }) {
-  const [form, setForm] = useState({ ...initial })
-
-  const typeChipStyle = (t) => ({
-    backgroundColor: form.type === t ? '#0A1628' : 'rgba(15,31,28,0.05)',
-    color:           form.type === t ? '#ffffff'  : 'var(--color-text)',
-    border:          form.type === t ? 'none'     : 'var(--border)',
-    fontWeight:      form.type === t ? 600        : 400,
-  })
-
-  return (
-    <div className="rounded-xl p-3 space-y-2.5" style={{ backgroundColor: 'rgba(15,31,28,0.03)', border: 'var(--border)' }}>
-      {/* Type chips */}
-      <div className="flex gap-2">
-        {['work', 'commitment'].map(t => (
-          <button key={t} onClick={() => setForm(f => ({ ...f, type: t }))}
-            className="flex-1 py-1.5 rounded-full text-xs transition-all"
-            style={typeChipStyle(t)}>
-            {t === 'work' ? 'Work' : 'Commitment'}
-          </button>
-        ))}
-      </div>
-
-      {/* Label */}
-      <input
-        className="w-full rounded-lg px-2.5 py-1.5 text-xs outline-none"
-        style={{ border: '0.5px solid rgba(15,31,28,0.12)', backgroundColor: '#FFFFFF' }}
-        placeholder={form.type === 'work' ? 'e.g. Office, Client calls' : 'e.g. School run, Gym class'}
-        value={form.label}
-        onChange={e => setForm(f => ({ ...f, label: e.target.value }))}
-      />
-
-      {/* Times */}
-      <div className="flex items-center gap-2">
-        <div className="flex-1">
-          <p className="text-[10px] mb-1" style={{ color: 'var(--color-text-muted)' }}>Start</p>
-          <TextTimeInput value={form.start} onChange={v => setForm(f => ({ ...f, start: v }))} placeholder="e.g. 8am" />
-        </div>
-        <span className="text-xs mt-4" style={{ color: 'var(--color-text-muted)' }}>→</span>
-        <div className="flex-1">
-          <p className="text-[10px] mb-1" style={{ color: 'var(--color-text-muted)' }}>End</p>
-          <TextTimeInput value={form.end} onChange={v => setForm(f => ({ ...f, end: v }))} placeholder="e.g. 5pm" />
-        </div>
-      </div>
-
-      {/* Actions */}
-      <div className="flex gap-2 pt-0.5">
-        {onDelete && (
-          <button onClick={onDelete}
-            className="px-3 py-1.5 rounded-full text-xs font-medium"
-            style={{ backgroundColor: 'rgba(232,85,85,0.08)', color: '#C94444' }}>
-            Delete
-          </button>
-        )}
-        <button onClick={onCancel}
-          className="flex-1 py-1.5 rounded-full text-xs font-medium"
-          style={{ backgroundColor: 'rgba(15,31,28,0.05)', color: 'var(--color-text-muted)' }}>
-          Cancel
-        </button>
-        <button onClick={() => onSave(form)}
-          className="flex-1 py-1.5 rounded-full text-xs font-semibold"
-          style={{ backgroundColor: 'var(--color-header)', color: 'var(--color-accent)' }}>
-          {saveLabel}
-        </button>
-      </div>
-    </div>
-  )
-}
+const BLOCK_DEFAULTS = { type: 'work', label: '', start: '08:00', end: '17:00', recurring: false }
 
 function ModifierRow({ label, options, value, onChange }) {
   function optStyle(opt) {
@@ -1627,67 +1380,60 @@ function ModifierRow({ label, options, value, onChange }) {
 }
 
 function mergeWhoopData(live) {
-  if (!live) return WHOOP_DATA
+  if (!live) return null
   return {
-    ...WHOOP_DATA,
-    syncedAt:  live.syncedAt ?? WHOOP_DATA.syncedAt,
-    wakeTime:  live.wakeTime ?? WHOOP_DATA.wakeTime,
-    recovery:  live.recovery ?? WHOOP_DATA.recovery,
-    hrv:       { ...WHOOP_DATA.hrv,       value: live.hrv   ?? WHOOP_DATA.hrv.value,       trend: live.hrvTrend   ?? WHOOP_DATA.hrv.trend },
-    sleep:     { ...WHOOP_DATA.sleep,     value: live.sleep  ?? WHOOP_DATA.sleep.value,     trend: live.sleepTrend ?? WHOOP_DATA.sleep.trend },
-    restingHR: { ...WHOOP_DATA.restingHR, value: live.rhr   ?? WHOOP_DATA.restingHR.value,  trend: live.rhrTrend   ?? WHOOP_DATA.restingHR.trend },
+    syncedAt:  live.syncedAt ?? null,
+    wakeTime:  live.wakeTime ?? null,
+    recovery:  live.recovery ?? null,
+    hrv:       { value: live.hrv  ?? null, trend: live.hrvTrend   ?? 'flat' },
+    sleep:     { value: live.sleep ?? null, trend: live.sleepTrend ?? 'flat' },
+    restingHR: { value: live.rhr  ?? null, trend: live.rhrTrend   ?? 'flat' },
   }
 }
 
-function DailyReadiness({ seasonData, onSetupSeason, blocks, setBlocks, planEvents = [], whoopStatus, whoopLive, onConnectWhoop, onDisconnectWhoop }) {
-  const whoop = mergeWhoopData(whoopLive)
+function DailyReadiness({
+  blocks, setBlocks, planEvents = [],
+  whoopStatus, whoopLive, onConnectWhoop, onDisconnectWhoop,
+  stress, setStress, injury, setInjury, hasCheckedIn, setHasCheckedIn, bed, setBed,
+  rec, externalScore, modPenalty, totalFreeHours, windows, bestWindow,
+}) {
+  const whoopConnected = whoopStatus?.connected && whoopLive != null
+  const whoop = mergeWhoopData(whoopLive)  // null when not connected
 
-  const [planDate, setPlanDate] = useState(localToday())
+  const [planDate] = useState(localToday())
   const planDateObj = new Date(planDate + 'T12:00:00')
   const dayName = planDateObj.toLocaleDateString('en-US', { weekday: 'long' })
   const dateStr = planDateObj.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })
 
-  // Wake is auto-set from Whoop — read-only
-  const wake = whoop.wakeTime
+  // Wake is auto-set from Whoop — read-only; falls back to a sensible default when not connected
+  const wake = (whoopConnected && whoop?.wakeTime) ? whoop.wakeTime : '06:00'
+  const effectiveBed = bed ?? '22:00'
 
-  const [bed, setBed] = useState(null)
-  const effectiveBed = bed ?? '22:00' // fallback for timeline calculations until user sets bedtime
-  const [addForm,      setAddForm]      = useState({ ...BLOCK_DEFAULTS })
-  const [showAddForm,  setShowAddForm]  = useState(false)
-  const [editingId,    setEditingId]    = useState(null)
-  const [editForm,     setEditForm]     = useState({})
-  const [stress,       setStress]       = useState('none')
-  const [injury,       setInjury]       = useState('none')
-  const [hasCheckedIn, setHasCheckedIn] = useState(false)
+  const [addForm,          setAddForm]          = useState({ ...BLOCK_DEFAULTS })
+  const [showAddForm,      setShowAddForm]      = useState(false)
+  const [editingId,        setEditingId]        = useState(null)
+  const [editForm,         setEditForm]         = useState({})
+  const [dismissedPresets, setDismissedPresets] = useState(new Set())
 
-  // Computed values
-  const windows    = gapsFromBlocks(wake, effectiveBed, blocks)
-  const bestWindow = windows[0] ?? { duration: 0 }
-  const availHours = bestWindow.duration
-
-  // External load score: how much quality training time does the day allow?
-  // Base = free hours scored against a 7h reference (a full Cat 1 training day).
-  // Commitments already reduce free hours — no separate penalty needed.
-  // Modifiers (illness/alcohol/injury) subtract because body state caps what time allows.
-  const totalFreeHours = windows.reduce((s, w) => s + w.duration, 0)
-  const FREE_HOURS_REF = 7
-  const baseScore  = Math.min(100, Math.round((totalFreeHours / FREE_HOURS_REF) * 100))
-  const modPenalty = STRESS_PENALTY[stress] + INJURY_PENALTY[injury]
-  const externalScore = Math.max(0, Math.min(100, baseScore - modPenalty))
-  const rideAvailPct = baseScore  // kept for display in the hero
   const extScoreColor = readinessColor(externalScore)
 
-  // Training readiness: average of Whoop internal score + external score
-  // Only revealed once the user explicitly logs their day
-  const readiness = hasCheckedIn ? Math.round((whoop.recovery + externalScore) / 2) : null
+  // Blended readiness for the ring — only shown after user logs their day
+  const whoopRecovery = whoopConnected ? whoop?.recovery : null
+  const readiness = hasCheckedIn
+    ? (whoopRecovery != null
+        ? Math.round((whoopRecovery + externalScore) / 2)
+        : externalScore)
+    : null
   const c = readiness !== null
     ? readinessColor(readiness)
     : { stroke: 'rgba(255,255,255,0.18)', text: 'rgba(255,255,255,0.18)', bg: 'rgba(255,255,255,0.05)' }
-  const rec = trainingRec(availHours, readiness ?? whoop.recovery)
 
   const BLOCK_COLOR = { work: '#1B6FD8', school: '#A78BFA', social: '#F5A623', family: '#E86D2E', other: '#94A3B8' }
   const BLOCK_LABEL = { work: 'Work', school: 'School', social: 'Social', family: 'Family', other: 'Other' }
   const TAG_OPTIONS = ['work', 'school', 'social', 'family', 'other']
+
+  // All names already "claimed" — blocks added today + built-in preset names + saved preset names
+  const takenLabels = new Set(blocks.map(b => b.label.toLowerCase()))
 
   return (
     <>
@@ -1704,17 +1450,19 @@ function DailyReadiness({ seasonData, onSetupSeason, blocks, setBlocks, planEven
             {/* ── Left — Training Readiness ring ── */}
             <div className="flex flex-col items-center justify-center pr-6 py-1">
               <p className="text-[9px] uppercase tracking-widest font-semibold mb-3"
-                style={{ color: '#ffffff' }}>Today's Training Readiness</p>
+                style={{ color: '#ffffff' }}>Today&apos;s Training Readiness</p>
               <div className="relative" style={{ width: 148, height: 148 }}>
                 <svg width="148" height="148" style={{ transform: 'rotate(-90deg)' }}>
                   {/* Track */}
                   <circle cx="74" cy="74" r="60" fill="none" stroke="rgba(255,255,255,0.07)" strokeWidth="11" />
-                  {/* Whoop base arc */}
-                  <circle cx="74" cy="74" r="60" fill="none"
-                    stroke="rgba(0,200,150,0.25)" strokeWidth="11" strokeLinecap="round"
-                    strokeDasharray={`${2 * Math.PI * 60 * whoop.recovery / 100} ${2 * Math.PI * 60}`}
-                    style={{ transition: 'stroke-dashoffset 0.5s ease' }}
-                  />
+                  {/* Whoop base arc — only when connected with real data */}
+                  {whoopConnected && whoopRecovery != null && (
+                    <circle cx="74" cy="74" r="60" fill="none"
+                      stroke="rgba(0,200,150,0.25)" strokeWidth="11" strokeLinecap="round"
+                      strokeDasharray={`${2 * Math.PI * 60 * whoopRecovery / 100} ${2 * Math.PI * 60}`}
+                      style={{ transition: 'stroke-dashoffset 0.5s ease' }}
+                    />
+                  )}
                   {/* Combined readiness arc */}
                   <circle cx="74" cy="74" r="60" fill="none"
                     stroke={c.stroke} strokeWidth="11" strokeLinecap="round"
@@ -1772,37 +1520,43 @@ function DailyReadiness({ seasonData, onSetupSeason, blocks, setBlocks, planEven
                       </button>
                     )}
                   </div>
-                  {whoopStatus?.connected && (
+                  {whoopConnected && whoopRecovery != null && (
                     <div className="flex items-baseline gap-2">
                       <span className="data-value text-[9px] uppercase tracking-wider"
                         style={{ color: '#ffffff' }}>Recovery Score</span>
                       <span className="data-value text-base font-bold leading-none"
-                        style={(() => { const c = whoopRecoveryColor(whoop.recovery); return { color: c.text } })()}>
-                        {whoop.recovery}
+                        style={(() => { const c = whoopRecoveryColor(whoopRecovery); return { color: c.text } })()}>
+                        {whoopRecovery}
                       </span>
                     </div>
                   )}
-                  <div className="flex items-start gap-5">
-                    {[
-                      { label: 'HRV',   val: whoop.hrv.value,      unit: 'ms',  trend: whoop.hrv.trend,      inverted: false },
-                      { label: 'Sleep', val: whoop.sleep.value,     unit: 'h',   trend: whoop.sleep.trend,    inverted: false },
-                      { label: 'RHR',   val: whoop.restingHR.value, unit: 'bpm', trend: whoop.restingHR.trend, inverted: true  },
-                    ].map(m => {
-                      const isPositive = m.inverted ? m.trend === 'down' : m.trend !== 'down'
-                      const col = m.trend === 'flat' ? '#ffffff' : isPositive ? '#00C896' : '#E85555'
-                      const arrow = m.trend === 'up' ? '↑' : m.trend === 'down' ? '↓' : '→'
-                      return (
-                        <div key={m.label}>
-                          <p className="data-value text-[9px] uppercase tracking-wider mb-1"
-                            style={{ color: '#ffffff' }}>{m.label}</p>
-                          <p className="data-value font-bold" style={{ fontSize: 18, lineHeight: 1, color: col }}>
-                            {m.val}<span className="font-normal ml-0.5" style={{ fontSize: 9, color: 'rgba(255,255,255,0.70)' }}>{m.unit}</span>
-                          </p>
-                          <p className="data-value text-[10px] mt-0.5" style={{ color: col }}>{arrow}</p>
-                        </div>
-                      )
-                    })}
-                  </div>
+                  {whoopConnected && whoop ? (
+                    <div className="flex items-start gap-5">
+                      {[
+                        { label: 'HRV',   val: whoop.hrv.value,      unit: 'ms',  trend: whoop.hrv.trend,      inverted: false },
+                        { label: 'Sleep', val: whoop.sleep.value,     unit: 'h',   trend: whoop.sleep.trend,    inverted: false },
+                        { label: 'RHR',   val: whoop.restingHR.value, unit: 'bpm', trend: whoop.restingHR.trend, inverted: true  },
+                      ].map(m => {
+                        const isPositive = m.inverted ? m.trend === 'down' : m.trend !== 'down'
+                        const col = m.val != null ? (m.trend === 'flat' ? '#ffffff' : isPositive ? '#00C896' : '#E85555') : 'rgba(255,255,255,0.35)'
+                        const arrow = m.trend === 'up' ? '↑' : m.trend === 'down' ? '↓' : '→'
+                        return (
+                          <div key={m.label}>
+                            <p className="data-value text-[9px] uppercase tracking-wider mb-1"
+                              style={{ color: '#ffffff' }}>{m.label}</p>
+                            <p className="data-value font-bold" style={{ fontSize: 18, lineHeight: 1, color: col }}>
+                              {m.val != null ? m.val : '—'}<span className="font-normal ml-0.5" style={{ fontSize: 9, color: 'rgba(255,255,255,0.70)' }}>{m.val != null ? m.unit : ''}</span>
+                            </p>
+                            {m.val != null && <p className="data-value text-[10px] mt-0.5" style={{ color: col }}>{arrow}</p>}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  ) : (
+                    <p className="text-[10px] leading-relaxed" style={{ color: 'rgba(255,255,255,0.45)', maxWidth: 160 }}>
+                      Connect Whoop to see HRV, sleep &amp; resting HR
+                    </p>
+                  )}
                 </div>
 
                 {/* Inner vertical divider */}
@@ -1877,14 +1631,14 @@ function DailyReadiness({ seasonData, onSetupSeason, blocks, setBlocks, planEven
 
       {/* ── My Day body ── */}
       <div style={{ borderBottom: 'var(--border)' }}>
-        <div className="px-6 py-5">
+        <div className="px-4 py-4 space-y-3">
 
           {/* ── Step 1: Bedtime ── */}
-          <div className="mb-5">
+          <div className="card" style={{ padding: '14px 18px', boxShadow: '0 1px 3px rgba(15,31,28,0.07), 0 4px 14px rgba(15,31,28,0.08)' }}>
             <div className="flex items-center gap-2.5 mb-3">
               <span className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 text-xs font-bold"
-                style={{ backgroundColor: 'var(--color-accent)', color: '#0A1628' }}>1</span>
-              <p className="section-title">Expected bedtime</p>
+                style={{ backgroundColor: 'var(--color-header)', color: '#ffffff' }}>1</span>
+              <p className="section-title font-semibold" style={{ color: 'var(--color-header)' }}>Expected bedtime</p>
             </div>
             <div className="pl-7 space-y-2.5">
               <div className="flex items-center gap-2.5">
@@ -1909,11 +1663,11 @@ function DailyReadiness({ seasonData, onSetupSeason, blocks, setBlocks, planEven
           </div>
 
           {/* ── Step 2: Schedule ── */}
-          <div className="mb-5 pt-5" style={{ borderTop: 'var(--border)' }}>
+          <div className="card" style={{ padding: '14px 18px', boxShadow: '0 1px 3px rgba(15,31,28,0.07), 0 4px 14px rgba(15,31,28,0.08)' }}>
             <div className="flex items-center gap-2.5 mb-4">
               <span className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 text-xs font-bold"
-                style={{ backgroundColor: 'var(--color-accent)', color: '#0A1628' }}>2</span>
-              <p className="section-title">Set your schedule</p>
+                style={{ backgroundColor: 'var(--color-header)', color: '#ffffff' }}>2</span>
+              <p className="section-title font-semibold" style={{ color: 'var(--color-header)' }}>Set your schedule</p>
             </div>
 
             <div className="pl-7 space-y-2">
@@ -1935,22 +1689,39 @@ function DailyReadiness({ seasonData, onSetupSeason, blocks, setBlocks, planEven
                     label: 'Work',
                     sub: '9am – 5pm',
                     block: { type: 'work', label: 'Work', start: '09:00', end: '17:00' },
+                    autoAdd: true,
                   },
                   windDownDec != null && {
                     key: 'winddown',
                     label: 'Wind Down',
                     sub: `${toLabel(windDownDec)} – ${toLabel(toDec(bed))}`,
                     block: { type: 'other', label: 'Wind Down', start: decToHHMM(windDownDec), end: bed },
+                    autoAdd: true,
                   },
                   {
                     key: 'prework',
                     label: 'Pre-Work',
                     sub: `${toLabel(preWorkDec)} – ${toLabel(toDec(workStart))}`,
                     block: { type: 'other', label: 'Pre-Work', start: decToHHMM(preWorkDec), end: workStart },
+                    autoAdd: true,
                   },
                 ].filter(Boolean)
 
-                const visible = PRESETS.filter(p => !blocks.some(b => b.label === p.block.label))
+                const recurringPresets = (() => {
+                  try { return JSON.parse(localStorage.getItem('ciq_recurring_blocks') ?? '[]') } catch { return [] }
+                })().map(r => ({
+                  key: `recurring-${r.label}-${r.start}`,
+                  label: r.label,
+                  sub: `${toLabel(toDec(r.start))} – ${toLabel(toDec(r.end))}`,
+                  block: r,
+                  autoAdd: true,
+                }))
+
+                const allPresets = [...PRESETS, ...recurringPresets]
+                const visible = allPresets.filter(p =>
+                  !dismissedPresets.has(p.key) &&
+                  !blocks.some(b => b.label === p.block.label && b.start === p.block.start)
+                )
                 return (
                   <div className="space-y-2">
                     <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
@@ -1958,22 +1729,47 @@ function DailyReadiness({ seasonData, onSetupSeason, blocks, setBlocks, planEven
                     </p>
                     {visible.length > 0 && (
                       <div className="flex flex-wrap gap-1.5">
-                        {visible.map(p => (
-                          <button
-                            key={p.key}
-                            onClick={() => { setAddForm({ ...p.block }); setShowAddForm(true) }}
-                            className="flex items-center gap-2 px-3 py-1.5 rounded-full text-[11px] font-medium transition-colors hover:opacity-80"
-                            style={{
-                              backgroundColor: BLOCK_COLOR[p.block.type] ? `${BLOCK_COLOR[p.block.type]}18` : 'rgba(15,31,28,0.06)',
-                              border: `0.5px solid ${BLOCK_COLOR[p.block.type] ?? 'rgba(15,31,28,0.15)'}40`,
-                              color: 'var(--color-text)',
-                            }}
-                          >
-                            <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: BLOCK_COLOR[p.block.type] ?? '#94A3B8' }} />
-                            <span>{p.label}</span>
-                            <span style={{ color: 'var(--color-text-muted)', fontWeight: 400 }}>{p.sub}</span>
-                          </button>
-                        ))}
+                        {visible.map(p => {
+                          const chipBg     = BLOCK_COLOR[p.block.type] ? `${BLOCK_COLOR[p.block.type]}18` : 'rgba(15,31,28,0.06)'
+                          const chipBorder = `0.5px solid ${BLOCK_COLOR[p.block.type] ?? 'rgba(15,31,28,0.15)'}40`
+                          const chipDot    = BLOCK_COLOR[p.block.type] ?? '#94A3B8'
+                          return (
+                            <div key={p.key} className="flex items-center rounded-full group"
+                              style={{ backgroundColor: chipBg, border: chipBorder }}>
+                              <button
+                                onClick={() => {
+                                  if (p.autoAdd) {
+                                    setBlocks(prev => [...prev, { ...p.block, id: Date.now() }])
+                                  } else {
+                                    setAddForm({ ...p.block }); setShowAddForm(true)
+                                  }
+                                }}
+                                className="flex items-center gap-2 pl-3 pr-2 py-1.5 text-[11px] font-medium"
+                                style={{ color: 'var(--color-text)' }}
+                              >
+                                <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: chipDot }} />
+                                <span>{p.label}</span>
+                                <span style={{ color: 'var(--color-text-muted)', fontWeight: 400 }}>{p.sub}</span>
+                                {p.autoAdd && <span style={{ color: 'var(--color-text-muted)', fontWeight: 400 }}>↺</span>}
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setDismissedPresets(prev => new Set([...prev, p.key]))
+                                  if (p.autoAdd) {
+                                    try {
+                                      const existing = JSON.parse(localStorage.getItem('ciq_recurring_blocks') ?? '[]')
+                                      localStorage.setItem('ciq_recurring_blocks', JSON.stringify(
+                                        existing.filter(r => !(r.label === p.block.label && r.start === p.block.start))
+                                      ))
+                                    } catch { /* ignore */ }
+                                  }
+                                }}
+                                className="pr-2.5 py-1.5 text-[11px] leading-none opacity-0 group-hover:opacity-100 transition-opacity"
+                                style={{ color: 'var(--color-text-muted)' }}
+                              >×</button>
+                            </div>
+                          )
+                        })}
                       </div>
                     )}
                   </div>
@@ -2088,19 +1884,30 @@ function DailyReadiness({ seasonData, onSetupSeason, blocks, setBlocks, planEven
                   style={{ backgroundColor: '#0A1628', color: '#fff' }}
                   onClick={() => { setAddForm({ ...BLOCK_DEFAULTS, type: '' }); setShowAddForm(true) }}
                 >+ Add custom</button>
-              ) : (
+              ) : (() => {
+                  const addLabel = addForm.label.trim()
+                  const isDupe = addLabel !== '' && takenLabels.has(addLabel.toLowerCase())
+                  const canAdd = addLabel !== '' && !isDupe
+                  return (
                 <div className="rounded-xl px-3 py-2.5 space-y-2"
                   style={{ border: '0.5px dashed rgba(15,31,28,0.18)', backgroundColor: 'rgba(15,31,28,0.02)' }}>
-                  {/* Name first */}
-                  <input
-                    autoFocus
-                    value={addForm.label}
-                    onChange={e => setAddForm(f => ({ ...f, label: e.target.value }))}
-                    placeholder={`Name (e.g. "${BLOCK_LABEL[addForm.type] ?? 'Work'}")`}
-                    className="w-full text-xs rounded-lg px-2.5 py-1.5 outline-none"
-                    style={{ border: 'var(--border)', backgroundColor: '#FFFFFF', color: 'var(--color-text)' }}
-                  />
-                  {/* Tags below */}
+                  {/* Name + duplicate error */}
+                  <div className="space-y-1">
+                    <input
+                      autoFocus
+                      value={addForm.label}
+                      onChange={e => setAddForm(f => ({ ...f, label: e.target.value }))}
+                      placeholder={`Name (e.g. "${BLOCK_LABEL[addForm.type] ?? 'Gym'}")`}
+                      className="w-full text-xs rounded-lg px-2.5 py-1.5 outline-none"
+                      style={{ border: isDupe ? '0.5px solid rgba(232,85,85,0.5)' : 'var(--border)', backgroundColor: '#FFFFFF', color: 'var(--color-text)' }}
+                    />
+                    {isDupe && (
+                      <p className="text-[10px]" style={{ color: '#E85555' }}>
+                        &quot;{addLabel}&quot; is already a preset or added item
+                      </p>
+                    )}
+                  </div>
+                  {/* Tags */}
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="text-[10px] font-medium shrink-0" style={{ color: 'var(--color-text-muted)' }}>Tag:</span>
                     {TAG_OPTIONS.map(t => {
@@ -2117,12 +1924,23 @@ function DailyReadiness({ seasonData, onSetupSeason, blocks, setBlocks, planEven
                       )
                     })}
                   </div>
-                  {/* Time + actions */}
-                  <div className="flex items-center gap-2">
+                  {/* Time + save-as-preset toggle + actions */}
+                  <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-[10px] shrink-0" style={{ color: 'var(--color-text-muted)' }}>Start</span>
                     <TimeInput value={addForm.start} onChange={v => setAddForm(f => ({ ...f, start: v }))} />
                     <span className="text-[10px] shrink-0" style={{ color: 'var(--color-text-muted)' }}>End</span>
                     <TimeInput value={addForm.end} onChange={v => setAddForm(f => ({ ...f, end: v }))} />
+                    <button
+                      onClick={() => setAddForm(f => ({ ...f, recurring: !f.recurring }))}
+                      className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors shrink-0"
+                      style={{
+                        backgroundColor: addForm.recurring ? 'rgba(0,200,150,0.12)' : 'rgba(15,31,28,0.06)',
+                        border: addForm.recurring ? '0.5px solid rgba(0,200,150,0.35)' : '0.5px solid transparent',
+                        color: addForm.recurring ? '#00A87E' : 'var(--color-text-muted)',
+                      }}
+                    >
+                      Save as preset
+                    </button>
                     <div className="ml-auto flex items-center gap-1.5">
                       <button
                         onClick={() => { setAddForm({ ...BLOCK_DEFAULTS, type: '' }); setShowAddForm(false) }}
@@ -2130,23 +1948,36 @@ function DailyReadiness({ seasonData, onSetupSeason, blocks, setBlocks, planEven
                         style={{ color: 'var(--color-text-muted)', backgroundColor: 'rgba(15,31,28,0.06)' }}
                       >Cancel</button>
                       <button
+                        disabled={!canAdd}
                         onClick={() => {
-                          setBlocks(prev => [...prev, {
+                          if (!canAdd) return
+                          const newBlock = {
                             ...addForm,
                             type: addForm.type || 'other',
-                            label: addForm.label.trim() || BLOCK_LABEL[addForm.type] || 'Block',
+                            label: addForm.label.trim(),
                             id: Date.now(),
-                          }])
+                          }
+                          setBlocks(prev => [...prev, newBlock])
+                          if (addForm.recurring) {
+                            try {
+                              const existing = JSON.parse(localStorage.getItem('ciq_recurring_blocks') ?? '[]')
+                              const template = { type: newBlock.type, label: newBlock.label, start: newBlock.start, end: newBlock.end }
+                              if (!existing.some(r => r.label === template.label && r.start === template.start)) {
+                                localStorage.setItem('ciq_recurring_blocks', JSON.stringify([...existing, template]))
+                              }
+                            } catch { /* ignore */ }
+                          }
                           setAddForm({ ...BLOCK_DEFAULTS, type: '' })
                           setShowAddForm(false)
                         }}
-                        className="px-3 py-1 rounded-lg text-[11px] font-semibold shrink-0 hover:opacity-90 transition-opacity"
-                        style={{ backgroundColor: 'var(--color-accent)', color: '#0A1628' }}
+                        className="px-3 py-1 rounded-lg text-[11px] font-semibold shrink-0 transition-opacity"
+                        style={{ backgroundColor: 'var(--color-accent)', color: '#0A1628', opacity: canAdd ? 1 : 0.35, cursor: canAdd ? 'pointer' : 'not-allowed' }}
                       >Add</button>
                     </div>
                   </div>
                 </div>
-              )}
+                  )
+              })()}
 
               {/* Best ride window */}
               {windows.length > 0 && (
@@ -2165,11 +1996,11 @@ function DailyReadiness({ seasonData, onSetupSeason, blocks, setBlocks, planEven
           </div>
 
           {/* ── Step 3: Modifiers ── */}
-          <div className="mb-5 pt-5" style={{ borderTop: 'var(--border)' }}>
+          <div className="card" style={{ padding: '14px 18px', boxShadow: '0 1px 3px rgba(15,31,28,0.07), 0 4px 14px rgba(15,31,28,0.08)' }}>
             <div className="flex items-center gap-2.5 mb-3">
               <span className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 text-xs font-bold"
-                style={{ backgroundColor: 'var(--color-accent)', color: '#0A1628' }}>3</span>
-              <p className="section-title">Enter Modifiers</p>
+                style={{ backgroundColor: 'var(--color-header)', color: '#ffffff' }}>3</span>
+              <p className="section-title font-semibold" style={{ color: 'var(--color-header)' }}>Enter Modifiers</p>
             </div>
             <div className="pl-7 space-y-1.5">
               <ModifierRow
@@ -2196,62 +2027,46 @@ function DailyReadiness({ seasonData, onSetupSeason, blocks, setBlocks, planEven
             </div>
           </div>
 
-          {/* ── Score breakdown + Log ── */}
-          <div className="pt-4" style={{ borderTop: 'var(--border)' }}>
-            <div className="flex items-center gap-2 mb-4 text-[11px] flex-wrap">
-              <div className="flex items-baseline gap-0.5 px-2.5 py-1.5 rounded-lg" style={{ backgroundColor: 'rgba(0,200,150,0.08)' }}>
-                <span style={{ color: '#00A87E' }}>Free time</span>
-                <span className="data-value font-bold ml-1" style={{ color: '#00C896' }}>{totalFreeHours.toFixed(1)}h</span>
+          {/* ── Log button ── */}
+          {hasCheckedIn ? (
+            <div className="flex items-center justify-between px-1">
+              <div className="flex items-center gap-1.5 text-[11px]" style={{ color: '#00C896' }}>
+                <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: '#00C896' }} />
+                Day logged · readiness active
               </div>
-              {modPenalty > 0 && <>
-                <span style={{ color: 'var(--color-text-muted)' }}>−</span>
-                <div className="flex items-baseline gap-0.5 px-2.5 py-1.5 rounded-lg" style={{ backgroundColor: 'rgba(232,85,85,0.06)' }}>
-                  <span style={{ color: '#C94444' }}>Modifiers</span>
-                  <span className="data-value font-bold ml-1" style={{ color: '#E85555' }}>{modPenalty}</span>
-                </div>
-              </>}
-              <span style={{ color: 'var(--color-text-muted)' }}>=</span>
-              <div className="flex items-baseline gap-0.5 px-2.5 py-1.5 rounded-lg" style={{ backgroundColor: `${extScoreColor.stroke}15` }}>
-                <span className="data-value font-bold" style={{ color: extScoreColor.text }}>{externalScore}</span>
-                <span style={{ color: 'var(--color-text-muted)' }}>/100</span>
-              </div>
-            </div>
-
-            {hasCheckedIn ? (
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 text-[11px]" style={{ color: '#00C896' }}>
-                  <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: '#00C896' }} />
-                  Day logged · readiness active
-                </div>
-                <button
-                  onClick={() => setHasCheckedIn(false)}
-                  className="text-[11px] px-2.5 py-1 rounded-full transition-colors"
-                  style={{ border: 'var(--border)', color: 'var(--color-text-muted)' }}
-                >
-                  Update
-                </button>
-              </div>
-            ) : (
               <button
-                onClick={() => setHasCheckedIn(true)}
-                className="w-full py-2.5 rounded-xl text-sm font-semibold transition-colors hover:opacity-90"
-                style={{ backgroundColor: '#00C896', color: '#0A1628' }}
+                onClick={() => setHasCheckedIn(false)}
+                className="text-[11px] px-2.5 py-1 rounded-full transition-colors"
+                style={{ border: 'var(--border)', color: 'var(--color-text-muted)' }}
               >
-                Log today's readiness →
+                Update
               </button>
-            )}
+            </div>
+          ) : (
+            <button
+              onClick={() => setHasCheckedIn(true)}
+              className="w-full py-2.5 rounded-xl text-sm font-semibold transition-colors hover:opacity-90"
+              style={{ backgroundColor: 'var(--color-header)', color: '#ffffff' }}
+            >
+              Log today&apos;s readiness →
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* ── Today's Recommendation — only after logging ── */}
+      {hasCheckedIn && <div className="px-4 pb-4">
+        <div className="rounded-2xl" style={{ padding: '14px 18px', backgroundColor: '#243330', boxShadow: '0 1px 3px rgba(15,31,28,0.12), 0 4px 14px rgba(15,31,28,0.18)' }}>
+          <p className="section-title mb-2" style={{ color: '#ffffff' }}>Today&apos;s Recommendation</p>
+          <div className="flex items-start gap-2.5">
+            <span className="w-2 h-2 rounded-full mt-1 shrink-0" style={{ backgroundColor: rec.color }} />
+            <div>
+              <span className="text-sm font-semibold mr-2" style={{ color: '#ffffff' }}>{rec.type}</span>
+              <span className="text-xs leading-relaxed" style={{ color: '#ffffff' }}>{rec.rationale}</span>
+            </div>
           </div>
         </div>
-      </div>
-
-      {/* ── Recommendation footer ── */}
-      <div className="px-5 py-3.5 flex items-start gap-3">
-        <span className="w-2 h-2 rounded-full mt-1 shrink-0" style={{ backgroundColor: rec.color }} />
-        <div>
-          <span className="text-sm font-semibold mr-2">{rec.label}</span>
-          <span className="text-xs leading-relaxed" style={{ color: 'var(--color-text-muted)' }}>{rec.desc}</span>
-        </div>
-      </div>
+      </div>}
     </div>
     </>
   )
@@ -2259,7 +2074,12 @@ function DailyReadiness({ seasonData, onSetupSeason, blocks, setBlocks, planEven
 
 
 
-function OverviewTab({ seasonData, onSetupSeason, todayBlocks, setTodayBlocks, planEvents = [], whoopStatus, whoopLive, onConnectWhoop, onDisconnectWhoop }) {
+function OverviewTab({
+  seasonData, onSetupSeason, todayBlocks, setTodayBlocks, planEvents = [],
+  whoopStatus, whoopLive, onConnectWhoop, onDisconnectWhoop,
+  stress, setStress, injury, setInjury, hasCheckedIn, setHasCheckedIn, bed, setBed,
+  rec, externalScore, modPenalty, totalFreeHours, windows, bestWindow,
+}) {
   return (
     <div className="space-y-4">
       <DailyReadiness
@@ -2272,6 +2092,16 @@ function OverviewTab({ seasonData, onSetupSeason, todayBlocks, setTodayBlocks, p
         whoopLive={whoopLive}
         onConnectWhoop={onConnectWhoop}
         onDisconnectWhoop={onDisconnectWhoop}
+        stress={stress} setStress={setStress}
+        injury={injury} setInjury={setInjury}
+        hasCheckedIn={hasCheckedIn} setHasCheckedIn={setHasCheckedIn}
+        bed={bed} setBed={setBed}
+        rec={rec}
+        externalScore={externalScore}
+        modPenalty={modPenalty}
+        totalFreeHours={totalFreeHours}
+        windows={windows}
+        bestWindow={bestWindow}
       />
     </div>
   )

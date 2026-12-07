@@ -1,8 +1,9 @@
-import { createContext, useContext, useState, useEffect } from 'react'
-import { getGarminStatus, connectGarmin as connectGarminApi, disconnectGarmin as disconnectGarminApi } from '../services/activitiesApi'
+import { createContext, useContext, useState, useEffect, useRef } from 'react'
+import { getGarminStatus, validateGarminSession, connectGarmin as connectGarminApi, disconnectGarmin as disconnectGarminApi } from '../services/activitiesApi'
 
 const ProfileContext = createContext(null)
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function computeZones(ftp) {
   const f = Number(ftp) || 360
   return [
@@ -21,15 +22,29 @@ export function ProfileProvider({ children }) {
     firstName: 'Nick',
     lastName:  'Olsen',
     location:  'Austin, TX',
+    category:  'Cat 1 Road',
     ftp:       360,
     weight:    75,
     zones:     computeZones(360),
     avatarUrl: null,
   })
   const [garminStatus, setGarminStatus] = useState({ connected: false })
+  const garminPollRef = useRef(null)
+
+  function startGarminPolling() {
+    if (garminPollRef.current) clearInterval(garminPollRef.current)
+    // Re-validate the token every 5 minutes while the app is open.
+    garminPollRef.current = setInterval(() => {
+      validateGarminSession().then(setGarminStatus).catch(() => {})
+    }, 5 * 60 * 1000)
+  }
 
   useEffect(() => {
-    getGarminStatus().then(setGarminStatus).catch(() => {})
+    getGarminStatus().then(status => {
+      setGarminStatus(status)
+      if (status.connected) startGarminPolling()
+    }).catch(() => {})
+    return () => { if (garminPollRef.current) clearInterval(garminPollRef.current) }
   }, [])
 
   function updateProfile(patch) {
@@ -45,12 +60,15 @@ export function ProfileProvider({ children }) {
 
   async function handleGarminConnect(username, password) {
     const result = await connectGarminApi(username, password)
-    setGarminStatus({ connected: true, name: result.name, connectedAt: result.connectedAt })
+    const next = { connected: true, name: result.name, connectedAt: result.connectedAt }
+    setGarminStatus(next)
+    startGarminPolling()  // begin polling now that we have a live session
     return result
   }
 
   async function handleGarminDisconnect() {
     await disconnectGarminApi().catch(() => {})
+    if (garminPollRef.current) clearInterval(garminPollRef.current)
     setGarminStatus({ connected: false })
   }
 
@@ -64,6 +82,7 @@ export function ProfileProvider({ children }) {
   )
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useProfile() {
   return useContext(ProfileContext)
 }

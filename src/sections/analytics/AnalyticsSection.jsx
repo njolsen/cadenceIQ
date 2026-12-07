@@ -138,7 +138,7 @@ function RangeSelector({ range, onRange }) {
           className="px-3 py-1 rounded-lg text-xs font-medium transition-all"
           style={{
             backgroundColor: range.label === r.label ? '#fff' : 'transparent',
-            color:            range.label === r.label ? '#0F1F1C' : '#637068',
+            color:            range.label === r.label ? 'var(--color-header)' : '#637068',
             boxShadow:        range.label === r.label ? '0 1px 3px rgba(15,31,28,0.10)' : 'none',
           }}>
           {r.label}
@@ -196,7 +196,6 @@ function LoadTab({ activities, range }) {
   const monthAgo    = pmcData[pmcData.length - 29]       ?? {}
 
   const ctlChange = today.ctl != null && monthAgo.ctl != null ? today.ctl - monthAgo.ctl : null
-  const tsbColor  = (today.tsb ?? 0) >= 0 ? '#00A87E' : '#C94444'
 
   const lines = [
     { key: 'ctl', name: 'CTL', color: '#00C896' },
@@ -306,7 +305,7 @@ function PerformanceTab({ activities, range, profile }) {
               <button key={k} onClick={() => setMetric(k)}
                 className="px-2.5 py-0.5 rounded-md text-xs font-medium transition-all"
                 style={{
-                  backgroundColor: metric === k ? '#0F1F1C' : 'transparent',
+                  backgroundColor: metric === k ? 'var(--color-header)' : 'transparent',
                   color:            metric === k ? '#fff'    : '#637068',
                 }}>
                 {l}
@@ -321,7 +320,7 @@ function PerformanceTab({ activities, range, profile }) {
               <XAxis dataKey="label" tick={AXIS_STYLE} tickLine={false} axisLine={false} interval="preserveStartEnd" />
               <YAxis tick={AXIS_STYLE} tickLine={false} axisLine={false} />
               <Tooltip content={p => <CiqTooltip {...p} suffixes={{ tss: ' TSS', hours: 'h' }} />} />
-              <Bar dataKey={metric} name={metric === 'tss' ? 'TSS' : 'Hours'} fill="#0F1F1C" fillOpacity={0.75} radius={[3, 3, 0, 0]} />
+              <Bar dataKey={metric} name={metric === 'tss' ? 'TSS' : 'Hours'} fill="var(--color-header)" fillOpacity={0.75} radius={[3, 3, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         )}

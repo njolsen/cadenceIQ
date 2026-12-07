@@ -47,7 +47,7 @@ export default function TrainingAdaptation() {
     <div
       className="rounded-2xl overflow-hidden"
       style={{
-        backgroundColor: '#0F1F1C',
+        backgroundColor: 'var(--color-header)',
         border: '0.5px solid rgba(255,255,255,0.07)',
       }}
     >
