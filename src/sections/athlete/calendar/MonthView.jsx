@@ -62,7 +62,7 @@ export default function MonthView({ dividerRefs, todayRowRef, seasonData, onDayS
 
           return (
             <div key={wi}>
-              {/* Invisible sentinels for IntersectionObserver — keeps ‹ Month Year › header in sync */}
+              {/* Zero-height month markers: WeeklyCalendar reads them to sync the ‹ Month Year › header and for ‹ › jumps */}
               {monthStarts.map(d => {
                 const my = d.getFullYear(), mm = d.getMonth(), key = `${my}-${mm}`
                 return <div key={key} ref={el => { dividerRefs.current[key] = el }} data-month-key={key} style={{ height: 0 }} />
