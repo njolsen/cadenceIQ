@@ -16,7 +16,6 @@ export default function WeeklyCalendar({
   scheduleBlocks = [],
   onActivitySelect,
 }) {
-  const [currentMonth] = useState({ year: 2026, month: 5 }) // June 2026
   const [dayModal, setDayModal] = useState(null)   // null | { date, mode: 'pick'|'bike'|'gym'|'event'|'plan' }
   const [userWorkouts, setUserWorkouts] = useState(() => {
     try { return JSON.parse(localStorage.getItem('ciq_user_workouts') ?? '{}') }
@@ -60,12 +59,12 @@ export default function WeeklyCalendar({
   }
 
 
-  // ── Scroll state (lifted from MonthView) ───────────────────────────────────
+  // ── Scroll state: month header + ‹ › jumps ────────────────────────────────
   const scrollRef    = useRef(null)
   const dividerRefs  = useRef({})
   const todayRowRef  = useRef(null)
-  const [displayYear,  setDisplayYear]  = useState(currentMonth.year)
-  const [displayMonth, setDisplayMonth] = useState(currentMonth.month)
+  const [displayYear,  setDisplayYear]  = useState(() => new Date().getFullYear())
+  const [displayMonth, setDisplayMonth] = useState(() => new Date().getMonth())
 
   const getRelativeTop = el => {
     const scroller = scrollRef.current
@@ -73,24 +72,39 @@ export default function WeeklyCalendar({
   }
 
   useEffect(() => {
-    const el = todayRowRef.current
-    if (el && scrollRef.current) scrollRef.current.scrollTop = getRelativeTop(el) - 8
-  }, []) // scroll to today once, on mount
+    const scroller = scrollRef.current
+    if (!scroller) return
 
-  useEffect(() => {
-    const root = scrollRef.current
-    if (!root) return
-    const obs = new IntersectionObserver(
-      entries => entries.forEach(e => {
-        if (e.isIntersecting) {
-          const [y, m] = e.target.dataset.monthKey.split('-').map(Number)
-          setDisplayYear(y); setDisplayMonth(m)
+    // Open on today's week.
+    const todayRow = todayRowRef.current
+    if (todayRow) scroller.scrollTop = getRelativeTop(todayRow) - 8
+    const openTop = scroller.scrollTop
+
+    // Header shows the month whose divider most recently passed the top band of the scroller.
+    // At the opening position it stays on today's month: today's row can hold the 1st of next
+    // month (Dec 31 → Jan 1), which would otherwise flip the header ahead.
+    const syncHeader = () => {
+      const now = new Date()
+      let current = { year: now.getFullYear(), month: now.getMonth() }
+      if (Math.abs(scroller.scrollTop - openTop) > 4) {
+        const bandBottom = scroller.getBoundingClientRect().top + scroller.clientHeight * 0.12
+        current = MONTHS_RANGE[0]
+        for (const r of MONTHS_RANGE) {
+          const el = dividerRefs.current[r.key]
+          if (el && el.getBoundingClientRect().top <= bandBottom) current = r
         }
-      }),
-      { root, threshold: 0, rootMargin: '0px 0px -88% 0px' }
-    )
-    Object.values(dividerRefs.current).forEach(el => el && obs.observe(el))
-    return () => obs.disconnect()
+      }
+      setDisplayYear(current.year)
+      setDisplayMonth(current.month)
+    }
+
+    let frame = 0
+    const onScroll = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(syncHeader)
+    }
+    scroller.addEventListener('scroll', onScroll, { passive: true })
+    return () => { scroller.removeEventListener('scroll', onScroll); cancelAnimationFrame(frame) }
   }, [])
 
   const jumpMonth = dir => {

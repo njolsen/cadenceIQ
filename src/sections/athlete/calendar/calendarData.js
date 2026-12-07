@@ -1,23 +1,28 @@
 import { toIsoDate } from '../../../lib/dates'
 export const TODAY = toIsoDate()
 
-// Full June 2026 training plan — keyed by ISO date string
+// Planned sessions keyed by 'YYYY-MM-DD'. Empty until plans come from the backend.
 export const TRAINING_PLAN = {}
 
 export const MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December']
 
 export const DAY_NAMES   = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun']
 
-export const MONTHS_RANGE = (() => {
+// Months shown in the calendar: 12 before and 12 after the current month.
+const MONTHS_BACK = 12
+const MONTHS_AHEAD = 12
+
+function monthsAround(center = new Date(), back = MONTHS_BACK, ahead = MONTHS_AHEAD) {
   const result = []
-  for (let offset = -3; offset <= 14; offset++) {
-    let y = 2026, m = 5 + offset
-    while (m > 11) { m -= 12; y++ }
-    while (m < 0)  { m += 12; y-- }
+  for (let offset = -back; offset <= ahead; offset++) {
+    const d = new Date(center.getFullYear(), center.getMonth() + offset, 1)
+    const y = d.getFullYear(), m = d.getMonth()
     result.push({ year: y, month: m, key: `${y}-${m}` })
   }
   return result
-})()
+}
+
+export const MONTHS_RANGE = monthsAround()
 
 export const ITEM_TYPE_COLOR = { bike: '#00C896', gym: '#A78BFA', event: '#FF2D78', plan: '#F59E0B' }
 

@@ -84,7 +84,7 @@ src/
         forms/GymForm.jsx, forms/PlanForm.jsx, forms/EventForm.jsx (manual or BikeReg)
         workout-builder/WorkoutBuilder.jsx  interval-block workout editor; DurInput.jsx; workoutMath.js
         SportIcon.jsx
-        calendarData.js       TODAY, TRAINING_PLAN, MONTHS_RANGE, month/day names, item colors
+        calendarData.js       TODAY, TRAINING_PLAN, MONTHS_RANGE (±12 months of today), month/day names, item colors
       season/
         SeasonArc.jsx         season progress bar with race markers
         SeasonViewModal.jsx   season dates + My Races / Find Races (BikeReg)
@@ -146,7 +146,7 @@ Status colors used inline: red `#E85555`, amber `#F5A623`, blue `#1B6FD8`, gym p
 
 ## Known gaps & quirks
 
-- **Calendar is pinned to June 2026**: `WeeklyCalendar` starts at `{ year: 2026, month: 5 }` and `calendarData.MONTHS_RANGE` is static, so the header and scroll position don't follow today's date.
+- The calendar renders 12 months back and 12 ahead of today (`calendarData.monthsAround`), computed once at load; it does not roll over if the tab stays open past midnight.
 - `TRAINING_PLAN` in `calendarData.js` is empty; planned sessions only come from user-added workouts.
 - `/analytics` redirects to `/athlete`; Analytics is rendered as a tab inside the Athlete page.
 - Largest remaining files, candidates for the next split: `EquipmentSection.jsx` (~1,180 lines), `DailyReadiness.jsx` (~620), `SocialSection.jsx` (~530), `AnalyticsSection.jsx` (~510), `TopNav.jsx` (~500), `WorkoutBuilder.jsx` (~500).
@@ -158,7 +158,6 @@ Status colors used inline: red `#E85555`, amber `#F5A623`, blue `#1B6FD8`, gym p
 Done: readiness overview with Whoop, training & racing calendar with workout builder / gym / events / plans, season + BikeReg race search, PMC (CTL/ATL/TSB) load chart, performance and health analytics, garage (bikes, component wear, bike fit), social feed mock.
 
 Next candidates:
-- Calendar follows the real current month
 - Persist season, races, and schedule blocks (localStorage → backend)
 - Workout library / reusable templates; plan builder with periodization
 - Service reminders when components hit wear limits
