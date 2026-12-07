@@ -3,6 +3,8 @@ import { NavLink } from 'react-router-dom'
 import { useProfile } from '../../context/ProfileContext'
 import { computeZones } from '../../lib/powerZones'
 import Avatar from '../Avatar'
+import Logo from '../Logo'
+import { useAuth } from '../../context/AuthContext'
 
 const NAV_ITEMS = [
   { to: '/athlete',   label: 'Athlete' },
@@ -393,6 +395,7 @@ function SettingsModal({ onClose }) {
 
 export default function TopNav() {
   const { profile } = useProfile()
+  const { user, signOut } = useAuth()
   const [dropOpen, setDropOpen] = useState(false)
   const [panel, setPanel]       = useState(null) // 'profile' | 'settings' | null
   const dropRef = useRef(null)
@@ -416,19 +419,7 @@ export default function TopNav() {
       style={{ backgroundColor: '#0A1628', borderBottom: '0.5px solid rgba(255,255,255,0.08)' }}
     >
       {/* Wordmark */}
-      <div className="flex items-center gap-2.5">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <circle cx="5.5" cy="15.5" r="3.5" stroke="#FF2D78" strokeWidth="1.75"/>
-          <circle cx="18.5" cy="15.5" r="3.5" stroke="#FF2D78" strokeWidth="1.75"/>
-          <path d="M5.5 15.5L9 8h5l2 4" stroke="#FF2D78" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"/>
-          <path d="M9 8l4.5 7.5" stroke="#FF2D78" strokeWidth="1.75" strokeLinecap="round"/>
-          <path d="M13 8h3.5L18.5 15.5" stroke="#FF2D78" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"/>
-          <circle cx="14" cy="5.5" r="1.5" stroke="#FF2D78" strokeWidth="1.5"/>
-        </svg>
-        <span className="font-bold tracking-tight text-base" style={{ color: '#FF2D78' }}>
-          CadenceIQ
-        </span>
-      </div>
+      <Logo />
 
       {/* Primary nav */}
       <nav className="flex items-center gap-1">
@@ -465,7 +456,7 @@ export default function TopNav() {
 
         {dropOpen && (
           <div
-            className="absolute right-0 top-10 w-36 rounded-2xl overflow-hidden z-50 py-1"
+            className="absolute right-0 top-10 w-52 rounded-2xl overflow-hidden z-50 py-1"
             style={{
               backgroundColor: '#FFFFFF',
               boxShadow: '0 8px 32px rgba(0,0,0,0.18)',
@@ -485,6 +476,18 @@ export default function TopNav() {
                 {item.label}
               </button>
             ))}
+            {user && (
+              <div style={{ borderTop: 'var(--border)' }} className="mt-1 pt-1">
+                <p className="px-4 pt-1.5 text-[11px] truncate" style={{ color: 'var(--color-text-muted)' }}>{user.email}</p>
+                <button
+                  onClick={() => { setDropOpen(false); signOut() }}
+                  className="w-full text-left px-4 py-2.5 text-sm font-medium transition-colors hover:bg-black/[0.04]"
+                  style={{ color: 'var(--color-text)' }}
+                >
+                  Sign out
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>
