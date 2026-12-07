@@ -1,0 +1,237 @@
+import { useState, useRef, useEffect } from 'react'
+import { TRAINING_PLAN, MONTH_NAMES, DAY_NAMES, MONTHS_RANGE } from './calendarData'
+import DayAddModal from './DayAddModal'
+import MonthView from './MonthView'
+import TodayRecommendation from './TodayRecommendation'
+
+export default function WeeklyCalendar({
+  seasonData,
+  activityByDate = {},
+  athleteFtp = 295,
+  readinessScore = 78,
+  onAddCalendarEvent,
+  onRemoveCalendarEvent,
+  onAddPlanEvent,
+  onRemovePlanEvent,
+  scheduleBlocks = [],
+  onActivitySelect,
+}) {
+  const [currentMonth] = useState({ year: 2026, month: 5 }) // June 2026
+  const [dayModal, setDayModal] = useState(null)   // null | { date, mode: 'pick'|'bike'|'gym'|'event'|'plan' }
+  const [userWorkouts, setUserWorkouts] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('ciq_user_workouts') ?? '{}') }
+    catch { return {} }
+  }) // { dateStr: [workout] }
+  const [sessionOverrides, setSessionOverrides] = useState({}) // { dateStr: { ...override fields } }
+  const [copiedItem, setCopiedItem] = useState(null) // item copied for paste to another day
+
+  function persist(next) {
+    try { localStorage.setItem('ciq_user_workouts', JSON.stringify(next)) } catch {}
+  }
+
+  function handleUpdateSession(dateStr, updates) {
+    setSessionOverrides(prev => ({ ...prev, [dateStr]: { ...(prev[dateStr] ?? {}), ...updates } }))
+  }
+
+  function handleSaveWorkout(dateStr, workout) {
+    const id = Date.now()
+    const next = { ...userWorkouts, [dateStr]: [...(userWorkouts[dateStr] ?? []), { id, ...workout }] }
+    setUserWorkouts(next)
+    persist(next)
+    if (workout.type === 'event') {
+      onAddCalendarEvent?.({ id, date: dateStr, name: workout.name, distance: workout.eventType, priority: workout.priority, location: workout.location, goal: '' })
+    }
+    if (workout.type === 'plan') {
+      onAddPlanEvent?.({ id, date: dateStr, name: workout.name })
+    }
+  }
+  function handleRemoveWorkout(dateStr, workoutId) {
+    const removed = userWorkouts[dateStr]?.find(w => w.id === workoutId)
+    const next = { ...userWorkouts, [dateStr]: (userWorkouts[dateStr] ?? []).filter(w => w.id !== workoutId) }
+    setUserWorkouts(next)
+    persist(next)
+    if (removed?.type === 'event') onRemoveCalendarEvent?.(workoutId)
+    if (removed?.type === 'plan') onRemovePlanEvent?.(workoutId)
+  }
+  function handleUpdateWorkout(dateStr, updatedWorkout) {
+    const next = { ...userWorkouts, [dateStr]: (userWorkouts[dateStr] ?? []).map(w => w.id === updatedWorkout.id ? updatedWorkout : w) }
+    setUserWorkouts(next)
+    persist(next)
+  }
+
+
+  // ── Scroll state (lifted from MonthView) ───────────────────────────────────
+  const scrollRef    = useRef(null)
+  const dividerRefs  = useRef({})
+  const todayRowRef  = useRef(null)
+  const [displayYear,  setDisplayYear]  = useState(currentMonth.year)
+  const [displayMonth, setDisplayMonth] = useState(currentMonth.month)
+
+  const getRelativeTop = el => {
+    const scroller = scrollRef.current
+    return scroller.scrollTop + el.getBoundingClientRect().top - scroller.getBoundingClientRect().top
+  }
+
+  useEffect(() => {
+    const el = todayRowRef.current
+    if (el && scrollRef.current) scrollRef.current.scrollTop = getRelativeTop(el) - 8
+  }, []) // scroll to today once, on mount
+
+  useEffect(() => {
+    const root = scrollRef.current
+    if (!root) return
+    const obs = new IntersectionObserver(
+      entries => entries.forEach(e => {
+        if (e.isIntersecting) {
+          const [y, m] = e.target.dataset.monthKey.split('-').map(Number)
+          setDisplayYear(y); setDisplayMonth(m)
+        }
+      }),
+      { root, threshold: 0, rootMargin: '0px 0px -88% 0px' }
+    )
+    Object.values(dividerRefs.current).forEach(el => el && obs.observe(el))
+    return () => obs.disconnect()
+  }, [])
+
+  const jumpMonth = dir => {
+    const idx  = MONTHS_RANGE.findIndex(r => r.year === displayYear && r.month === displayMonth)
+    const next = MONTHS_RANGE[Math.max(0, Math.min(MONTHS_RANGE.length - 1, idx + dir))]
+    const el   = dividerRefs.current[next.key]
+    if (el && scrollRef.current) scrollRef.current.scrollTo({ top: getRelativeTop(el) - 4, behavior: 'smooth' })
+  }
+
+  function fmtSecs(s) {
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60)
+    return h ? `${h}h ${m}m` : `${m}m`
+  }
+
+  function getDaySummary(dateStr) {
+    const acts = activityByDate[dateStr]
+    if (!acts?.length) return null
+    const sorted = [...acts].sort((a, b) => b.moving_time_s - a.moving_time_s)
+    const totalTSS  = acts.reduce((s, a) => s + (a.est_tss || 0), 0)
+    const totalSecs = acts.reduce((s, a) => s + (a.moving_time_s || 0), 0)
+    const totalDist = acts.reduce((s, a) => s + parseFloat(a.distance_mi || 0), 0)
+    return {
+      count: acts.length,
+      totalTSS: Math.round(totalTSS),
+      totalDuration: fmtSecs(totalSecs),
+      totalDist: totalDist.toFixed(1),
+      primary: sorted[0],
+      all: sorted,
+    }
+  }
+
+
+  function handleDaySelect(dateStr) {
+    const hasUserItems = (userWorkouts[dateStr]?.length ?? 0) > 0
+    const hasPlanned = !!TRAINING_PLAN[dateStr] && !sessionOverrides[dateStr]?.skipped
+    if (!hasUserItems && !hasPlanned) return
+    setDayModal({ date: dateStr, mode: 'pick', addMode: false })
+  }
+
+  function handleDayAdd(dateStr) {
+    setDayModal({ date: dateStr, mode: 'pick', addMode: true })
+  }
+
+  function handleDaySelectItem(dateStr, itemId) {
+    const item = userWorkouts[dateStr]?.find(w => w.id === itemId)
+    if (item?.type === 'bike') {
+      setDayModal({ date: dateStr, mode: 'edit_bike', addMode: false, selectedItemId: itemId })
+    } else {
+      setDayModal({ date: dateStr, mode: 'pick', addMode: false, selectedItemId: itemId })
+    }
+  }
+
+  return (
+    <div className="h-full flex flex-col overflow-hidden rounded-2xl"
+      style={{ backgroundColor: '#FFFFFF', border: 'var(--border)', boxShadow: '0 1px 6px rgba(15,31,28,0.07)' }}>
+
+      {/* ── FROZEN: everything above the day grid ── */}
+      <div className="shrink-0">
+
+        {/* Yesterday → Today recommendation */}
+        <div className="px-4 py-2.5" style={{ borderBottom: 'var(--border)' }}>
+          <TodayRecommendation
+            readinessScore={readinessScore}
+            activityByDate={activityByDate}
+            userWorkouts={userWorkouts}
+            athleteFtp={athleteFtp}
+            seasonData={seasonData}
+            scheduleBlocks={scheduleBlocks}
+          />
+        </div>
+
+        {/* Month nav — centered */}
+        <div className="flex items-center justify-center gap-2 py-1.5" style={{ borderBottom: 'var(--border)' }}>
+          <button onClick={() => jumpMonth(-1)}
+            className="w-6 h-6 rounded-full flex items-center justify-center"
+            style={{ backgroundColor: 'rgba(15,31,28,0.06)', color: 'var(--color-text-muted)' }}>‹</button>
+          <p className="font-semibold text-sm w-28 text-center">{MONTH_NAMES[displayMonth]} {displayYear}</p>
+          <button onClick={() => jumpMonth(1)}
+            className="w-6 h-6 rounded-full flex items-center justify-center"
+            style={{ backgroundColor: 'rgba(15,31,28,0.06)', color: 'var(--color-text-muted)' }}>›</button>
+        </div>
+
+        {/* Day-of-week headers */}
+        <div className="flex items-stretch" style={{ borderBottom: '1px solid rgba(15,31,28,0.20)' }}>
+          <div className="grid flex-1" style={{ gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' }}>
+            {DAY_NAMES.map(d => (
+              <div key={d} className="text-center text-xs font-semibold uppercase tracking-wide py-2"
+                style={{ color: 'var(--color-text-muted)', borderRight: '1px solid rgba(15,31,28,0.20)' }}>{d}</div>
+            ))}
+          </div>
+          <div className="text-center text-xs font-semibold uppercase tracking-wide py-2 flex items-center justify-center"
+            style={{ width: 112, color: 'var(--color-text-muted)', backgroundColor: 'rgba(15,31,28,0.09)' }}>
+            Total
+          </div>
+        </div>
+      </div>
+
+      {/* ── SCROLLABLE: month grids ── */}
+      <div ref={scrollRef} className="flex-1 overflow-y-auto">
+        <MonthView
+          dividerRefs={dividerRefs}
+          todayRowRef={todayRowRef}
+          seasonData={seasonData}
+          onDaySelect={handleDaySelect}
+          onDayAdd={handleDayAdd}
+          onDaySelectItem={handleDaySelectItem}
+          onRemoveItem={handleRemoveWorkout}
+          onCopyItem={item => setCopiedItem(item)}
+          onSkipSession={dateStr => handleUpdateSession(dateStr, { skipped: true })}
+          onPasteToDay={dateStr => { if (copiedItem) { const { id, ...rest } = copiedItem; handleSaveWorkout(dateStr, rest); setCopiedItem(null) } }}
+          copiedItem={copiedItem}
+          getDaySummary={getDaySummary}
+          userWorkouts={userWorkouts}
+          sessionOverrides={sessionOverrides}
+          scheduleBlocks={scheduleBlocks}
+          onActivitySelect={onActivitySelect}
+        />
+      </div>
+
+      {/* ── Day add modal ── */}
+      {dayModal && (
+        <DayAddModal
+          date={dayModal.date}
+          mode={dayModal.mode}
+          onSetMode={mode => setDayModal({ ...dayModal, mode })}
+          onSave={w => { handleSaveWorkout(dayModal.date, w); setDayModal(null) }}
+          onClose={() => setDayModal(null)}
+          athleteFtp={athleteFtp}
+          dayWorkouts={userWorkouts[dayModal.date] ?? []}
+          onRemoveWorkout={id => handleRemoveWorkout(dayModal.date, id)}
+          onUpdateWorkout={w => handleUpdateWorkout(dayModal.date, w)}
+          plannedSession={TRAINING_PLAN[dayModal.date] ?? null}
+          sessionOverride={sessionOverrides[dayModal.date] ?? null}
+          onUpdateSession={updates => handleUpdateSession(dayModal.date, updates)}
+          addMode={dayModal.addMode ?? true}
+          selectedItemId={dayModal.selectedItemId ?? null}
+          onCopyItem={item => setCopiedItem(item)}
+          seasonRaces={seasonData?.races ?? []}
+        />
+      )}
+
+    </div>
+  )
+}

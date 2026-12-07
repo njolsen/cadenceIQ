@@ -1,134 +1,156 @@
-# Cadence IQ — Project Context
+# CadenceIQ
 
-## What this is
+Cycling training platform for self-coached athletes: daily readiness, a training & racing calendar, load/performance/health analytics, equipment ("My Garage") tracking, and a social feed. Design philosophy: **data-dense but calm** — numbers everywhere, visual noise nowhere.
 
-Cadence IQ is a cycling training platform for self-coached athletes. It combines training load analytics, equipment management, and structured planning in a single clean interface. The design philosophy is "data-dense but calm" — numbers everywhere, visual noise nowhere.
+Single-user, local-first prototype. Most data is sample data in component modules; real data comes from a local Express server that reads Zwift `.fit` files, Garmin Connect, Whoop, and BikeReg.
 
----
+## Commands
 
-## Philosophy
+```bash
+npm run dev       # Vite frontend on :5173 (proxies /api and /auth to :3001)
+npm run api       # Express API on :3001 (api/server.cjs); needs .env for Whoop
+npm run dev:all   # both
+npm run lint      # ESLint, zero warnings allowed — must pass
+npm run build     # production build — must pass
+```
 
-- **Data-first, not dashboard-first.** Every screen earns its data density. No padding screens out with decorative charts.
-- **Monospace for numbers, sans-serif for prose.** DM Mono carries all metrics, TSS, watts, durations. DM Sans handles labels and prose.
-- **Dark header, light body.** The `#0F1F1C` nav anchors the app. Sections live on `#F0F2F1` with white `#FFFFFF` cards.
-- **Thin borders, generous radius.** `0.5px` borders, `border-radius` up to `24px`. Nothing feels boxy.
-- **Accent means action or positive signal.** `#00C896` is used for active states, positive trends, and CTAs only. Not decoration.
+**Before calling a change done:** `npm run lint && npm run build`. There is no test suite; for UI changes, run the app and look at the affected screen. Without the API running, the app still renders (fetches fail quietly; Analytics shows empty charts).
 
----
+## Architecture
 
-## Design System
+```
+Browser (React 18 + Vite 4 + Tailwind 3 + Recharts + React Router 7)
+  │  fetch('/api/...')  — relative URLs only; Vite proxy forwards to :3001
+  ▼
+Express (api/server.cjs, CommonJS)
+  ├─ api/zwift.cjs   reads ~/Documents/Zwift/Activities/*.fit (server must run on the athlete's machine)
+  ├─ api/garmin.cjs  unofficial garmin-connect login; token cached in .garmin-session.json
+  ├─ api/whoop.cjs   OAuth 2.0; tokens cached in .whoop-session.json
+  └─ /api/bikereg/search  proxies BikeReg's public search
+```
 
-| Token             | Value       | Use                                  |
-|-------------------|-------------|--------------------------------------|
-| `--color-header`  | `#0F1F1C`   | Top nav background                   |
-| `--color-accent`  | `#00C896`   | Active tabs, CTAs, positive trends   |
-| `--color-accent-dim` | `#00A87E` | Hover state for accent               |
-| `--color-bg`      | `#F0F2F1`   | Page background                      |
-| `--color-surface` | `#FFFFFF`   | Cards, surfaces                      |
-| `--color-text`    | `#1A2421`   | Body copy                            |
-| `--color-text-muted` | `#637068` | Labels, secondary info               |
-| `--color-border`  | `rgba(15,31,28,0.12)` | All borders          |
-| `--font-ui`       | DM Sans     | All UI labels, headings, prose       |
-| `--font-data`     | DM Mono     | All numeric values, durations, watts |
-| `--border`        | `0.5px solid var(--color-border)` | Standard border |
+API routes: `GET /api/activities` (merged Zwift+Garmin+Whoop, 30-min in-memory cache), `POST /api/garmin/{connect,disconnect}`, `GET /api/garmin/status`, `GET /auth/whoop/{login,callback}`, `GET /api/whoop/{status,recovery,history}`, `POST /api/whoop/disconnect`, `GET /api/bikereg/search?region=`.
 
-### Tailwind extensions
-Custom colors are aliased in `tailwind.config.js`: `header`, `accent`, `accent-dim`, `bg`, `surface`, `ink`, `muted`.
+**State:** no database. `ProfileContext` (`src/context/ProfileContext.jsx`) holds the athlete profile (`firstName, lastName, location, ftp, weight, zones, avatarUrl`) and Garmin connection status — read it with `useProfile()`. Everything else is component state. The only persisted client state is `localStorage['ciq_user_workouts']` (calendar workouts, keyed by date). Season/races, schedule blocks, and garage edits reset on reload.
 
-### Reusable CSS classes (in `global.css`)
-- `.card` — white surface, 24px radius, 0.5px border, soft shadow
-- `.btn-primary` — accent fill, rounded-full, dark text
-- `.btn-ghost` — transparent, muted text, hover fill
-- `.tab-pill` / `.tab-pill.active` — pill tab pattern used on every sub-nav
-- `.data-value` — applies `font-family: DM Mono`
-- `.section-title` — uppercase, tracked, tiny, muted — used above card metrics
-
----
-
-## File Structure
+## File map
 
 ```
 src/
+  App.jsx                     routes: / → /athlete, /athlete, /equipment, /social; /analytics → /athlete
+  main.jsx                    React root
   components/
-    layout/
-      TopNav.jsx        — dark header, NavLink-based primary nav, avatar slot
-      AppShell.jsx      — flex column, TopNav + <Outlet>
+    Avatar.jsx
+    layout/AppShell.jsx       TopNav + <Outlet>
+    layout/TopNav.jsx         nav (Athlete / Social / My Garage), profile + settings modals (FTP, zones, Garmin)
+  context/ProfileContext.jsx  profile + Garmin status; useProfile()
+  hooks/useBikeRegEvents.js   fetch BikeReg events for a region while enabled
+  lib/                        pure helpers, no React
+    dates.js                  toIsoDate(d), todayIso() — local 'YYYY-MM-DD'
+    powerZones.js             computeZones(ftp) → 7 Coggan zones
+    races.js                  RACE_EVENT_TYPES, RACE_PRIORITIES
+  services/                   all fetch() calls live here
+    activitiesApi.js          activities + Garmin connect/status/disconnect
+    whoopApi.js               Whoop status/connect/recovery/disconnect
+    bikeregApi.js             BikeReg search, regions, result filtering
+  styles/tokens.css           CSS custom properties (source of truth for design tokens)
+  styles/global.css           Tailwind layers + .card .btn-primary .btn-ghost .tab-pill .data-value .section-title .border-thin
   sections/
     athlete/
-      AthleteSection.jsx  — page shell, sub-tabs (Overview/Calendar/Load/Performance/Health)
-      WeeklyCalendar.jsx  — 7-column week grid, TSS bars, intensity color coding
-    equipment/
-      EquipmentSection.jsx — Bikes / Component Wear / Bike Fit / Power Gains tabs
-  styles/
-    tokens.css          — CSS custom properties for all design tokens
-    global.css          — Tailwind directives + component layer utilities
-App.jsx                 — BrowserRouter + route tree
-main.jsx                — ReactDOM root mount
+      AthleteSection.jsx      page shell: header, sub-tabs (Overview / Training & Racing Calendar / Analytics), season + Whoop + activity state
+      ActivityDetailModal.jsx
+      overview/               "Overview" tab — daily readiness
+        OverviewTab.jsx
+        DailyReadiness.jsx    readiness hero, bedtime, schedule blocks, modifiers, training recommendation
+        MiniTimeline.jsx      day timeline bar (wake → bed, blocks, free gaps)
+        TimeInput.jsx, ModifierRow.jsx
+        readiness.js          readiness scoring/colors, trainingRec(), sample WHOOP_DATA, mergeWhoopData()
+        dayTime.js            decimal-hour time math, gapsFromBlocks()
+      calendar/               "Training & Racing Calendar" tab
+        WeeklyCalendar.jsx    container: workouts state (localStorage), month header, modals
+        MonthView.jsx         continuous-scroll month grid, context menu, copy/paste
+        TodayRecommendation.jsx  yesterday/today strip
+        DayAddModal.jsx       add/edit items on a day; routes to the forms below
+        forms/GymForm.jsx, forms/PlanForm.jsx, forms/EventForm.jsx (manual or BikeReg)
+        workout-builder/WorkoutBuilder.jsx  interval-block workout editor; DurInput.jsx; workoutMath.js
+        SportIcon.jsx
+        calendarData.js       TODAY, TRAINING_PLAN, MONTHS_RANGE, month/day names, item colors
+      season/
+        SeasonArc.jsx         season progress bar with race markers
+        SeasonViewModal.jsx   season dates + My Races / Find Races (BikeReg)
+        SeasonSetupModal.jsx
+    analytics/
+      AnalyticsSection.jsx    Load (CTL/ATL/TSB PMC), Performance, Health (Whoop history); embedded in the Athlete tab
+      TrainingAdaptation.jsx
+    equipment/EquipmentSection.jsx  bikes, components/wear, bike fit, local shops, DIY maintenance
+    social/SocialSection.jsx        sample activity feed
+api/                          Express server (see Architecture)
 ```
 
----
+## Where to change things
 
-## Routing
+| Task | Start here |
+|---|---|
+| Readiness score / training recommendation | `sections/athlete/overview/readiness.js` |
+| Daily schedule blocks / free-time math | `overview/dayTime.js`, `overview/DailyReadiness.jsx` |
+| Calendar grid rendering | `calendar/MonthView.jsx` |
+| What happens when you add something to a day | `calendar/DayAddModal.jsx` → `calendar/forms/*` |
+| Structured workout editor | `calendar/workout-builder/` |
+| Workout persistence | `calendar/WeeklyCalendar.jsx` (`ciq_user_workouts`) |
+| Races / season | `season/`, plus `seasonData` state in `AthleteSection.jsx` |
+| BikeReg search | `services/bikeregApi.js`, `hooks/useBikeRegEvents.js` |
+| Charts (PMC, power, HRV) | `sections/analytics/AnalyticsSection.jsx` |
+| FTP / zones / profile | `context/ProfileContext.jsx`, `lib/powerZones.js`, `TopNav.jsx` modals |
+| New API endpoint | `api/server.cjs` + a function in `src/services/` |
 
-```
-/             → redirect to /athlete
-/athlete      → AthleteSection
-/equipment    → EquipmentSection
-/plans        → Placeholder
-/analytics    → Placeholder
-```
+## Conventions
 
-React Router v6 with nested routes under `AppShell` as the layout route.
+- **One component per file**, default-exported, file named after the component. Helpers and constants use named exports.
+- **Feature folders.** Code used by one tab lives in that tab's folder. Shared pure logic goes in `src/lib/`, network calls in `src/services/`, reusable hooks in `src/hooks/`. Sample/static data goes in a `*Data.js` or logic module, not inside components.
+- **Keep files under ~500 lines.** If a component grows past that, extract subcomponents into sibling files.
+- **Dates** are local-time `'YYYY-MM-DD'` strings. Use `toIsoDate()` / `todayIso()` from `lib/dates.js`; never `toISOString()` for calendar dates (it converts to UTC and can shift the day).
+- **API calls** use relative URLs (`/api/...`) so they go through the Vite proxy — never hardcode `localhost:3001`.
+- **No PropTypes / TypeScript.** Props are documented by destructuring in the signature; don't destructure props a component doesn't use, and don't pass props a child ignores.
+- **No dead code.** Delete unused components rather than keeping them "for reference" — git has history. Lint enforces unused vars/imports.
+- Node files in `api/` are CommonJS (`.cjs`); `src/` is ESM.
 
----
+## Design system
 
-## Feature List & Build Sequence
+| Token (`tokens.css`) | Value | Use |
+|---|---|---|
+| `--color-navy` | `#0A1628` | App chrome: TopNav, sub-tab bar, dark readiness panel, active pills |
+| `--color-brand` | `#FF2D78` | Logo, today marker, season arc, race highlights |
+| `--color-accent` | `#00C896` | Positive signal, CTAs, free time, "good" states. Not decoration. |
+| `--color-accent-dim` | `#00A87E` | Accent hover |
+| `--color-bg` / `--color-surface` | `#F0F2F1` / `#FFFFFF` | Page / cards |
+| `--color-text` / `--color-text-muted` | `#1A2421` / `#637068` | Body / labels |
+| `--border` | `0.5px solid rgba(15,31,28,0.12)` | All borders |
+| `--font-ui` / `--font-data` | DM Sans / DM Mono | Prose & labels / every number (watts, TSS, durations) |
 
-### Phase 1 — Foundation (done)
-- [x] Vite + React scaffold
-- [x] Tailwind CSS v3 + design token layer
-- [x] TopNav with active state
-- [x] AppShell layout
-- [x] Athlete section — Overview KPIs, Weekly Calendar
-- [x] Equipment section — Bikes list, Component Wear table
+Status colors used inline: red `#E85555`, amber `#F5A623`, blue `#1B6FD8`, gym purple `#A78BFA`. (`--color-header: #0F1F1C` is legacy; only `.btn-primary`/`.tab-pill` use it.)
 
-### Phase 2 — Athlete depth
-- [ ] Training Load chart (CTL/ATL/TSB over time, line chart)
-- [ ] Workout detail modal / drawer — clicking a calendar day expands structured workout
-- [ ] Performance tab — power curve, W/kg, VO2 proxy
-- [ ] Health tab — HRV trend, resting HR, sleep (manual or Garmin/Wahoo import)
+- Numbers get `.data-value` (DM Mono); small uppercase labels get `.section-title`; surfaces get `.card`.
+- Borders: Tailwind's `border` is 1px — use `style={{ border: 'var(--border)' }}` or `.border-thin`.
+- Inline `style={{ color: 'var(--color-...)' }}` is fine for one-offs. Much existing code still has raw hex literals; prefer the tokens in new code.
+- Fonts load from Google Fonts (`index.html` + `tokens.css`); no npm font packages.
 
-### Phase 3 — Equipment depth
-- [ ] Bike Fit — position history, saddle height, reach, stack, notes
-- [ ] Power Gains — before/after FTP tests tied to equipment changes
-- [ ] Service reminders — push/email when component hits threshold
+## Known gaps & quirks
 
-### Phase 4 — Plans
-- [ ] Training plan builder — drag week blocks, set periodization
-- [ ] Workout library — structured intervals, endurance templates
-- [ ] Calendar sync — export to Garmin/TrainerRoad/Wahoo
+- **Calendar is pinned to June 2026**: `WeeklyCalendar` starts at `{ year: 2026, month: 5 }` and `calendarData.MONTHS_RANGE` is static, so the header and scroll position don't follow today's date.
+- `TRAINING_PLAN` in `calendarData.js` is empty; planned sessions only come from user-added workouts.
+- `/analytics` redirects to `/athlete`; Analytics is rendered as a tab inside the Athlete page.
+- Largest remaining files, candidates for the next split: `EquipmentSection.jsx` (~1,180 lines), `DailyReadiness.jsx` (~620), `SocialSection.jsx` (~530), `AnalyticsSection.jsx` (~510), `TopNav.jsx` (~500), `WorkoutBuilder.jsx` (~500).
+- Vite 4 / Tailwind 3 were originally pinned for Node 16. The project builds on Node 22; upgrade deliberately, not incidentally.
+- Production plans (multi-user auth, Postgres, Garmin Health API, Zwift upload flow) are not started.
 
-### Phase 5 — Analytics
-- [ ] Season overview — annual TSS, race results log
-- [ ] Peer benchmarking — anonymous W/kg distribution by category
-- [ ] Export — PDF training summary
+## Roadmap
 
----
+Done: readiness overview with Whoop, training & racing calendar with workout builder / gym / events / plans, season + BikeReg race search, PMC (CTL/ATL/TSB) load chart, performance and health analytics, garage (bikes, component wear, bike fit), social feed mock.
 
-## Data model (placeholder, no backend yet)
-
-All data is currently hardcoded in component files. When a backend is added:
-- Athlete profile: `{ id, name, category, ftp, weight }`
-- Workouts: `{ date, type, tss, duration, normalizedPower, intensityFactor }`
-- Bikes: `{ id, name, type, components[] }`
-- Components: `{ bikeId, part, installMiles, limitMiles }`
-
----
-
-## Dev notes
-
-- Node 16 constraint: using Vite 4 (not 5+). Do not upgrade Vite without first upgrading Node.
-- Tailwind v3 (not v4) for the same reason.
-- Google Fonts loaded via `<link>` in `index.html` — no npm font packages needed.
-- CSS custom properties in `tokens.css` are the source of truth. Tailwind extensions in `tailwind.config.js` mirror them but do not replace them — inline `style={{ color: 'var(--color-accent)' }}` is fine and often cleaner for one-offs.
-- Border trick: Tailwind's `border` utility adds `1px` — use `style={{ border: 'var(--border)' }}` or the `.card` / `.border-thin` classes for `0.5px` borders.
+Next candidates:
+- Calendar follows the real current month
+- Persist season, races, and schedule blocks (localStorage → backend)
+- Workout library / reusable templates; plan builder with periodization
+- Service reminders when components hit wear limits
+- Power gains: FTP tests tied to equipment changes
+- Export (PDF training summary), calendar sync to Garmin/TrainerRoad/Wahoo

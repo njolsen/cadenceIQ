@@ -1,0 +1,115 @@
+import { useState } from 'react'
+import { toDec, toHHMM, toLabel } from './dayTime'
+
+// Waking-day timeline bar using unified blocks array
+function buildSegs(wake, bed, blocks, windows) {
+  const BLOCK_COLOR = { work: 'rgba(15,31,28,0.28)', school: 'rgba(15,31,28,0.28)', social: 'rgba(15,31,28,0.28)', family: 'rgba(15,31,28,0.28)', other: 'rgba(15,31,28,0.28)' }
+  const BLOCK_LABEL = { work: 'Work', school: 'School', social: 'Social', family: 'Family', other: 'Other' }
+  const wD = toDec(wake), bD = toDec(bed), span = bD - wD
+  // Clamp blocks to the waking day — skip anything starting after bed, trim anything ending past bed
+  const clampedBlocks = blocks
+    .filter(b => toDec(b.start) < bD && toDec(b.end) > wD)
+    .map(b => ({ ...b, start: toHHMM(Math.max(toDec(b.start), wD)), end: toHHMM(Math.min(toDec(b.end), bD)) }))
+  const raw = [
+    ...clampedBlocks.map(b => ({
+      start: toDec(b.start), end: toDec(b.end),
+      color: BLOCK_COLOR[b.type] ?? 'rgba(15,31,28,0.20)',
+      label: b.label || BLOCK_LABEL[b.type] || 'Block',
+      kind: 'block',
+    })),
+    ...windows.map(w => ({
+      start: w.start, end: w.end,
+      color: '#00C896',
+      label: `${w.duration}h`,
+      kind: 'gap',
+    })),
+  ].sort((a, b) => a.start - b.start)
+  const segs = []
+  let cur = wD
+  for (const block of raw) {
+    if (block.start > cur) segs.push({ start: cur, end: block.start, color: 'rgba(15,31,28,0.07)', label: null, kind: 'filler' })
+    segs.push(block)
+    cur = Math.max(cur, block.end)
+  }
+  if (cur < bD) segs.push({ start: cur, end: bD, color: 'rgba(15,31,28,0.07)', label: null, kind: 'filler' })
+  return { segs, span }
+}
+
+export default function MiniTimeline({ wake, bed, blocks, windows, dark = false }) {
+  const wD = toDec(wake), bD = toDec(bed)
+  const { segs: rawSegs, span } = buildSegs(wake, bed, blocks, windows)
+
+  // On dark backgrounds swap the near-black committed/filler colors to white-tinted
+  const segs = dark ? rawSegs.map(s => ({
+    ...s,
+    color: s.kind === 'gap'    ? s.color                      // keep green
+         : s.kind === 'block'  ? 'rgba(255,255,255,0.22)'     // visible on dark
+         :                       'rgba(255,255,255,0.07)',     // filler
+  })) : rawSegs
+
+  const labelSegs = segs.filter(s => s.kind === 'gap' && s.label)
+  const [hoveredIdx, setHoveredIdx] = useState(null)
+
+  const labelColor     = dark ? 'rgba(255,255,255,0.90)' : '#004d35'
+  const subLabelColor  = dark ? 'rgba(255,255,255,0.60)' : '#006644'
+  const timeLabelColor = dark ? 'rgba(255,255,255,0.30)' : 'rgba(15,31,28,0.30)'
+
+  return (
+    <div className="flex-1 flex flex-col gap-1">
+      {/* Outer wrapper: relative but NO overflow-hidden so tooltip can escape upward */}
+      <div className="relative" style={{ height: 36 }}>
+
+        {/* Layer 1 — colored segments, clipped to rounded bar shape */}
+        <div className="absolute inset-0 rounded-xl overflow-hidden flex gap-px">
+          {segs.map((s, i) => (
+            <div key={i} style={{ flex: Math.max((s.end - s.start) / span, 0.01), backgroundColor: s.color, transition: 'flex 0.3s ease' }} />
+          ))}
+        </div>
+
+        {/* Layer 2 — gap labels, overflow visible so narrow segments still show full text */}
+        <div className="absolute inset-0 pointer-events-none" style={{ overflow: 'visible' }}>
+          {labelSegs.map((s, i) => {
+            const centerPct = ((s.start + s.end) / 2 - wD) / span * 100
+            return (
+              <div key={i} className="absolute flex flex-col"
+                style={{ left: `${centerPct}%`, top: '50%', transform: 'translate(-50%, -50%)', alignItems: 'center' }}>
+                <span className="data-value font-semibold leading-none" style={{ fontSize: 9, whiteSpace: 'nowrap', color: labelColor }}>{s.label}</span>
+                <span className="leading-none mt-0.5" style={{ fontSize: 8, color: subLabelColor, opacity: 0.75 }}>free</span>
+              </div>
+            )
+          })}
+        </div>
+
+        {/* Layer 3 — hover zones + tooltip, NOT clipped so tooltip floats above bar */}
+        <div className="absolute inset-0 flex rounded-xl" style={{ cursor: 'default' }}>
+          {segs.map((s, i) => {
+            const hrs = Math.round((s.end - s.start) * 10) / 10
+            const show = hoveredIdx === i && s.kind !== 'filler'
+            return (
+              <div key={i} className="relative"
+                style={{ flex: Math.max((s.end - s.start) / span, 0.01) }}
+                onMouseEnter={() => setHoveredIdx(i)}
+                onMouseLeave={() => setHoveredIdx(null)}
+              >
+                {show && (
+                  <div className="absolute pointer-events-none"
+                    style={{ bottom: 'calc(100% + 5px)', left: '50%', transform: 'translateX(-50%)', zIndex: 10 }}>
+                    <div className="data-value px-1.5 py-0.5 rounded-md font-semibold"
+                      style={{ fontSize: 10, whiteSpace: 'nowrap', backgroundColor: '#0A1628', color: '#fff' }}>
+                      {hrs}h
+                    </div>
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </div>
+
+      </div>
+      <div className="flex justify-between">
+        <span className="data-value text-[9px]" style={{ color: timeLabelColor }}>{toLabel(wD)}</span>
+        <span className="data-value text-[9px]" style={{ color: timeLabelColor }}>{toLabel(bD)}</span>
+      </div>
+    </div>
+  )
+}

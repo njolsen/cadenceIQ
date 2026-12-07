@@ -3,6 +3,8 @@
 :root {
   /* Colors */
   --color-header:     #0F1F1C;
+  --color-navy:       #0A1628;  /* actual app chrome: TopNav, sub-tab bar, dark panels */
+  --color-brand:      #FF2D78;  /* logo, today marker, season arc, race highlights */
   --color-accent:     #00C896;
   --color-accent-dim: #00A87E;
   --color-bg:         #F0F2F1;

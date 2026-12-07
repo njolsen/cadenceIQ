@@ -116,11 +116,6 @@ const INITIAL_FEED = [
   },
 ]
 
-const SUGGESTED = [
-  { id: 5, ...ATHLETES[5] },
-  { id: 6, ...ATHLETES[6] },
-]
-
 // ─── Route map ─────────────────────────────────────────────────────────────────
 
 function RouteMap({ route }) {

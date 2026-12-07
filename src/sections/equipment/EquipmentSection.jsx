@@ -1,9 +1,5 @@
 import { useState } from 'react'
-
-function localToday() {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
-}
+import { todayIso } from '../../lib/dates'
 
 // ─── Data ────────────────────────────────────────────────────────────────────
 
@@ -468,7 +464,7 @@ function ComponentAccordion({ bikes, setBikes, components, setComponents }) {
 
   function markReplaced(bikeId, name) {
     const key = `${bikeId}:${name}`
-    setEdits(prev => ({ ...prev, [key]: { ...prev[key], miles: 0, lastReplaced: localToday() } }))
+    setEdits(prev => ({ ...prev, [key]: { ...prev[key], miles: 0, lastReplaced: todayIso() } }))
   }
 
   const groups = [
@@ -624,7 +620,7 @@ function ComponentAccordion({ bikes, setBikes, components, setComponents }) {
             {isOpen && (() => {
               const purchased = purchasedEdits[bike.id] ?? bike.purchasedOn ?? ''
               const owned = computeOwned(purchased)
-              const today = localToday()
+              const today = todayIso()
               return (
                 <div className="px-5 py-3 flex items-center justify-between"
                   style={{ borderTop: '0.5px solid rgba(15,31,28,0.08)', backgroundColor: '#FFFFFF' }}>
