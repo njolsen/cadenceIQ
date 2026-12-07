@@ -1,0 +1,306 @@
+import { useState, useEffect } from 'react'
+import { TODAY, TRAINING_PLAN, MONTHS_RANGE, ITEM_TYPE_COLOR, parsePlanSecs } from './calendarData'
+import SportIcon from './SportIcon'
+import { toIsoDate } from '../../../lib/dates'
+
+// MonthView renders only the scrollable grid content — nav/headers live in WeeklyCalendar
+export default function MonthView({ dividerRefs, todayRowRef, seasonData, onDaySelect, onDayAdd, onDaySelectItem, onRemoveItem, onCopyItem, onSkipSession, onPasteToDay, getDaySummary, userWorkouts, sessionOverrides, copiedItem, scheduleBlocks = [], onActivitySelect }) {
+  const today = TODAY
+  const races = seasonData?.races ?? []
+  const [contextMenu, setContextMenu] = useState(null)
+
+  useEffect(() => {
+    if (!contextMenu) return
+    const close = () => setContextMenu(null)
+    document.addEventListener('click', close)
+    return () => document.removeEventListener('click', close)
+  }, [contextMenu])
+
+  // Generate all complete Mon–Sun weeks covering the full MONTHS_RANGE
+  const allWeeks = (() => {
+    const first = MONTHS_RANGE[0]
+    const last  = MONTHS_RANGE[MONTHS_RANGE.length - 1]
+    const start = new Date(first.year, first.month, 1)
+    // rewind to the Monday of that week
+    start.setDate(start.getDate() - ((start.getDay() + 6) % 7))
+    const end = new Date(last.year, last.month + 1, 0) // last day of last month
+    const weeks = []
+    const cur = new Date(start)
+    while (cur <= end) {
+      const week = []
+      for (let i = 0; i < 7; i++) { week.push(new Date(cur)); cur.setDate(cur.getDate() + 1) }
+      weeks.push(week)
+    }
+    return weeks
+  })()
+
+  return (
+    <div>
+        {allWeeks.map((weekDays, wi) => {
+          // Month labels: insert above any week that contains a 1st-of-month
+          const monthStarts = weekDays.filter(d => d.getDate() === 1)
+
+          const userBikeMins = weekDays.reduce((s, d) => {
+            const wos = userWorkouts[toIsoDate(d)] ?? []
+            return s + wos.filter(w => w.type === 'bike').reduce((t, w) => t + (w.totalMin ?? 0), 0)
+          }, 0)
+          const userWorkoutTSS = weekDays.reduce((s, d) => {
+            const wos = userWorkouts[toIsoDate(d)] ?? []
+            return s + wos.reduce((t, w) => t + (w.tss ?? 0), 0)
+          }, 0)
+          const planTSS  = weekDays.reduce((s, d) => { const ses = TRAINING_PLAN[toIsoDate(d)]; return s + (ses?.tss ?? 0) }, 0) + userWorkoutTSS
+          const planSecs = userBikeMins > 0 ? userBikeMins * 60 : weekDays.reduce((s, d) => { const ses = TRAINING_PLAN[toIsoDate(d)]; return s + (ses ? parsePlanSecs(ses.duration) : 0) }, 0)
+          const actTSS   = weekDays.reduce((s, d) => { const a = getDaySummary(toIsoDate(d)); return s + (a?.totalTSS ?? 0) }, 0)
+          const stravaActSecs = weekDays.reduce((s, d) => { const a = getDaySummary(toIsoDate(d)); return s + (a ? parsePlanSecs(a.totalDuration) : 0) }, 0)
+          const actSecs  = stravaActSecs > 0 ? stravaActSecs : userBikeMins * 60
+          const actMiles = weekDays.reduce((s, d) => { const a = getDaySummary(toIsoDate(d)); return s + parseFloat(a?.totalDist ?? 0) }, 0)
+
+          const isThisWeek = weekDays.some(d => toIsoDate(d) === today)
+          // Primary month = month of Wednesday (middle of week)
+          const primaryMonth = weekDays[2].getMonth()
+          const primaryYear  = weekDays[2].getFullYear()
+
+          return (
+            <div key={wi}>
+              {/* Invisible sentinels for IntersectionObserver — keeps ‹ Month Year › header in sync */}
+              {monthStarts.map(d => {
+                const my = d.getFullYear(), mm = d.getMonth(), key = `${my}-${mm}`
+                return <div key={key} ref={el => { dividerRefs.current[key] = el }} data-month-key={key} style={{ height: 0 }} />
+              })}
+              <div ref={isThisWeek ? todayRowRef : null} className="flex"
+                style={{ borderBottom: '1px solid rgba(15,31,28,0.20)', borderTop: wi === 0 ? '1px solid rgba(15,31,28,0.20)' : 'none' }}>
+                <div className="grid flex-1" style={{ gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' }}>
+                {weekDays.map((date) => {
+                  const dateStr = toIsoDate(date)
+                  const session = TRAINING_PLAN[dateStr]
+                  const actDay  = getDaySummary(dateStr)
+                  const isToday = dateStr === today
+                  const race    = races.find(r => r.date === dateStr && !r.id)
+                  const isSecondaryMonth = date.getMonth() !== primaryMonth || date.getFullYear() !== primaryYear
+                  return (
+                          <button
+                            key={dateStr}
+                            onClick={() => copiedItem ? onPasteToDay(dateStr) : onDaySelect(dateStr)}
+                            className="relative flex flex-col text-left transition-colors group"
+                            style={{
+                              backgroundColor: copiedItem ? 'rgba(0,200,150,0.05)' : isToday ? 'rgba(255,45,120,0.04)' : isSecondaryMonth ? 'rgba(15,31,28,0.025)' : '#FFFFFF',
+                              borderRight: '1px solid rgba(15,31,28,0.20)',
+                              padding: '10px 10px 26px 10px',
+                              minHeight: '140px',
+                              cursor: copiedItem ? 'copy' : 'pointer',
+                              overflow: 'hidden',
+                            }}
+                          >
+                            {/* Date + tick */}
+                            <div className="flex items-center justify-between w-full mb-1.5">
+                              <span className={`data-value text-sm font-bold${isToday ? ' w-6 h-6 rounded-full flex items-center justify-center text-white text-xs' : ''}`}
+                                style={{ backgroundColor: isToday ? '#FF2D78' : 'transparent', color: isToday ? '#FFFFFF' : 'var(--color-text-muted)' }}>
+                                {date.getDate()}
+                              </span>
+                              {actDay && !race && (
+                                <span className="text-[10px] font-bold" style={{ color: '#00A87E' }}>✓</span>
+                              )}
+                            </div>
+
+                            {/* Race — its own mini-box */}
+                            {race && (
+                              <div className="rounded-lg px-2 py-1.5 mb-1" style={{ backgroundColor: 'rgba(255,45,120,0.06)', border: '0.5px solid rgba(255,45,120,0.2)' }}>
+                                <p className="text-xs font-semibold truncate" style={{ color: race.priority === 'A race' ? '#CC1A5C' : '#0A1628' }}>🏁 {race.name}</p>
+                              </div>
+                            )}
+
+                            {/* Completed activity — mini-box */}
+                            {actDay && !race && (
+                              <div
+                                className="rounded-lg px-2 py-1.5 flex-1 flex flex-col justify-between cursor-pointer"
+                                style={{ backgroundColor: 'rgba(0,168,126,0.06)', border: '0.5px solid rgba(0,168,126,0.2)' }}
+                                onClick={e => { e.stopPropagation(); onActivitySelect?.(actDay) }}
+                              >
+                                <p className="text-xs font-semibold leading-tight flex items-center gap-1" style={{ color: 'var(--color-text)' }}>
+                                  <SportIcon sport={actDay.primary.sport} size={12} color="#1A2421" />
+                                  {actDay.primary.sport}
+                                </p>
+                                {actDay.totalDuration && (
+                                  <p className="data-value text-sm font-bold leading-none mt-1" style={{ color: 'var(--color-text)' }}>{actDay.totalDuration}</p>
+                                )}
+                                <div className="flex items-center gap-1 mt-1 flex-wrap">
+                                  {actDay.totalDist > 0 && (
+                                    <span className="data-value text-[10px]" style={{ color: 'var(--color-text-muted)' }}>{parseFloat(actDay.totalDist).toFixed(1)} mi</span>
+                                  )}
+                                  <span className="data-value text-[10px] font-semibold" style={{ color: '#00A87E' }}>{actDay.totalTSS} TSS</span>
+                                </div>
+                              </div>
+                            )}
+
+                            {/* Planned — compact 1-line so user items fit below */}
+                            {!actDay && session && !race && !sessionOverrides?.[dateStr]?.skipped && (
+                              <div className="rounded-lg px-2 py-1.5 flex items-center justify-between gap-1 cursor-pointer" style={{ backgroundColor: 'rgba(15,31,28,0.03)', border: '0.5px solid rgba(15,31,28,0.12)' }}
+                                onClick={e => { e.stopPropagation(); onDaySelect(dateStr) }}
+                                onContextMenu={e => { e.preventDefault(); e.stopPropagation(); setContextMenu({ dateStr, itemId: '__planned__', label: session.type, x: e.clientX, y: e.clientY }) }}>
+                                <p className="text-xs font-semibold leading-none truncate" style={{ color: 'var(--color-text)' }}>{session.type}</p>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  <span className="data-value text-[10px]" style={{ color: 'var(--color-text-muted)' }}>{session.duration}</span>
+                                  {session?.adjusted && <span className="text-[9px]" style={{ color: '#B87000' }}>⚡</span>}
+                                </div>
+                              </div>
+                            )}
+
+                            {/* Today's schedule blocks (work/family/etc from Overview) */}
+                            {isToday && scheduleBlocks.length > 0 && (
+                              <div className="flex flex-wrap gap-1 mb-1">
+                                {scheduleBlocks.map(blk => {
+                                  const blkColor = { work: '#1B6FD8', family: '#E86D2E', school: '#A78BFA', social: '#F5A623', commitment: '#94A3B8' }[blk.type] ?? '#637068'
+                                  return (
+                                    <span key={blk.id} className="text-[9px] font-medium px-1.5 py-0.5 rounded"
+                                      style={{ backgroundColor: `${blkColor}14`, color: blkColor }}>
+                                      {blk.label || blk.type}
+                                    </span>
+                                  )
+                                })}
+                              </div>
+                            )}
+
+                            {/* User-added items — each in its own mini-box */}
+                            {(userWorkouts[dateStr] ?? []).map((w, wi2) => {
+                              const color  = ITEM_TYPE_COLOR[w.type] ?? '#00C896'
+                              const bg     = w.type === 'gym'   ? 'rgba(167,139,250,0.08)'
+                                           : w.type === 'event' ? 'rgba(255,45,120,0.06)'
+                                           : w.type === 'plan'  ? 'rgba(245,158,11,0.08)'
+                                           : 'rgba(0,200,150,0.06)'
+                              const border = w.type === 'gym'   ? 'rgba(167,139,250,0.25)'
+                                           : w.type === 'event' ? 'rgba(255,45,120,0.2)'
+                                           : w.type === 'plan'  ? 'rgba(245,158,11,0.3)'
+                                           : 'rgba(0,200,150,0.2)'
+                              const label = w.name || (w.type === 'gym' ? 'Gym' : w.type === 'event' ? 'Event' : w.type === 'plan' ? 'Life Event' : 'Ride')
+                              return (
+                                <div key={wi2} className="rounded-lg px-2 py-1.5 mt-1 cursor-pointer"
+                                  style={{ backgroundColor: bg, border: `0.5px solid ${border}` }}
+                                  onClick={e => { e.stopPropagation(); onDaySelectItem(dateStr, w.id) }}
+                                  onContextMenu={e => { e.preventDefault(); e.stopPropagation(); setContextMenu({ dateStr, itemId: w.id, item: w, label, x: e.clientX, y: e.clientY }) }}>
+                                  <div className="flex items-center gap-1.5">
+                                    <SportIcon type={w.type} size={12} color={color} />
+                                    <span className="text-xs font-medium truncate" style={{ color }}>{label}</span>
+                                  </div>
+                                  {w.tss > 0 && (
+                                    <p className="data-value text-[10px] font-semibold mt-0.5" style={{ color }}>~{w.tss} TSS</p>
+                                  )}
+                                </div>
+                              )
+                            })}
+
+                            {/* Hover + add button */}
+                            <div
+                              className="absolute bottom-1.5 left-0 right-0 flex justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                              onClick={e => { e.stopPropagation(); onDayAdd(dateStr) }}
+                              title="Add to this day"
+                            >
+                              <span className="w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold leading-none"
+                                style={{ backgroundColor: '#0F1F1C', color: '#ffffff' }}>
+                                +
+                              </span>
+                            </div>
+                          </button>
+                        )
+                      })}
+                      </div>
+
+                      {/* Week total */}
+                      <div className="flex flex-col justify-center gap-3" style={{ width: 112, paddingLeft: 12, backgroundColor: 'rgba(15,31,28,0.09)' }}>
+                        {(planTSS > 0 || actTSS > 0 || userBikeMins > 0) && (
+                          <>
+                            <div>
+                              <p className="text-[10px] uppercase tracking-wide mb-1" style={{ color: 'var(--color-text-muted)', letterSpacing: '0.06em' }}>Plan</p>
+                              {planSecs > 0 ? (
+                                <>
+                                  {planTSS > 0 && (
+                                    <div className="flex items-baseline gap-0.5">
+                                      <span className="data-value text-sm font-bold" style={{ color: 'var(--color-text)' }}>{planTSS}</span>
+                                      <span className="text-[10px] uppercase" style={{ color: 'var(--color-text-muted)' }}>TSS</span>
+                                    </div>
+                                  )}
+                                  <div className="flex items-baseline gap-0.5">
+                                    <span className="data-value text-sm font-bold" style={{ color: 'var(--color-text)' }}>{(planSecs / 3600).toFixed(1)}</span>
+                                    <span className="text-[10px] uppercase" style={{ color: 'var(--color-text-muted)' }}>h</span>
+                                  </div>
+                                  <div className="flex items-baseline gap-0.5">
+                                    <span className="data-value text-sm font-bold" style={{ color: 'var(--color-text-muted)' }}>—</span>
+                                    <span className="text-[10px] uppercase" style={{ color: 'var(--color-text-muted)' }}>mi</span>
+                                  </div>
+                                </>
+                              ) : (
+                                <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>—</span>
+                              )}
+                            </div>
+                            <div>
+                              <p className="text-[10px] uppercase tracking-wide mb-1" style={{ color: '#00A87E', letterSpacing: '0.06em' }}>Actual</p>
+                              {actSecs > 0 ? (
+                                <>
+                                  {actTSS > 0 && (
+                                    <div className="flex items-baseline gap-0.5">
+                                      <span className="data-value text-sm font-bold" style={{ color: '#00A87E' }}>{actTSS}</span>
+                                      <span className="text-[10px] uppercase" style={{ color: 'rgba(0,168,126,0.6)' }}>TSS</span>
+                                    </div>
+                                  )}
+                                  <div className="flex items-baseline gap-0.5">
+                                    <span className="data-value text-sm font-bold" style={{ color: '#00A87E' }}>{(actSecs / 3600).toFixed(1)}</span>
+                                    <span className="text-[10px] uppercase" style={{ color: 'rgba(0,168,126,0.6)' }}>h</span>
+                                  </div>
+                                  <div className="flex items-baseline gap-0.5">
+                                    {actMiles > 0 ? (
+                                      <span className="data-value text-sm font-bold" style={{ color: '#00A87E' }}>{actMiles.toFixed(0)}</span>
+                                    ) : (
+                                      <span className="data-value text-sm font-bold" style={{ color: 'rgba(0,168,126,0.4)' }}>—</span>
+                                    )}
+                                    <span className="text-[10px] uppercase" style={{ color: 'rgba(0,168,126,0.6)' }}>mi</span>
+                                  </div>
+                                </>
+                              ) : (
+                                <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>—</span>
+                              )}
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    </div>
+              </div>
+            )
+          })}
+
+      {/* Right-click context menu */}
+      {contextMenu && (
+        <div
+          className="fixed z-[200] rounded-xl overflow-hidden"
+          style={{ top: contextMenu.y, left: contextMenu.x, backgroundColor: '#FFFFFF', boxShadow: '0 4px 20px rgba(15,31,28,0.18)', border: 'var(--border)', minWidth: 160 }}
+          onClick={e => e.stopPropagation()}
+        >
+          <div className="px-3 py-2" style={{ borderBottom: 'var(--border)' }}>
+            <p className="text-[10px] uppercase tracking-wide font-semibold" style={{ color: 'var(--color-text-muted)' }}>{contextMenu.label}</p>
+          </div>
+          {contextMenu.itemId !== '__planned__' && (
+            <button
+              className="w-full text-left px-3 py-2.5 text-xs font-medium flex items-center gap-2"
+              style={{ color: 'var(--color-text)' }}
+              onClick={() => { onCopyItem(contextMenu.item); setContextMenu(null) }}
+            >
+              ⎘ Copy to another day
+            </button>
+          )}
+          <button
+            className="w-full text-left px-3 py-2.5 text-xs font-medium flex items-center gap-2"
+            style={{ color: '#e05252', borderTop: contextMenu.itemId !== '__planned__' ? 'var(--border)' : 'none' }}
+            onClick={() => {
+              if (contextMenu.itemId === '__planned__') {
+                onSkipSession(contextMenu.dateStr)
+              } else {
+                onRemoveItem(contextMenu.dateStr, contextMenu.itemId)
+              }
+              setContextMenu(null)
+            }}
+          >
+            ✕ Delete
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}

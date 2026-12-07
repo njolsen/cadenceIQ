@@ -1,0 +1,114 @@
+import { createPortal } from 'react-dom'
+
+function sourceLabel(src) {
+  if (src === 'zwift')  return 'Zwift'
+  if (src === 'garmin') return 'Garmin'
+  if (src === 'whoop')  return 'Whoop'
+  if (src === 'strava') return 'Strava'
+  return src ?? 'Unknown'
+}
+
+function StatRow({ label, value, unit }) {
+  if (value == null || value === 0 || value === '') return null
+  return (
+    <div className="flex items-baseline justify-between py-2.5" style={{ borderBottom: '0.5px solid rgba(15,31,28,0.08)' }}>
+      <span className="text-sm" style={{ color: 'var(--color-text-muted)' }}>{label}</span>
+      <span className="data-value text-sm font-semibold" style={{ color: 'var(--color-text)' }}>
+        {value}{unit ? <span className="font-normal text-xs ml-0.5" style={{ color: 'var(--color-text-muted)' }}>{unit}</span> : null}
+      </span>
+    </div>
+  )
+}
+
+export default function ActivityDetailModal({ day, onClose }) {
+  const acts = day.all ?? [day.primary]
+  const fmtDate = d => {
+    if (!d) return ''
+    const [y, m, dd] = d.split('-').map(Number)
+    return new Date(y, m - 1, dd).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
+  }
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center sm:items-center"
+      style={{ backgroundColor: 'rgba(15,31,28,0.45)' }}
+      onClick={onClose}
+    >
+      <div
+        className="relative w-full rounded-t-2xl sm:rounded-2xl overflow-y-auto"
+        style={{ backgroundColor: '#FFFFFF', boxShadow: '0 20px 60px rgba(15,31,28,0.25)', maxWidth: 400, maxHeight: '90vh' }}
+        onClick={e => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="px-5 py-4" style={{ borderBottom: 'var(--border)' }}>
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="font-semibold text-base leading-tight" style={{ color: 'var(--color-text)' }}>
+                {acts[0]?.name ?? 'Activity'}
+              </p>
+              <p className="text-xs mt-0.5" style={{ color: 'var(--color-text-muted)' }}>
+                {fmtDate(acts[0]?.date)} · {sourceLabel(acts[0]?.source)}
+              </p>
+            </div>
+            <button
+              onClick={onClose}
+              className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 text-sm"
+              style={{ backgroundColor: 'rgba(15,31,28,0.06)', color: 'var(--color-text-muted)' }}
+            >✕</button>
+          </div>
+          {/* Summary pills */}
+          <div className="flex gap-2 mt-3 flex-wrap">
+            <span className="data-value text-xs font-bold px-2.5 py-1 rounded-full"
+              style={{ backgroundColor: 'rgba(0,200,150,0.1)', color: '#00A87E' }}>
+              {day.totalTSS} TSS
+            </span>
+            <span className="data-value text-xs px-2.5 py-1 rounded-full"
+              style={{ backgroundColor: 'rgba(15,31,28,0.05)', color: 'var(--color-text)' }}>
+              {day.totalDuration}
+            </span>
+            {day.totalDist > 0 && (
+              <span className="data-value text-xs px-2.5 py-1 rounded-full"
+                style={{ backgroundColor: 'rgba(15,31,28,0.05)', color: 'var(--color-text)' }}>
+                {parseFloat(day.totalDist).toFixed(1)} mi
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Stats */}
+        <div className="px-5 py-1">
+          {acts.map((act, i) => (
+            <div key={act.id ?? i}>
+              {acts.length > 1 && (
+                <p className="text-[10px] uppercase tracking-widest font-semibold mt-3 mb-1"
+                  style={{ color: 'var(--color-text-muted)' }}>
+                  Activity {i + 1} — {act.name}
+                </p>
+              )}
+              <StatRow label="Duration"          value={act.duration} />
+              <StatRow label="Distance"          value={act.distance_mi ? parseFloat(act.distance_mi).toFixed(1) : null} unit=" mi" />
+              <StatRow label="Elevation"         value={act.elevation_ft ? Math.round(act.elevation_ft) : null} unit=" ft" />
+              <StatRow label="Avg Power"         value={act.avg_power || null} unit=" W" />
+              <StatRow label="Normalized Power"  value={act.normalized_power || null} unit=" W" />
+              <StatRow label="Intensity Factor"  value={act.intensity_factor || null} />
+              <StatRow label="TSS"               value={act.est_tss || null} />
+              <StatRow label="Avg Heart Rate"    value={act.heart_rate || null} unit=" bpm" />
+              <StatRow label="Max Heart Rate"    value={act.max_hr || null} unit=" bpm" />
+              <StatRow label="Avg Cadence"       value={act.cadence || null} unit=" rpm" />
+              <StatRow label="Calories"          value={act.calories || null} unit=" kcal" />
+              <StatRow label="Whoop Strain"      value={act.strain || null} />
+            </div>
+          ))}
+        </div>
+
+        <div className="px-5 pb-5 pt-3">
+          <button
+            onClick={onClose}
+            className="w-full text-sm font-semibold py-2.5 rounded-xl transition-opacity hover:opacity-80 bg-header text-white"
+          >Done</button>
+        </div>
+      </div>
+    </div>,
+    document.body
+  )
+}

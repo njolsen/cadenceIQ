@@ -1,0 +1,428 @@
+import { useState, useEffect } from 'react'
+import { ITEM_TYPE_COLOR } from './calendarData'
+import EventForm from './forms/EventForm'
+import GymForm, { GYM_ACCENT } from './forms/GymForm'
+import PlanForm from './forms/PlanForm'
+import WorkoutBuilder from './workout-builder/WorkoutBuilder'
+
+const ITEM_TYPE_ICON  = { bike: '🚴', gym: '🏋️', event: '🏁', plan: '📅' }
+
+export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, athleteFtp, dayWorkouts = [], onRemoveWorkout, onUpdateWorkout, plannedSession = null, sessionOverride = null, onUpdateSession, addMode = true, selectedItemId = null, onCopyItem, seasonRaces = [] }) {
+  const [editingId, setEditingId] = useState(null)
+  const [editDraft, setEditDraft] = useState(null)
+  const [editBikeItem, setEditBikeItem] = useState(null)
+  const [editGymItem, setEditGymItem] = useState(null)
+  const [modalContextMenu, setModalContextMenu] = useState(null)
+
+  useEffect(() => {
+    if (!modalContextMenu) return
+    const close = () => setModalContextMenu(null)
+    document.addEventListener('click', close)
+    return () => document.removeEventListener('click', close)
+  }, [modalContextMenu])
+
+  // Merge base plan with any user overrides
+  const effectiveSession = plannedSession ? { ...plannedSession, ...(sessionOverride ?? {}) } : null
+
+  function startEdit(w) { setEditingId(w.id); setEditDraft({ ...w }) }
+  function cancelEdit() { setEditingId(null); setEditDraft(null) }
+  function saveEdit() { onUpdateWorkout(editDraft); setEditingId(null); setEditDraft(null) }
+
+  const d = new Date(date + 'T00:00:00')
+  const label = d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
+  const isBike = mode === 'bike' || mode === 'edit_plan' || mode === 'edit_bike'
+  const isGym  = mode === 'gym' || mode === 'edit_gym'
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center sm:items-center"
+      style={{ backgroundColor: 'rgba(15,31,28,0.45)' }}
+      onClick={onClose}
+    >
+      <div
+        className="relative w-full rounded-t-2xl sm:rounded-2xl"
+        style={{
+          backgroundColor: '#FFFFFF',
+          boxShadow: '0 20px 60px rgba(15,31,28,0.25)',
+          maxWidth: isBike ? 680 : isGym ? 480 : 400,
+          maxHeight: '90vh',
+          overflowY: 'auto',
+        }}
+        onClick={e => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: 'var(--border)' }}>
+          <div className="flex items-center gap-2">
+            {mode !== 'pick' && (
+              <button onClick={() => onSetMode('pick')}
+                className="text-xs flex items-center gap-1 pr-3"
+                style={{ color: 'var(--color-text-muted)', borderRight: 'var(--border)' }}>
+                ← Back
+              </button>
+            )}
+            <p className="font-semibold text-sm">{label}</p>
+          </div>
+          <button onClick={onClose}
+            className="w-7 h-7 rounded-full flex items-center justify-center text-sm"
+            style={{ backgroundColor: 'rgba(15,31,28,0.06)', color: 'var(--color-text-muted)' }}>✕</button>
+        </div>
+
+        {/* Pick mode — existing items + three add options */}
+        {mode === 'pick' && (
+          <div className="p-5">
+
+            {/* Existing user-added items for this day */}
+            {dayWorkouts.length > 0 && !addMode && (
+              <div className="mb-5">
+                {!selectedItemId && <p className="section-title mb-3">On this day</p>}
+                <div className="space-y-2">
+                  {dayWorkouts.filter(w => !selectedItemId || w.id === selectedItemId).map(w => {
+                    const color = ITEM_TYPE_COLOR[w.type] ?? '#637068'
+                    const displayName = w.name || (w.type === 'bike' ? 'Bike Workout' : w.type === 'gym' ? 'Gym / Strength' : 'Event')
+                    const isEditing = editingId === w.id
+                    return (
+                      <div key={w.id} className="rounded-xl overflow-hidden"
+                        style={{ border: isEditing ? `1.5px solid ${color}` : 'var(--border)', backgroundColor: 'rgba(15,31,28,0.02)' }}
+                        onContextMenu={e => { e.preventDefault(); e.stopPropagation(); setModalContextMenu({ itemId: w.id, x: e.clientX, y: e.clientY }) }}>
+
+                        {/* Header row — always visible */}
+                        <div className="flex items-center gap-3 px-3 py-2.5">
+                          <span className="text-sm">{ITEM_TYPE_ICON[w.type] ?? '📌'}</span>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs font-semibold truncate" style={{ color: 'var(--color-text)' }}>{displayName}</p>
+                            {w.type === 'gym' && !isEditing && (
+                              <p className="text-[10px]" style={{ color: 'var(--color-text-muted)' }}>
+                                {w.duration ? `${w.duration} min` : ''}
+                                {w.blocks?.length > 0 && ` · ${w.blocks.length} block${w.blocks.length !== 1 ? 's' : ''}`}
+                              </p>
+                            )}
+                            {w.type === 'event' && w.eventType && !isEditing && <p className="text-[10px]" style={{ color: 'var(--color-text-muted)' }}>{w.eventType} · {w.priority}</p>}
+                            {w.type === 'plan' && !isEditing && <p className="text-[10px]" style={{ color: '#B45309' }}>Appears in today's schedule</p>}
+                          </div>
+                          {!isEditing && (
+                            <div className="flex items-center gap-2">
+                              <button className="text-[10px] font-medium px-2 py-1 rounded-lg"
+                                style={{ backgroundColor: 'rgba(15,31,28,0.06)', color: 'var(--color-text-muted)' }}
+                                onClick={() => {
+                                  if (w.type === 'bike') { setEditBikeItem(w); onSetMode('edit_bike') }
+                                  else if (w.type === 'gym') { setEditGymItem(w); onSetMode('edit_gym') }
+                                  else startEdit(w)
+                                }}>Edit</button>
+                              <button className="text-[10px] font-medium px-2 py-1 rounded-lg"
+                                style={{ backgroundColor: 'rgba(224,82,82,0.08)', color: '#e05252' }}
+                                onClick={() => onRemoveWorkout(w.id)}>Delete</button>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Expanded detail view — shown when this specific item is selected */}
+                        {selectedItemId && !isEditing && (w.notes || w.location || w.type === 'bike') && (
+                          <div className="px-3 pb-3" style={{ borderTop: '0.5px solid rgba(15,31,28,0.08)' }}>
+                            {w.type === 'gym' && (
+                              w.blocks?.length > 0 ? (
+                                <div className="mt-2 space-y-2.5">
+                                  {w.blocks.map((block, bi) => (
+                                    block.type === 'single' ? (
+                                      <div key={block.id}>
+                                        <p className="text-[10px] font-bold uppercase tracking-wider mb-1" style={{ color: GYM_ACCENT }}>{block.exercise?.name || 'Exercise'}</p>
+                                        {(block.exercise?.sets ?? []).map((s, si) => (
+                                          <p key={s.id} className="data-value text-[10px]" style={{ color: 'var(--color-text-muted)' }}>
+                                            Set {si + 1}: {s.reps} reps{s.weight ? ` × ${s.weight} lbs` : ''}
+                                          </p>
+                                        ))}
+                                      </div>
+                                    ) : (
+                                      <div key={block.id}>
+                                        <p className="text-[10px] font-bold uppercase tracking-wider mb-1" style={{ color: GYM_ACCENT }}>
+                                          Superset {bi + 1}
+                                        </p>
+                                        {(block.exercises ?? []).map((ex, ei) => (
+                                          <div key={ex.id} className={ei > 0 ? 'mt-1.5' : ''}>
+                                            <p className="text-[10px] font-semibold" style={{ color: 'var(--color-text)' }}>{ex.name || 'Exercise'}</p>
+                                            {(ex.sets ?? []).map((s, si) => (
+                                              <p key={s.id} className="data-value text-[10px]" style={{ color: 'var(--color-text-muted)' }}>
+                                                Set {si + 1}: {s.reps} reps{s.weight ? ` × ${s.weight} lbs` : ''}
+                                              </p>
+                                            ))}
+                                          </div>
+                                        ))}
+                                      </div>
+                                    )
+                                  ))}
+                                </div>
+                              ) : w.notes ? (
+                                <p className="text-xs mt-2 leading-relaxed" style={{ color: 'var(--color-text-muted)' }}>{w.notes}</p>
+                              ) : null
+                            )}
+                            {w.type === 'event' && (
+                              <div className="mt-2 space-y-1">
+                                {w.location && <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>📍 {w.location}</p>}
+                              </div>
+                            )}
+                            {w.type === 'bike' && (
+                              <p className="text-[10px] mt-2" style={{ color: 'var(--color-text-muted)' }}>Tap Edit to open the full workout builder.</p>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Edit form */}
+                        {isEditing && editDraft && (
+                          <div className="px-3 pb-3" style={{ borderTop: `0.5px solid ${color}33` }}>
+                            {w.type === 'bike' && (
+                              <div className="space-y-2 pt-2">
+                                <div>
+                                  <label className="text-[10px] uppercase tracking-wide mb-1 block" style={{ color: 'var(--color-text-muted)' }}>Name</label>
+                                  <input className="w-full text-xs rounded-lg px-2.5 py-1.5 outline-none" style={{ border: 'var(--border)', backgroundColor: '#FFFFFF' }}
+                                    value={editDraft.name || ''} onChange={e => setEditDraft({ ...editDraft, name: e.target.value })} />
+                                </div>
+                                <div>
+                                  <label className="text-[10px] uppercase tracking-wide mb-1 block" style={{ color: 'var(--color-text-muted)' }}>Notes</label>
+                                  <textarea className="w-full text-xs rounded-lg px-2.5 py-1.5 outline-none resize-none" rows={2} style={{ border: 'var(--border)', backgroundColor: '#FFFFFF' }}
+                                    value={editDraft.notes || ''} onChange={e => setEditDraft({ ...editDraft, notes: e.target.value })} />
+                                </div>
+                              </div>
+                            )}
+                            {w.type === 'gym' && (
+                              <div className="pt-2">
+                                <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
+                                  Use the Edit button above to open the full workout builder.
+                                </p>
+                              </div>
+                            )}
+                            {w.type === 'plan' && (
+                              <div className="space-y-2 pt-2">
+                                <div>
+                                  <label className="text-[10px] uppercase tracking-wide mb-1 block" style={{ color: 'var(--color-text-muted)' }}>Name</label>
+                                  <input className="w-full text-xs rounded-lg px-2.5 py-1.5 outline-none" style={{ border: 'var(--border)', backgroundColor: '#FFFFFF' }}
+                                    value={editDraft.name || ''} onChange={e => setEditDraft({ ...editDraft, name: e.target.value })} />
+                                </div>
+                              </div>
+                            )}
+                            {w.type === 'event' && (
+                              <div className="space-y-2 pt-2">
+                                <div>
+                                  <label className="text-[10px] uppercase tracking-wide mb-1 block" style={{ color: 'var(--color-text-muted)' }}>Name</label>
+                                  <input className="w-full text-xs rounded-lg px-2.5 py-1.5 outline-none" style={{ border: 'var(--border)', backgroundColor: '#FFFFFF' }}
+                                    value={editDraft.name || ''} onChange={e => setEditDraft({ ...editDraft, name: e.target.value })} />
+                                </div>
+                                <div>
+                                  <label className="text-[10px] uppercase tracking-wide mb-1 block" style={{ color: 'var(--color-text-muted)' }}>Location</label>
+                                  <input className="w-full text-xs rounded-lg px-2.5 py-1.5 outline-none" style={{ border: 'var(--border)', backgroundColor: '#FFFFFF' }}
+                                    value={editDraft.location || ''} onChange={e => setEditDraft({ ...editDraft, location: e.target.value })} />
+                                </div>
+                                <div className="grid grid-cols-2 gap-2">
+                                  <div>
+                                    <label className="text-[10px] uppercase tracking-wide mb-1 block" style={{ color: 'var(--color-text-muted)' }}>Type</label>
+                                    <select className="w-full text-xs rounded-lg px-2 py-1.5 outline-none" style={{ border: 'var(--border)', backgroundColor: '#FFFFFF' }}
+                                      value={editDraft.eventType || ''} onChange={e => setEditDraft({ ...editDraft, eventType: e.target.value })}>
+                                      {['Road Race','Gran Fondo','Time Trial','Criterium','Cyclocross','Gravel','Triathlon','Other'].map(t => <option key={t}>{t}</option>)}
+                                    </select>
+                                  </div>
+                                  <div>
+                                    <label className="text-[10px] uppercase tracking-wide mb-1 block" style={{ color: 'var(--color-text-muted)' }}>Priority</label>
+                                    <select className="w-full text-xs rounded-lg px-2 py-1.5 outline-none" style={{ border: 'var(--border)', backgroundColor: '#FFFFFF' }}
+                                      value={editDraft.priority || ''} onChange={e => setEditDraft({ ...editDraft, priority: e.target.value })}>
+                                      {['A Race','B Race','C Race','Training'].map(p => <option key={p}>{p}</option>)}
+                                    </select>
+                                  </div>
+                                </div>
+                              </div>
+                            )}
+                            <div className="flex gap-2 mt-3">
+                              <button className="flex-1 text-xs font-semibold py-1.5 rounded-lg"
+                                style={{ backgroundColor: 'var(--color-accent)', color: '#0F1F1C' }}
+                                onClick={saveEdit}>Save</button>
+                              <button className="flex-1 text-xs font-medium py-1.5 rounded-lg"
+                                style={{ backgroundColor: 'rgba(15,31,28,0.06)', color: 'var(--color-text-muted)' }}
+                                onClick={cancelEdit}>Cancel</button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Planned session view — shown when opening a day with a plan (and not skipped) */}
+            {!addMode && effectiveSession && !effectiveSession.skipped && (
+              <div className={dayWorkouts.length > 0 ? 'mt-4' : ''}>
+                {dayWorkouts.length > 0 && <p className="section-title mb-3">Planned</p>}
+                <div className="rounded-xl overflow-hidden" style={{ border: 'var(--border)', backgroundColor: 'rgba(15,31,28,0.02)' }}>
+                  <div className="flex items-center gap-3 px-3 py-2.5">
+                    <span className="text-sm">📋</span>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-semibold truncate" style={{ color: 'var(--color-text)' }}>{effectiveSession.type}</p>
+                      <p className="text-[10px]" style={{ color: 'var(--color-text-muted)' }}>
+                        {effectiveSession.duration}{effectiveSession.tss ? ` · ${effectiveSession.tss} TSS` : ''}
+                        {effectiveSession.adjusted && <span style={{ color: '#B87000' }}> ⚡ Adjusted</span>}
+                      </p>
+                    </div>
+                    <button className="text-[10px] font-medium px-2 py-1 rounded-lg"
+                      style={{ backgroundColor: 'rgba(15,31,28,0.06)', color: 'var(--color-text-muted)' }}
+                      onClick={() => onSetMode('edit_plan')}>Edit</button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {addMode && (
+              <>
+                <p className="section-title mb-3">What would you like to add?</p>
+                <div className="space-y-2.5">
+                  <button onClick={() => onSetMode('bike')}
+                    className="w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-left"
+                    style={{ border: '1px solid #0A1628', backgroundColor: '#FFFFFF' }}>
+                    <span className="text-base">🚴</span>
+                    <div>
+                      <p className="font-semibold text-sm">Bike Workout</p>
+                      <p className="text-[11px] mt-0.5" style={{ color: 'var(--color-text-muted)' }}>Opens the workout builder</p>
+                    </div>
+                  </button>
+                  <button onClick={() => onSetMode('gym')}
+                    className="w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-left"
+                    style={{ border: '1px solid #0A1628', backgroundColor: '#FFFFFF' }}>
+                    <span className="text-base">🏋️</span>
+                    <div>
+                      <p className="font-semibold text-sm">Gym / Strength</p>
+                      <p className="text-[11px] mt-0.5" style={{ color: 'var(--color-text-muted)' }}>Log a strength session</p>
+                    </div>
+                  </button>
+                  <button onClick={() => onSetMode('event')}
+                    className="w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-left"
+                    style={{ border: '1px solid #0A1628', backgroundColor: '#FFFFFF' }}>
+                    <span className="text-base">🏁</span>
+                    <div>
+                      <p className="font-semibold text-sm">New Event</p>
+                      <p className="text-[11px] mt-0.5" style={{ color: 'var(--color-text-muted)' }}>Add a race or event</p>
+                    </div>
+                  </button>
+                  <button onClick={() => onSetMode('plan')}
+                    className="w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-left"
+                    style={{ border: '1px solid #0A1628', backgroundColor: '#FFFFFF' }}>
+                    <span className="text-base">📅</span>
+                    <div>
+                      <p className="font-semibold text-sm">Life Event</p>
+                      <p className="text-[11px] mt-0.5" style={{ color: 'var(--color-text-muted)' }}>Travel, vacation, schedule block</p>
+                    </div>
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
+        {/* Bike: WorkoutBuilder inside modal — parent onSave handles close */}
+        {mode === 'bike' && (
+          <div className="p-4">
+            <WorkoutBuilder
+              dateStr={date}
+              existing={null}
+              ftp={athleteFtp}
+              onClose={() => onSetMode('pick')}
+              onSave={w => onSave({ ...w, type: 'bike', name: w.name || 'Bike Workout' })}
+            />
+          </div>
+        )}
+
+        {/* Edit planned session via WorkoutBuilder */}
+        {mode === 'edit_plan' && effectiveSession && (
+          <div className="p-4">
+            <WorkoutBuilder
+              dateStr={date}
+              existing={effectiveSession}
+              ftp={athleteFtp}
+              onClose={() => onSetMode('pick')}
+              onSave={w => { onUpdateSession({ type: w.name || effectiveSession.type }); onSetMode('pick') }}
+            />
+          </div>
+        )}
+
+        {/* Edit user-added bike workout — derive item from selectedItemId so clicking the tile mini-box opens WorkoutBuilder directly */}
+        {mode === 'edit_bike' && (() => {
+          const bikeItem = editBikeItem ?? dayWorkouts.find(w => w.id === selectedItemId)
+          if (!bikeItem) return null
+          return (
+            <div className="p-4">
+              <WorkoutBuilder
+                dateStr={date}
+                existing={bikeItem}
+                ftp={athleteFtp}
+                onClose={() => { setEditBikeItem(null); onClose() }}
+                onSave={w => { onUpdateWorkout({ ...bikeItem, ...w, id: bikeItem.id, type: 'bike', name: w.name || bikeItem.name }); setEditBikeItem(null); onClose() }}
+              />
+            </div>
+          )
+        })()}
+
+        {/* Gym form — add new */}
+        {mode === 'gym' && (
+          <div className="p-5">
+            <GymForm onSave={onSave} onCancel={() => onSetMode('pick')} />
+          </div>
+        )}
+
+        {/* Gym form — edit existing */}
+        {mode === 'edit_gym' && (() => {
+          const gymItem = editGymItem ?? dayWorkouts.find(w => w.id === selectedItemId)
+          if (!gymItem) return null
+          return (
+            <div className="p-5">
+              <GymForm
+                initial={gymItem}
+                onSave={updated => {
+                  onUpdateWorkout({ ...gymItem, ...updated, id: gymItem.id })
+                  setEditGymItem(null)
+                  onClose()
+                }}
+                onCancel={() => { setEditGymItem(null); onSetMode('pick') }}
+              />
+            </div>
+          )
+        })()}
+
+        {/* Event form */}
+        {mode === 'event' && (
+          <div className="p-5">
+            <EventForm onSave={onSave} onCancel={() => onSetMode('pick')} seasonRaces={seasonRaces} />
+          </div>
+        )}
+
+        {mode === 'plan' && (
+          <div className="p-5">
+            <PlanForm onSave={onSave} onCancel={() => onSetMode('pick')} />
+          </div>
+        )}
+      </div>
+
+      {/* Right-click context menu for modal items */}
+      {modalContextMenu && (
+        <div
+          className="fixed z-[300] rounded-xl overflow-hidden"
+          style={{ top: modalContextMenu.y, left: modalContextMenu.x, backgroundColor: '#FFFFFF', boxShadow: '0 4px 20px rgba(15,31,28,0.18)', border: 'var(--border)', minWidth: 160 }}
+          onClick={e => e.stopPropagation()}
+        >
+          <button
+            className="w-full text-left px-3 py-2.5 text-xs font-medium flex items-center gap-2"
+            style={{ color: 'var(--color-text)' }}
+            onClick={() => {
+              const item = dayWorkouts.find(w => w.id === modalContextMenu.itemId)
+              if (item && onCopyItem) onCopyItem(item)
+              setModalContextMenu(null)
+            }}
+          >
+            ⎘ Copy to another day
+          </button>
+          <button
+            className="w-full text-left px-3 py-2.5 text-xs font-medium flex items-center gap-2"
+            style={{ color: '#e05252', borderTop: 'var(--border)' }}
+            onClick={() => { onRemoveWorkout(modalContextMenu.itemId); setModalContextMenu(null) }}
+          >
+            ✕ Delete
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}

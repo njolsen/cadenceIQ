@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { NavLink } from 'react-router-dom'
-import { useProfile, computeZones } from '../../context/ProfileContext'
+import { useProfile } from '../../context/ProfileContext'
+import { computeZones } from '../../lib/powerZones'
 import Avatar from '../Avatar'
 
 const NAV_ITEMS = [

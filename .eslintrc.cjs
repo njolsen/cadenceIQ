@@ -12,9 +12,19 @@ module.exports = {
   settings: { react: { version: '18.2' } },
   plugins: ['react-refresh'],
   rules: {
+    // No PropTypes in this codebase; components document props via destructuring.
+    'react/prop-types': 'off',
+    // Apostrophes in JSX text render fine; escaping them only hurts readability.
+    'react/no-unescaped-entities': 'off',
+    'no-unused-vars': ['error', { ignoreRestSiblings: true, argsIgnorePattern: '^_', caughtErrors: 'none' }],
+    'no-empty': ['error', { allowEmptyCatch: true }],
+    'no-constant-condition': ['error', { checkLoops: false }],
     'react-refresh/only-export-components': [
       'warn',
-      { allowConstantExport: true },
+      { allowConstantExport: true, allowExportNames: ['useProfile'] },
     ],
   },
+  overrides: [
+    { files: ['vite.config.js', 'tailwind.config.js', 'postcss.config.js', 'api/**/*.cjs'], env: { node: true } },
+  ],
 }

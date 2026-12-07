@@ -34,7 +34,7 @@ function parseFitFile(filePath, ftp) {
   const cacheKey = filePath
   if (cache.has(cacheKey)) return Promise.resolve(cache.get(cacheKey))
 
-  return new Promise((resolve, reject) => {
+  return new Promise((resolve) => {
     const parser = new FitParser({ force: true, mode: 'list', lengthUnit: 'm', speedUnit: 'm/s' })
     let buf
     try {

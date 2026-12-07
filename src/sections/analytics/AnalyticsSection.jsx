@@ -9,7 +9,7 @@ import {
   Tooltip, ReferenceLine,
   CartesianGrid,
 } from 'recharts'
-import TrainingAdaptation from '../athlete/TrainingAdaptation'
+import TrainingAdaptation from './TrainingAdaptation'
 
 const TABS   = ['Load', 'Performance', 'Health']
 const RANGES = [
@@ -196,7 +196,6 @@ function LoadTab({ activities, range }) {
   const monthAgo    = pmcData[pmcData.length - 29]       ?? {}
 
   const ctlChange = today.ctl != null && monthAgo.ctl != null ? today.ctl - monthAgo.ctl : null
-  const tsbColor  = (today.tsb ?? 0) >= 0 ? '#00A87E' : '#C94444'
 
   const lines = [
     { key: 'ctl', name: 'CTL', color: '#00C896' },
