@@ -16,6 +16,16 @@ npm run build     # production build — must pass
 
 **Before calling a change done:** `npm run lint && npm run build`. There is no test suite; for UI changes, run the app and look at the affected screen. Without the API running, the app still renders (fetches fail quietly; Analytics shows empty charts).
 
+## Backlog & how we work
+
+The backlog (epics + user stories, ranked) lives in the **CadenceIQ Backlog** artifact: https://claude.ai/artifact/EDq2dYK3Dus3fKTrJaRD5u. Its database has `epics/E*` and `stories/CIQ-*` documents (fields: `key, title, story, ac[], status, phase, epic, size, rank, blocker, notes, updated, by`). Statuses: `idea → backlog → next → doing → done`, or `blocked`. Lower `rank` = higher priority.
+
+- Work **one story at a time**, top of the queue first, unless the owner picks another.
+- Before starting: set the story to `doing`. When its acceptance criteria are met and lint/build pass: set it to `done`, add a note (branch/PR), and stamp `updated` / `by: "Claude"`.
+- New work discovered along the way becomes a new story (next free `CIQ-` number) rather than scope creep.
+- Phases: **poc** (owner only, ~$0/month, Dec 2026–Mar 2027) → **beta** (5–10 invited riders, Apr–Aug 2027) → **public** (target Dec 2027).
+- Known external limits: no public Zwift API (use Strava + .zwo export); official Garmin access needs Garmin Connect Developer Program approval (use Strava until then).
+
 ## Architecture
 
 ```
