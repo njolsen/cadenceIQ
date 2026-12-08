@@ -4,6 +4,7 @@ import RidesStatus from '../../components/RidesStatus'
 import { useProfile } from '../../context/ProfileContext'
 import { useAuth } from '../../context/AuthContext'
 import { loadSeason, saveSeasonDates, addRace, updateRace, removeRace } from '../../services/seasonApi'
+import { loadWorkouts, addWorkout, updateWorkout, removeWorkout } from '../../services/workoutsApi'
 import { fetchActivities } from '../../services/activitiesApi'
 import { toIsoDate, todayIso } from '../../lib/dates'
 import { getWhoopStatus, getWhoopRecovery, connectWhoop, disconnectWhoop } from '../../services/whoopApi'
@@ -24,20 +25,16 @@ export default function AthleteSection() {
   const userId = user?.id ?? null
   const [activeTab, setActiveTab]       = useState('Overview')
   const [seasonData, setSeasonData]     = useState({ season: null, races: [] }) // season: { id, start, end } | null
-  const [seasonError, setSeasonError]   = useState(null)
+  const [dataError, setDataError]   = useState(null)
   const [showSeasonDateModal, setShowSeasonDateModal] = useState(false)
   const [activityByDate, setActivityByDate] = useState({})
   const [ridesStatus, setRidesStatus]   = useState('loading') // 'loading' | 'ready' | 'error'
   const [ridesFtp, setRidesFtp]         = useState(null)      // the FTP the loaded rides were scored with
   const ridesRequest = useRef(0)
   const [todayBlocks, setTodayBlocks]   = useState(DEFAULT_TODAY_BLOCKS)
-  const [planEvents, setPlanEvents]     = useState(() => {
-    try {
-      const todayStr = todayIso()
-      const all = JSON.parse(localStorage.getItem('ciq_user_workouts') ?? '{}')
-      return (all[todayStr] ?? []).filter(w => w.type === 'plan')
-    } catch { return [] }
-  })
+  const [workouts, setWorkouts]         = useState({}) // planned bike / gym / plan items by date
+  const [seasonLoaded, setSeasonLoaded] = useState(false)
+  const [legacyEvents, setLegacyEvents] = useState([]) // races found in the old workouts file
   const [activityModal, setActivityModal] = useState(null) // { all: [...], primary: {...}, ... }
 
   // Whoop live data — null = not connected / not yet fetched
@@ -104,39 +101,65 @@ export default function AthleteSection() {
 
   // Season and races are saved first, then shown; a failed save shows a banner and changes nothing.
   useEffect(() => {
-    setSeasonError(null)
-    loadSeason(userId).then(setSeasonData).catch(err => setSeasonError(err.message))
+    setDataError(null)
+    let current = true
+    loadSeason(userId)
+      .then(data => { if (current) { setSeasonData(data); setSeasonLoaded(true) } })
+      .catch(err => { if (current) setDataError(err.message) })
+    loadWorkouts(userId)
+      .then(data => { if (current) { setWorkouts(data.workouts); setLegacyEvents(data.legacyEvents) } })
+      .catch(err => { if (current) setDataError(err.message) })
+    return () => { current = false }
   }, [userId])
 
-  function saveSeason(action) {
-    setSeasonError(null)
-    return action().catch(err => setSeasonError(err.message))
+  // Races from the old workouts file join the race list once, unless already there.
+  useEffect(() => {
+    if (!seasonLoaded || !legacyEvents.length) return
+    const have = new Set(seasonData.races.map(r => `${r.date}|${r.name.trim().toLowerCase()}`))
+    for (const e of legacyEvents) if (!have.has(`${e.date}|${e.name.trim().toLowerCase()}`)) handleAddRace(e)
+    setLegacyEvents([])
+  }, [seasonLoaded, legacyEvents]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  function saveData(action) {
+    setDataError(null)
+    return action().catch(err => setDataError(err.message))
   }
-  const handleSaveSeasonDates = dates => saveSeason(async () => {
+  const handleSaveSeasonDates = dates => saveData(async () => {
     const season = await saveSeasonDates(userId, seasonData.season, dates)
     setSeasonData(prev => ({ ...prev, season }))
   })
-  const handleAddRace = race => saveSeason(async () => {
+  const handleAddRace = race => saveData(async () => {
     const saved = await addRace(userId, race)
     setSeasonData(prev => ({ ...prev, races: [...prev.races, saved] }))
   })
-  const handleUpdateRace = (id, patch) => saveSeason(async () => {
+  const handleUpdateRace = (id, patch) => saveData(async () => {
     const saved = await updateRace(userId, id, patch)
     setSeasonData(prev => ({ ...prev, races: prev.races.map(r => r.id === id ? saved : r) }))
   })
-  const handleRemoveRace = id => saveSeason(async () => {
+  const handleRemoveRace = id => saveData(async () => {
     await removeRace(userId, id)
     setSeasonData(prev => ({ ...prev, races: prev.races.filter(r => r.id !== id) }))
   })
 
-  function handleAddPlanEvent({ id, date, name }) {
-    const todayStr = todayIso()
-    if (date === todayStr) setPlanEvents(prev => [...prev, { id, name }])
-  }
+  const handleAddWorkout = (date, item) => saveData(async () => {
+    const saved = await addWorkout(userId, date, item)
+    setWorkouts(prev => ({ ...prev, [date]: [...(prev[date] ?? []), saved] }))
+  })
+  const handleUpdateWorkout = (date, item) => saveData(async () => {
+    const saved = await updateWorkout(userId, date, item)
+    setWorkouts(prev => {
+      const next = Object.fromEntries(Object.entries(prev).map(([d, items]) => [d, items.filter(w => w.id !== item.id)]))
+      next[date] = [...(next[date] ?? []), saved]
+      return next
+    })
+  })
+  const handleRemoveWorkout = (date, id) => saveData(async () => {
+    await removeWorkout(userId, id)
+    setWorkouts(prev => ({ ...prev, [date]: (prev[date] ?? []).filter(w => w.id !== id) }))
+  })
 
-  function handleRemovePlanEvent(id) {
-    setPlanEvents(prev => prev.filter(e => e.id !== id))
-  }
+  // Today's non-training commitments (travel, vacation…) shown on the Overview.
+  const planEvents = (workouts[todayIso()] ?? []).filter(w => w.type === 'plan')
 
   const pageHeader = (
     <div className="flex items-end justify-between mb-6">
@@ -171,13 +194,13 @@ export default function AthleteSection() {
     </div>
   )
 
-  const seasonBanner = seasonError && (
+  const seasonBanner = dataError && (
     <div
       className="mb-4 px-4 py-3 rounded-xl text-sm flex items-center justify-between"
       style={{ backgroundColor: 'rgb(var(--rgb-bad) / 0.1)', color: 'var(--color-bad-text)', border: '0.5px solid rgb(var(--rgb-bad) / 0.25)' }}
     >
-      <span>{seasonError}. Check your connection and try again.</span>
-      <button onClick={() => setSeasonError(null)} className="ml-4 opacity-60 hover:opacity-100">✕</button>
+      <span>{dataError}. Check your connection and try again.</span>
+      <button onClick={() => setDataError(null)} className="ml-4 opacity-60 hover:opacity-100">✕</button>
     </div>
   )
 
@@ -217,8 +240,10 @@ export default function AthleteSection() {
             onAddRace={handleAddRace}
             onUpdateRace={handleUpdateRace}
             onRemoveRace={handleRemoveRace}
-            onAddPlanEvent={handleAddPlanEvent}
-            onRemovePlanEvent={handleRemovePlanEvent}
+            workouts={workouts}
+            onAddWorkout={handleAddWorkout}
+            onUpdateWorkout={handleUpdateWorkout}
+            onRemoveWorkout={handleRemoveWorkout}
             scheduleBlocks={todayBlocks}
             onActivitySelect={day => setActivityModal(day)}
             onActivitiesChanged={refreshActivities}

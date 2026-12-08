@@ -53,7 +53,7 @@ export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDay
           const planSecs = userBikeMins > 0 ? userBikeMins * 60 : weekDays.reduce((s, d) => { const ses = TRAINING_PLAN[toIsoDate(d)]; return s + (ses ? parsePlanSecs(ses.duration) : 0) }, 0)
           const actTSS   = weekDays.reduce((s, d) => { const a = getDaySummary(toIsoDate(d)); return s + (a?.totalTSS ?? 0) }, 0)
           const stravaActSecs = weekDays.reduce((s, d) => { const a = getDaySummary(toIsoDate(d)); return s + (a ? parsePlanSecs(a.totalDuration) : 0) }, 0)
-          const actSecs  = stravaActSecs > 0 ? stravaActSecs : userBikeMins * 60
+          const actSecs  = stravaActSecs  // recorded rides only: planned minutes are not "actual"
           const actMiles = weekDays.reduce((s, d) => { const a = getDaySummary(toIsoDate(d)); return s + parseFloat(a?.totalDist ?? 0) }, 0)
 
           const isThisWeek = weekDays.some(d => toIsoDate(d) === today)
