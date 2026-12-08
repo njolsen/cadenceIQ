@@ -11,12 +11,15 @@ export const INTERVAL_TYPES = [
 
 export const ATHLETE_FTP    = 360
 
+// Builder zone groups (tokens.css): Z1 grey, Z2 blue, Z3 green, Z4 yellow, above threshold red.
+export const ZONE_LEGEND = [['var(--zone-1)', 'Z1'], ['var(--zone-2)', 'Z2'], ['var(--zone-3)', 'Z3'], ['var(--zone-4)', 'Z4'], ['var(--zone-5)', 'Z5+']]
+
 export function zoneColor(v) {
-  if (v < 0.56) return '#9CA8A4'   // Z1 — grey
-  if (v < 0.76) return '#4A9EE8'   // Z2 — blue
-  if (v < 0.88) return '#22C55E'   // Z3 — green
-  if (v < 1.06) return '#F5A623'   // Z4 — yellow
-  return '#E85555'                  // Z5+ — red
+  if (v < 0.56) return 'var(--zone-1)'
+  if (v < 0.76) return 'var(--zone-2)'
+  if (v < 0.88) return 'var(--zone-3)'
+  if (v < 1.06) return 'var(--zone-4)'
+  return 'var(--zone-5)'
 }
 
 export function fmtDurShort(min) {

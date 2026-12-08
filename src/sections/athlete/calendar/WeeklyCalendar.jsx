@@ -163,7 +163,7 @@ export default function WeeklyCalendar({
 
   return (
     <div className="h-full flex flex-col overflow-hidden rounded-2xl"
-      style={{ backgroundColor: '#FFFFFF', border: 'var(--border)', boxShadow: '0 1px 6px rgba(15,31,28,0.07)' }}>
+      style={{ backgroundColor: 'var(--color-white)', border: 'var(--border)', boxShadow: '0 1px 6px rgb(var(--rgb-ink) / 0.07)' }}>
 
       {/* ── FROZEN: everything above the day grid ── */}
       <div className="shrink-0">
@@ -188,23 +188,23 @@ export default function WeeklyCalendar({
           </div>
           <button onClick={() => jumpMonth(-1)}
             className="w-6 h-6 rounded-full flex items-center justify-center"
-            style={{ backgroundColor: 'rgba(15,31,28,0.06)', color: 'var(--color-text-muted)' }}>‹</button>
+            style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }}>‹</button>
           <p className="font-semibold text-sm w-28 text-center">{MONTH_NAMES[displayMonth]} {displayYear}</p>
           <button onClick={() => jumpMonth(1)}
             className="w-6 h-6 rounded-full flex items-center justify-center"
-            style={{ backgroundColor: 'rgba(15,31,28,0.06)', color: 'var(--color-text-muted)' }}>›</button>
+            style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }}>›</button>
         </div>
 
         {/* Day-of-week headers */}
-        <div className="flex items-stretch" style={{ borderBottom: '1px solid rgba(15,31,28,0.20)' }}>
+        <div className="flex items-stretch" style={{ borderBottom: '1px solid rgb(var(--rgb-ink) / 0.20)' }}>
           <div className="grid flex-1" style={{ gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' }}>
             {DAY_NAMES.map(d => (
               <div key={d} className="text-center text-xs font-semibold uppercase tracking-wide py-2"
-                style={{ color: 'var(--color-text-muted)', borderRight: '1px solid rgba(15,31,28,0.20)' }}>{d}</div>
+                style={{ color: 'var(--color-text-muted)', borderRight: '1px solid rgb(var(--rgb-ink) / 0.20)' }}>{d}</div>
             ))}
           </div>
           <div className="text-center text-xs font-semibold uppercase tracking-wide py-2 flex items-center justify-center"
-            style={{ width: 112, color: 'var(--color-text-muted)', backgroundColor: 'rgba(15,31,28,0.09)' }}>
+            style={{ width: 112, color: 'var(--color-text-muted)', backgroundColor: 'rgb(var(--rgb-ink) / 0.09)' }}>
             Total
           </div>
         </div>

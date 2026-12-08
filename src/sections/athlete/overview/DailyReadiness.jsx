@@ -2,9 +2,10 @@ import { useState } from 'react'
 import { toDec, toLabel, gapsFromBlocks } from './dayTime'
 import MiniTimeline from './MiniTimeline'
 import ModifierRow from './ModifierRow'
-import { readinessColor, whoopRecoveryColor, readinessLabel, STRESS_PENALTY, INJURY_PENALTY, trainingRec, BLOCK_DEFAULTS, internalHealth } from './readiness'
+import { scoreColor, readinessLabel, STRESS_PENALTY, INJURY_PENALTY, trainingRec, BLOCK_DEFAULTS, internalHealth } from './readiness'
 import TimeInput from './TimeInput'
 import { todayIso } from '../../../lib/dates'
+import { tint } from '../../../lib/colors'
 
 export default function DailyReadiness({ blocks, setBlocks, planEvents = [], whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop, onConnectWhoop, onDisconnectWhoop }) {
   const whoop = internalHealth(whoopLive)
@@ -45,7 +46,7 @@ export default function DailyReadiness({ blocks, setBlocks, planEvents = [], who
   const baseScore  = Math.min(100, Math.round((totalFreeHours / FREE_HOURS_REF) * 100))
   const modPenalty = STRESS_PENALTY[stress] + INJURY_PENALTY[injury]
   const externalScore = Math.max(0, Math.min(100, baseScore - modPenalty))
-  const extScoreColor = readinessColor(externalScore)
+  const extScoreColor = scoreColor(externalScore)
 
   // Training readiness: average of Whoop internal score + external score
   // Only revealed once the user explicitly logs their day
@@ -53,71 +54,71 @@ export default function DailyReadiness({ blocks, setBlocks, planEvents = [], who
   const readiness = !hasCheckedIn ? null : hasRecovery ? Math.round((whoop.recovery + externalScore) / 2) : externalScore
   const readinessPartial = readiness !== null && !hasRecovery
   const c = readiness !== null
-    ? readinessColor(readiness)
-    : { stroke: 'rgba(255,255,255,0.18)', text: 'rgba(255,255,255,0.18)', bg: 'rgba(255,255,255,0.05)' }
+    ? scoreColor(readiness)
+    : { fill: 'rgb(var(--rgb-white) / 0.18)', text: 'rgb(var(--rgb-white) / 0.18)', bg: 'rgb(var(--rgb-white) / 0.05)' }
   const rec = trainingRec(availHours, hasRecovery ? (readiness ?? whoop.recovery) : null)
 
-  const BLOCK_COLOR = { work: '#1B6FD8', school: '#A78BFA', social: '#F5A623', family: '#E86D2E', other: '#94A3B8' }
+  const BLOCK_COLOR = { work: 'var(--color-blue)', school: 'var(--color-blue)', social: 'var(--color-faint)', family: 'var(--color-faint)', other: 'var(--color-faint)' } // categories: blue and grey (CIQ-52)
   const BLOCK_LABEL = { work: 'Work', school: 'School', social: 'Social', family: 'Family', other: 'Other' }
   const TAG_OPTIONS = ['work', 'school', 'social', 'family', 'other']
 
   return (
     <>
-    <p className="text-base font-bold mb-3" style={{ color: '#0A1628' }}>
+    <p className="text-base font-bold mb-3" style={{ color: 'var(--color-navy)' }}>
       {dayName}, {dateStr}
     </p>
     <div className="card overflow-hidden">
 
       {/* ── Dark hero header ── */}
-      <div style={{ backgroundColor: '#0A1628' }}>
+      <div style={{ backgroundColor: 'var(--color-navy)' }}>
         <div className="px-5 pt-4 pb-4">
           <div className="flex items-stretch">
 
             {/* ── Left — Training Readiness ring ── */}
             <div className="flex flex-col items-center justify-center pr-6 py-1">
               <p className="text-[9px] uppercase tracking-widest font-semibold mb-3"
-                style={{ color: '#ffffff' }}>Today's Training Readiness</p>
+                style={{ color: 'var(--color-white)' }}>Today's Training Readiness</p>
               <div className="relative" style={{ width: 148, height: 148 }}>
                 <svg width="148" height="148" style={{ transform: 'rotate(-90deg)' }}>
                   {/* Track */}
-                  <circle cx="74" cy="74" r="60" fill="none" stroke="rgba(255,255,255,0.07)" strokeWidth="11" />
+                  <circle cx="74" cy="74" r="60" fill="none" stroke="rgb(var(--rgb-white) / 0.07)" strokeWidth="11" />
                   {/* Whoop base arc */}
                   {hasRecovery && <circle cx="74" cy="74" r="60" fill="none"
-                    stroke="rgba(0,200,150,0.25)" strokeWidth="11" strokeLinecap="round"
+                    stroke="rgb(var(--rgb-good) / 0.25)" strokeWidth="11" strokeLinecap="round"
                     strokeDasharray={`${2 * Math.PI * 60 * whoop.recovery / 100} ${2 * Math.PI * 60}`}
                     style={{ transition: 'stroke-dashoffset 0.5s ease' }}
                   />}
                   {/* Combined readiness arc */}
                   <circle cx="74" cy="74" r="60" fill="none"
-                    stroke={c.stroke} strokeWidth="11" strokeLinecap="round"
+                    stroke={c.fill} strokeWidth="11" strokeLinecap="round"
                     strokeDasharray={`${2 * Math.PI * 60 * (readiness ?? 0) / 100} ${2 * Math.PI * 60}`}
                     style={{ transition: 'stroke-dashoffset 0.5s ease' }}
                   />
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center">
-                  <span className="data-value font-bold" style={{ fontSize: 46, lineHeight: 1, color: c.text }}>
+                  <span className="data-value font-bold" style={{ fontSize: 46, lineHeight: 1, color: c.fill }}>
                     {readiness !== null ? readiness : '—'}
                   </span>
                   {readiness !== null ? (
-                    <p className="text-[10px] font-semibold mt-1 text-center px-2 leading-tight" style={{ color: c.text }}>
+                    <p className="text-[10px] font-semibold mt-1 text-center px-2 leading-tight" style={{ color: c.fill }}>
                       {readinessPartial ? 'External load only' : readinessLabel(readiness)}
                     </p>
                   ) : (
-                    <p className="text-[9px] text-center px-4 mt-1 leading-snug" style={{ color: 'rgba(255,255,255,0.70)' }}>
+                    <p className="text-[9px] text-center px-4 mt-1 leading-snug" style={{ color: 'rgb(var(--rgb-white) / 0.70)' }}>
                       Log load<br />to unlock
                     </p>
                   )}
                 </div>
               </div>
               <div className="flex items-center gap-1.5 mt-3">
-                <span className="text-[10px]" style={{ color: 'rgba(255,255,255,0.80)' }}>Internal Health</span>
-                <span className="text-[10px]" style={{ color: 'rgba(255,255,255,0.50)' }}>+</span>
-                <span className="text-[10px]" style={{ color: 'rgba(255,255,255,0.80)' }}>External Load</span>
+                <span className="text-[10px]" style={{ color: 'rgb(var(--rgb-white) / 0.80)' }}>Internal Health</span>
+                <span className="text-[10px]" style={{ color: 'rgb(var(--rgb-white) / 0.50)' }}>+</span>
+                <span className="text-[10px]" style={{ color: 'rgb(var(--rgb-white) / 0.80)' }}>External Load</span>
               </div>
             </div>
 
             {/* Vertical divider */}
-            <div style={{ width: '1px', backgroundColor: 'rgba(255,255,255,0.12)', flexShrink: 0, alignSelf: 'stretch' }} />
+            <div style={{ width: '1px', backgroundColor: 'rgb(var(--rgb-white) / 0.12)', flexShrink: 0, alignSelf: 'stretch' }} />
 
             {/* ── Right column: Internal Health + External Load side by side, My Day below ── */}
             <div className="flex-1 flex flex-col pl-6">
@@ -129,50 +130,50 @@ export default function DailyReadiness({ blocks, setBlocks, planEvents = [], who
                 <div className="flex flex-col gap-2 flex-1">
                   <div className="flex items-center justify-between">
                     <p className="data-value text-[9px] uppercase tracking-widest font-semibold"
-                      style={{ color: '#ffffff' }}>Internal Health</p>
+                      style={{ color: 'var(--color-white)' }}>Internal Health</p>
                     {whoopStatus?.connected ? (
                       <button onClick={onDisconnectWhoop}
                         className="text-[9px] font-medium px-1.5 py-0.5 rounded"
-                        style={{ color: 'rgba(255,255,255,0.70)', backgroundColor: 'rgba(255,255,255,0.10)' }}>
+                        style={{ color: 'rgb(var(--rgb-white) / 0.70)', backgroundColor: 'rgb(var(--rgb-white) / 0.10)' }}>
                         Whoop ✓
                       </button>
                     ) : (
                       <button onClick={onConnectWhoop}
                         className="text-[9px] font-semibold px-1.5 py-0.5 rounded"
-                        style={{ color: '#00C896', backgroundColor: 'rgba(0,200,150,0.12)' }}>
+                        style={{ color: 'var(--color-good)', backgroundColor: 'rgb(var(--rgb-good) / 0.12)' }}>
                         Connect Whoop
                       </button>
                     )}
                   </div>
                   {whoopState === 'disconnected' && (
-                    <p className="text-[11px] leading-snug" style={{ color: 'rgba(255,255,255,0.70)' }}>
+                    <p className="text-[11px] leading-snug" style={{ color: 'rgb(var(--rgb-white) / 0.70)' }}>
                       Connect Whoop to see recovery, HRV, sleep and resting HR.
                     </p>
                   )}
                   {whoopState === 'loading' && (
-                    <p className="text-[11px]" style={{ color: 'rgba(255,255,255,0.70)' }}>Loading today's Whoop data…</p>
+                    <p className="text-[11px]" style={{ color: 'rgb(var(--rgb-white) / 0.70)' }}>Loading today's Whoop data…</p>
                   )}
                   {whoopState === 'error' && (
-                    <p className="text-[11px]" style={{ color: 'rgba(255,255,255,0.70)' }}>
+                    <p className="text-[11px]" style={{ color: 'rgb(var(--rgb-white) / 0.70)' }}>
                       Couldn't load Whoop data.{' '}
-                      <button onClick={onRetryWhoop} className="font-semibold underline" style={{ color: '#ffffff' }}>Retry</button>
+                      <button onClick={onRetryWhoop} className="font-semibold underline" style={{ color: 'var(--color-white)' }}>Retry</button>
                     </p>
                   )}
                   {whoopState === 'ready' && (
                     <>
                       <div className="flex items-baseline gap-2">
                         <span className="data-value text-[9px] uppercase tracking-wider"
-                          style={{ color: '#ffffff' }}>Recovery Score</span>
+                          style={{ color: 'var(--color-white)' }}>Recovery Score</span>
                         {hasRecovery ? (
                           <span className="data-value text-base font-bold leading-none"
-                            style={{ color: whoopRecoveryColor(whoop.recovery).text }}>
+                            style={{ color: scoreColor(whoop.recovery).fill }}>
                             {whoop.recovery}
                           </span>
                         ) : (
-                          <span className="text-[10px]" style={{ color: 'rgba(255,255,255,0.70)' }}>Not scored yet</span>
+                          <span className="text-[10px]" style={{ color: 'rgb(var(--rgb-white) / 0.70)' }}>Not scored yet</span>
                         )}
                         {hasRecovery && whoop.recoveryDate && whoop.recoveryDate !== planDate && (
-                          <span className="text-[9px]" style={{ color: 'rgba(255,255,255,0.60)' }}>
+                          <span className="text-[9px]" style={{ color: 'rgb(var(--rgb-white) / 0.60)' }}>
                             from {new Date(whoop.recoveryDate + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short' })}
                           </span>
                         )}
@@ -185,14 +186,14 @@ export default function DailyReadiness({ blocks, setBlocks, planEvents = [], who
                         ].map(m => {
                           // trend is the raw direction of the number; color says whether that's good
                           const good = m.lowerIsBetter ? m.trend === 'down' : m.trend === 'up'
-                          const col = m.val == null || !m.trend || m.trend === 'flat' ? '#ffffff' : good ? '#00C896' : '#E85555'
+                          const col = m.val == null || !m.trend || m.trend === 'flat' ? 'var(--color-white)' : good ? 'var(--color-good)' : 'var(--color-bad)'
                           const arrow = m.trend === 'up' ? '↑' : m.trend === 'down' ? '↓' : m.trend === 'flat' ? '→' : ''
                           return (
                             <div key={m.label}>
                               <p className="data-value text-[9px] uppercase tracking-wider mb-1"
-                                style={{ color: '#ffffff' }}>{m.label}</p>
+                                style={{ color: 'var(--color-white)' }}>{m.label}</p>
                               <p className="data-value font-bold" style={{ fontSize: 18, lineHeight: 1, color: col }}>
-                                {m.val ?? '—'}{m.val != null && <span className="font-normal ml-0.5" style={{ fontSize: 9, color: 'rgba(255,255,255,0.70)' }}>{m.unit}</span>}
+                                {m.val ?? '—'}{m.val != null && <span className="font-normal ml-0.5" style={{ fontSize: 9, color: 'rgb(var(--rgb-white) / 0.70)' }}>{m.unit}</span>}
                               </p>
                               {m.val != null && <p className="data-value text-[10px] mt-0.5" style={{ color: col }}>{arrow}</p>}
                             </div>
@@ -204,46 +205,46 @@ export default function DailyReadiness({ blocks, setBlocks, planEvents = [], who
                 </div>
 
                 {/* Inner vertical divider */}
-                <div style={{ width: '1px', alignSelf: 'stretch', backgroundColor: 'rgba(255,255,255,0.10)', flexShrink: 0, marginLeft: 20, marginRight: 20 }} />
+                <div style={{ width: '1px', alignSelf: 'stretch', backgroundColor: 'rgb(var(--rgb-white) / 0.10)', flexShrink: 0, marginLeft: 20, marginRight: 20 }} />
 
                 {/* External Load */}
                 <div className="flex flex-col gap-2 flex-1">
                   <div className="flex items-center gap-2">
                     <p className="data-value text-[9px] uppercase tracking-widest font-semibold"
-                      style={{ color: '#ffffff' }}>External Load</p>
+                      style={{ color: 'var(--color-white)' }}>External Load</p>
                     <span className="w-1.5 h-1.5 rounded-full"
-                      style={{ backgroundColor: hasCheckedIn ? '#00C896' : 'rgba(255,255,255,0.18)' }} />
+                      style={{ backgroundColor: hasCheckedIn ? 'var(--color-good)' : 'rgb(var(--rgb-white) / 0.18)' }} />
                     <span className="data-value text-[9px]"
-                      style={{ color: hasCheckedIn ? '#00C896' : 'rgba(255,255,255,0.25)' }}>
+                      style={{ color: hasCheckedIn ? 'var(--color-good)' : 'rgb(var(--rgb-white) / 0.25)' }}>
                       {hasCheckedIn ? 'Day logged' : 'Log below ↓'}
                     </span>
                   </div>
                   <div className="flex items-start gap-5">
                     <div>
                       <p className="data-value text-[9px] uppercase tracking-wider mb-1"
-                        style={{ color: '#ffffff' }}>Commitments</p>
-                      <p className="data-value font-bold" style={{ fontSize: 18, lineHeight: 1, color: blocks.length > 3 ? '#F5A623' : 'rgba(255,255,255,0.75)' }}>
-                        {blocks.length}<span className="font-normal ml-0.5" style={{ fontSize: 9, color: 'rgba(255,255,255,0.70)' }}>{blocks.length === 1 ? 'blk' : 'blks'}</span>
+                        style={{ color: 'var(--color-white)' }}>Commitments</p>
+                      <p className="data-value font-bold" style={{ fontSize: 18, lineHeight: 1, color: blocks.length > 3 ? 'var(--color-medium)' : 'rgb(var(--rgb-white) / 0.75)' }}>
+                        {blocks.length}<span className="font-normal ml-0.5" style={{ fontSize: 9, color: 'rgb(var(--rgb-white) / 0.70)' }}>{blocks.length === 1 ? 'blk' : 'blks'}</span>
                       </p>
                     </div>
                     <div>
                       <p className="data-value text-[9px] uppercase tracking-wider mb-1"
-                        style={{ color: '#ffffff' }}>Free Time</p>
+                        style={{ color: 'var(--color-white)' }}>Free Time</p>
                       <p className="data-value font-bold"
-                        style={{ fontSize: 18, lineHeight: 1, color: totalFreeHours >= 4 ? '#00C896' : totalFreeHours >= 2 ? '#F5A623' : '#E85555' }}>
-                        {totalFreeHours.toFixed(1)}<span className="font-normal ml-0.5" style={{ fontSize: 9, color: 'rgba(255,255,255,0.70)' }}>h</span>
+                        style={{ fontSize: 18, lineHeight: 1, color: totalFreeHours >= 4 ? 'var(--color-good)' : totalFreeHours >= 2 ? 'var(--color-medium)' : 'var(--color-bad)' }}>
+                        {totalFreeHours.toFixed(1)}<span className="font-normal ml-0.5" style={{ fontSize: 9, color: 'rgb(var(--rgb-white) / 0.70)' }}>h</span>
                       </p>
                     </div>
                     <div>
                       <p className="data-value text-[9px] uppercase tracking-wider mb-1"
-                        style={{ color: '#ffffff' }}>Modifiers</p>
+                        style={{ color: 'var(--color-white)' }}>Modifiers</p>
                       {modPenalty > 0 ? (
                         <div className="flex flex-col gap-0.5">
-                          {stress !== 'none' && <span className="data-value text-[10px] font-semibold capitalize" style={{ color: '#F5A623' }}>{stress} stress</span>}
-                          {injury !== 'none' && <span className="data-value text-[10px] font-semibold capitalize" style={{ color: '#F5A623' }}>{injury} injury</span>}
+                          {stress !== 'none' && <span className="data-value text-[10px] font-semibold capitalize" style={{ color: 'var(--color-medium)' }}>{stress} stress</span>}
+                          {injury !== 'none' && <span className="data-value text-[10px] font-semibold capitalize" style={{ color: 'var(--color-medium)' }}>{injury} injury</span>}
                         </div>
                       ) : (
-                        <p className="data-value text-[10px]" style={{ color: 'rgba(255,255,255,0.70)' }}>None</p>
+                        <p className="data-value text-[10px]" style={{ color: 'rgb(var(--rgb-white) / 0.70)' }}>None</p>
                       )}
                     </div>
                   </div>
@@ -252,18 +253,18 @@ export default function DailyReadiness({ blocks, setBlocks, planEvents = [], who
               </div>
 
               {/* Horizontal divider */}
-              <div style={{ height: '1px', backgroundColor: 'rgba(255,255,255,0.10)', flexShrink: 0, marginTop: 16, marginBottom: 16 }} />
+              <div style={{ height: '1px', backgroundColor: 'rgb(var(--rgb-white) / 0.10)', flexShrink: 0, marginTop: 16, marginBottom: 16 }} />
 
               {/* My Day — timeline anchored at bottom */}
               <div className="flex items-center gap-4">
                 <p className="data-value text-[9px] uppercase tracking-widest font-semibold shrink-0"
-                  style={{ color: '#ffffff' }}>My Day</p>
+                  style={{ color: 'var(--color-white)' }}>My Day</p>
                 <MiniTimeline wake={wake} bed={effectiveBed} blocks={blocks} windows={windows} dark={true} />
                 <div className="flex items-baseline gap-0.5 shrink-0">
-                  <span className="data-value text-2xl font-bold leading-none" style={{ color: extScoreColor.text }}>
+                  <span className="data-value text-2xl font-bold leading-none" style={{ color: extScoreColor.fill }}>
                     {externalScore}
                   </span>
-                  <span className="text-[10px] ml-1" style={{ color: 'rgba(255,255,255,0.70)' }}>/ 100</span>
+                  <span className="text-[10px] ml-1" style={{ color: 'rgb(var(--rgb-white) / 0.70)' }}>/ 100</span>
                 </div>
               </div>
 
@@ -281,7 +282,7 @@ export default function DailyReadiness({ blocks, setBlocks, planEvents = [], who
           <div className="mb-5">
             <div className="flex items-center gap-2.5 mb-3">
               <span className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 text-xs font-bold"
-                style={{ backgroundColor: 'var(--color-accent)', color: '#0A1628' }}>1</span>
+                style={{ backgroundColor: 'var(--color-blue-text)', color: 'var(--color-white)' }}>1</span>
               <p className="section-title">Expected bedtime</p>
             </div>
             <div className="pl-7 space-y-2.5">
@@ -289,9 +290,9 @@ export default function DailyReadiness({ blocks, setBlocks, planEvents = [], who
                 <span className="text-[11px] w-14 shrink-0" style={{ color: 'var(--color-text-muted)' }}>Bedtime</span>
                 {whoop.wakeTime ? (
                   <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg shrink-0" title="From Whoop"
-                    style={{ backgroundColor: 'rgba(0,200,150,0.05)', border: '0.5px solid rgba(0,200,150,0.15)' }}>
-                    <span className="text-[10px]" style={{ color: '#00A87E' }}>⌚ Wake</span>
-                    <span className="data-value text-xs font-semibold" style={{ color: '#00C896' }}>{toLabel(toDec(wake))}</span>
+                    style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.04)', border: 'var(--border)' }}>
+                    <span className="text-[10px]" style={{ color: 'var(--color-text-muted)' }}>⌚ Wake</span>
+                    <span className="data-value text-xs font-semibold" style={{ color: 'var(--color-text)' }}>{toLabel(toDec(wake))}</span>
                   </div>
                 ) : (
                   <>
@@ -317,7 +318,7 @@ export default function DailyReadiness({ blocks, setBlocks, planEvents = [], who
           <div className="mb-5 pt-5" style={{ borderTop: 'var(--border)' }}>
             <div className="flex items-center gap-2.5 mb-4">
               <span className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 text-xs font-bold"
-                style={{ backgroundColor: 'var(--color-accent)', color: '#0A1628' }}>2</span>
+                style={{ backgroundColor: 'var(--color-blue-text)', color: 'var(--color-white)' }}>2</span>
               <p className="section-title">Set your schedule</p>
             </div>
 
@@ -369,12 +370,12 @@ export default function DailyReadiness({ blocks, setBlocks, planEvents = [], who
                             onClick={() => { setAddForm({ ...p.block }); setShowAddForm(true) }}
                             className="flex items-center gap-2 px-3 py-1.5 rounded-full text-[11px] font-medium transition-colors hover:opacity-80"
                             style={{
-                              backgroundColor: BLOCK_COLOR[p.block.type] ? `${BLOCK_COLOR[p.block.type]}18` : 'rgba(15,31,28,0.06)',
-                              border: `0.5px solid ${BLOCK_COLOR[p.block.type] ?? 'rgba(15,31,28,0.15)'}40`,
+                              backgroundColor: BLOCK_COLOR[p.block.type] ? `${tint(BLOCK_COLOR[p.block.type], 9)}` : 'rgb(var(--rgb-ink) / 0.06)',
+                              border: `0.5px solid ${tint(BLOCK_COLOR[p.block.type] ?? 'rgb(var(--rgb-ink) / 0.15)', 25)}`,
                               color: 'var(--color-text)',
                             }}
                           >
-                            <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: BLOCK_COLOR[p.block.type] ?? '#94A3B8' }} />
+                            <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: BLOCK_COLOR[p.block.type] ?? 'var(--color-faint)' }} />
                             <span>{p.label}</span>
                             <span style={{ color: 'var(--color-text-muted)', fontWeight: 400 }}>{p.sub}</span>
                           </button>
@@ -389,13 +390,13 @@ export default function DailyReadiness({ blocks, setBlocks, planEvents = [], who
               {planEvents.map(e => (
                 <div key={e.id}
                   className="flex items-center gap-2.5 px-3 py-2 rounded-xl"
-                  style={{ border: '0.5px solid rgba(245,158,11,0.28)', backgroundColor: 'rgba(245,158,11,0.06)' }}>
-                  <span className="w-2 h-2 rounded-sm shrink-0" style={{ backgroundColor: '#F59E0B' }} />
+                  style={{ border: '0.5px solid rgb(var(--rgb-faint) / 0.28)', backgroundColor: 'rgb(var(--rgb-faint) / 0.06)' }}>
+                  <span className="w-2 h-2 rounded-sm shrink-0" style={{ backgroundColor: 'var(--color-faint)' }} />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <p className="text-xs font-semibold">{e.name}</p>
                       <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full shrink-0"
-                        style={{ backgroundColor: 'rgba(245,158,11,0.15)', color: '#92400E', letterSpacing: '0.02em' }}>
+                        style={{ backgroundColor: 'rgb(var(--rgb-faint) / 0.15)', color: 'var(--color-text-muted)', letterSpacing: '0.02em' }}>
                         From calendar
                       </span>
                     </div>
@@ -412,7 +413,7 @@ export default function DailyReadiness({ blocks, setBlocks, planEvents = [], who
                 if (isEditing) {
                   return (
                     <div key={b.id} className="rounded-xl px-3 py-2.5 space-y-2"
-                      style={{ border: '0.5px solid rgba(0,200,150,0.35)', backgroundColor: 'rgba(0,200,150,0.03)' }}>
+                      style={{ border: '0.5px solid rgb(var(--rgb-blue) / 0.40)', backgroundColor: 'rgb(var(--rgb-blue) / 0.04)' }}>
                       <div className="flex flex-wrap gap-1.5">
                         {TAG_OPTIONS.map(t => {
                           const active = editForm.type === t
@@ -421,8 +422,8 @@ export default function DailyReadiness({ blocks, setBlocks, planEvents = [], who
                               onClick={() => setEditForm(f => ({ ...f, type: t }))}
                               className="px-2.5 py-0.5 rounded-full text-[11px] capitalize transition-colors"
                               style={active
-                                ? { backgroundColor: '#0A1628', color: '#ffffff', fontWeight: 600 }
-                                : { backgroundColor: 'rgba(15,31,28,0.06)', color: 'var(--color-text-muted)' }
+                                ? { backgroundColor: 'var(--color-navy)', color: 'var(--color-white)', fontWeight: 600 }
+                                : { backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }
                               }
                             >{BLOCK_LABEL[t]}</button>
                           )
@@ -433,7 +434,7 @@ export default function DailyReadiness({ blocks, setBlocks, planEvents = [], who
                         onChange={e => setEditForm(f => ({ ...f, label: e.target.value }))}
                         placeholder={`Name (e.g. "${BLOCK_LABEL[editForm.type]}")`}
                         className="w-full text-xs rounded-lg px-2.5 py-1.5 outline-none"
-                        style={{ border: 'var(--border)', backgroundColor: '#FFFFFF', color: 'var(--color-text)' }}
+                        style={{ border: 'var(--border)', backgroundColor: 'var(--color-white)', color: 'var(--color-text)' }}
                       />
                       <div className="flex items-center gap-2">
                         <span className="text-[10px] shrink-0" style={{ color: 'var(--color-text-muted)' }}>Start</span>
@@ -444,7 +445,7 @@ export default function DailyReadiness({ blocks, setBlocks, planEvents = [], who
                           <button
                             onClick={() => setEditingId(null)}
                             className="px-2.5 py-1 rounded-lg text-[11px] shrink-0"
-                            style={{ color: 'var(--color-text-muted)', backgroundColor: 'rgba(15,31,28,0.06)' }}
+                            style={{ color: 'var(--color-text-muted)', backgroundColor: 'rgb(var(--rgb-ink) / 0.06)' }}
                           >Cancel</button>
                           <button
                             onClick={() => {
@@ -455,7 +456,7 @@ export default function DailyReadiness({ blocks, setBlocks, planEvents = [], who
                               setEditingId(null)
                             }}
                             className="px-3 py-1 rounded-lg text-[11px] font-semibold shrink-0 hover:opacity-90 transition-opacity"
-                            style={{ backgroundColor: 'var(--color-accent)', color: '#0A1628' }}
+                            style={{ backgroundColor: 'var(--color-blue-text)', color: 'var(--color-white)' }}
                           >Save</button>
                         </div>
                       </div>
@@ -466,9 +467,9 @@ export default function DailyReadiness({ blocks, setBlocks, planEvents = [], who
                 return (
                   <div key={b.id}
                     className="flex items-center gap-2.5 px-3 py-2 rounded-xl cursor-pointer group"
-                    style={{ border: 'var(--border)', backgroundColor: 'rgba(15,31,28,0.07)' }}
+                    style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.07)' }}
                     onClick={() => { setEditingId(b.id); setEditForm({ type: b.type, label: b.label, start: b.start, end: b.end }) }}>
-                    <span className="w-2 h-2 rounded-sm shrink-0" style={{ backgroundColor: BLOCK_COLOR[b.type] ?? '#94A3B8' }} />
+                    <span className="w-2 h-2 rounded-sm shrink-0" style={{ backgroundColor: BLOCK_COLOR[b.type] ?? 'var(--color-faint)' }} />
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-semibold">{b.label}</p>
                       <p className="data-value text-[10px]" style={{ color: 'var(--color-text-muted)' }}>
@@ -490,12 +491,12 @@ export default function DailyReadiness({ blocks, setBlocks, planEvents = [], who
               {!showAddForm ? (
                 <button
                   className="px-2.5 py-1 rounded-lg text-[11px] font-semibold"
-                  style={{ backgroundColor: '#0A1628', color: '#fff' }}
+                  style={{ backgroundColor: 'var(--color-navy)', color: 'var(--color-white)' }}
                   onClick={() => { setAddForm({ ...BLOCK_DEFAULTS, type: '' }); setShowAddForm(true) }}
                 >+ Add custom</button>
               ) : (
                 <div className="rounded-xl px-3 py-2.5 space-y-2"
-                  style={{ border: '0.5px dashed rgba(15,31,28,0.18)', backgroundColor: 'rgba(15,31,28,0.02)' }}>
+                  style={{ border: '0.5px dashed rgb(var(--rgb-ink) / 0.18)', backgroundColor: 'rgb(var(--rgb-ink) / 0.02)' }}>
                   {/* Name first */}
                   <input
                     autoFocus
@@ -503,7 +504,7 @@ export default function DailyReadiness({ blocks, setBlocks, planEvents = [], who
                     onChange={e => setAddForm(f => ({ ...f, label: e.target.value }))}
                     placeholder={`Name (e.g. "${BLOCK_LABEL[addForm.type] ?? 'Work'}")`}
                     className="w-full text-xs rounded-lg px-2.5 py-1.5 outline-none"
-                    style={{ border: 'var(--border)', backgroundColor: '#FFFFFF', color: 'var(--color-text)' }}
+                    style={{ border: 'var(--border)', backgroundColor: 'var(--color-white)', color: 'var(--color-text)' }}
                   />
                   {/* Tags below */}
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -515,8 +516,8 @@ export default function DailyReadiness({ blocks, setBlocks, planEvents = [], who
                           onClick={() => setAddForm(f => ({ ...f, type: t }))}
                           className="px-2.5 py-0.5 rounded-full text-[11px] capitalize transition-colors"
                           style={active
-                            ? { backgroundColor: '#0A1628', color: '#ffffff', fontWeight: 600 }
-                            : { backgroundColor: 'rgba(15,31,28,0.06)', color: 'var(--color-text-muted)' }
+                            ? { backgroundColor: 'var(--color-navy)', color: 'var(--color-white)', fontWeight: 600 }
+                            : { backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }
                           }
                         >{BLOCK_LABEL[t]}</button>
                       )
@@ -532,7 +533,7 @@ export default function DailyReadiness({ blocks, setBlocks, planEvents = [], who
                       <button
                         onClick={() => { setAddForm({ ...BLOCK_DEFAULTS, type: '' }); setShowAddForm(false) }}
                         className="px-2.5 py-1 rounded-lg text-[11px] shrink-0"
-                        style={{ color: 'var(--color-text-muted)', backgroundColor: 'rgba(15,31,28,0.06)' }}
+                        style={{ color: 'var(--color-text-muted)', backgroundColor: 'rgb(var(--rgb-ink) / 0.06)' }}
                       >Cancel</button>
                       <button
                         onClick={() => {
@@ -546,7 +547,7 @@ export default function DailyReadiness({ blocks, setBlocks, planEvents = [], who
                           setShowAddForm(false)
                         }}
                         className="px-3 py-1 rounded-lg text-[11px] font-semibold shrink-0 hover:opacity-90 transition-opacity"
-                        style={{ backgroundColor: 'var(--color-accent)', color: '#0A1628' }}
+                        style={{ backgroundColor: 'var(--color-blue-text)', color: 'var(--color-white)' }}
                       >Add</button>
                     </div>
                   </div>
@@ -556,10 +557,10 @@ export default function DailyReadiness({ blocks, setBlocks, planEvents = [], who
               {/* Best ride window */}
               {windows.length > 0 && (
                 <div className="flex items-center gap-2.5 rounded-xl px-3 py-2"
-                  style={{ backgroundColor: 'rgba(0,200,150,0.06)', border: '0.5px solid rgba(0,200,150,0.18)' }}>
-                  <span className="text-[10px] font-medium" style={{ color: '#00A87E' }}>Best window</span>
-                  <span className="data-value text-xs font-bold" style={{ color: '#00C896' }}>{bestWindow.duration}h</span>
-                  <span className="data-value text-[10px]" style={{ color: 'rgba(0,168,126,0.70)' }}>
+                  style={{ backgroundColor: 'rgb(var(--rgb-good) / 0.06)', border: '0.5px solid rgb(var(--rgb-good) / 0.18)' }}>
+                  <span className="text-[10px] font-medium" style={{ color: 'var(--color-good-text)' }}>Best window</span>
+                  <span className="data-value text-xs font-bold" style={{ color: 'var(--color-good-text)' }}>{bestWindow.duration}h</span>
+                  <span className="data-value text-[10px]" style={{ color: 'rgb(var(--rgb-good) / 0.70)' }}>
                     {toLabel(bestWindow.start)} – {toLabel(bestWindow.end)}
                   </span>
                 </div>
@@ -573,7 +574,7 @@ export default function DailyReadiness({ blocks, setBlocks, planEvents = [], who
           <div className="mb-5 pt-5" style={{ borderTop: 'var(--border)' }}>
             <div className="flex items-center gap-2.5 mb-3">
               <span className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 text-xs font-bold"
-                style={{ backgroundColor: 'var(--color-accent)', color: '#0A1628' }}>3</span>
+                style={{ backgroundColor: 'var(--color-blue-text)', color: 'var(--color-white)' }}>3</span>
               <p className="section-title">Enter Modifiers</p>
             </div>
             <div className="pl-7 space-y-1.5">
@@ -604,19 +605,19 @@ export default function DailyReadiness({ blocks, setBlocks, planEvents = [], who
           {/* ── Score breakdown + Log ── */}
           <div className="pt-4" style={{ borderTop: 'var(--border)' }}>
             <div className="flex items-center gap-2 mb-4 text-[11px] flex-wrap">
-              <div className="flex items-baseline gap-0.5 px-2.5 py-1.5 rounded-lg" style={{ backgroundColor: 'rgba(0,200,150,0.08)' }}>
-                <span style={{ color: '#00A87E' }}>Free time</span>
-                <span className="data-value font-bold ml-1" style={{ color: '#00C896' }}>{totalFreeHours.toFixed(1)}h</span>
+              <div className="flex items-baseline gap-0.5 px-2.5 py-1.5 rounded-lg" style={{ backgroundColor: 'rgb(var(--rgb-good) / 0.08)' }}>
+                <span style={{ color: 'var(--color-good-text)' }}>Free time</span>
+                <span className="data-value font-bold ml-1" style={{ color: 'var(--color-good-text)' }}>{totalFreeHours.toFixed(1)}h</span>
               </div>
               {modPenalty > 0 && <>
                 <span style={{ color: 'var(--color-text-muted)' }}>−</span>
-                <div className="flex items-baseline gap-0.5 px-2.5 py-1.5 rounded-lg" style={{ backgroundColor: 'rgba(232,85,85,0.06)' }}>
-                  <span style={{ color: '#C94444' }}>Modifiers</span>
-                  <span className="data-value font-bold ml-1" style={{ color: '#E85555' }}>{modPenalty}</span>
+                <div className="flex items-baseline gap-0.5 px-2.5 py-1.5 rounded-lg" style={{ backgroundColor: 'rgb(var(--rgb-bad) / 0.06)' }}>
+                  <span style={{ color: 'var(--color-bad-text)' }}>Modifiers</span>
+                  <span className="data-value font-bold ml-1" style={{ color: 'var(--color-bad-text)' }}>{modPenalty}</span>
                 </div>
               </>}
               <span style={{ color: 'var(--color-text-muted)' }}>=</span>
-              <div className="flex items-baseline gap-0.5 px-2.5 py-1.5 rounded-lg" style={{ backgroundColor: `${extScoreColor.stroke}15` }}>
+              <div className="flex items-baseline gap-0.5 px-2.5 py-1.5 rounded-lg" style={{ backgroundColor: extScoreColor.bg }}>
                 <span className="data-value font-bold" style={{ color: extScoreColor.text }}>{externalScore}</span>
                 <span style={{ color: 'var(--color-text-muted)' }}>/100</span>
               </div>
@@ -624,8 +625,8 @@ export default function DailyReadiness({ blocks, setBlocks, planEvents = [], who
 
             {hasCheckedIn ? (
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 text-[11px]" style={{ color: '#00C896' }}>
-                  <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: '#00C896' }} />
+                <div className="flex items-center gap-1.5 text-[11px]" style={{ color: 'var(--color-good-text)' }}>
+                  <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: 'var(--color-good)' }} />
                   Day logged · readiness active
                 </div>
                 <button
@@ -640,7 +641,7 @@ export default function DailyReadiness({ blocks, setBlocks, planEvents = [], who
               <button
                 onClick={() => setHasCheckedIn(true)}
                 className="w-full py-2.5 rounded-xl text-sm font-semibold transition-colors hover:opacity-90"
-                style={{ backgroundColor: '#00C896', color: '#0A1628' }}
+                style={{ backgroundColor: 'var(--color-blue-text)', color: 'var(--color-white)' }}
               >
                 Log today's readiness →
               </button>

@@ -35,14 +35,14 @@ export default function FitUpload({ ftp, onUploaded }) {
     <div className="flex items-center gap-2 min-w-0">
       {message && (
         <span className="text-[11px] truncate" title={message.text}
-          style={{ color: message.ok ? 'var(--color-text-muted)' : '#E85555' }}>{message.text}</span>
+          style={{ color: message.ok ? 'var(--color-text-muted)' : 'var(--color-bad)' }}>{message.text}</span>
       )}
       <input ref={inputRef} type="file" accept=".fit" multiple className="hidden"
         onChange={e => handleFiles(e.target.files)} />
       <button onClick={() => inputRef.current?.click()} disabled={busy}
         title="Add rides from any bike computer or app (Garmin, Wahoo, Hammerhead, Zwift…)"
         className="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-medium"
-        style={{ backgroundColor: 'rgba(15,31,28,0.06)', color: 'var(--color-text)', opacity: busy ? 0.6 : 1 }}>
+        style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text)', opacity: busy ? 0.6 : 1 }}>
         {busy ? 'Uploading…' : '↑ Upload .fit'}
       </button>
     </div>

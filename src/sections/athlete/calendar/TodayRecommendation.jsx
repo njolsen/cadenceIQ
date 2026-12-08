@@ -1,7 +1,8 @@
 import { TODAY } from './calendarData'
 import { toIsoDate } from '../../../lib/dates'
 import { isHardRide } from '../../../lib/tss'
-import { UNKNOWN_READINESS, NO_RECOVERY_NOTE } from '../overview/readiness'
+import { UNKNOWN_READINESS, NO_RECOVERY_NOTE, scoreColor } from '../overview/readiness'
+import { tint } from '../../../lib/colors'
 
 export default function TodayRecommendation({ readinessScore, wakeTime, activityByDate, userWorkouts, athleteFtp, seasonData, scheduleBlocks = [] }) {
   const d = new Date(TODAY + 'T12:00:00')
@@ -49,59 +50,59 @@ export default function TodayRecommendation({ readinessScore, wakeTime, activity
     const emoji = todayPlanEvent.name === 'Travel' ? '✈️' : todayPlanEvent.name === 'Vacation' ? '🌴' : todayPlanEvent.name === 'Event' ? '🎉' : '😴'
     rec = { type: `${emoji} ${todayPlanEvent.name}`, duration: null, zone: null, watts: null,
       rationale: `${todayPlanEvent.name} day — take the day completely off from training. Come back fresh tomorrow.`,
-      color: '#F59E0B' }
+      color: 'var(--color-faint)' }
   } else if (daysToRace === 0) {
     rec = { type: 'Race day', duration: null, zone: null, watts: null,
       rationale: `Today is ${nextRace.name}. Rest until your start — do a short warm-up only, keep legs fresh.`,
-      color: '#FF2D78' }
+      color: 'var(--color-pink)' }
   } else if (daysToRace !== null && daysToRace <= 2) {
     rec = { type: 'Race openers', duration: '45 min', zone: 'Z2 + Z4–5', watts: W(0.55, 1.20),
       rationale: `Race in ${daysToRace} day${daysToRace === 1 ? '' : 's'} — ${nextRace.name}. Short activation with a few 30-sec efforts to keep legs snappy without adding fatigue.`,
-      color: '#FF2D78' }
+      color: 'var(--color-pink)' }
   } else if (daysToRace !== null && daysToRace <= 6) {
     rec = { type: 'Easy endurance', duration: '1h', zone: 'Z2', watts: W(0.55, 0.75),
       rationale: `Race in ${daysToRace} days. Accumulate easy aerobic work — no intensity this close to ${nextRace.name}.`,
-      color: '#00C896' }
+      color: 'var(--zone-2)' }
   } else if (readiness < 50) {
     rec = { type: 'Rest day', duration: null, zone: null, watts: null,
       rationale: 'Recovery score is below 50. A rest day compounds fitness faster than any session — let your body adapt from recent training.',
-      color: '#E85555' }
+      color: 'var(--color-bad)' }
   } else if (isHighIntensity) {
     rec = readiness >= 75
       ? { type: 'Endurance ride', duration: '1h 30m', zone: 'Z2', watts: W(0.55, 0.75),
           rationale: 'High-intensity effort yesterday. Even with good readiness, stay aerobic today — adaptation from yesterday\'s work happens during recovery, not more intensity.',
-          color: '#00C896' }
+          color: 'var(--zone-2)' }
       : { type: 'Recovery spin', duration: '30–45 min', zone: 'Z1', watts: W(0.45, 0.55),
           rationale: 'Hard effort yesterday with moderate readiness. A short, easy spin flushes lactate without adding training stress.',
-          color: '#00C896' }
+          color: 'var(--zone-1)' }
   } else if (!hadWorkout) {
     rec = readiness >= 80
       ? { type: 'Threshold intervals', duration: '1h 15m', zone: 'Z4', watts: W(0.90, 1.05),
           rationale: 'Rest day yesterday + high readiness — optimal conditions for structured intensity. This is your best adaptation window this week.',
-          color: '#E85555' }
+          color: 'var(--zone-4)' }
       : readiness >= 65
         ? { type: 'Sweet spot', duration: '1h 30m', zone: 'Z3–4', watts: W(0.84, 0.97),
             rationale: 'Fresh legs after rest with solid readiness. Sustained effort in sweet spot maximises aerobic adaptation per hour.',
-            color: '#F5A623' }
+            color: 'var(--zone-4)' }
         : { type: 'Endurance ride', duration: '1h 30m', zone: 'Z2', watts: W(0.55, 0.75),
             rationale: 'Rest day yesterday but readiness is moderate. Build aerobic base steadily — save intensity for when you\'re more recovered.',
-            color: '#00C896' }
+            color: 'var(--zone-2)' }
   } else if (yesterdayTSS > 60) {
     rec = readiness >= 75
       ? { type: 'Endurance ride', duration: '1h 30m', zone: 'Z2', watts: W(0.55, 0.75),
           rationale: 'Solid effort yesterday. High readiness supports aerobic work — no intensity today, let the adaptation from yesterday settle.',
-          color: '#00C896' }
+          color: 'var(--zone-2)' }
       : { type: 'Easy ride', duration: '1h', zone: 'Z1–Z2', watts: W(0.45, 0.70),
           rationale: 'Solid effort yesterday with moderate readiness. Keep the legs moving without adding stress.',
-          color: '#00C896' }
+          color: 'var(--zone-2)' }
   } else {
     rec = readiness >= 75
       ? { type: 'Tempo / Sweet spot', duration: '1h 30m', zone: 'Z3–4', watts: W(0.84, 0.97),
           rationale: 'Light load yesterday + good readiness. Sweet spot work sits in your optimal adaptation window today.',
-          color: '#F5A623' }
+          color: 'var(--zone-4)' }
       : { type: 'Endurance ride', duration: '1h 15m', zone: 'Z2', watts: W(0.55, 0.75),
           rationale: 'Light load from yesterday. Steady aerobic work — keep intensity in check and give the body room to recover.',
-          color: '#00C896' }
+          color: 'var(--zone-2)' }
   }
   // Plan days and race week don't depend on readiness; everything else does.
   const readinessBased = !todayPlanEvent && !(daysToRace !== null && daysToRace <= 6)
@@ -134,8 +135,9 @@ export default function TodayRecommendation({ readinessScore, wakeTime, activity
     }
   }
 
-  const rColor = !hasReadiness ? 'var(--color-text-muted)' : readinessScore >= 75 ? '#00C896' : readinessScore >= 50 ? '#F5A623' : '#E85555'
-  const rBg    = !hasReadiness ? 'rgba(15,31,28,0.06)' : readinessScore >= 75 ? 'rgba(0,200,150,0.10)' : readinessScore >= 50 ? 'rgba(245,166,35,0.10)' : 'rgba(232,85,85,0.10)'
+  const score  = hasReadiness ? scoreColor(readinessScore) : null
+  const rColor = score?.text ?? 'var(--color-text-muted)'
+  const rBg    = score?.bg ?? 'rgb(var(--rgb-ink) / 0.06)'
 
   return (
     <div className="flex items-center gap-4 w-full min-w-0">
@@ -143,17 +145,17 @@ export default function TodayRecommendation({ readinessScore, wakeTime, activity
       {/* Yesterday */}
       <div className="flex items-center gap-2 shrink-0">
         <span className="text-[9px] font-medium uppercase tracking-widest"
-          style={{ color: 'rgba(15,31,28,0.28)' }}>Yesterday</span>
+          style={{ color: 'rgb(var(--rgb-ink) / 0.28)' }}>Yesterday</span>
         <span className="text-xs font-medium" style={{ color: 'var(--color-text)' }}>{yesterdayLabel}</span>
       </div>
 
       {/* Thin vertical rule */}
-      <div className="shrink-0 w-px h-3.5 rounded-full" style={{ backgroundColor: 'rgba(15,31,28,0.13)' }} />
+      <div className="shrink-0 w-px h-3.5 rounded-full" style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.13)' }} />
 
       {/* Today */}
       <div className="flex items-center gap-2.5 flex-1 min-w-0" title={rec.rationale}>
         <span className="text-[9px] font-medium uppercase tracking-widest shrink-0"
-          style={{ color: 'rgba(15,31,28,0.28)' }}>Today</span>
+          style={{ color: 'rgb(var(--rgb-ink) / 0.28)' }}>Today</span>
         <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: rec.color }} />
         <span className="text-sm font-semibold shrink-0" style={{ color: 'var(--color-text)' }}>{rec.type}</span>
         {rec.duration && (
@@ -161,7 +163,7 @@ export default function TodayRecommendation({ readinessScore, wakeTime, activity
         )}
         {rec.zone && (
           <span className="data-value text-[10px] font-medium px-1.5 py-0.5 rounded shrink-0"
-            style={{ backgroundColor: `${rec.color}13`, color: rec.color }}>{rec.zone}</span>
+            style={{ backgroundColor: tint(rec.color, 20), color: 'var(--color-text)' }}>{rec.zone}</span>
         )}
       </div>
 

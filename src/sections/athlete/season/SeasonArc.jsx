@@ -5,11 +5,11 @@ export default function SeasonArc({ seasonData, onEditDates, onSetupSeason }) {
     return (
       <div className="flex items-center gap-3 mb-1">
         <span className="section-title whitespace-nowrap">Season</span>
-        <div className="flex-1 h-1.5 rounded-full" style={{ backgroundColor: 'rgba(15,31,28,0.08)' }} />
+        <div className="flex-1 h-1.5 rounded-full" style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.08)' }} />
         <button
           onClick={onSetupSeason}
           className="text-xs font-medium px-3 py-1 rounded-full transition-colors shrink-0"
-          style={{ backgroundColor: 'rgba(15,31,28,0.06)', color: 'var(--color-text-muted)', border: 'var(--border)' }}
+          style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)', border: 'var(--border)' }}
         >
           Set up season
         </button>
@@ -56,8 +56,8 @@ export default function SeasonArc({ seasonData, onEditDates, onSetupSeason }) {
 
       {/* Timeline bar + date labels */}
       <div className="flex-1 min-w-0">
-        <div className="relative h-1.5 rounded-full" style={{ backgroundColor: 'rgba(15,31,28,0.08)' }}>
-          <div className="h-1.5 rounded-full" style={{ width: `${pct}%`, backgroundColor: '#FF2D78' }} />
+        <div className="relative h-1.5 rounded-full" style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.08)' }}>
+          <div className="h-1.5 rounded-full" style={{ width: `${pct}%`, backgroundColor: 'var(--color-pink)' }} />
           {/* Race dot markers */}
           {(seasonData.races ?? []).map((r, i) => {
             const rp   = racePct(r.date)
@@ -74,7 +74,7 @@ export default function SeasonArc({ seasonData, onEditDates, onSetupSeason }) {
                   width: past ? size : (isA ? '10px' : '7px'),
                   height: past ? size : (isA ? '10px' : '7px'),
                   borderRadius: '50%',
-                  backgroundColor: past ? '#FF2D78' : 'rgba(15,31,28,0.22)',
+                  backgroundColor: past ? 'var(--color-pink)' : 'rgb(var(--rgb-ink) / 0.22)',
                   border: `2px solid white`,
                   display: 'inline-block',
                   zIndex: 1,
@@ -88,7 +88,7 @@ export default function SeasonArc({ seasonData, onEditDates, onSetupSeason }) {
             style={{
               left: `${pct}%`, marginLeft: '-4px',
               width: '8px', height: '8px', borderRadius: '50%',
-              backgroundColor: '#FF2D78', border: '2px solid white',
+              backgroundColor: 'var(--color-pink)', border: '2px solid white',
               display: 'inline-block', zIndex: 2,
             }}
           />
@@ -107,12 +107,12 @@ export default function SeasonArc({ seasonData, onEditDates, onSetupSeason }) {
       <div className="flex items-center gap-2 shrink-0">
         {next && (
           <div className="flex items-center gap-1.5">
-            <span className="data-value text-xs font-semibold truncate max-w-[90px]" style={{ color: '#FF2D78' }}>
+            <span className="data-value text-xs font-semibold truncate max-w-[90px]" style={{ color: 'var(--color-pink-text)' }}>
               {next.name}
             </span>
             <span
               className="data-value text-[11px] px-1.5 py-0.5 rounded-full font-medium shrink-0"
-              style={{ backgroundColor: 'rgba(255,45,120,0.10)', color: '#FF2D78' }}
+              style={{ backgroundColor: 'rgb(var(--rgb-pink) / 0.10)', color: 'var(--color-pink-text)' }}
             >
               {countdownLabel(next.days)}
             </span>
@@ -121,7 +121,7 @@ export default function SeasonArc({ seasonData, onEditDates, onSetupSeason }) {
         <button
           onClick={onEditDates ?? onSetupSeason}
           className="text-[11px] px-2.5 py-1 rounded-full font-medium transition-colors shrink-0"
-          style={{ backgroundColor: 'rgba(15,31,28,0.05)', color: 'var(--color-text-muted)', border: 'var(--border)' }}
+          style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.05)', color: 'var(--color-text-muted)', border: 'var(--border)' }}
         >
           View My Season
         </button>

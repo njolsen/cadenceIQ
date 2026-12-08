@@ -126,7 +126,7 @@ export default function AthleteSection() {
       </div>
       <span
         className="text-xs px-3 py-1 rounded-full font-medium"
-        style={{ backgroundColor: 'rgba(0,200,150,0.12)', color: 'var(--color-accent-dim)' }}
+        style={{ backgroundColor: 'rgb(var(--rgb-blue) / 0.10)', color: 'var(--color-blue-text)' }}
       >
         Cat 1 Road
       </span>
@@ -136,7 +136,7 @@ export default function AthleteSection() {
   const subTabs = (
     <div
       className="flex items-center gap-0.5 px-1.5 py-1.5 rounded-2xl mb-6"
-      style={{ backgroundColor: '#0A1628' }}
+      style={{ backgroundColor: 'var(--color-navy)' }}
     >
       {TABS.map(tab => (
         <button
@@ -144,8 +144,8 @@ export default function AthleteSection() {
           onClick={() => setActiveTab(tab)}
           className="px-4 py-1.5 rounded-xl text-sm font-medium transition-all"
           style={{
-            backgroundColor: activeTab === tab ? '#ffffff' : 'transparent',
-            color:            activeTab === tab ? '#0A1628' : '#ffffff',
+            backgroundColor: activeTab === tab ? 'var(--color-white)' : 'transparent',
+            color:            activeTab === tab ? 'var(--color-navy)' : 'var(--color-white)',
           }}
         >
           {tab}
@@ -223,7 +223,7 @@ export default function AthleteSection() {
       {whoopError && (
         <div
           className="mb-4 px-4 py-3 rounded-xl text-sm flex items-center justify-between"
-          style={{ backgroundColor: 'rgba(232,85,85,0.1)', color: '#E85555', border: '0.5px solid rgba(232,85,85,0.25)' }}
+          style={{ backgroundColor: 'rgb(var(--rgb-bad) / 0.1)', color: 'var(--color-bad-text)', border: '0.5px solid rgb(var(--rgb-bad) / 0.25)' }}
         >
           <span><strong>Whoop connection failed:</strong> {whoopError}</span>
           <button onClick={() => setWhoopError(null)} className="ml-4 opacity-60 hover:opacity-100">✕</button>

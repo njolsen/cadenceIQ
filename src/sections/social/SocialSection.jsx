@@ -128,24 +128,24 @@ function RouteMap({ route }) {
         preserveAspectRatio="xMidYMid slice" style={{ display: 'block' }}>
 
         {/* Land base */}
-        <rect x="0" y="0" width="400" height="152" fill="#E8E2D4" />
+        <rect x="0" y="0" width="400" height="152" fill="var(--color-bg)" />
 
         {/* Park / green areas */}
-        <rect x="0"   y="0"   width="115" height="86" fill="#C6DBA6" opacity="0.55" />
-        <rect x="165" y="96"  width="95"  height="56" fill="#C6DBA6" opacity="0.45" />
-        <rect x="310" y="20"  width="90"  height="70" fill="#C6DBA6" opacity="0.40" />
+        <rect x="0"   y="0"   width="115" height="86" fill="var(--color-good)" opacity="0.55" />
+        <rect x="165" y="96"  width="95"  height="56" fill="var(--color-good)" opacity="0.45" />
+        <rect x="310" y="20"  width="90"  height="70" fill="var(--color-good)" opacity="0.40" />
 
         {/* Water */}
-        <rect x="295" y="100" width="105" height="52" fill="#AECDE0" opacity="0.60" />
+        <rect x="295" y="100" width="105" height="52" fill="var(--color-blue)" opacity="0.22" />
 
         {/* City block fills */}
-        <rect x="120" y="10" width="40" height="33" rx="1" fill="#DDD8CC" opacity="0.55" />
-        <rect x="170" y="10" width="50" height="28" rx="1" fill="#DDD8CC" opacity="0.50" />
-        <rect x="122" y="52" width="33" height="38" rx="1" fill="#DDD8CC" opacity="0.48" />
-        <rect x="240" y="52" width="45" height="33" rx="1" fill="#DDD8CC" opacity="0.48" />
+        <rect x="120" y="10" width="40" height="33" rx="1" fill="var(--color-line)" opacity="0.55" />
+        <rect x="170" y="10" width="50" height="28" rx="1" fill="var(--color-line)" opacity="0.50" />
+        <rect x="122" y="52" width="33" height="38" rx="1" fill="var(--color-line)" opacity="0.48" />
+        <rect x="240" y="52" width="45" height="33" rx="1" fill="var(--color-line)" opacity="0.48" />
 
         {/* Minor road grid */}
-        <g stroke="#CEC8BA" strokeWidth="0.8" fill="none">
+        <g stroke="var(--color-line)" strokeWidth="0.8" fill="none">
           <line x1="0"   y1="48"  x2="400" y2="48"  />
           <line x1="0"   y1="100" x2="400" y2="100" />
           <line x1="78"  y1="0"   x2="78"  y2="152" />
@@ -155,7 +155,7 @@ function RouteMap({ route }) {
         </g>
 
         {/* Major roads */}
-        <g stroke="#BEB8AA" strokeWidth="2" fill="none">
+        <g stroke="var(--color-faint)" strokeWidth="2" fill="none">
           <line x1="0"   y1="74" x2="400" y2="74"  />
           <line x1="200" y1="0"  x2="200" y2="152" />
         </g>
@@ -164,18 +164,18 @@ function RouteMap({ route }) {
         <path d={route.path} stroke="white" strokeWidth="6" fill="none"
           strokeLinecap="round" strokeLinejoin="round" opacity="0.75" />
         {/* Route line */}
-        <path d={route.path} stroke="#00C896" strokeWidth="3.5" fill="none"
+        <path d={route.path} stroke="var(--color-blue-text)" strokeWidth="3.5" fill="none"
           strokeLinecap="round" strokeLinejoin="round" />
 
         {/* Start pin */}
         <circle cx={route.startX} cy={route.startY} r="7" fill="white" />
-        <circle cx={route.startX} cy={route.startY} r="4.5" fill="#00C896" />
+        <circle cx={route.startX} cy={route.startY} r="4.5" fill="var(--color-blue-text)" />
 
         {/* End pin — only show if not a loop */}
         {!isLoop && (
           <>
             <circle cx={route.endX} cy={route.endY} r="7" fill="white" />
-            <circle cx={route.endX} cy={route.endY} r="4.5" fill="#0A1628" />
+            <circle cx={route.endX} cy={route.endY} r="4.5" fill="var(--color-navy)" />
           </>
         )}
       </svg>
@@ -204,9 +204,9 @@ function CommentRow({ comment }) {
   if (!athlete?.firstName) return null
   return (
     <div className="flex items-start gap-2.5">
-      <Avatar firstName={athlete.firstName} lastName={athlete.lastName} size={28} bgColor="#0A1628" />
+      <Avatar firstName={athlete.firstName} lastName={athlete.lastName} size={28} bgColor="var(--color-navy)" />
       <div className="flex-1 min-w-0">
-        <div className="rounded-2xl px-3 py-2" style={{ backgroundColor: 'rgba(15,31,28,0.04)' }}>
+        <div className="rounded-2xl px-3 py-2" style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.04)' }}>
           <span className="text-xs font-semibold">{athlete.firstName} {athlete.lastName}</span>
           <p className="text-xs mt-0.5" style={{ color: 'var(--color-text)' }}>{comment.text}</p>
         </div>
@@ -236,7 +236,7 @@ function ActivityCard({ post, following, onToggleFollow, onToggleLike, onAddComm
     <div className="card p-0 overflow-hidden">
       {/* Header */}
       <div className="flex items-center gap-3 px-5 pt-4 pb-3">
-        <Avatar firstName={athlete.firstName} lastName={athlete.lastName} size={40} bgColor="#0A1628" />
+        <Avatar firstName={athlete.firstName} lastName={athlete.lastName} size={40} bgColor="var(--color-navy)" />
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-semibold text-sm">{athlete.firstName} {athlete.lastName}</span>
@@ -249,8 +249,8 @@ function ActivityCard({ post, following, onToggleFollow, onToggleLike, onAddComm
           onClick={() => onToggleFollow(athlete.id)}
           className="text-xs font-medium px-3 py-1.5 rounded-full transition-colors shrink-0"
           style={following
-            ? { backgroundColor: 'rgba(15,31,28,0.06)', color: 'var(--color-text-muted)', border: 'var(--border)' }
-            : { backgroundColor: 'var(--color-accent)', color: '#0A1628' }
+            ? { backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)', border: 'var(--border)' }
+            : { backgroundColor: 'var(--color-blue-text)', color: 'var(--color-white)' }
           }
         >
           {following ? 'Following' : 'Follow'}
@@ -261,7 +261,7 @@ function ActivityCard({ post, following, onToggleFollow, onToggleLike, onAddComm
       <div className="px-5 pb-3 flex items-center gap-2">
         <h3 className="font-semibold text-base">{post.title}</h3>
         <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full uppercase tracking-wide"
-          style={{ backgroundColor: 'rgba(0,200,150,0.10)', color: '#00A87E' }}>
+          style={{ backgroundColor: 'rgb(var(--rgb-blue) / 0.10)', color: 'var(--color-blue-text)' }}>
           {post.type}
         </span>
       </div>
@@ -301,8 +301,8 @@ function ActivityCard({ post, following, onToggleFollow, onToggleLike, onAddComm
           onClick={() => onToggleLike(post.id)}
           className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-colors"
           style={post.liked
-            ? { backgroundColor: 'rgba(232,85,85,0.08)', color: '#E85555' }
-            : { backgroundColor: 'rgba(15,31,28,0.04)', color: 'var(--color-text-muted)' }
+            ? { backgroundColor: 'rgb(var(--rgb-bad) / 0.08)', color: 'var(--color-bad-text)' }
+            : { backgroundColor: 'rgb(var(--rgb-ink) / 0.04)', color: 'var(--color-text-muted)' }
           }
         >
           <span style={{ fontSize: 13 }}>{post.liked ? '♥' : '♡'}</span>
@@ -311,7 +311,7 @@ function ActivityCard({ post, following, onToggleFollow, onToggleLike, onAddComm
         <button
           onClick={() => setShowComments(v => !v)}
           className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-colors"
-          style={{ backgroundColor: 'rgba(15,31,28,0.04)', color: 'var(--color-text-muted)' }}
+          style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.04)', color: 'var(--color-text-muted)' }}
         >
           <span style={{ fontSize: 13 }}>💬</span>
           {post.comments.length}
@@ -325,9 +325,9 @@ function ActivityCard({ post, following, onToggleFollow, onToggleLike, onAddComm
 
           {/* Add comment */}
           <form onSubmit={submitComment} className="flex items-center gap-2 mt-1">
-            <Avatar firstName="Nick" lastName="Olsen" size={28} bgColor="#0A1628" />
+            <Avatar firstName="Nick" lastName="Olsen" size={28} bgColor="var(--color-navy)" />
             <div className="flex-1 flex items-center gap-2 rounded-full px-3 py-1.5"
-              style={{ border: 'var(--border)', backgroundColor: 'rgba(15,31,28,0.03)' }}>
+              style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.03)' }}>
               <input
                 className="flex-1 text-xs outline-none bg-transparent"
                 placeholder="Add a comment…"
@@ -338,7 +338,7 @@ function ActivityCard({ post, following, onToggleFollow, onToggleLike, onAddComm
               {commentText.trim() && (
                 <button type="submit"
                   className="text-[11px] font-semibold shrink-0"
-                  style={{ color: 'var(--color-accent)' }}>
+                  style={{ color: 'var(--color-blue-text)' }}>
                   Post
                 </button>
               )}
@@ -355,7 +355,7 @@ function ActivityCard({ post, following, onToggleFollow, onToggleLike, onAddComm
 function SuggestedAthlete({ athlete, following, onToggle }) {
   return (
     <div className="flex items-center gap-3">
-      <Avatar firstName={athlete.firstName} lastName={athlete.lastName} size={36} bgColor="#0A1628" />
+      <Avatar firstName={athlete.firstName} lastName={athlete.lastName} size={36} bgColor="var(--color-navy)" />
       <div className="flex-1 min-w-0">
         <p className="text-sm font-semibold truncate">{athlete.firstName} {athlete.lastName}</p>
         <p className="text-[11px] truncate" style={{ color: 'var(--color-text-muted)' }}>{athlete.location}</p>
@@ -364,8 +364,8 @@ function SuggestedAthlete({ athlete, following, onToggle }) {
         onClick={() => onToggle(athlete.id)}
         className="text-xs font-medium px-3 py-1 rounded-full transition-colors shrink-0"
         style={following
-          ? { backgroundColor: 'rgba(15,31,28,0.06)', color: 'var(--color-text-muted)', border: 'var(--border)' }
-          : { backgroundColor: 'var(--color-accent)', color: '#0A1628' }
+          ? { backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)', border: 'var(--border)' }
+          : { backgroundColor: 'var(--color-blue-text)', color: 'var(--color-white)' }
         }
       >
         {following ? 'Following' : 'Follow'}
@@ -427,17 +427,17 @@ export default function SocialSection() {
             <div className="px-5 py-4 flex items-center gap-3" style={{ borderBottom: 'var(--border)' }}>
               <Avatar
                 firstName={profile.firstName} lastName={profile.lastName}
-                avatarUrl={profile.avatarUrl} size={40} bgColor="#0A1628"
+                avatarUrl={profile.avatarUrl} size={40} bgColor="var(--color-navy)"
               />
               <div className="flex-1 rounded-full px-4 py-2.5 cursor-pointer text-sm select-none"
-                style={{ border: 'var(--border)', backgroundColor: 'rgba(15,31,28,0.03)', color: 'var(--color-text-muted)' }}>
+                style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.03)', color: 'var(--color-text-muted)' }}>
                 Share a ride or thought…
               </div>
             </div>
             {/* Garmin sync row */}
-            <div className="flex items-center gap-3 px-5 py-3.5" style={{ backgroundColor: 'rgba(26,111,216,0.04)' }}>
+            <div className="flex items-center gap-3 px-5 py-3.5" style={{ backgroundColor: 'rgb(var(--rgb-blue) / 0.04)' }}>
               <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 text-lg"
-                style={{ backgroundColor: 'rgba(26,111,216,0.12)' }}>
+                style={{ backgroundColor: 'rgb(var(--rgb-blue) / 0.12)' }}>
                 ⌚
               </div>
               <div className="flex-1 min-w-0">
@@ -448,7 +448,7 @@ export default function SocialSection() {
               </div>
               <button
                 className="text-xs font-semibold px-4 py-2 rounded-full shrink-0 transition-opacity hover:opacity-85"
-                style={{ backgroundColor: '#1B6FD8', color: '#fff' }}>
+                style={{ backgroundColor: 'var(--color-blue-text)', color: 'var(--color-white)' }}>
                 Sync now
               </button>
             </div>
@@ -514,7 +514,7 @@ export default function SocialSection() {
                 if (!a) return null
                 return (
                   <div key={id} className="flex items-center gap-2.5">
-                    <Avatar firstName={a.firstName} lastName={a.lastName} size={30} bgColor="#0A1628" />
+                    <Avatar firstName={a.firstName} lastName={a.lastName} size={30} bgColor="var(--color-navy)" />
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-semibold truncate">{a.firstName} {a.lastName}</p>
                       <p className="text-[10px] truncate" style={{ color: 'var(--color-text-muted)' }}>{a.location}</p>

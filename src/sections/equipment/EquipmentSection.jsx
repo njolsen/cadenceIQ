@@ -4,13 +4,13 @@ import { todayIso } from '../../lib/dates'
 // ─── Data ────────────────────────────────────────────────────────────────────
 
 const INITIAL_BIKES = [
-  { id: 'speedmax', name: 'Canyon Speedmax', type: 'TT',      color: '#1B6FD8', miles: 2100, purchasedOn: '2022-03-10',
+  { id: 'speedmax', name: 'Canyon Speedmax', type: 'TT',      color: 'var(--color-blue-text)', miles: 2100, purchasedOn: '2022-03-10',
     groupset: { brand: 'Shimano', group: 'Ultegra', actuation: 'Di2' }, wheelset: { brand: 'HED Jet', depth: '90mm' } },
-  { id: 'emonda',   name: 'Trek Emonda',     type: 'Road',    color: '#E85555', miles: 890,  purchasedOn: '2021-08-15',
+  { id: 'emonda',   name: 'Trek Emonda',     type: 'Road',    color: 'var(--color-blue)', miles: 890,  purchasedOn: '2021-08-15',
     groupset: { brand: 'Shimano', group: 'Dura-Ace', actuation: 'Di2' }, wheelset: { brand: 'Bontrager Aeolus', depth: '51mm' } },
-  { id: 'zwift',    name: 'Zwift / Trainer', type: 'Trainer', color: '#00C896', miles: 6200, purchasedOn: '2020-11-01' },
-  { id: 'shoes',    name: 'Cycling Shoes',   type: 'Shoes',   color: '#7C5CBF', miles: 3200, purchasedOn: '2023-02-20' },
-  { id: 'helmet',   name: 'Road Helmet',     type: 'Helmet',  color: '#F5A623', miles: 0,    purchasedOn: '2022-06-01' },
+  { id: 'zwift',    name: 'Zwift / Trainer', type: 'Trainer', color: 'var(--color-faint)', miles: 6200, purchasedOn: '2020-11-01' },
+  { id: 'shoes',    name: 'Cycling Shoes',   type: 'Shoes',   color: 'var(--color-icon)', miles: 3200, purchasedOn: '2023-02-20' },
+  { id: 'helmet',   name: 'Road Helmet',     type: 'Helmet',  color: 'var(--color-faint)', miles: 0,    purchasedOn: '2022-06-01' },
 ]
 
 // ─── Groupset options ─────────────────────────────────────────────────────────
@@ -38,7 +38,7 @@ const DIY_TASKS = [
 
 const BIKE_TYPES      = ['Road', 'TT', 'Gravel Bike', 'Mountain Bike']
 const EQUIPMENT_TYPES = ['Trainer', 'Stationary Bike', 'Shoes', 'Helmet']
-const TYPE_COLORS   = { Road: '#E85555', TT: '#1B6FD8', 'Gravel Bike': '#C07A3A', 'Mountain Bike': '#7C5CBF', Trainer: '#00C896', 'Stationary Bike': '#F5A623', Shoes: '#7C5CBF', Helmet: '#F5A623' }
+const TYPE_COLORS   = { Road: 'var(--color-blue)', TT: 'var(--color-blue-text)', 'Gravel Bike': 'var(--color-icon)', 'Mountain Bike': 'var(--color-icon)', Trainer: 'var(--color-faint)', 'Stationary Bike': 'var(--color-faint)', Shoes: 'var(--color-icon)', Helmet: 'var(--color-faint)' }
 const TYPE_PLACEHOLDERS = {
   Road: 'e.g. Trek Emonda SL 6',
   TT: 'e.g. Canyon Speedmax CF SLX',
@@ -292,10 +292,10 @@ const FIT_DATA = {
 // ─── Status config ────────────────────────────────────────────────────────────
 
 const STATUS = {
-  good:    { bar: '#00C896', label: 'Good',         badge: { bg: 'rgba(0,200,150,0.10)',  text: '#00A87E' } },
-  soon:    { bar: '#F5A623', label: 'Replace soon',  badge: { bg: 'rgba(245,166,35,0.12)', text: '#B87000' } },
-  now:     { bar: '#E85555', label: 'Replace now',   badge: { bg: 'rgba(232,85,85,0.12)',  text: '#C02020' } },
-  overdue: { bar: '#C02020', label: 'Overdue',       badge: { bg: 'rgba(192,32,32,0.14)', text: '#900000' } },
+  good:    { bar: 'var(--color-good)', label: 'Good',         badge: { bg: 'rgb(var(--rgb-good) / 0.10)',  text: 'var(--color-good-text)' } },
+  soon:    { bar: 'var(--color-medium)', label: 'Replace soon',  badge: { bg: 'rgb(var(--rgb-medium) / 0.12)', text: 'var(--color-medium-text)' } },
+  now:     { bar: 'var(--color-bad)', label: 'Replace now',   badge: { bg: 'rgb(var(--rgb-bad) / 0.12)',  text: 'var(--color-bad-text)' } },
+  overdue: { bar: 'var(--color-bad-text)', label: 'Overdue',       badge: { bg: 'rgb(var(--rgb-bad) / 0.14)', text: 'var(--color-bad-deep)' } },
 }
 
 // ─── Add bike modal ───────────────────────────────────────────────────────────
@@ -313,10 +313,10 @@ function AddBikeModal({ group, onAdd, onClose }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ backgroundColor: 'rgba(10,22,40,0.55)', backdropFilter: 'blur(4px)' }}
+      style={{ backgroundColor: 'rgb(var(--rgb-navy) / 0.55)', backdropFilter: 'blur(4px)' }}
       onClick={e => { if (e.target === e.currentTarget) onClose() }}>
       <div className="w-full max-w-md rounded-2xl p-6"
-        style={{ backgroundColor: '#FFFFFF', boxShadow: '0 8px 40px rgba(15,31,28,0.16)' }}>
+        style={{ backgroundColor: 'var(--color-white)', boxShadow: '0 8px 40px rgb(var(--rgb-ink) / 0.16)' }}>
 
         {/* Header */}
         <div className="flex items-start justify-between mb-5">
@@ -325,7 +325,7 @@ function AddBikeModal({ group, onAdd, onClose }) {
             <p className="font-semibold text-base">{group === 'My Bikes' ? 'New bike' : 'New item'}</p>
           </div>
           <button onClick={onClose} className="w-7 h-7 rounded-full flex items-center justify-center text-sm shrink-0 mt-0.5"
-            style={{ backgroundColor: 'rgba(15,31,28,0.06)', color: '#637068' }}>✕</button>
+            style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }}>✕</button>
         </div>
 
         {/* Type selector */}
@@ -336,18 +336,18 @@ function AddBikeModal({ group, onAdd, onClose }) {
               <button key={t} onClick={() => setType(t)}
                 className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition-all"
                 style={{
-                  border: `0.5px solid ${type === t ? '#0A1628' : 'rgba(15,31,28,0.10)'}`,
-                  backgroundColor: type === t ? 'rgba(10,22,40,0.04)' : 'transparent',
+                  border: `0.5px solid ${type === t ? 'var(--color-navy)' : 'rgb(var(--rgb-ink) / 0.10)'}`,
+                  backgroundColor: type === t ? 'rgb(var(--rgb-navy) / 0.04)' : 'transparent',
                 }}>
                 <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: TYPE_COLORS[t] }} />
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium" style={{ color: '#1A2421' }}>{t}</p>
-                  <p className="text-[11px]" style={{ color: '#637068' }}>{TYPE_DESCS[t]}</p>
+                  <p className="text-sm font-medium" style={{ color: 'var(--color-text)' }}>{t}</p>
+                  <p className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>{TYPE_DESCS[t]}</p>
                 </div>
                 {type === t && (
                   <svg width="16" height="16" viewBox="0 0 16 16" fill="none" className="shrink-0">
-                    <circle cx="8" cy="8" r="7.25" stroke="#0A1628" strokeWidth="1.5"/>
-                    <path d="M5 8l2 2 4-4" stroke="#0A1628" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+                    <circle cx="8" cy="8" r="7.25" stroke="var(--color-navy)" strokeWidth="1.5"/>
+                    <path d="M5 8l2 2 4-4" stroke="var(--color-navy)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
                   </svg>
                 )}
               </button>
@@ -361,7 +361,7 @@ function AddBikeModal({ group, onAdd, onClose }) {
           <input
             autoFocus
             className="w-full rounded-xl px-3 py-2.5 text-sm outline-none"
-            style={{ border: '0.5px solid rgba(15,31,28,0.12)', backgroundColor: 'rgba(15,31,28,0.03)', color: '#1A2421' }}
+            style={{ border: '0.5px solid rgb(var(--rgb-ink) / 0.12)', backgroundColor: 'rgb(var(--rgb-ink) / 0.03)', color: 'var(--color-text)' }}
             placeholder={TYPE_PLACEHOLDERS[type]}
             value={name}
             onChange={e => setName(e.target.value)}
@@ -374,7 +374,7 @@ function AddBikeModal({ group, onAdd, onClose }) {
           <p className="section-title mb-2">Starting mileage <span className="normal-case font-normal tracking-normal">(optional)</span></p>
           <input type="number" min="0"
             className="w-full rounded-xl px-3 py-2.5 text-sm outline-none data-value"
-            style={{ border: '0.5px solid rgba(15,31,28,0.12)', backgroundColor: 'rgba(15,31,28,0.03)', color: '#1A2421' }}
+            style={{ border: '0.5px solid rgb(var(--rgb-ink) / 0.12)', backgroundColor: 'rgb(var(--rgb-ink) / 0.03)', color: 'var(--color-text)' }}
             placeholder="0"
             value={miles}
             onChange={e => setMiles(e.target.value)}
@@ -522,7 +522,7 @@ function ComponentAccordion({ bikes, setBikes, components, setComponents }) {
             <button
               onClick={() => setAddingTo(group.label)}
               className="text-[11px] font-medium px-3 py-1 rounded-full transition-colors"
-              style={{ backgroundColor: 'rgba(15,31,28,0.06)', color: '#637068' }}
+              style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }}
             >
               {group.label === 'My Bikes' ? '+ Add bike' : '+ Add equipment'}
             </button>
@@ -534,7 +534,7 @@ function ComponentAccordion({ bikes, setBikes, components, setComponents }) {
         const hasUrgent  = comps.some(c => c.status === 'overdue' || c.status === 'now')
         const hasSoon    = comps.some(c => c.status === 'soon')
         const issueCount = comps.filter(c => c.status !== 'good').length
-        const healthColor = hasUrgent ? '#E85555' : hasSoon ? '#F5A623' : '#00C896'
+        const healthColor = hasUrgent ? 'var(--color-bad)' : hasSoon ? 'var(--color-medium)' : 'var(--color-good)'
         const fit        = BIKE_TYPES.includes(bike.type) ? getMergedFit(bike.id) : null
         const refit      = isRefitNeeded(fit)
         const groupset   = groupsetEdits[bike.id] ?? bike.groupset ?? null
@@ -542,18 +542,18 @@ function ComponentAccordion({ bikes, setBikes, components, setComponents }) {
 
         return (
           <div key={bike.id} className="group rounded-2xl overflow-hidden"
-            style={{ border: '0.5px solid rgba(15,31,28,0.12)', boxShadow: '0 1px 6px rgba(15,31,28,0.07)' }}>
+            style={{ border: '0.5px solid rgb(var(--rgb-ink) / 0.12)', boxShadow: '0 1px 6px rgb(var(--rgb-ink) / 0.07)' }}>
 
             {/* ── Bike header ── */}
             <div
               onClick={() => { setOpenBike(isOpen ? null : bike.id); setOpenComp(null); setConfirmDel(null) }}
               className="w-full px-5 py-4 flex items-center gap-3 cursor-pointer transition-colors"
-              style={{ backgroundColor: isOpen ? '#0A1628' : '#FFFFFF' }}
+              style={{ backgroundColor: isOpen ? 'var(--color-navy)' : 'var(--color-white)' }}
             >
-              <span className="font-semibold text-sm" style={{ color: isOpen ? '#FFFFFF' : '#1A2421' }}>
+              <span className="font-semibold text-sm" style={{ color: isOpen ? 'var(--color-white)' : 'var(--color-text)' }}>
                 {bike.name}
               </span>
-              <span className="data-value text-[11px]" style={{ color: isOpen ? 'rgba(255,255,255,0.40)' : '#637068' }}>
+              <span className="data-value text-[11px]" style={{ color: isOpen ? 'rgb(var(--rgb-white) / 0.40)' : 'var(--color-text-muted)' }}>
                 {bike.type} · {bike.miles.toLocaleString()} mi
               </span>
 
@@ -562,13 +562,13 @@ function ComponentAccordion({ bikes, setBikes, components, setComponents }) {
                 <div className="flex items-center gap-1.5">
                   {groupset && (
                     <span className="text-[10px] px-2 py-0.5 rounded-full font-medium whitespace-nowrap"
-                      style={{ backgroundColor: isOpen ? 'rgba(255,255,255,0.12)' : 'rgba(15,31,28,0.07)', color: isOpen ? 'rgba(255,255,255,0.70)' : '#637068' }}>
+                      style={{ backgroundColor: isOpen ? 'rgb(var(--rgb-white) / 0.12)' : 'rgb(var(--rgb-ink) / 0.07)', color: isOpen ? 'rgb(var(--rgb-white) / 0.70)' : 'var(--color-text-muted)' }}>
                       {groupset.brand} {groupset.group}{groupset.actuation ? ` · ${groupset.actuation}` : ''}
                     </span>
                   )}
                   {wheelset && (
                     <span className="text-[10px] px-2 py-0.5 rounded-full font-medium whitespace-nowrap"
-                      style={{ backgroundColor: isOpen ? 'rgba(255,255,255,0.12)' : 'rgba(15,31,28,0.07)', color: isOpen ? 'rgba(255,255,255,0.70)' : '#637068' }}>
+                      style={{ backgroundColor: isOpen ? 'rgb(var(--rgb-white) / 0.12)' : 'rgb(var(--rgb-ink) / 0.07)', color: isOpen ? 'rgb(var(--rgb-white) / 0.70)' : 'var(--color-text-muted)' }}>
                       {wheelset.brand}{wheelset.depth ? ` ${wheelset.depth}` : ''}
                     </span>
                   )}
@@ -578,7 +578,7 @@ function ComponentAccordion({ bikes, setBikes, components, setComponents }) {
               <div className="flex-1" />
 
               <div className="flex items-center gap-1.5">
-                <span className="text-[11px]" style={{ color: isOpen ? 'rgba(255,255,255,0.45)' : healthColor }}>
+                <span className="text-[11px]" style={{ color: isOpen ? 'rgb(var(--rgb-white) / 0.45)' : healthColor }}>
                   {issueCount > 0 ? `${issueCount} item${issueCount > 1 ? 's' : ''} need attention` : 'All good'}
                 </span>
               </div>
@@ -586,23 +586,23 @@ function ComponentAccordion({ bikes, setBikes, components, setComponents }) {
               {/* Delete — two-step inline confirm */}
               {confirmDel === bike.id ? (
                 <div className="flex items-center gap-1.5 ml-3" onClick={e => e.stopPropagation()}>
-                  <span className="text-[11px]" style={{ color: isOpen ? 'rgba(255,255,255,0.55)' : '#637068' }}>Remove?</span>
+                  <span className="text-[11px]" style={{ color: isOpen ? 'rgb(var(--rgb-white) / 0.55)' : 'var(--color-text-muted)' }}>Remove?</span>
                   <button
                     onClick={() => handleDeleteBike(bike.id)}
                     className="text-[11px] px-2.5 py-0.5 rounded-full font-semibold"
-                    style={{ backgroundColor: '#E85555', color: '#FFFFFF' }}
+                    style={{ backgroundColor: 'var(--color-bad)', color: 'var(--color-white)' }}
                   >Yes</button>
                   <button
                     onClick={() => setConfirmDel(null)}
                     className="text-[11px] px-2.5 py-0.5 rounded-full font-semibold"
-                    style={{ backgroundColor: isOpen ? 'rgba(255,255,255,0.15)' : 'rgba(15,31,28,0.10)', color: isOpen ? '#FFFFFF' : '#1A2421' }}
+                    style={{ backgroundColor: isOpen ? 'rgb(var(--rgb-white) / 0.15)' : 'rgb(var(--rgb-ink) / 0.10)', color: isOpen ? 'var(--color-white)' : 'var(--color-text)' }}
                   >No</button>
                 </div>
               ) : (
                 <button
                   onClick={e => { e.stopPropagation(); setConfirmDel(bike.id) }}
                   className="ml-3 w-6 h-6 rounded-full flex items-center justify-center shrink-0 opacity-0 group-hover:opacity-100 transition-opacity"
-                  style={{ backgroundColor: 'rgba(232,85,85,0.12)', color: '#E85555' }}
+                  style={{ backgroundColor: 'rgb(var(--rgb-bad) / 0.12)', color: 'var(--color-bad-text)' }}
                 >
                   <svg width="9" height="10" viewBox="0 0 9 10" fill="none">
                     <path d="M1 2h7M3 2V1h3v1M2 2l.5 6.5h4L7 2" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round"/>
@@ -612,7 +612,7 @@ function ComponentAccordion({ bikes, setBikes, components, setComponents }) {
 
               <svg width="10" height="6" viewBox="0 0 10 6" fill="none" className="ml-2 shrink-0 transition-transform"
                 style={{ transform: isOpen ? 'rotate(180deg)' : 'none', opacity: 0.4 }}>
-                <path d="M1 1l4 4 4-4" stroke={isOpen ? '#fff' : '#1A2421'} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+                <path d="M1 1l4 4 4-4" stroke={isOpen ? 'var(--color-white)' : 'var(--color-text)'} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
               </svg>
             </div>
 
@@ -623,11 +623,11 @@ function ComponentAccordion({ bikes, setBikes, components, setComponents }) {
               const today = todayIso()
               return (
                 <div className="px-5 py-3 flex items-center justify-between"
-                  style={{ borderTop: '0.5px solid rgba(15,31,28,0.08)', backgroundColor: '#FFFFFF' }}>
+                  style={{ borderTop: '0.5px solid rgb(var(--rgb-ink) / 0.08)', backgroundColor: 'var(--color-white)' }}>
                   <p className="section-title">Date Purchased</p>
                   <div className="flex items-center gap-3">
                     {owned && (
-                      <span className="data-value text-xs font-semibold" style={{ color: 'var(--color-accent-dim)' }}>
+                      <span className="data-value text-xs font-semibold" style={{ color: 'var(--color-text)' }}>
                         {owned}
                       </span>
                     )}
@@ -637,7 +637,7 @@ function ComponentAccordion({ bikes, setBikes, components, setComponents }) {
                       max={today}
                       onChange={e => setPurchasedEdits(prev => ({ ...prev, [bike.id]: e.target.value }))}
                       className="data-value text-xs rounded-lg px-2 py-1 outline-none"
-                      style={{ border: 'var(--border)', color: '#1A2421', backgroundColor: 'rgba(15,31,28,0.03)', cursor: 'pointer' }}
+                      style={{ border: 'var(--border)', color: 'var(--color-text)', backgroundColor: 'rgb(var(--rgb-ink) / 0.03)', cursor: 'pointer' }}
                     />
                   </div>
                 </div>
@@ -653,7 +653,7 @@ function ComponentAccordion({ bikes, setBikes, components, setComponents }) {
               const groups = GROUPSET_GROUPS[gs.brand] ?? []
               return (
                 <div className="px-5 py-4 grid grid-cols-2 gap-x-6 gap-y-3"
-                  style={{ borderTop: '0.5px solid rgba(15,31,28,0.08)', backgroundColor: '#FFFFFF' }}>
+                  style={{ borderTop: '0.5px solid rgb(var(--rgb-ink) / 0.08)', backgroundColor: 'var(--color-white)' }}>
                   {/* Groupset */}
                   <div>
                     <p className="section-title mb-2">Groupset</p>
@@ -661,13 +661,13 @@ function ComponentAccordion({ bikes, setBikes, components, setComponents }) {
                       <div className="flex gap-2">
                         <select value={gs.brand ?? ''} onChange={e => patchGs({ brand: e.target.value, group: '' })}
                           className="flex-1 text-xs rounded-lg px-2 py-1.5 outline-none"
-                          style={{ border: 'var(--border)', backgroundColor: 'rgba(15,31,28,0.03)', color: '#1A2421' }}>
+                          style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.03)', color: 'var(--color-text)' }}>
                           <option value="">Brand…</option>
                           {GROUPSET_BRANDS.map(b => <option key={b} value={b}>{b}</option>)}
                         </select>
                         <select value={gs.actuation ?? ''} onChange={e => patchGs({ actuation: e.target.value })}
                           className="flex-1 text-xs rounded-lg px-2 py-1.5 outline-none"
-                          style={{ border: 'var(--border)', backgroundColor: 'rgba(15,31,28,0.03)', color: '#1A2421' }}>
+                          style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.03)', color: 'var(--color-text)' }}>
                           <option value="">Type…</option>
                           {GROUPSET_ACTUATION.map(a => <option key={a} value={a}>{a}</option>)}
                         </select>
@@ -675,7 +675,7 @@ function ComponentAccordion({ bikes, setBikes, components, setComponents }) {
                       {gs.brand && (
                         <select value={gs.group ?? ''} onChange={e => patchGs({ group: e.target.value })}
                           className="w-full text-xs rounded-lg px-2 py-1.5 outline-none"
-                          style={{ border: 'var(--border)', backgroundColor: 'rgba(15,31,28,0.03)', color: '#1A2421' }}>
+                          style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.03)', color: 'var(--color-text)' }}>
                           <option value="">Group…</option>
                           {groups.map(g => <option key={g} value={g}>{g}</option>)}
                         </select>
@@ -689,11 +689,11 @@ function ComponentAccordion({ bikes, setBikes, components, setComponents }) {
                       <input type="text" placeholder="Brand (e.g. Zipp, Enve, Roval)" value={ws.brand ?? ''}
                         onChange={e => patchWs({ brand: e.target.value })}
                         className="w-full text-xs rounded-lg px-2 py-1.5 outline-none"
-                        style={{ border: 'var(--border)', backgroundColor: 'rgba(15,31,28,0.03)', color: '#1A2421' }} />
+                        style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.03)', color: 'var(--color-text)' }} />
                       <input type="text" placeholder="Depth (e.g. 50mm, 808, 45/65)" value={ws.depth ?? ''}
                         onChange={e => patchWs({ depth: e.target.value })}
                         className="w-full text-xs rounded-lg px-2 py-1.5 outline-none"
-                        style={{ border: 'var(--border)', backgroundColor: 'rgba(15,31,28,0.03)', color: '#1A2421' }} />
+                        style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.03)', color: 'var(--color-text)' }} />
                     </div>
                   </div>
                 </div>
@@ -703,7 +703,7 @@ function ComponentAccordion({ bikes, setBikes, components, setComponents }) {
             {/* ── Component Wear label ── */}
             {isOpen && (
               <div className="px-5 pt-3.5 pb-2"
-                style={{ borderTop: '0.5px solid rgba(15,31,28,0.08)', backgroundColor: '#FFFFFF' }}>
+                style={{ borderTop: '0.5px solid rgb(var(--rgb-ink) / 0.08)', backgroundColor: 'var(--color-white)' }}>
                 <p className="section-title">Component Wear</p>
               </div>
             )}
@@ -733,15 +733,15 @@ function ComponentAccordion({ bikes, setBikes, components, setComponents }) {
                     onClick={() => toggleComp(bike.id, c)}
                     className="w-full flex items-center gap-4 px-5 py-3 text-left transition-colors hover:bg-black/[0.015]"
                     style={{
-                      borderTop: '0.5px solid rgba(15,31,28,0.07)',
-                      backgroundColor: editOpen ? 'rgba(15,31,28,0.025)' : 'transparent',
+                      borderTop: '0.5px solid rgb(var(--rgb-ink) / 0.07)',
+                      backgroundColor: editOpen ? 'rgb(var(--rgb-ink) / 0.025)' : 'transparent',
                     }}
                   >
                     {/* Name */}
-                    <span className="text-sm font-medium shrink-0" style={{ width: 188, color: '#1A2421' }}>{c.name}</span>
+                    <span className="text-sm font-medium shrink-0" style={{ width: 188, color: 'var(--color-text)' }}>{c.name}</span>
 
                     {/* Bar */}
-                    <div className="flex-1 h-1.5 rounded-full" style={{ backgroundColor: 'rgba(15,31,28,0.07)' }}>
+                    <div className="flex-1 h-1.5 rounded-full" style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.07)' }}>
                       <div className="h-1.5 rounded-full transition-all" style={{ width: `${pct}%`, backgroundColor: s.bar }} />
                     </div>
 
@@ -762,11 +762,11 @@ function ComponentAccordion({ bikes, setBikes, components, setComponents }) {
 
                     {/* Miles / Age label */}
                     {c.ageBasedStatus ? (
-                      <span className="data-value text-[10px] shrink-0 text-right" style={{ width: 100, color: '#637068' }}>
+                      <span className="data-value text-[10px] shrink-0 text-right" style={{ width: 100, color: 'var(--color-text-muted)' }}>
                         {ageYears != null ? computeOwned(purchased) : 'Set purchase date'}
                       </span>
                     ) : (
-                      <span className="data-value text-[10px] shrink-0 text-right" style={{ width: 100, color: '#637068' }}>
+                      <span className="data-value text-[10px] shrink-0 text-right" style={{ width: 100, color: 'var(--color-text-muted)' }}>
                         {c.miles.toLocaleString()} / {c.limit.toLocaleString()} mi
                       </span>
                     )}
@@ -774,8 +774,8 @@ function ComponentAccordion({ bikes, setBikes, components, setComponents }) {
 
                   {/* Inline edit panel */}
                   {editOpen && (
-                    <div className="px-5 pb-4 pt-3" style={{ borderTop: '0.5px solid rgba(15,31,28,0.06)', backgroundColor: 'rgba(15,31,28,0.025)' }}>
-                      <p className="text-xs leading-relaxed mb-3" style={{ color: '#637068' }}>{c.note}</p>
+                    <div className="px-5 pb-4 pt-3" style={{ borderTop: '0.5px solid rgb(var(--rgb-ink) / 0.06)', backgroundColor: 'rgb(var(--rgb-ink) / 0.025)' }}>
+                      <p className="text-xs leading-relaxed mb-3" style={{ color: 'var(--color-text-muted)' }}>{c.note}</p>
 
                       <div className="grid grid-cols-3 gap-3 mb-3">
                         {[['Miles used','miles','number'],['Mile limit','limit','number'],['Last replaced','lastReplaced','date']].map(([label, field, type]) => (
@@ -783,7 +783,7 @@ function ComponentAccordion({ bikes, setBikes, components, setComponents }) {
                             <p className="section-title mb-1.5">{label}</p>
                             <input type={type}
                               className="w-full rounded-xl px-3 py-2 text-sm outline-none data-value"
-                              style={{ backgroundColor: '#FFFFFF', border: '0.5px solid rgba(15,31,28,0.12)', color: '#1A2421' }}
+                              style={{ backgroundColor: 'var(--color-white)', border: '0.5px solid rgb(var(--rgb-ink) / 0.12)', color: 'var(--color-text)' }}
                               value={e[field] ?? ''}
                               onChange={ev => patch(bike.id, c.name, field, ev.target.value)} />
                           </div>
@@ -791,19 +791,19 @@ function ComponentAccordion({ bikes, setBikes, components, setComponents }) {
                       </div>
 
                       {/* Live bar */}
-                      <div className="h-1.5 rounded-full mb-3" style={{ backgroundColor: 'rgba(15,31,28,0.08)' }}>
+                      <div className="h-1.5 rounded-full mb-3" style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.08)' }}>
                         <div className="h-1.5 rounded-full transition-all" style={{ width: `${ePct}%`, backgroundColor: eStatus.bar }} />
                       </div>
 
                       <div className="flex gap-2">
                         <button onClick={() => markReplaced(bike.id, c.name)}
                           className="flex-1 rounded-xl py-2 text-sm font-medium"
-                          style={{ backgroundColor: 'rgba(0,200,150,0.10)', color: '#00A87E', border: '0.5px solid rgba(0,200,150,0.25)' }}>
+                          style={{ backgroundColor: 'rgb(var(--rgb-blue) / 0.10)', color: 'var(--color-blue-text)', border: '0.5px solid rgb(var(--rgb-blue) / 0.25)' }}>
                           Mark as replaced today
                         </button>
                         <button onClick={() => setOpenComp(null)}
                           className="flex-1 rounded-xl py-2 text-sm font-medium"
-                          style={{ backgroundColor: '#0A1628', color: '#FFFFFF' }}>
+                          style={{ backgroundColor: 'var(--color-navy)', color: 'var(--color-white)' }}>
                           Save changes
                         </button>
                       </div>
@@ -815,14 +815,14 @@ function ComponentAccordion({ bikes, setBikes, components, setComponents }) {
 
             {/* ── Bike Fit ── */}
             {isOpen && BIKE_TYPES.includes(bike.type) && (
-              <div style={{ borderTop: '0.5px solid rgba(15,31,28,0.10)', backgroundColor: '#F4F6F5' }}>
+              <div style={{ borderTop: '0.5px solid rgb(var(--rgb-ink) / 0.10)', backgroundColor: 'var(--color-bg)' }}>
                 <div className="px-5 py-4">
                   <div className="flex items-center justify-between mb-3">
                     <p className="section-title">Bike Fit</p>
                     <button
                       onClick={() => setFitEditOpen(fitEditOpen === bike.id ? null : bike.id)}
                       className="text-[11px] px-3 py-1 rounded-full font-medium transition-colors"
-                      style={{ backgroundColor: 'rgba(15,31,28,0.07)', color: '#637068' }}
+                      style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.07)', color: 'var(--color-text-muted)' }}
                     >
                       {fitEditOpen === bike.id ? 'Done' : 'Edit'}
                     </button>
@@ -837,7 +837,7 @@ function ComponentAccordion({ bikes, setBikes, components, setComponents }) {
                           <input
                             type="date"
                             className="w-full rounded-xl px-3 py-2 text-sm outline-none data-value"
-                            style={{ backgroundColor: '#FFFFFF', border: '0.5px solid rgba(15,31,28,0.12)', color: '#1A2421' }}
+                            style={{ backgroundColor: 'var(--color-white)', border: '0.5px solid rgb(var(--rgb-ink) / 0.12)', color: 'var(--color-text)' }}
                             value={fitEdits[bike.id]?.fitDate ?? fit?.fitDate ?? ''}
                             onChange={ev => {
                               const iso = ev.target.value
@@ -851,7 +851,7 @@ function ComponentAccordion({ bikes, setBikes, components, setComponents }) {
                           <input
                             type="text"
                             className="w-full rounded-xl px-3 py-2 text-sm outline-none"
-                            style={{ backgroundColor: '#FFFFFF', border: '0.5px solid rgba(15,31,28,0.12)', color: '#1A2421' }}
+                            style={{ backgroundColor: 'var(--color-white)', border: '0.5px solid rgb(var(--rgb-ink) / 0.12)', color: 'var(--color-text)' }}
                             placeholder="e.g. Retül @ Trek Store"
                             value={fitEdits[bike.id]?.fitter ?? fit?.fitter ?? ''}
                             onChange={ev => patchFit(bike.id, { fitter: ev.target.value })}
@@ -864,7 +864,7 @@ function ComponentAccordion({ bikes, setBikes, components, setComponents }) {
                           <input
                             type="email"
                             className="w-full rounded-xl px-3 py-2 text-sm outline-none"
-                            style={{ backgroundColor: '#FFFFFF', border: '0.5px solid rgba(15,31,28,0.12)', color: '#1A2421' }}
+                            style={{ backgroundColor: 'var(--color-white)', border: '0.5px solid rgb(var(--rgb-ink) / 0.12)', color: 'var(--color-text)' }}
                             placeholder="fitter@studio.com"
                             value={fitEdits[bike.id]?.email ?? ''}
                             onChange={ev => patchFit(bike.id, { email: ev.target.value })}
@@ -875,7 +875,7 @@ function ComponentAccordion({ bikes, setBikes, components, setComponents }) {
                           <input
                             type="tel"
                             className="w-full rounded-xl px-3 py-2 text-sm outline-none"
-                            style={{ backgroundColor: '#FFFFFF', border: '0.5px solid rgba(15,31,28,0.12)', color: '#1A2421' }}
+                            style={{ backgroundColor: 'var(--color-white)', border: '0.5px solid rgb(var(--rgb-ink) / 0.12)', color: 'var(--color-text)' }}
                             placeholder="+1 (512) 555-0100"
                             value={fitEdits[bike.id]?.phone ?? ''}
                             onChange={ev => patchFit(bike.id, { phone: ev.target.value })}
@@ -886,12 +886,12 @@ function ComponentAccordion({ bikes, setBikes, components, setComponents }) {
                         <p className="section-title mb-1.5">Fit Report</p>
                         <label
                           className="flex items-center gap-3 w-full rounded-xl px-4 py-3 cursor-pointer"
-                          style={{ backgroundColor: '#FFFFFF', border: '0.5px solid rgba(15,31,28,0.12)' }}
+                          style={{ backgroundColor: 'var(--color-white)', border: '0.5px solid rgb(var(--rgb-ink) / 0.12)' }}
                         >
-                          <svg width="13" height="15" viewBox="0 0 14 16" fill="none" style={{ color: '#637068', flexShrink: 0 }}>
+                          <svg width="13" height="15" viewBox="0 0 14 16" fill="none" style={{ color: 'var(--color-text-muted)', flexShrink: 0 }}>
                             <path d="M8 1H2a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V6M8 1l5 5M8 1v5h5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"/>
                           </svg>
-                          <span className="text-sm" style={{ color: fitEdits[bike.id]?.pdfName ? '#1A2421' : '#637068' }}>
+                          <span className="text-sm" style={{ color: fitEdits[bike.id]?.pdfName ? 'var(--color-text)' : 'var(--color-text-muted)' }}>
                             {fitEdits[bike.id]?.pdfName ?? 'Upload fit report (PDF)…'}
                           </span>
                           <input
@@ -907,16 +907,16 @@ function ComponentAccordion({ bikes, setBikes, components, setComponents }) {
                   ) : (
                     /* ── Read view ── */
                     !fit ? (
-                      <p className="text-sm" style={{ color: '#637068' }}>No fit data recorded — click Edit to add.</p>
+                      <p className="text-sm" style={{ color: 'var(--color-text-muted)' }}>No fit data recorded — click Edit to add.</p>
                     ) : (
                       <div className="space-y-3">
                         {refit && (
                           <div className="rounded-xl px-4 py-3 flex items-start gap-3"
-                            style={{ backgroundColor: 'rgba(245,166,35,0.08)', border: '0.5px solid rgba(245,166,35,0.3)' }}>
+                            style={{ backgroundColor: 'rgb(var(--rgb-medium) / 0.08)', border: '0.5px solid rgb(var(--rgb-medium) / 0.3)' }}>
                             <span className="text-sm mt-0.5">⚠</span>
                             <div>
-                              <p className="text-sm font-medium" style={{ color: '#B87000' }}>Refit recommended</p>
-                              <p className="text-xs mt-0.5" style={{ color: '#637068' }}>
+                              <p className="text-sm font-medium" style={{ color: 'var(--color-medium-text)' }}>Refit recommended</p>
+                              <p className="text-xs mt-0.5" style={{ color: 'var(--color-text-muted)' }}>
                                 Weight has changed {Math.abs(ATHLETE_PROFILE.weightKg - (fit.fitWeightKg ?? ATHLETE_PROFILE.weightKg))} kg since your {fit.lastFit} fit.
                               </p>
                             </div>
@@ -950,11 +950,11 @@ function ComponentAccordion({ bikes, setBikes, components, setComponents }) {
                         </div>
                         {fit.pdfName && (
                           <div className="inline-flex items-center gap-2 rounded-xl px-3 py-2"
-                            style={{ backgroundColor: '#FFFFFF', border: '0.5px solid rgba(15,31,28,0.10)' }}>
-                            <svg width="12" height="14" viewBox="0 0 14 16" fill="none" style={{ color: '#00A87E', flexShrink: 0 }}>
+                            style={{ backgroundColor: 'var(--color-white)', border: '0.5px solid rgb(var(--rgb-ink) / 0.10)' }}>
+                            <svg width="12" height="14" viewBox="0 0 14 16" fill="none" style={{ color: 'var(--color-good-text)', flexShrink: 0 }}>
                               <path d="M8 1H2a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V6M8 1l5 5M8 1v5h5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"/>
                             </svg>
-                            <span className="text-sm font-medium" style={{ color: '#1A2421' }}>{fit.pdfName}</span>
+                            <span className="text-sm font-medium" style={{ color: 'var(--color-text)' }}>{fit.pdfName}</span>
                           </div>
                         )}
                         {fit.measurements?.length > 0 && (
@@ -962,15 +962,15 @@ function ComponentAccordion({ bikes, setBikes, components, setComponents }) {
                             {fit.measurements.map(m => (
                               <div key={m.label} className="rounded-xl px-3 py-2.5"
                                 style={{
-                                  backgroundColor: (refit && m.flagged) ? 'rgba(245,166,35,0.07)' : '#FFFFFF',
-                                  border: (refit && m.flagged) ? '0.5px solid rgba(245,166,35,0.3)' : '0.5px solid rgba(15,31,28,0.10)',
+                                  backgroundColor: (refit && m.flagged) ? 'rgb(var(--rgb-medium) / 0.07)' : 'var(--color-white)',
+                                  border: (refit && m.flagged) ? '0.5px solid rgb(var(--rgb-medium) / 0.3)' : '0.5px solid rgb(var(--rgb-ink) / 0.10)',
                                 }}>
                                 <p className="text-[11px] font-medium uppercase tracking-wider mb-1"
-                                  style={{ color: (refit && m.flagged) ? '#B87000' : '#637068' }}>
+                                  style={{ color: (refit && m.flagged) ? 'var(--color-medium-text)' : 'var(--color-text-muted)' }}>
                                   {m.label}{(refit && m.flagged) && ' ⚠'}
                                 </p>
                                 <p className="data-value text-base font-semibold"
-                                  style={{ color: (refit && m.flagged) ? '#B87000' : '#1A2421' }}>
+                                  style={{ color: (refit && m.flagged) ? 'var(--color-medium-text)' : 'var(--color-text)' }}>
                                   {m.value}
                                 </p>
                               </div>
@@ -1040,7 +1040,7 @@ function LocalBikeShops() {
       <div className="flex items-end justify-between mb-4">
         <div>
           <p className="section-title mb-0.5">Local Bike Shops</p>
-          {state.city && <p className="text-xs" style={{ color: '#637068' }}>Near {state.city}</p>}
+          {state.city && <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>Near {state.city}</p>}
         </div>
         {state.status !== 'loading' && state.status !== 'locating' && (
           <button onClick={findShops} className="btn-ghost text-xs px-3 py-1.5 rounded-full flex items-center gap-1.5">
@@ -1055,53 +1055,53 @@ function LocalBikeShops() {
 
       {/* States */}
       {(state.status === 'locating' || state.status === 'loading') && (
-        <div className="flex items-center gap-2 py-6 justify-center" style={{ color: '#637068' }}>
-          <div className="w-4 h-4 rounded-full border-2 border-t-transparent animate-spin" style={{ borderColor: 'var(--color-accent)', borderTopColor: 'transparent' }} />
+        <div className="flex items-center gap-2 py-6 justify-center" style={{ color: 'var(--color-text-muted)' }}>
+          <div className="w-4 h-4 rounded-full border-2 border-t-transparent animate-spin" style={{ borderColor: 'var(--color-blue)', borderTopColor: 'transparent' }} />
           <span className="text-sm">{state.status === 'locating' ? 'Getting your location…' : 'Searching for shops…'}</span>
         </div>
       )}
       {state.status === 'idle' && (
-        <div className="rounded-xl py-8 text-center" style={{ backgroundColor: 'rgba(15,31,28,0.03)', border: '0.5px dashed var(--color-border)' }}>
+        <div className="rounded-xl py-8 text-center" style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.03)', border: '0.5px dashed var(--color-border)' }}>
           <p className="text-sm font-medium mb-1">Find nearby shops</p>
-          <p className="text-xs" style={{ color: '#637068' }}>Click above to search for bike shops within 12 km</p>
+          <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>Click above to search for bike shops within 12 km</p>
         </div>
       )}
       {state.status === 'denied' && (
-        <p className="text-xs py-4 text-center" style={{ color: '#637068' }}>Location access was denied. Enable it in your browser to use this feature.</p>
+        <p className="text-xs py-4 text-center" style={{ color: 'var(--color-text-muted)' }}>Location access was denied. Enable it in your browser to use this feature.</p>
       )}
       {state.status === 'error' && (
-        <p className="text-xs py-4 text-center" style={{ color: '#637068' }}>Couldn't load shops. Check your connection and try again.</p>
+        <p className="text-xs py-4 text-center" style={{ color: 'var(--color-text-muted)' }}>Couldn't load shops. Check your connection and try again.</p>
       )}
       {state.status === 'done' && state.shops.length === 0 && (
-        <p className="text-xs py-4 text-center" style={{ color: '#637068' }}>No bike shops found in OpenStreetMap within 12 km. Try a local search instead.</p>
+        <p className="text-xs py-4 text-center" style={{ color: 'var(--color-text-muted)' }}>No bike shops found in OpenStreetMap within 12 km. Try a local search instead.</p>
       )}
       {state.status === 'done' && state.shops.length > 0 && (
         <div className="space-y-2">
           {state.shops.map((shop, i) => (
-            <div key={i} className="rounded-xl px-4 py-3" style={{ backgroundColor: 'rgba(15,31,28,0.03)', border: '0.5px solid rgba(15,31,28,0.08)' }}>
-              <p className="text-sm font-semibold mb-0.5" style={{ color: '#1A2421' }}>{shop.name}</p>
-              {shop.address && <p className="text-xs mb-1" style={{ color: '#637068' }}>{shop.address}</p>}
+            <div key={i} className="rounded-xl px-4 py-3" style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.03)', border: '0.5px solid rgb(var(--rgb-ink) / 0.08)' }}>
+              <p className="text-sm font-semibold mb-0.5" style={{ color: 'var(--color-text)' }}>{shop.name}</p>
+              {shop.address && <p className="text-xs mb-1" style={{ color: 'var(--color-text-muted)' }}>{shop.address}</p>}
               <div className="flex flex-wrap gap-x-4 gap-y-0.5">
                 {shop.phone && (
-                  <a href={`tel:${shop.phone}`} className="text-xs font-medium flex items-center gap-1" style={{ color: 'var(--color-accent-dim)' }}>
+                  <a href={`tel:${shop.phone}`} className="text-xs font-medium flex items-center gap-1" style={{ color: 'var(--color-blue-text)' }}>
                     <svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M2 2.5C2.5 2 3.5 1.5 4 2l1.5 2L4 5.5C4.5 6.5 5.5 7.5 6.5 8l1.5-1.5 2 1.5c.5.5 0 1.5-.5 2C6 12 0 6 2 2.5z" stroke="currentColor" strokeWidth="1.2"/></svg>
                     {shop.phone}
                   </a>
                 )}
                 {shop.email && (
-                  <a href={`mailto:${shop.email}`} className="text-xs font-medium flex items-center gap-1" style={{ color: 'var(--color-accent-dim)' }}>
+                  <a href={`mailto:${shop.email}`} className="text-xs font-medium flex items-center gap-1" style={{ color: 'var(--color-blue-text)' }}>
                     <svg width="10" height="10" viewBox="0 0 12 12" fill="none"><rect x="1" y="2.5" width="10" height="7" rx="1" stroke="currentColor" strokeWidth="1.2"/><path d="M1 3l5 4 5-4" stroke="currentColor" strokeWidth="1.2"/></svg>
                     {shop.email}
                   </a>
                 )}
                 {shop.website && (
-                  <a href={shop.website} target="_blank" rel="noopener noreferrer" className="text-xs font-medium flex items-center gap-1" style={{ color: 'var(--color-accent-dim)' }}>
+                  <a href={shop.website} target="_blank" rel="noopener noreferrer" className="text-xs font-medium flex items-center gap-1" style={{ color: 'var(--color-blue-text)' }}>
                     <svg width="10" height="10" viewBox="0 0 12 12" fill="none"><circle cx="6" cy="6" r="4.5" stroke="currentColor" strokeWidth="1.2"/><path d="M6 1.5C6 1.5 4 4 4 6s2 4.5 2 4.5M6 1.5C6 1.5 8 4 8 6s-2 4.5-2 4.5M1.5 6h9" stroke="currentColor" strokeWidth="1.2"/></svg>
                     Website
                   </a>
                 )}
                 <a href={`https://www.google.com/maps/search/bike+shop/@${shop.lat},${shop.lon},15z`} target="_blank" rel="noopener noreferrer"
-                  className="text-xs font-medium flex items-center gap-1" style={{ color: '#637068' }}>
+                  className="text-xs font-medium flex items-center gap-1" style={{ color: 'var(--color-text-muted)' }}>
                   <svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M6 1C4.07 1 2.5 2.57 2.5 4.5c0 2.78 3.5 6.5 3.5 6.5s3.5-3.72 3.5-6.5C9.5 2.57 7.93 1 6 1z" stroke="currentColor" strokeWidth="1.2"/><circle cx="6" cy="4.5" r="1.2" stroke="currentColor" strokeWidth="1.2"/></svg>
                   Map
                 </a>
@@ -1120,7 +1120,7 @@ function DIYMaintenance() {
   return (
     <div className="card p-5 flex-1 min-w-0">
       <p className="section-title mb-0.5">Do It Yourself</p>
-      <p className="text-xs mb-4" style={{ color: '#637068' }}>Step-by-step video guides for key maintenance tasks</p>
+      <p className="text-xs mb-4" style={{ color: 'var(--color-text-muted)' }}>Step-by-step video guides for key maintenance tasks</p>
       <div className="space-y-1.5">
         {DIY_TASKS.map(task => (
           <a
@@ -1129,13 +1129,13 @@ function DIYMaintenance() {
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors group"
-            style={{ border: '0.5px solid rgba(15,31,28,0.08)', backgroundColor: 'rgba(15,31,28,0.02)' }}
-            onMouseEnter={e => e.currentTarget.style.backgroundColor = 'rgba(15,31,28,0.05)'}
-            onMouseLeave={e => e.currentTarget.style.backgroundColor = 'rgba(15,31,28,0.02)'}
+            style={{ border: '0.5px solid rgb(var(--rgb-ink) / 0.08)', backgroundColor: 'rgb(var(--rgb-ink) / 0.02)' }}
+            onMouseEnter={e => e.currentTarget.style.backgroundColor = 'rgb(var(--rgb-ink) / 0.05)'}
+            onMouseLeave={e => e.currentTarget.style.backgroundColor = 'rgb(var(--rgb-ink) / 0.02)'}
           >
             <span className="text-base shrink-0">{task.icon}</span>
-            <span className="text-sm font-medium flex-1" style={{ color: '#1A2421' }}>{task.title}</span>
-            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style={{ color: '#E85555', shrink: 0 }}>
+            <span className="text-sm font-medium flex-1" style={{ color: 'var(--color-text)' }}>{task.title}</span>
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style={{ color: 'var(--color-bad-text)', shrink: 0 }}>
               <path d="M9 6L4.5 3v6L9 6z" fill="currentColor"/>
               <rect x="1" y="1" width="10" height="10" rx="2.5" stroke="currentColor" strokeWidth="1.2"/>
             </svg>
@@ -1158,7 +1158,7 @@ export default function EquipmentSection() {
       <div className="mb-6">
         <p className="section-title mb-1">Bikes and Equipment</p>
         <h1 className="text-2xl font-semibold mb-1">My Garage</h1>
-        <p className="text-sm" style={{ color: '#637068' }}>
+        <p className="text-sm" style={{ color: 'var(--color-text-muted)' }}>
           All your bikes in one place — expand any bike to check component wear and fit measurements.
         </p>
       </div>

@@ -77,7 +77,8 @@ src/
   hooks/useBikeRegEvents.js   fetch BikeReg events for a region while enabled
   lib/                        pure helpers, no React
     dates.js                  toIsoDate(d), todayIso() — local 'YYYY-MM-DD'
-    powerZones.js             computeZones(ftp) → 7 Coggan zones
+    powerZones.js             computeZones(ftp) → 7 Coggan zones (colors = --zone-*)
+    colors.js                 tint(color, percent) for see-through versions of any color
     races.js                  RACE_EVENT_TYPES, RACE_PRIORITIES
     tss.js                    the one TSS / IF formula: rideLoad(), plannedTss(), isHardRide(), formatTss(); also used by api/
   services/                   all fetch() calls live here
@@ -153,23 +154,25 @@ supabase/migrations/          database schema as SQL migrations (see Database)
 
 ## Design system
 
-| Token (`tokens.css`) | Value | Use |
+**All colors live in `src/styles/tokens.css`** (approved palette, CIQ-52; swatches: https://claude.ai/artifact/Y8WPqjUZENc7n6hLo7XneZ). No hex or `rgba()` literals anywhere else; Tailwind's color names point at the same tokens.
+
+| Group | Tokens | Use |
 |---|---|---|
-| `--color-navy` | `#0A1628` | App chrome: TopNav, sub-tab bar, dark readiness panel, active pills |
-| `--color-brand` | `#FF2D78` | Logo, today marker, season arc, race highlights |
-| `--color-accent` | `#00C896` | Positive signal, CTAs, free time, "good" states. Not decoration. |
-| `--color-accent-dim` | `#00A87E` | Accent hover |
-| `--color-bg` / `--color-surface` | `#F0F2F1` / `#FFFFFF` | Page / cards |
-| `--color-text` / `--color-text-muted` | `#1A2421` / `#637068` | Body / labels |
-| `--border` | `0.5px solid rgba(15,31,28,0.12)` | All borders |
-| `--font-ui` / `--font-data` | DM Sans / DM Mono | Prose & labels / every number (watts, TSS, durations) |
+| Platform | `--color-navy` `#0A1628` | App chrome: nav, tab bars, dark readiness panel, active pills |
+| | `--color-bg` `#EEF1F5` / `--color-surface` (white) | Page / cards |
+| | `--color-text` `#18212C`, `--color-icon` `#3B4552`, `--color-text-muted` `#5A6573`, `--color-faint` `#9AA5B1`, `--color-line` | Dark greys: body text, icons, labels, placeholders, dividers |
+| | `--color-blue` `#3D8BFF` / `--color-blue-text` `#1F63D6` | **Action**: buttons, links, selection, focus, chart series |
+| | `--color-pink` `#FF2D78` / `--color-pink-text` | **Highlight**: logo, today, races, season arc. One per screen. |
+| Status | `--color-good` / `--color-medium` / `--color-bad` (+ `-text`, `--color-bad-deep`) | **Meaning only**: scores, compliance, wear, trend arrows. Never buttons or decoration. |
+| Zones | `--zone-1` … `--zone-7` | Grey Z1, blue Z2, green Z3, yellow Z4, reds above threshold |
 
-Status colors used inline: red `#E85555`, amber `#F5A623`, blue `#1B6FD8`, gym purple `#A78BFA`. (`--color-header: #0F1F1C` is legacy; only `.btn-primary`/`.tab-pill` use it.)
-
-- Numbers get `.data-value` (DM Mono); small uppercase labels get `.section-title`; surfaces get `.card`.
+- **Two shades per meaning color.** The bright fill is for dots, bars, rings and anything on navy; the `-text` shade is for words on white or light grey (the fills fail contrast there, yellow most of all).
+- **Tints:** `rgb(var(--rgb-good) / 0.1)` (channels `--rgb-ink`, `--rgb-navy`, `--rgb-white`, `--rgb-blue`, `--rgb-pink`, `--rgb-good`, `--rgb-medium`, `--rgb-bad`, `--rgb-icon`, `--rgb-faint`). For a color held in a variable, `tint(color, percent)` from `lib/colors.js`; never append hex alpha digits to a color.
+- **Score colors:** `scoreColor(score)` in `overview/readiness.js` → `{ fill, text, bg }`, Whoop's bands (green 67+, yellow 34–66, red ≤33) for every 0–100 score. Training advice keeps its own cut-offs.
+- **Categories** (calendar items, schedule blocks, bike types) use blue and greys, not status colors: bike = blue, gym = dark grey, plan/travel = light grey, race = pink.
+- Fonts: `--font-ui` DM Sans for prose and labels, `--font-data` DM Mono for every number (`.data-value`). Loaded from Google Fonts in `index.html`.
+- Numbers get `.data-value`; small uppercase labels get `.section-title`; surfaces get `.card`; `.btn-primary` is the blue button.
 - Borders: Tailwind's `border` is 1px — use `style={{ border: 'var(--border)' }}` or `.border-thin`.
-- Inline `style={{ color: 'var(--color-...)' }}` is fine for one-offs. Much existing code still has raw hex literals; prefer the tokens in new code.
-- Fonts load from Google Fonts in `index.html`; no npm font packages.
 - `global.css` must `@import` `tokens.css` before anything else — an `@import` after other rules is silently ignored (that kept every token unset until CIQ-47).
 
 ## Known gaps & quirks

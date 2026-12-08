@@ -1,6 +1,7 @@
 import { useState } from 'react'
+import { tint } from '../../../../lib/colors'
 
-export const GYM_ACCENT = '#A78BFA'
+export const GYM_ACCENT = 'var(--color-icon)'
 
 function SetRow({ num, set, onUpdate, onRemove, canRemove }) {
   return (
@@ -12,12 +13,12 @@ function SetRow({ num, set, onUpdate, onRemove, canRemove }) {
         <button
           onClick={() => onUpdate({ ...set, reps: Math.max(1, set.reps - 1) })}
           className="w-5 h-5 rounded-full flex items-center justify-center text-xs"
-          style={{ backgroundColor: 'rgba(15,31,28,0.07)', color: 'var(--color-text-muted)' }}>−</button>
+          style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.07)', color: 'var(--color-text-muted)' }}>−</button>
         <span className="data-value text-xs font-bold w-5 text-center">{set.reps}</span>
         <button
           onClick={() => onUpdate({ ...set, reps: Math.min(50, set.reps + 1) })}
           className="w-5 h-5 rounded-full flex items-center justify-center text-xs"
-          style={{ backgroundColor: 'rgba(15,31,28,0.07)', color: 'var(--color-text)' }}>+</button>
+          style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.07)', color: 'var(--color-text)' }}>+</button>
         <span className="text-[10px] ml-0.5 shrink-0" style={{ color: 'var(--color-text-muted)' }}>reps</span>
       </div>
       <input
@@ -27,14 +28,14 @@ function SetRow({ num, set, onUpdate, onRemove, canRemove }) {
         value={set.weight}
         onChange={e => onUpdate({ ...set, weight: e.target.value })}
         className="data-value text-xs rounded-lg px-2 py-1 outline-none flex-1 min-w-0 text-right"
-        style={{ border: 'var(--border)', backgroundColor: '#FFFFFF', color: 'var(--color-text)' }}
+        style={{ border: 'var(--border)', backgroundColor: 'var(--color-white)', color: 'var(--color-text)' }}
       />
       <button
         onClick={onRemove}
         className="w-5 h-5 rounded-full flex items-center justify-center text-xs shrink-0 transition-opacity"
         style={{
-          backgroundColor: canRemove ? 'rgba(232,85,85,0.08)' : 'transparent',
-          color: canRemove ? '#C94444' : 'transparent',
+          backgroundColor: canRemove ? 'rgb(var(--rgb-bad) / 0.08)' : 'transparent',
+          color: canRemove ? 'var(--color-bad-text)' : 'transparent',
           cursor: canRemove ? 'pointer' : 'default',
         }}
         disabled={!canRemove}
@@ -64,7 +65,7 @@ function ExerciseBlock({ exercise, onUpdate }) {
         value={exercise.name}
         onChange={e => onUpdate({ ...exercise, name: e.target.value })}
         className="w-full text-xs font-semibold rounded-lg px-2.5 py-1.5 outline-none"
-        style={{ border: 'var(--border)', backgroundColor: '#FFFFFF', color: 'var(--color-text)' }}
+        style={{ border: 'var(--border)', backgroundColor: 'var(--color-white)', color: 'var(--color-text)' }}
       />
       <div className="pl-1">
         {exercise.sets.map((s, i) => (
@@ -80,7 +81,7 @@ function ExerciseBlock({ exercise, onUpdate }) {
         <button
           onClick={addSet}
           className="text-[10px] font-semibold px-2 py-0.5 rounded mt-0.5"
-          style={{ color: GYM_ACCENT, backgroundColor: `${GYM_ACCENT}12` }}
+          style={{ color: GYM_ACCENT, backgroundColor: `${tint(GYM_ACCENT, 7)}` }}
         >+ set</button>
       </div>
     </div>
@@ -139,17 +140,17 @@ export default function GymForm({ onSave, onCancel, initial = null }) {
           value={sessionName}
           onChange={e => setSessionName(e.target.value)}
           className="flex-1 text-sm font-semibold rounded-lg px-3 py-2 outline-none"
-          style={{ border: 'var(--border)', backgroundColor: 'rgba(15,31,28,0.03)', color: 'var(--color-text)' }}
+          style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.03)', color: 'var(--color-text)' }}
           placeholder="Session name"
         />
         <div className="flex items-center gap-1.5 shrink-0">
           <button onClick={() => setDuration(v => Math.max(15, v - 15))}
             className="w-6 h-6 rounded-full flex items-center justify-center text-xs"
-            style={{ backgroundColor: 'rgba(15,31,28,0.07)', color: 'var(--color-text-muted)' }}>−</button>
+            style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.07)', color: 'var(--color-text-muted)' }}>−</button>
           <span className="data-value text-xs font-bold w-10 text-center">{duration}m</span>
           <button onClick={() => setDuration(v => Math.min(180, v + 15))}
             className="w-6 h-6 rounded-full flex items-center justify-center text-xs"
-            style={{ backgroundColor: 'rgba(15,31,28,0.07)', color: 'var(--color-text)' }}>+</button>
+            style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.07)', color: 'var(--color-text)' }}>+</button>
         </div>
       </div>
 
@@ -158,7 +159,7 @@ export default function GymForm({ onSave, onCancel, initial = null }) {
         <div className="space-y-3">
           {blocks.map((block, bi) => (
             <div key={block.id} className="rounded-xl p-3 space-y-2.5"
-              style={{ border: `1px solid ${GYM_ACCENT}30`, backgroundColor: `${GYM_ACCENT}06` }}>
+              style={{ border: `1px solid ${tint(GYM_ACCENT, 19)}`, backgroundColor: `${tint(GYM_ACCENT, 2)}` }}>
               {/* Block header */}
               <div className="flex items-center justify-between">
                 <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: GYM_ACCENT }}>
@@ -166,7 +167,7 @@ export default function GymForm({ onSave, onCancel, initial = null }) {
                 </span>
                 <button onClick={() => removeBlock(block.id)}
                   className="text-[10px] px-1.5 py-0.5 rounded"
-                  style={{ color: '#C94444', backgroundColor: 'rgba(232,85,85,0.08)' }}>Remove</button>
+                  style={{ color: 'var(--color-bad-text)', backgroundColor: 'rgb(var(--rgb-bad) / 0.08)' }}>Remove</button>
               </div>
 
               {block.type === 'single' && (
@@ -195,16 +196,16 @@ export default function GymForm({ onSave, onCancel, initial = null }) {
                       />
                       {ei < block.exercises.length - 1 && (
                         <div className="mt-2.5 mb-1 flex items-center gap-2">
-                          <div className="flex-1 h-px" style={{ backgroundColor: `${GYM_ACCENT}25` }} />
-                          <span className="text-[9px] font-bold uppercase tracking-widest" style={{ color: `${GYM_ACCENT}80` }}>then</span>
-                          <div className="flex-1 h-px" style={{ backgroundColor: `${GYM_ACCENT}25` }} />
+                          <div className="flex-1 h-px" style={{ backgroundColor: `${tint(GYM_ACCENT, 15)}` }} />
+                          <span className="text-[9px] font-bold uppercase tracking-widest" style={{ color: `${tint(GYM_ACCENT, 50)}` }}>then</span>
+                          <div className="flex-1 h-px" style={{ backgroundColor: `${tint(GYM_ACCENT, 15)}` }} />
                         </div>
                       )}
                     </div>
                   ))}
                   <button onClick={() => addExerciseToSuperset(block.id)}
                     className="text-[10px] font-semibold px-2.5 py-1 rounded-full"
-                    style={{ color: GYM_ACCENT, backgroundColor: `${GYM_ACCENT}12` }}>
+                    style={{ color: GYM_ACCENT, backgroundColor: `${tint(GYM_ACCENT, 7)}` }}>
                     + Add exercise
                   </button>
                 </div>
@@ -218,12 +219,12 @@ export default function GymForm({ onSave, onCancel, initial = null }) {
       <div className="flex gap-2">
         <button onClick={addSingleBlock}
           className="flex-1 py-2 rounded-xl text-xs font-semibold border-2 border-dashed transition-colors"
-          style={{ borderColor: `${GYM_ACCENT}40`, color: GYM_ACCENT, backgroundColor: `${GYM_ACCENT}06` }}>
+          style={{ borderColor: `${tint(GYM_ACCENT, 25)}`, color: GYM_ACCENT, backgroundColor: `${tint(GYM_ACCENT, 2)}` }}>
           + Single Set
         </button>
         <button onClick={addSupersetBlock}
           className="flex-1 py-2 rounded-xl text-xs font-semibold border-2 border-dashed transition-colors"
-          style={{ borderColor: `${GYM_ACCENT}40`, color: GYM_ACCENT, backgroundColor: `${GYM_ACCENT}06` }}>
+          style={{ borderColor: `${tint(GYM_ACCENT, 25)}`, color: GYM_ACCENT, backgroundColor: `${tint(GYM_ACCENT, 2)}` }}>
           + Superset
         </button>
       </div>
@@ -232,12 +233,12 @@ export default function GymForm({ onSave, onCancel, initial = null }) {
       <div className="flex gap-2 pt-1">
         <button onClick={onCancel}
           className="flex-1 py-2.5 rounded-full text-sm font-medium"
-          style={{ backgroundColor: 'rgba(15,31,28,0.05)', color: 'var(--color-text-muted)' }}>Cancel</button>
+          style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.05)', color: 'var(--color-text-muted)' }}>Cancel</button>
         <button
           onClick={() => onSave({ type: 'gym', name: sessionName.trim() || 'Gym / Strength', duration, blocks })}
           disabled={!canSave}
           className="flex-1 py-2.5 rounded-full text-sm font-semibold transition-opacity"
-          style={{ backgroundColor: GYM_ACCENT, color: '#fff', opacity: canSave ? 1 : 0.4 }}>
+          style={{ backgroundColor: GYM_ACCENT, color: 'var(--color-white)', opacity: canSave ? 1 : 0.4 }}>
           {initial ? 'Save session' : 'Add session'}
         </button>
       </div>
