@@ -132,6 +132,17 @@ function isoToDateStr(iso) {
   return iso ? iso.substring(0, 10) : null
 }
 
+// Local date and time of a UTC timestamp at a Whoop timezone_offset ('-05:00').
+// Whoop records the offset where the athlete was, so this is right even when the
+// server runs in another timezone. Without an offset, falls back to the server's own.
+function localParts(iso, offset) {
+  const d = new Date(iso)
+  const m = /^([+-])(\d{2}):?(\d{2})$/.exec(offset || '')
+  const offMin = m ? (m[1] === '-' ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3])) : -d.getTimezoneOffset()
+  const local = new Date(d.getTime() + offMin * 60000).toISOString()
+  return { date: local.substring(0, 10), time: local.substring(11, 16) }
+}
+
 function mapRecovery(r) {
   const score = r.score ?? {}
   return {
@@ -161,6 +172,7 @@ function mapSleep(s) {
     id:              s.id,
     date:            isoToDateStr(s.start),
     wakeAt:          s.end ?? null,
+    tzOffset:        s.timezone_offset ?? null,
     nap:             s.nap ?? false,
     hoursOfSleep,
     efficiency:      score.sleep_efficiency_percentage ?? null,
@@ -249,8 +261,9 @@ async function getLatestRecovery() {
   const today     = scored[0] ?? null
   const yesterday = scored[1] ?? null
 
+  // null = nothing to compare against (the UI shows no arrow)
   function trend(a, b, key) {
-    if (!a || !b || a[key] == null || b[key] == null) return 'flat'
+    if (!a || !b || a[key] == null || b[key] == null) return null
     const delta = a[key] - b[key]
     if (delta > 2) return 'up'
     if (delta < -2) return 'down'
@@ -270,6 +283,8 @@ async function getLatestRecovery() {
   }
 }
 
+// Last night's sleep: the most recent non-nap sleep that ended today (athlete's local date).
+// Sleep hours need Whoop's score; the wake time is known as soon as the sleep ends.
 async function getLatestSleep() {
   const end   = new Date()
   const start = new Date(end - 3 * 86400000)
@@ -277,29 +292,27 @@ async function getLatestSleep() {
     start: start.toISOString(),
     end:   end.toISOString(),
   })
-  const mapped = records.map(mapSleep)
-  const nights = mapped.filter(s => !s.nap && s.state === 'SCORED' && s.hoursOfSleep != null)
-  nights.sort((a, b) => b.date.localeCompare(a.date))
-  const last  = nights[0] ?? null
-  const prev  = nights[1] ?? null
-  const trend = !last || !prev ? 'flat'
-    : last.hoursOfSleep > prev.hoursOfSleep + 0.25 ? 'up'
-    : last.hoursOfSleep < prev.hoursOfSleep - 0.25 ? 'down'
+  const nights = records.map(mapSleep)
+    .filter(s => !s.nap && s.wakeAt)
+    .map(s => ({ ...s, wake: localParts(s.wakeAt, s.tzOffset) }))
+    .sort((a, b) => b.wakeAt.localeCompare(a.wakeAt)) // newest first
+
+  const latest = nights[0] ?? null
+  const today  = latest ? localParts(end.toISOString(), latest.tzOffset).date : null
+  const last   = latest && latest.wake.date === today ? latest : null
+  const prev   = last ? nights.find(s => s !== last && s.wake.date < today) ?? null : null
+
+  const hours = s => (s?.state === 'SCORED' ? s.hoursOfSleep : null)
+  const lastH = hours(last), prevH = hours(prev)
+  const sleepTrend = lastH == null || prevH == null ? null
+    : lastH > prevH + 0.25 ? 'up'
+    : lastH < prevH - 0.25 ? 'down'
     : 'flat'
 
-  // Wake time: use the most recent non-nap sleep's end timestamp regardless of scoring state
-  // (end is available immediately; scoring takes longer)
-  const recentSleeps = mapped.filter(s => !s.nap && s.wakeAt).sort((a, b) => b.wakeAt.localeCompare(a.wakeAt))
-  let wakeTime = null
-  if (recentSleeps[0]?.wakeAt) {
-    const d = new Date(recentSleeps[0].wakeAt)
-    wakeTime = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-  }
-
   return {
-    sleep:      last?.hoursOfSleep ?? null,
-    sleepTrend: trend,
-    wakeTime,
+    sleep:      lastH,
+    sleepTrend,
+    wakeTime:   last?.wake.time ?? null,
   }
 }
 
