@@ -9,7 +9,6 @@ export const INTERVAL_TYPES = [
   { id: 'ramp_down',        label: 'Ramp Down',        desc: 'Step-wise intensity decreases' },
 ]
 
-export const ATHLETE_FTP    = 360
 
 // Builder zone groups (tokens.css): Z1 grey, Z2 blue, Z3 green, Z4 yellow, above threshold red.
 export const ZONE_LEGEND = [['var(--zone-1)', 'Z1'], ['var(--zone-2)', 'Z2'], ['var(--zone-3)', 'Z3'], ['var(--zone-4)', 'Z4'], ['var(--zone-5)', 'Z5+']]

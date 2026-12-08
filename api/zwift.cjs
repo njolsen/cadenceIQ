@@ -40,7 +40,7 @@ function getZwiftStatus() {
   }
 }
 
-async function getZwiftActivities(startDate, endDate, ftp = 260) {
+async function getZwiftActivities(startDate, endDate, ftp) {
   let files
   try {
     files = fs.readdirSync(ZWIFT_DIR)

@@ -108,7 +108,7 @@ function disconnectGarmin() {
   return { success: true }
 }
 
-async function getGarminActivities(startDate, endDate, ftp = 260) {
+async function getGarminActivities(startDate, endDate, ftp) {
   if (!session) return { activities: [], connected: false }
 
   const { rideLoad } = await loadTss()

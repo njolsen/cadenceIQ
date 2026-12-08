@@ -121,7 +121,7 @@ export default function AthleteSection() {
         <Avatar firstName={profile.firstName} lastName={profile.lastName} avatarUrl={profile.avatarUrl} size={52} />
         <div>
           <p className="section-title mb-1">Athlete</p>
-          <h1 className="text-2xl font-semibold">{profile.firstName} {profile.lastName}</h1>
+          <h1 className="text-2xl font-semibold">{`${profile.firstName} ${profile.lastName}`.trim() || 'Your profile'}</h1>
         </div>
       </div>
       <span

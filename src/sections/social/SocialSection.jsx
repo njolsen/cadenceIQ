@@ -219,6 +219,7 @@ function CommentRow({ comment }) {
 // ─── Activity card ─────────────────────────────────────────────────────────────
 
 function ActivityCard({ post, following, onToggleFollow, onToggleLike, onAddComment }) {
+  const { profile } = useProfile()
   const athlete = ATHLETES[post.athleteId]
   const [showComments, setShowComments] = useState(post.comments.length > 0)
   const [commentText, setCommentText]   = useState('')
@@ -325,7 +326,7 @@ function ActivityCard({ post, following, onToggleFollow, onToggleLike, onAddComm
 
           {/* Add comment */}
           <form onSubmit={submitComment} className="flex items-center gap-2 mt-1">
-            <Avatar firstName="Nick" lastName="Olsen" size={28} bgColor="var(--color-navy)" />
+            <Avatar firstName={profile.firstName} lastName={profile.lastName} avatarUrl={profile.avatarUrl} size={28} bgColor="var(--color-navy)" />
             <div className="flex-1 flex items-center gap-2 rounded-full px-3 py-1.5"
               style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.03)' }}>
               <input

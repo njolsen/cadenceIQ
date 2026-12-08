@@ -64,7 +64,7 @@ async function buildActivities(start, end, ftp) {
 
 app.get('/api/activities', async (req, res) => {
   const { start, end, ftp: ftpStr } = req.query
-  const ftp = parseInt(ftpStr || '260', 10)
+  const ftp = parseInt(ftpStr, 10) || null  // no FTP → duration estimates
 
   const key = `${start}|${end}|${ftp}`
 
@@ -89,7 +89,7 @@ app.get('/api/activities', async (req, res) => {
 // A .fit file sent as the raw request body. Saved to data/uploads/ and scored with the
 // shared formula; the activity cache is cleared so the next load includes it.
 app.post('/api/activities/upload', express.raw({ type: '*/*', limit: '25mb' }), async (req, res) => {
-  const ftp = parseInt(req.query.ftp || '260', 10)
+  const ftp = parseInt(req.query.ftp, 10) || null
   try {
     const result = await saveUpload(req.body, ftp)
     if (!result.duplicate) activityCache = null

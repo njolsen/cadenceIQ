@@ -279,9 +279,8 @@ function PerformanceTab({ activities, range, profile }) {
 
   const weeklyData = useMemo(() => groupByWeek(activities, range.days), [activities, range.days])
 
-  const ftp    = profile.ftp   ?? 260
-  const weight = profile.weight ?? 70
-  const wpkg   = weight > 0 ? +(ftp / weight).toFixed(1) : '—'
+  const { ftp, weight } = profile
+  const wpkg = ftp && weight ? +(ftp / weight).toFixed(1) : null
 
   const cutoff = new Date()
   cutoff.setDate(cutoff.getDate() - range.days)

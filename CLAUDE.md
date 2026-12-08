@@ -2,7 +2,7 @@
 
 Cycling training platform for self-coached athletes: daily readiness, a training & racing calendar, load/performance/health analytics, equipment ("My Garage") tracking, and a social feed. Design philosophy: **data-dense but calm** — numbers everywhere, visual noise nowhere.
 
-Single-user, local-first prototype moving to a hosted backend. Most data is sample data in component modules; real data comes from a local Express server that reads Zwift `.fit` files, Garmin Connect, Whoop, and BikeReg. A Supabase (Postgres) database with schema v1 exists but the screens don't read or write it yet (CIQ-7 onward).
+Single-user, local-first prototype moving to a hosted backend. Most data is sample data in component modules; real data comes from a local Express server that reads Zwift `.fit` files, Garmin Connect, Whoop, and BikeReg. A Supabase (Postgres) database with schema v1 holds the profile (CIQ-7); the other screens move to it story by story (CIQ-8 onward).
 
 ## Commands
 
@@ -49,7 +49,7 @@ API routes: `GET /api/activities` (merged Zwift+Garmin+Whoop+uploads, 30-min in-
 
 **Logging (api/):** never log tokens, auth codes, request URLs with query strings, raw upstream bodies or personal details. Use `debugLog()` from `api/utils.cjs` (prints only with `DEBUG=true`) for diagnostics, and `upstreamError()` for failed upstream calls; error messages reach logs, HTTP responses and redirect URLs. `data/` holds local personal data and is gitignored.
 
-**State:** the database isn't used by the screens yet (see Database). `ProfileContext` (`src/context/ProfileContext.jsx`) holds the athlete profile (`firstName, lastName, location, ftp, weight, zones, avatarUrl`) and Garmin connection status — read it with `useProfile()`. Everything else is component state. The only persisted client state is `localStorage['ciq_user_workouts']` (calendar workouts, keyed by date). Season/races, schedule blocks, and garage edits reset on reload.
+**State:** `ProfileContext` (`src/context/ProfileContext.jsx`) loads the athlete profile (`firstName, lastName, location, ftp, weight (kg), zones, avatarUrl`) from the `profiles` row before rendering the app (localStorage `ciq_profile` in local-only mode), and holds Garmin connection status — read it with `useProfile()`. `updateProfile(patch)` saves first and throws if the save fails. `ftp`, `weight` and `zones` are `null` until the athlete enters them: code that needs FTP must handle that (no made-up fallback FTP; the API scores rides without FTP as duration estimates). Everything else is component state. The only persisted client state is `localStorage['ciq_user_workouts']` (calendar workouts, keyed by date). Season/races, schedule blocks, and garage edits reset on reload.
 
 ## Database (Supabase)
 
@@ -67,7 +67,7 @@ src/
   App.jsx                     AuthProvider → AuthGate → ProfileProvider → routes: / → /athlete, /athlete, /equipment, /social; /analytics → /athlete
   main.jsx                    React root
   components/
-    Avatar.jsx
+    Avatar.jsx                initials or photo; photos are cropped and shrunk to 160px before saving
     Logo.jsx                  CadenceIQ wordmark (nav + sign-in)
     auth/AuthGate.jsx         sign-in wall; auth/SignInScreen.jsx (email link form)
     layout/AppShell.jsx       TopNav + <Outlet>
@@ -83,6 +83,7 @@ src/
     tss.js                    the one TSS / IF formula: rideLoad(), plannedTss(), isHardRide(), formatTss(); also used by api/
   services/                   all fetch() calls live here
     supabase.js               shared Supabase client (null when env keys are missing)
+    profileApi.js             loadProfile / saveProfile (profiles row, or localStorage when local-only)
     activitiesApi.js          activities + Garmin connect/status/disconnect
     whoopApi.js               Whoop status/connect/recovery/disconnect
     bikeregApi.js             BikeReg search, regions, result filtering
@@ -136,7 +137,7 @@ supabase/migrations/          database schema as SQL migrations (see Database)
 | Races / season | `season/`, plus `seasonData` state in `AthleteSection.jsx` |
 | BikeReg search | `services/bikeregApi.js`, `hooks/useBikeRegEvents.js` |
 | Charts (PMC, power, HRV) | `sections/analytics/AnalyticsSection.jsx` |
-| FTP / zones / profile | `context/ProfileContext.jsx`, `lib/powerZones.js`, `TopNav.jsx` modals |
+| FTP / zones / profile | `context/ProfileContext.jsx`, `services/profileApi.js`, `lib/powerZones.js`, `TopNav.jsx` modals |
 | New API endpoint | `api/server.cjs` + a function in `src/services/` |
 
 ## Conventions
@@ -182,7 +183,7 @@ supabase/migrations/          database schema as SQL migrations (see Database)
 - `/analytics` redirects to `/athlete`; Analytics is rendered as a tab inside the Athlete page.
 - Largest remaining files, candidates for the next split: `EquipmentSection.jsx` (~1,180 lines), `DailyReadiness.jsx` (~620), `SocialSection.jsx` (~530), `AnalyticsSection.jsx` (~510), `TopNav.jsx` (~500), `WorkoutBuilder.jsx` (~500).
 - Vite 4 / Tailwind 3 were originally pinned for Node 16. The project builds on Node 22; upgrade deliberately, not incidentally.
-- Supabase schema v1 and sign-in are live, but no screen reads or writes the database yet. Persistence stories (CIQ-7+) wire the screens to it.
+- Supabase schema v1 and sign-in are live. Only the profile is stored there so far; workouts, schedule, season and garage still reset or live in localStorage until CIQ-8+.
 
 ## Roadmap
 
