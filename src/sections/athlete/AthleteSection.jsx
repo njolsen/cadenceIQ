@@ -77,9 +77,10 @@ export default function AthleteSection() {
   }
 
   // Re-pull activities whenever the Garmin connection flips (connect/disconnect).
+  // TSS is scored with the athlete's FTP, so a new FTP means rescoring every ride.
   useEffect(() => {
     refreshActivities()
-  }, [garminStatus.connected]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [garminStatus.connected, profile.ftp]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function refreshActivities() {
     const today = new Date()
