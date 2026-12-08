@@ -2,6 +2,8 @@
 
 require('dotenv').config()
 
+const fs        = require('fs')
+const path      = require('path')
 const express   = require('express')
 const cors      = require('cors')
 const fetch     = require('node-fetch')
@@ -191,6 +193,32 @@ app.get('/api/whoop/history', async (req, res) => {
   } catch (err) {
     console.error('/api/whoop/history error:', err.message)
     res.json({ recovery: [], sleep: [] })
+  }
+})
+
+// ─── Legacy workouts file (one-time import, CIQ-9) ─────────────────────────────
+// The old local Mac version saved calendar items to data/user-workouts.json. The app reads
+// it once, saves the items to the database, then marks it imported (renamed, never deleted).
+// Its contents are personal data: never log them.
+
+const LEGACY_WORKOUTS_FILE   = path.join(__dirname, '..', 'data', 'user-workouts.json')
+const LEGACY_WORKOUTS_DONE   = path.join(__dirname, '..', 'data', 'user-workouts.imported.json')
+
+app.get('/api/legacy/user-workouts', (_req, res) => {
+  if (!fs.existsSync(LEGACY_WORKOUTS_FILE)) return res.json({})
+  try {
+    res.json(JSON.parse(fs.readFileSync(LEGACY_WORKOUTS_FILE, 'utf8')))
+  } catch {
+    res.status(500).json({ error: 'data/user-workouts.json is not valid JSON' })
+  }
+})
+
+app.post('/api/legacy/user-workouts/imported', (_req, res) => {
+  try {
+    if (fs.existsSync(LEGACY_WORKOUTS_FILE)) fs.renameSync(LEGACY_WORKOUTS_FILE, LEGACY_WORKOUTS_DONE)
+    res.json({ ok: true })
+  } catch {
+    res.status(500).json({ error: 'Could not mark data/user-workouts.json as imported' })
   }
 })
 

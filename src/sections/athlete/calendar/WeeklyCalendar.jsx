@@ -14,36 +14,26 @@ export default function WeeklyCalendar({
   onAddRace,
   onUpdateRace,
   onRemoveRace,
-  onAddPlanEvent,
-  onRemovePlanEvent,
+  workouts = {},
+  onAddWorkout,
+  onUpdateWorkout,
+  onRemoveWorkout,
   scheduleBlocks = [],
   onActivitySelect,
   onActivitiesChanged,
 }) {
   const [dayModal, setDayModal] = useState(null)   // null | { date, mode: 'pick'|'bike'|'gym'|'event'|'plan' }
-  // Planned workouts (bike / gym / plan). Races are not kept here: they come from seasonData.
-  const [userWorkouts, setUserWorkouts] = useState(() => {
-    try {
-      const all = JSON.parse(localStorage.getItem('ciq_user_workouts') ?? '{}')
-      return Object.fromEntries(Object.entries(all).map(([d, items]) => [d, (items ?? []).filter(w => w.type !== 'event')]))
-    }
-    catch { return {} }
-  }) // { dateStr: [workout] }
   const [sessionOverrides, setSessionOverrides] = useState({}) // { dateStr: { ...override fields } }
   const [copiedItem, setCopiedItem] = useState(null) // item copied for paste to another day
 
   // Everything shown on a day: planned workouts plus the races on that date (as 'event' items).
   const races = useMemo(() => seasonData?.races ?? [], [seasonData])
   const items = useMemo(() => {
-    const out = { ...userWorkouts }
+    const out = { ...workouts }
     for (const r of races) out[r.date] = [...(out[r.date] ?? []), { ...r, type: 'event' }]
     return out
-  }, [userWorkouts, races])
+  }, [workouts, races])
   const isRace = id => races.some(r => r.id === id)
-
-  function persist(next) {
-    try { localStorage.setItem('ciq_user_workouts', JSON.stringify(next)) } catch {}
-  }
 
   function handleUpdateSession(dateStr, updates) {
     setSessionOverrides(prev => ({ ...prev, [dateStr]: { ...(prev[dateStr] ?? {}), ...updates } }))
@@ -55,21 +45,11 @@ export default function WeeklyCalendar({
       onAddRace?.({ ...race, date: dateStr })
       return
     }
-    const id = Date.now()
-    const next = { ...userWorkouts, [dateStr]: [...(userWorkouts[dateStr] ?? []), { id, ...workout }] }
-    setUserWorkouts(next)
-    persist(next)
-    if (workout.type === 'plan') {
-      onAddPlanEvent?.({ id, date: dateStr, name: workout.name })
-    }
+    onAddWorkout?.(dateStr, workout)
   }
   function handleRemoveWorkout(dateStr, workoutId) {
     if (isRace(workoutId)) { onRemoveRace?.(workoutId); return }
-    const removed = userWorkouts[dateStr]?.find(w => w.id === workoutId)
-    const next = { ...userWorkouts, [dateStr]: (userWorkouts[dateStr] ?? []).filter(w => w.id !== workoutId) }
-    setUserWorkouts(next)
-    persist(next)
-    if (removed?.type === 'plan') onRemovePlanEvent?.(workoutId)
+    onRemoveWorkout?.(dateStr, workoutId)
   }
   function handleUpdateWorkout(dateStr, updatedWorkout) {
     if (isRace(updatedWorkout.id)) {
@@ -77,9 +57,7 @@ export default function WeeklyCalendar({
       onUpdateRace?.(updatedWorkout.id, { name, location, eventType, priority })
       return
     }
-    const next = { ...userWorkouts, [dateStr]: (userWorkouts[dateStr] ?? []).map(w => w.id === updatedWorkout.id ? updatedWorkout : w) }
-    setUserWorkouts(next)
-    persist(next)
+    onUpdateWorkout?.(dateStr, updatedWorkout)
   }
 
 
