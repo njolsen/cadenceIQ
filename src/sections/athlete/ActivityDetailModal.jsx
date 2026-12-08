@@ -22,7 +22,7 @@ function StatRow({ label, value, unit }) {
   )
 }
 
-export default function ActivityDetailModal({ day, onClose }) {
+export default function ActivityDetailModal({ day, ftp, onClose }) {
   const acts = day.all ?? [day.primary]
   const fmtDate = d => {
     if (!d) return ''
@@ -92,7 +92,7 @@ export default function ActivityDetailModal({ day, onClose }) {
               <StatRow label="Elevation"         value={act.elevation_ft ? Math.round(act.elevation_ft) : null} unit=" ft" />
               <StatRow label="Avg Power"         value={act.avg_power || null} unit=" W" />
               <StatRow label="Normalized Power"  value={act.normalized_power || null} unit=" W" />
-              <StatRow label="Intensity Factor"  value={act.intensity_factor || null} />
+              <StatRow label="Intensity Factor"  value={act.intensity_factor ? `${act.intensity_factor}${ftp ? ` · at FTP ${ftp}` : ''}` : null} />
               <StatRow label={act.tss_estimated ? 'TSS (estimated, no power)' : 'TSS'}
                 value={act.est_tss ? formatTss(act.est_tss, act.tss_estimated) : null} />
               <StatRow label="Avg Heart Rate"    value={act.heart_rate || null} unit=" bpm" />

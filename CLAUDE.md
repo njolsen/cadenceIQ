@@ -69,6 +69,7 @@ src/
   components/
     Avatar.jsx                initials or photo; photos are cropped and shrunk to 160px before saving
     Logo.jsx                  CadenceIQ wordmark (nav + sign-in)
+    RidesStatus.jsx           'Loading rides…' / 'Couldn't load rides' + Retry, used by the calendar and Analytics
     auth/AuthGate.jsx         sign-in wall; auth/SignInScreen.jsx (email link form)
     layout/AppShell.jsx       TopNav + <Outlet>
     layout/TopNav.jsx         nav (Athlete / Social / My Garage), profile + settings modals (FTP, zones, Garmin)
@@ -144,6 +145,7 @@ supabase/migrations/          database schema as SQL migrations (see Database)
 
 - **One component per file**, default-exported, file named after the component. Helpers and constants use named exports.
 - **Feature folders.** Code used by one tab lives in that tab's folder. Shared pure logic goes in `src/lib/`, network calls in `src/services/`, reusable hooks in `src/hooks/`. Sample/static data goes in a `*Data.js` or logic module, not inside components.
+- **Never leave a screen silently empty.** A fetch that is still running shows a loading state and a failed one shows what failed with a Retry (rides: `RidesStatus`; Whoop: the Internal Health states), so an empty calendar never reads as "no rides".
 - **Never show sample numbers as if they were the athlete's.** When a source isn't connected, failed to load, or has no value yet, show that state ("Connect Whoop…", "Couldn't load… Retry", "—") instead of a placeholder value. Anything computed from missing inputs says so (e.g. readiness labeled "External load only"). If sample data must stay on a screen for now, give it a visible "Demo data" badge.
 - **Keep files under ~500 lines.** If a component grows past that, extract subcomponents into sibling files.
 - **Training load only comes from `lib/tss.js`** (TSS = hours × IF² × 100, IF = normalized power / FTP, scored with the athlete's FTP, never a device's). Rides without power get a duration estimate with `tss_estimated: true`; show it with `formatTss()` so it reads "~52". The API loads the module with `loadTss()` from `api/utils.cjs`.

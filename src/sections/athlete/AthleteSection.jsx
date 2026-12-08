@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import Avatar from '../../components/Avatar'
+import RidesStatus from '../../components/RidesStatus'
 import { useProfile } from '../../context/ProfileContext'
 import { useAuth } from '../../context/AuthContext'
 import { loadSeason, saveSeasonDates, addRace, updateRace, removeRace } from '../../services/seasonApi'
@@ -26,6 +27,9 @@ export default function AthleteSection() {
   const [seasonError, setSeasonError]   = useState(null)
   const [showSeasonDateModal, setShowSeasonDateModal] = useState(false)
   const [activityByDate, setActivityByDate] = useState({})
+  const [ridesStatus, setRidesStatus]   = useState('loading') // 'loading' | 'ready' | 'error'
+  const [ridesFtp, setRidesFtp]         = useState(null)      // the FTP the loaded rides were scored with
+  const ridesRequest = useRef(0)
   const [todayBlocks, setTodayBlocks]   = useState(DEFAULT_TODAY_BLOCKS)
   const [planEvents, setPlanEvents]     = useState(() => {
     try {
@@ -85,9 +89,17 @@ export default function AthleteSection() {
     twoYearsAgo.setFullYear(today.getFullYear() - 2)
     const start = toIsoDate(twoYearsAgo)
     const end   = toIsoDate(today)
+    // A newer request (e.g. after an FTP change) wins over a slower older one.
+    const request = ++ridesRequest.current
+    setRidesStatus('loading')
     fetchActivities(start, end, profile.ftp)
-      .then(data => setActivityByDate(data.byDate || {}))
-      .catch(() => {})
+      .then(data => {
+        if (request !== ridesRequest.current) return
+        setActivityByDate(data.byDate || {})
+        setRidesFtp(data.meta?.ftp ?? null)
+        setRidesStatus('ready')
+      })
+      .catch(() => { if (request === ridesRequest.current) setRidesStatus('error') })
   }
 
   // Season and races are saved first, then shown; a failed save shows a banner and changes nothing.
@@ -187,6 +199,9 @@ export default function AthleteSection() {
           {pageHeader}
           {subTabs}
           {seasonBanner}
+          {ridesStatus !== 'ready' && (
+            <div className="mb-4"><RidesStatus status={ridesStatus} onRetry={refreshActivities} /></div>
+          )}
           <div className="card mb-4 px-6 py-3">
             <SeasonArc seasonData={seasonData} onEditDates={() => setShowSeasonDateModal(true)} onSetupSeason={() => setShowSeasonDateModal(true)} />
           </div>
@@ -221,7 +236,7 @@ export default function AthleteSection() {
           />
         )}
         {activityModal && (
-          <ActivityDetailModal day={activityModal} onClose={() => setActivityModal(null)} />
+          <ActivityDetailModal day={activityModal} ftp={ridesFtp} onClose={() => setActivityModal(null)} />
         )}
       </div>
     )
