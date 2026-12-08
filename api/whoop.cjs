@@ -264,7 +264,8 @@ async function getLatestRecovery() {
     spo2:        today?.spo2 ?? null,
     skinTemp:    today?.skinTemp ?? null,
     hrvTrend:    trend(today, yesterday, 'hrv'),
-    rhrTrend:    trend(yesterday, today, 'rhr'), // lower RHR is better, so inverted
+    rhrTrend:    trend(today, yesterday, 'rhr'), // raw direction; the UI decides lower = better
+    recoveryDate: today?.date ?? null,
     syncedAt:    new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }).toLowerCase(),
   }
 }

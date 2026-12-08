@@ -1,16 +1,23 @@
-// Whoop mock data — in production this comes from the Whoop API
-export const WHOOP_DATA = {
-  syncedAt: '6:42 am',
-  wakeTime: '05:32',      // Detected from sleep data — read-only
-  recovery: 78,           // Whoop Recovery % (0–100)
-  hrv: { value: 68, unit: 'ms',    baseline: 65, trend: 'up'   },
-  sleep: { value: 7.4, unit: 'h',  baseline: 8,  trend: 'down' },
-  sleepQuality: { value: 84, unit: '%', baseline: 80, trend: 'up' },
-  restingHR: { value: 48, unit: 'bpm', baseline: 51, trend: 'up' },
-  respiratoryRate: { value: 14.2, unit: '/min', baseline: 14.5, trend: 'flat' },
+// Today's Whoop readings, or null for anything missing. Never filled with sample values:
+// a missing reading stays missing so the screen can say so (CIQ-49).
+export function internalHealth(live) {
+  return {
+    recovery:     live?.recovery ?? null,
+    recoveryDate: live?.recoveryDate ?? null,   // date Whoop scored it; may be yesterday early in the day
+    hrv:          live?.hrv ?? null,
+    hrvTrend:     live?.hrvTrend ?? null,
+    sleep:        live?.sleep ?? null,
+    sleepTrend:   live?.sleepTrend ?? null,
+    rhr:          live?.rhr ?? null,
+    rhrTrend:     live?.rhrTrend ?? null,
+    wakeTime:     live?.wakeTime ?? null,
+  }
 }
 
-// 78
+// With no recovery reading, recommendations take the moderate branch and say so.
+export const UNKNOWN_READINESS = 60
+export const NO_RECOVERY_NOTE = 'No recovery data, so this assumes moderate readiness.'
+
 export function readinessColor(score) {
   if (score >= 75) return { stroke: '#00C896', text: '#00A87E', bg: 'rgba(0,200,150,0.08)' }
   if (score >= 50) return { stroke: '#F5A623', text: '#B87000', bg: 'rgba(245,166,35,0.08)' }
@@ -37,8 +44,16 @@ export const STRESS_PENALTY  = { none: 0, mild: 10, moderate: 25, severe: 45 }
 
 export const INJURY_PENALTY  = { none: 0, minor: 15, major: 45 }
 
-// Training recommendation based on best available window + readiness
+// Training recommendation based on best available window + readiness (null = unknown)
 export function trainingRec(availHours, readiness) {
+  if (readiness == null) {
+    const r = recForReadiness(availHours, UNKNOWN_READINESS)
+    return { ...r, desc: `${r.desc} ${NO_RECOVERY_NOTE}` }
+  }
+  return recForReadiness(availHours, readiness)
+}
+
+function recForReadiness(availHours, readiness) {
   if (readiness < 45) return { label: 'Rest day', desc: 'Readiness is low — even a short ride may compound fatigue. Prioritise sleep and recovery today.', color: '#E85555' }
   if (availHours < 0.75) return { label: 'No time today', desc: 'Largest gap is under 45 min. Log it as a rest day — a rushed session adds stress without adaptation.', color: 'var(--color-text-muted)' }
   if (availHours < 1.25) return { label: 'Easy spin · 45–60 min', desc: 'Short window. A Z1–Z2 spin keeps the legs moving without digging into fatigue.', color: '#00C896' }
@@ -55,16 +70,3 @@ export function trainingRec(availHours, readiness) {
 }
 
 export const BLOCK_DEFAULTS = { type: 'work', label: '', start: '08:00', end: '17:00' }
-
-export function mergeWhoopData(live) {
-  if (!live) return WHOOP_DATA
-  return {
-    ...WHOOP_DATA,
-    syncedAt:  live.syncedAt ?? WHOOP_DATA.syncedAt,
-    wakeTime:  live.wakeTime ?? WHOOP_DATA.wakeTime,
-    recovery:  live.recovery ?? WHOOP_DATA.recovery,
-    hrv:       { ...WHOOP_DATA.hrv,       value: live.hrv   ?? WHOOP_DATA.hrv.value,       trend: live.hrvTrend   ?? WHOOP_DATA.hrv.trend },
-    sleep:     { ...WHOOP_DATA.sleep,     value: live.sleep  ?? WHOOP_DATA.sleep.value,     trend: live.sleepTrend ?? WHOOP_DATA.sleep.trend },
-    restingHR: { ...WHOOP_DATA.restingHR, value: live.rhr   ?? WHOOP_DATA.restingHR.value,  trend: live.rhrTrend   ?? WHOOP_DATA.restingHR.trend },
-  }
-}
