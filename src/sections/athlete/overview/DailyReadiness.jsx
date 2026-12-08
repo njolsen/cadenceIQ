@@ -2,20 +2,24 @@ import { useState } from 'react'
 import { toDec, toLabel, gapsFromBlocks } from './dayTime'
 import MiniTimeline from './MiniTimeline'
 import ModifierRow from './ModifierRow'
-import { readinessColor, whoopRecoveryColor, readinessLabel, STRESS_PENALTY, INJURY_PENALTY, trainingRec, BLOCK_DEFAULTS, mergeWhoopData } from './readiness'
+import { readinessColor, whoopRecoveryColor, readinessLabel, STRESS_PENALTY, INJURY_PENALTY, trainingRec, BLOCK_DEFAULTS, internalHealth } from './readiness'
 import TimeInput from './TimeInput'
 import { todayIso } from '../../../lib/dates'
 
-export default function DailyReadiness({ blocks, setBlocks, planEvents = [], whoopStatus, whoopLive, onConnectWhoop, onDisconnectWhoop }) {
-  const whoop = mergeWhoopData(whoopLive)
+export default function DailyReadiness({ blocks, setBlocks, planEvents = [], whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop, onConnectWhoop, onDisconnectWhoop }) {
+  const whoop = internalHealth(whoopLive)
+  const hasRecovery = whoop.recovery != null
+  // 'disconnected' | 'loading' | 'error' | 'ready'
+  const whoopState = !whoopStatus?.connected ? 'disconnected' : whoopLive ? 'ready' : whoopLoadFailed ? 'error' : 'loading'
 
   const [planDate] = useState(todayIso())
   const planDateObj = new Date(planDate + 'T12:00:00')
   const dayName = planDateObj.toLocaleDateString('en-US', { weekday: 'long' })
   const dateStr = planDateObj.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })
 
-  // Wake is auto-set from Whoop — read-only
-  const wake = whoop.wakeTime
+  // Wake comes from Whoop when available (read-only); otherwise the athlete sets it.
+  const [wakeInput, setWakeInput] = useState(null)
+  const wake = whoop.wakeTime ?? wakeInput ?? '06:00' // 06:00 only for timeline math until set
 
   const [bed, setBed] = useState(null)
   const effectiveBed = bed ?? '22:00' // fallback for timeline calculations until user sets bedtime
@@ -45,11 +49,13 @@ export default function DailyReadiness({ blocks, setBlocks, planEvents = [], who
 
   // Training readiness: average of Whoop internal score + external score
   // Only revealed once the user explicitly logs their day
-  const readiness = hasCheckedIn ? Math.round((whoop.recovery + externalScore) / 2) : null
+  // Without a Whoop recovery score, readiness is the external score alone and is labeled that way.
+  const readiness = !hasCheckedIn ? null : hasRecovery ? Math.round((whoop.recovery + externalScore) / 2) : externalScore
+  const readinessPartial = readiness !== null && !hasRecovery
   const c = readiness !== null
     ? readinessColor(readiness)
     : { stroke: 'rgba(255,255,255,0.18)', text: 'rgba(255,255,255,0.18)', bg: 'rgba(255,255,255,0.05)' }
-  const rec = trainingRec(availHours, readiness ?? whoop.recovery)
+  const rec = trainingRec(availHours, hasRecovery ? (readiness ?? whoop.recovery) : null)
 
   const BLOCK_COLOR = { work: '#1B6FD8', school: '#A78BFA', social: '#F5A623', family: '#E86D2E', other: '#94A3B8' }
   const BLOCK_LABEL = { work: 'Work', school: 'School', social: 'Social', family: 'Family', other: 'Other' }
@@ -76,11 +82,11 @@ export default function DailyReadiness({ blocks, setBlocks, planEvents = [], who
                   {/* Track */}
                   <circle cx="74" cy="74" r="60" fill="none" stroke="rgba(255,255,255,0.07)" strokeWidth="11" />
                   {/* Whoop base arc */}
-                  <circle cx="74" cy="74" r="60" fill="none"
+                  {hasRecovery && <circle cx="74" cy="74" r="60" fill="none"
                     stroke="rgba(0,200,150,0.25)" strokeWidth="11" strokeLinecap="round"
                     strokeDasharray={`${2 * Math.PI * 60 * whoop.recovery / 100} ${2 * Math.PI * 60}`}
                     style={{ transition: 'stroke-dashoffset 0.5s ease' }}
-                  />
+                  />}
                   {/* Combined readiness arc */}
                   <circle cx="74" cy="74" r="60" fill="none"
                     stroke={c.stroke} strokeWidth="11" strokeLinecap="round"
@@ -94,7 +100,7 @@ export default function DailyReadiness({ blocks, setBlocks, planEvents = [], who
                   </span>
                   {readiness !== null ? (
                     <p className="text-[10px] font-semibold mt-1 text-center px-2 leading-tight" style={{ color: c.text }}>
-                      {readinessLabel(readiness)}
+                      {readinessPartial ? 'External load only' : readinessLabel(readiness)}
                     </p>
                   ) : (
                     <p className="text-[9px] text-center px-4 mt-1 leading-snug" style={{ color: 'rgba(255,255,255,0.70)' }}>
@@ -138,37 +144,63 @@ export default function DailyReadiness({ blocks, setBlocks, planEvents = [], who
                       </button>
                     )}
                   </div>
-                  {whoopStatus?.connected && (
-                    <div className="flex items-baseline gap-2">
-                      <span className="data-value text-[9px] uppercase tracking-wider"
-                        style={{ color: '#ffffff' }}>Recovery Score</span>
-                      <span className="data-value text-base font-bold leading-none"
-                        style={(() => { const c = whoopRecoveryColor(whoop.recovery); return { color: c.text } })()}>
-                        {whoop.recovery}
-                      </span>
-                    </div>
+                  {whoopState === 'disconnected' && (
+                    <p className="text-[11px] leading-snug" style={{ color: 'rgba(255,255,255,0.70)' }}>
+                      Connect Whoop to see recovery, HRV, sleep and resting HR.
+                    </p>
                   )}
-                  <div className="flex items-start gap-5">
-                    {[
-                      { label: 'HRV',   val: whoop.hrv.value,      unit: 'ms',  trend: whoop.hrv.trend,      inverted: false },
-                      { label: 'Sleep', val: whoop.sleep.value,     unit: 'h',   trend: whoop.sleep.trend,    inverted: false },
-                      { label: 'RHR',   val: whoop.restingHR.value, unit: 'bpm', trend: whoop.restingHR.trend, inverted: true  },
-                    ].map(m => {
-                      const isPositive = m.inverted ? m.trend === 'down' : m.trend !== 'down'
-                      const col = m.trend === 'flat' ? '#ffffff' : isPositive ? '#00C896' : '#E85555'
-                      const arrow = m.trend === 'up' ? '↑' : m.trend === 'down' ? '↓' : '→'
-                      return (
-                        <div key={m.label}>
-                          <p className="data-value text-[9px] uppercase tracking-wider mb-1"
-                            style={{ color: '#ffffff' }}>{m.label}</p>
-                          <p className="data-value font-bold" style={{ fontSize: 18, lineHeight: 1, color: col }}>
-                            {m.val}<span className="font-normal ml-0.5" style={{ fontSize: 9, color: 'rgba(255,255,255,0.70)' }}>{m.unit}</span>
-                          </p>
-                          <p className="data-value text-[10px] mt-0.5" style={{ color: col }}>{arrow}</p>
-                        </div>
-                      )
-                    })}
-                  </div>
+                  {whoopState === 'loading' && (
+                    <p className="text-[11px]" style={{ color: 'rgba(255,255,255,0.70)' }}>Loading today's Whoop data…</p>
+                  )}
+                  {whoopState === 'error' && (
+                    <p className="text-[11px]" style={{ color: 'rgba(255,255,255,0.70)' }}>
+                      Couldn't load Whoop data.{' '}
+                      <button onClick={onRetryWhoop} className="font-semibold underline" style={{ color: '#ffffff' }}>Retry</button>
+                    </p>
+                  )}
+                  {whoopState === 'ready' && (
+                    <>
+                      <div className="flex items-baseline gap-2">
+                        <span className="data-value text-[9px] uppercase tracking-wider"
+                          style={{ color: '#ffffff' }}>Recovery Score</span>
+                        {hasRecovery ? (
+                          <span className="data-value text-base font-bold leading-none"
+                            style={{ color: whoopRecoveryColor(whoop.recovery).text }}>
+                            {whoop.recovery}
+                          </span>
+                        ) : (
+                          <span className="text-[10px]" style={{ color: 'rgba(255,255,255,0.70)' }}>Not scored yet</span>
+                        )}
+                        {hasRecovery && whoop.recoveryDate && whoop.recoveryDate !== planDate && (
+                          <span className="text-[9px]" style={{ color: 'rgba(255,255,255,0.60)' }}>
+                            from {new Date(whoop.recoveryDate + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short' })}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-start gap-5">
+                        {[
+                          { label: 'HRV',   val: whoop.hrv,   unit: 'ms',  trend: whoop.hrvTrend,   lowerIsBetter: false },
+                          { label: 'Sleep', val: whoop.sleep, unit: 'h',   trend: whoop.sleepTrend, lowerIsBetter: false },
+                          { label: 'RHR',   val: whoop.rhr,   unit: 'bpm', trend: whoop.rhrTrend,   lowerIsBetter: true  },
+                        ].map(m => {
+                          // trend is the raw direction of the number; color says whether that's good
+                          const good = m.lowerIsBetter ? m.trend === 'down' : m.trend === 'up'
+                          const col = m.val == null || !m.trend || m.trend === 'flat' ? '#ffffff' : good ? '#00C896' : '#E85555'
+                          const arrow = m.trend === 'up' ? '↑' : m.trend === 'down' ? '↓' : m.trend === 'flat' ? '→' : ''
+                          return (
+                            <div key={m.label}>
+                              <p className="data-value text-[9px] uppercase tracking-wider mb-1"
+                                style={{ color: '#ffffff' }}>{m.label}</p>
+                              <p className="data-value font-bold" style={{ fontSize: 18, lineHeight: 1, color: col }}>
+                                {m.val ?? '—'}{m.val != null && <span className="font-normal ml-0.5" style={{ fontSize: 9, color: 'rgba(255,255,255,0.70)' }}>{m.unit}</span>}
+                              </p>
+                              {m.val != null && <p className="data-value text-[10px] mt-0.5" style={{ color: col }}>{arrow}</p>}
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </>
+                  )}
                 </div>
 
                 {/* Inner vertical divider */}
@@ -255,11 +287,18 @@ export default function DailyReadiness({ blocks, setBlocks, planEvents = [], who
             <div className="pl-7 space-y-2.5">
               <div className="flex items-center gap-2.5">
                 <span className="text-[11px] w-14 shrink-0" style={{ color: 'var(--color-text-muted)' }}>Bedtime</span>
-                <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg shrink-0"
-                  style={{ backgroundColor: 'rgba(0,200,150,0.05)', border: '0.5px solid rgba(0,200,150,0.15)' }}>
-                  <span className="text-[10px]" style={{ color: '#00A87E' }}>⌚ Wake</span>
-                  <span className="data-value text-xs font-semibold" style={{ color: '#00C896' }}>{toLabel(toDec(wake))}</span>
-                </div>
+                {whoop.wakeTime ? (
+                  <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg shrink-0" title="From Whoop"
+                    style={{ backgroundColor: 'rgba(0,200,150,0.05)', border: '0.5px solid rgba(0,200,150,0.15)' }}>
+                    <span className="text-[10px]" style={{ color: '#00A87E' }}>⌚ Wake</span>
+                    <span className="data-value text-xs font-semibold" style={{ color: '#00C896' }}>{toLabel(toDec(wake))}</span>
+                  </div>
+                ) : (
+                  <>
+                    <span className="text-[10px] shrink-0" style={{ color: 'var(--color-text-muted)' }}>Wake</span>
+                    <TimeInput value={wakeInput} onChange={setWakeInput} />
+                  </>
+                )}
                 <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>→</span>
                 <TimeInput value={bed} onChange={setBed} />
                 {bed

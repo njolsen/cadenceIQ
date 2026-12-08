@@ -93,7 +93,7 @@ src/
         DailyReadiness.jsx    readiness hero, bedtime, schedule blocks, modifiers, training recommendation
         MiniTimeline.jsx      day timeline bar (wake → bed, blocks, free gaps)
         TimeInput.jsx, ModifierRow.jsx
-        readiness.js          readiness scoring/colors, trainingRec(), sample WHOOP_DATA, mergeWhoopData()
+        readiness.js          readiness scoring/colors, trainingRec(), internalHealth() (live Whoop values or null)
         dayTime.js            decimal-hour time math, gapsFromBlocks()
       calendar/               "Training & Racing Calendar" tab
         WeeklyCalendar.jsx    container: workouts state (localStorage), month header, modals
@@ -137,6 +137,7 @@ supabase/migrations/          database schema as SQL migrations (see Database)
 
 - **One component per file**, default-exported, file named after the component. Helpers and constants use named exports.
 - **Feature folders.** Code used by one tab lives in that tab's folder. Shared pure logic goes in `src/lib/`, network calls in `src/services/`, reusable hooks in `src/hooks/`. Sample/static data goes in a `*Data.js` or logic module, not inside components.
+- **Never show sample numbers as if they were the athlete's.** When a source isn't connected, failed to load, or has no value yet, show that state ("Connect Whoop…", "Couldn't load… Retry", "—") instead of a placeholder value. Anything computed from missing inputs says so (e.g. readiness labeled "External load only"). If sample data must stay on a screen for now, give it a visible "Demo data" badge.
 - **Keep files under ~500 lines.** If a component grows past that, extract subcomponents into sibling files.
 - **Dates** are local-time `'YYYY-MM-DD'` strings. Use `toIsoDate()` / `todayIso()` from `lib/dates.js`; never `toISOString()` for calendar dates (it converts to UTC and can shift the day).
 - **API calls** use relative URLs (`/api/...`) so they go through the Vite proxy — never hardcode `localhost:3001`.

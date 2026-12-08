@@ -1,7 +1,8 @@
 import { TODAY } from './calendarData'
 import { toIsoDate } from '../../../lib/dates'
+import { UNKNOWN_READINESS, NO_RECOVERY_NOTE } from '../overview/readiness'
 
-export default function TodayRecommendation({ readinessScore, activityByDate, userWorkouts, athleteFtp, seasonData, scheduleBlocks = [] }) {
+export default function TodayRecommendation({ readinessScore, wakeTime, activityByDate, userWorkouts, athleteFtp, seasonData, scheduleBlocks = [] }) {
   const d = new Date(TODAY + 'T12:00:00')
   d.setDate(d.getDate() - 1)
   const yesterdayStr = toIsoDate(d)
@@ -39,6 +40,10 @@ export default function TodayRecommendation({ readinessScore, activityByDate, us
 
   const todayPlanEvent = (userWorkouts[TODAY] ?? []).find(w => w.type === 'plan')
 
+  // Readiness is Whoop recovery; without it, take the moderate branches and say so.
+  const hasReadiness = readinessScore != null
+  const readiness = hasReadiness ? readinessScore : UNKNOWN_READINESS
+
   let rec
   if (todayPlanEvent) {
     const emoji = todayPlanEvent.name === 'Travel' ? '✈️' : todayPlanEvent.name === 'Vacation' ? '🌴' : todayPlanEvent.name === 'Event' ? '🎉' : '😴'
@@ -57,12 +62,12 @@ export default function TodayRecommendation({ readinessScore, activityByDate, us
     rec = { type: 'Easy endurance', duration: '1h', zone: 'Z2', watts: W(0.55, 0.75),
       rationale: `Race in ${daysToRace} days. Accumulate easy aerobic work — no intensity this close to ${nextRace.name}.`,
       color: '#00C896' }
-  } else if (readinessScore < 50) {
+  } else if (readiness < 50) {
     rec = { type: 'Rest day', duration: null, zone: null, watts: null,
       rationale: 'Recovery score is below 50. A rest day compounds fitness faster than any session — let your body adapt from recent training.',
       color: '#E85555' }
   } else if (isHighIntensity) {
-    rec = readinessScore >= 75
+    rec = readiness >= 75
       ? { type: 'Endurance ride', duration: '1h 30m', zone: 'Z2', watts: W(0.55, 0.75),
           rationale: 'High-intensity effort yesterday. Even with good readiness, stay aerobic today — adaptation from yesterday\'s work happens during recovery, not more intensity.',
           color: '#00C896' }
@@ -70,11 +75,11 @@ export default function TodayRecommendation({ readinessScore, activityByDate, us
           rationale: 'Hard effort yesterday with moderate readiness. A short, easy spin flushes lactate without adding training stress.',
           color: '#00C896' }
   } else if (!hadWorkout) {
-    rec = readinessScore >= 80
+    rec = readiness >= 80
       ? { type: 'Threshold intervals', duration: '1h 15m', zone: 'Z4', watts: W(0.90, 1.05),
           rationale: 'Rest day yesterday + high readiness — optimal conditions for structured intensity. This is your best adaptation window this week.',
           color: '#E85555' }
-      : readinessScore >= 65
+      : readiness >= 65
         ? { type: 'Sweet spot', duration: '1h 30m', zone: 'Z3–4', watts: W(0.84, 0.97),
             rationale: 'Fresh legs after rest with solid readiness. Sustained effort in sweet spot maximises aerobic adaptation per hour.',
             color: '#F5A623' }
@@ -82,7 +87,7 @@ export default function TodayRecommendation({ readinessScore, activityByDate, us
             rationale: 'Rest day yesterday but readiness is moderate. Build aerobic base steadily — save intensity for when you\'re more recovered.',
             color: '#00C896' }
   } else if (yesterdayTSS > 60) {
-    rec = readinessScore >= 75
+    rec = readiness >= 75
       ? { type: 'Endurance ride', duration: '1h 30m', zone: 'Z2', watts: W(0.55, 0.75),
           rationale: 'Solid effort yesterday. High readiness supports aerobic work — no intensity today, let the adaptation from yesterday settle.',
           color: '#00C896' }
@@ -90,7 +95,7 @@ export default function TodayRecommendation({ readinessScore, activityByDate, us
           rationale: 'Solid effort yesterday with moderate readiness. Keep the legs moving without adding stress.',
           color: '#00C896' }
   } else {
-    rec = readinessScore >= 75
+    rec = readiness >= 75
       ? { type: 'Tempo / Sweet spot', duration: '1h 30m', zone: 'Z3–4', watts: W(0.84, 0.97),
           rationale: 'Light load yesterday + good readiness. Sweet spot work sits in your optimal adaptation window today.',
           color: '#F5A623' }
@@ -98,11 +103,14 @@ export default function TodayRecommendation({ readinessScore, activityByDate, us
           rationale: 'Light load from yesterday. Steady aerobic work — keep intensity in check and give the body room to recover.',
           color: '#00C896' }
   }
+  // Plan days and race week don't depend on readiness; everything else does.
+  const readinessBased = !todayPlanEvent && !(daysToRace !== null && daysToRace <= 6)
+  if (readinessBased && !hasReadiness) rec = { ...rec, rationale: `${rec.rationale} ${NO_RECOVERY_NOTE}` }
 
   // Compute largest free training window from today's schedule blocks
   if (scheduleBlocks.length > 0 && rec.type !== 'Race day' && rec.type !== 'Race openers') {
     const tD = s => { const [h, m] = (s || '00:00').split(':').map(Number); return h + m / 60 }
-    const wakeH = tD('05:32'), bedH = tD('21:30')
+    const wakeH = tD(wakeTime ?? '06:00'), bedH = tD('21:30') // 06:00 until Whoop gives a wake time
     const busy = scheduleBlocks
       .map(b => ({ start: tD(b.start), end: tD(b.end) }))
       .filter(b => b.end > b.start)
@@ -126,8 +134,8 @@ export default function TodayRecommendation({ readinessScore, activityByDate, us
     }
   }
 
-  const rColor = readinessScore >= 75 ? '#00C896' : readinessScore >= 50 ? '#F5A623' : '#E85555'
-  const rBg    = readinessScore >= 75 ? 'rgba(0,200,150,0.10)' : readinessScore >= 50 ? 'rgba(245,166,35,0.10)' : 'rgba(232,85,85,0.10)'
+  const rColor = !hasReadiness ? 'var(--color-text-muted)' : readinessScore >= 75 ? '#00C896' : readinessScore >= 50 ? '#F5A623' : '#E85555'
+  const rBg    = !hasReadiness ? 'rgba(15,31,28,0.06)' : readinessScore >= 75 ? 'rgba(0,200,150,0.10)' : readinessScore >= 50 ? 'rgba(245,166,35,0.10)' : 'rgba(232,85,85,0.10)'
 
   return (
     <div className="flex items-center gap-4 w-full min-w-0">
@@ -143,7 +151,7 @@ export default function TodayRecommendation({ readinessScore, activityByDate, us
       <div className="shrink-0 w-px h-3.5 rounded-full" style={{ backgroundColor: 'rgba(15,31,28,0.13)' }} />
 
       {/* Today */}
-      <div className="flex items-center gap-2.5 flex-1 min-w-0">
+      <div className="flex items-center gap-2.5 flex-1 min-w-0" title={rec.rationale}>
         <span className="text-[9px] font-medium uppercase tracking-widest shrink-0"
           style={{ color: 'rgba(15,31,28,0.28)' }}>Today</span>
         <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: rec.color }} />
@@ -159,7 +167,8 @@ export default function TodayRecommendation({ readinessScore, activityByDate, us
 
       {/* Readiness ring — no label, the circle is self-evident */}
       <span className="data-value text-[11px] font-bold w-6 h-6 rounded-full flex items-center justify-center shrink-0"
-        style={{ backgroundColor: rBg, color: rColor }}>{readinessScore}</span>
+        title={hasReadiness ? `Whoop recovery ${readinessScore}` : 'No Whoop recovery data'}
+        style={{ backgroundColor: rBg, color: rColor }}>{hasReadiness ? readinessScore : '—'}</span>
 
     </div>
   )

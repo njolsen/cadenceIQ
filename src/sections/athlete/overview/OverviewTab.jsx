@@ -1,6 +1,6 @@
 import DailyReadiness from './DailyReadiness'
 
-export default function OverviewTab({ todayBlocks, setTodayBlocks, planEvents = [], whoopStatus, whoopLive, onConnectWhoop, onDisconnectWhoop }) {
+export default function OverviewTab({ todayBlocks, setTodayBlocks, planEvents = [], whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop, onConnectWhoop, onDisconnectWhoop }) {
   return (
     <div className="space-y-4">
       <DailyReadiness
@@ -9,6 +9,8 @@ export default function OverviewTab({ todayBlocks, setTodayBlocks, planEvents = 
         planEvents={planEvents}
         whoopStatus={whoopStatus}
         whoopLive={whoopLive}
+        whoopLoadFailed={whoopLoadFailed}
+        onRetryWhoop={onRetryWhoop}
         onConnectWhoop={onConnectWhoop}
         onDisconnectWhoop={onDisconnectWhoop}
       />

@@ -7,7 +7,6 @@ import AnalyticsSection from '../analytics/AnalyticsSection'
 import ActivityDetailModal from './ActivityDetailModal'
 import WeeklyCalendar from './calendar/WeeklyCalendar'
 import OverviewTab from './overview/OverviewTab'
-import { WHOOP_DATA } from './overview/readiness'
 import SeasonArc from './season/SeasonArc'
 import SeasonViewModal from './season/SeasonViewModal'
 import SeasonSetupModal from './season/SeasonSetupModal'
@@ -43,6 +42,7 @@ export default function AthleteSection() {
   const [whoopStatus, setWhoopStatus] = useState({ connected: false })
   const [whoopLive,   setWhoopLive]   = useState(null)
   const [whoopError,  setWhoopError]  = useState(null)
+  const [whoopLoadFailed, setWhoopLoadFailed] = useState(false)
 
   // On mount: check for OAuth redirect (?whoop=connected or ?whoop_error=...) + fetch status
   useEffect(() => {
@@ -61,15 +61,17 @@ export default function AthleteSection() {
   }, [])
 
   function fetchWhoopRecovery() {
+    setWhoopLoadFailed(false)
     getWhoopRecovery()
       .then(data => setWhoopLive(data))
-      .catch(() => {})
+      .catch(() => setWhoopLoadFailed(true))
   }
 
   function handleDisconnectWhoop() {
     disconnectWhoop().then(() => {
       setWhoopStatus({ connected: false })
       setWhoopLive(null)
+      setWhoopLoadFailed(false)
     })
   }
 
@@ -178,7 +180,8 @@ export default function AthleteSection() {
             seasonData={seasonData}
             activityByDate={activityByDate}
             athleteFtp={profile.ftp}
-            readinessScore={whoopLive?.recovery ?? WHOOP_DATA.recovery}
+            readinessScore={whoopLive?.recovery ?? null}
+            wakeTime={whoopLive?.wakeTime ?? null}
             onAddCalendarEvent={handleAddCalendarEvent}
             onRemoveCalendarEvent={handleRemoveCalendarEvent}
             onAddPlanEvent={handleAddPlanEvent}
@@ -231,6 +234,8 @@ export default function AthleteSection() {
           planEvents={planEvents}
           whoopStatus={whoopStatus}
           whoopLive={whoopLive}
+          whoopLoadFailed={whoopLoadFailed}
+          onRetryWhoop={fetchWhoopRecovery}
           onConnectWhoop={connectWhoop}
           onDisconnectWhoop={handleDisconnectWhoop}
         />

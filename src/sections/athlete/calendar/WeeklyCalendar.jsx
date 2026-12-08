@@ -8,7 +8,8 @@ export default function WeeklyCalendar({
   seasonData,
   activityByDate = {},
   athleteFtp = 295,
-  readinessScore = 78,
+  readinessScore,
+  wakeTime,
   onAddCalendarEvent,
   onRemoveCalendarEvent,
   onAddPlanEvent,
@@ -168,6 +169,7 @@ export default function WeeklyCalendar({
         <div className="px-4 py-2.5" style={{ borderBottom: 'var(--border)' }}>
           <TodayRecommendation
             readinessScore={readinessScore}
+            wakeTime={wakeTime}
             activityByDate={activityByDate}
             userWorkouts={userWorkouts}
             athleteFtp={athleteFtp}
