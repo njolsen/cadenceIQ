@@ -1,0 +1,168 @@
+import { supabase } from './supabase'
+import { todayIso } from '../lib/dates'
+
+// Season dates and races: the `seasons` and `races` tables for the signed-in user, or
+// localStorage when the app runs local-only (no Supabase keys). Races are also the
+// calendar's "event" items, so this is the one list of races every screen reads.
+//
+// App race shape: { id, name, date, priority: 'A Race' | 'B Race' | 'C Race', eventType,
+//   distance, location, goal, url, registered, source: 'manual' | 'bikereg', externalId }
+
+const LOCAL_KEY = 'ciq_season'
+const LEGACY_WORKOUTS_KEY = 'ciq_user_workouts' // calendar events lived here before CIQ-8
+const RACE_COLUMNS = 'id, name, date, priority, event_type, distance, location, goal, url, registered, source, external_id'
+
+const inDb = userId => Boolean(supabase && userId)
+
+function priorityLetter(priority) {
+  const p = String(priority ?? '').trim().charAt(0).toUpperCase()
+  return ['A', 'B', 'C'].includes(p) ? p : 'C' // 'Training' and unknown values count as C races
+}
+
+function raceFromRow(r) {
+  return {
+    id: r.id, name: r.name, date: r.date, priority: `${r.priority} Race`,
+    eventType: r.event_type ?? '', distance: r.distance ?? '', location: r.location ?? '',
+    goal: r.goal ?? '', url: r.url ?? '', registered: r.registered,
+    source: r.source, externalId: r.external_id ?? null,
+  }
+}
+
+function raceToRow(race) {
+  const row = {}
+  if ('name' in race)       row.name = race.name.trim()
+  if ('date' in race)       row.date = race.date
+  if ('priority' in race)   row.priority = priorityLetter(race.priority)
+  if ('eventType' in race)  row.event_type = race.eventType || null
+  if ('distance' in race)   row.distance = race.distance || null
+  if ('location' in race)   row.location = race.location || null
+  if ('goal' in race)       row.goal = race.goal || null
+  if ('url' in race)        row.url = race.url || null
+  if ('registered' in race) row.registered = Boolean(race.registered)
+  if ('source' in race)     row.source = race.source === 'bikereg' ? 'bikereg' : 'manual'
+  if ('externalId' in race) row.external_id = race.externalId ?? null
+  return row
+}
+
+function readLocal() {
+  try { return JSON.parse(localStorage.getItem(LOCAL_KEY)) ?? { season: null, races: [] } }
+  catch { return { season: null, races: [] } }
+}
+function writeLocal(data) { localStorage.setItem(LOCAL_KEY, JSON.stringify(data)) }
+
+// Events added on the calendar before CIQ-8 sit in the workouts list; move them into races.
+// They're removed from the list before saving (so a second load running at the same time
+// can't save them again) and put back if the save fails.
+function takeLegacyEvents() {
+  let all
+  try { all = JSON.parse(localStorage.getItem(LEGACY_WORKOUTS_KEY) ?? '{}') } catch { return { events: [], restore() {} } }
+  const events = []
+  for (const [date, items] of Object.entries(all)) {
+    for (const w of items ?? []) {
+      if (w.type === 'event' && w.name) events.push({ name: w.name, date, priority: w.priority, eventType: w.eventType, location: w.location })
+    }
+  }
+  if (events.length) {
+    const kept = Object.fromEntries(Object.entries(all).map(([d, items]) => [d, (items ?? []).filter(w => w.type !== 'event')]))
+    localStorage.setItem(LEGACY_WORKOUTS_KEY, JSON.stringify(kept))
+  }
+  return { events, restore: () => localStorage.setItem(LEGACY_WORKOUTS_KEY, JSON.stringify(all)) }
+}
+
+// The season shown is the one that includes today, else the latest one.
+function pickSeason(rows) {
+  const today = todayIso()
+  return rows.find(s => s.start_date <= today && today <= s.end_date) ?? rows[0] ?? null
+}
+
+export async function loadSeason(userId) {
+  const legacy = takeLegacyEvents()
+  if (!inDb(userId)) {
+    const data = readLocal()
+    if (legacy.events.length) {
+      data.races = [...data.races, ...legacy.events.map(r => raceFromRow({ ...raceToRow({ registered: false, source: 'manual', ...r }), id: crypto.randomUUID() }))]
+      writeLocal(data)
+    }
+    return data
+  }
+  if (legacy.events.length) {
+    const { error } = await supabase.from('races').insert(legacy.events.map(r => raceToRow({ registered: false, source: 'manual', ...r })))
+    if (error) {
+      legacy.restore()
+      throw new Error('Could not move your calendar events into races')
+    }
+  }
+  const [seasons, races] = await Promise.all([
+    supabase.from('seasons').select('id, start_date, end_date').order('end_date', { ascending: false }),
+    supabase.from('races').select(RACE_COLUMNS).order('date'),
+  ])
+  if (seasons.error || races.error) throw new Error('Could not load your season and races')
+  const s = pickSeason(seasons.data)
+  return {
+    season: s ? { id: s.id, start: s.start_date, end: s.end_date } : null,
+    races: races.data.map(raceFromRow),
+  }
+}
+
+// Creates the season the first time, then updates its dates. → { id, start, end }
+export async function saveSeasonDates(userId, season, { start, end }) {
+  if (!inDb(userId)) {
+    const data = readLocal()
+    data.season = { id: season?.id ?? crypto.randomUUID(), start, end }
+    writeLocal(data)
+    return data.season
+  }
+  const row = { start_date: start, end_date: end }
+  const query = season?.id
+    ? supabase.from('seasons').update(row).eq('id', season.id)
+    : supabase.from('seasons').insert(row)
+  const { data, error } = await query.select('id, start_date, end_date').single()
+  if (error) throw new Error('Could not save your season dates')
+  return { id: data.id, start: data.start_date, end: data.end_date }
+}
+
+// → the saved race, with its id
+export async function addRace(userId, race) {
+  const row = raceToRow({ registered: false, source: 'manual', priority: 'B Race', ...race })
+  if (!inDb(userId)) {
+    const data = readLocal()
+    const saved = raceFromRow({ ...row, id: crypto.randomUUID() })
+    data.races = [...data.races, saved]
+    writeLocal(data)
+    return saved
+  }
+  const { data, error } = await supabase.from('races').insert(row).select(RACE_COLUMNS).single()
+  if (error) throw new Error('Could not save the race')
+  return raceFromRow(data)
+}
+
+// → the updated race
+export async function updateRace(userId, id, patch) {
+  const row = raceToRow(patch)
+  if (!inDb(userId)) {
+    const data = readLocal()
+    let saved = null
+    data.races = data.races.map(r => {
+      if (r.id !== id) return r
+      saved = raceFromRow({ ...raceToRow(r), ...row, id })
+      return saved
+    })
+    writeLocal(data)
+    if (!saved) throw new Error('Could not update the race')
+    return saved
+  }
+  const { data, error } = await supabase.from('races').update(row).eq('id', id).select(RACE_COLUMNS).single()
+  if (error) throw new Error('Could not update the race')
+  return raceFromRow(data)
+}
+
+export async function removeRace(userId, id) {
+  if (!inDb(userId)) {
+    const data = readLocal()
+    data.races = data.races.filter(r => r.id !== id)
+    writeLocal(data)
+    return
+  }
+  const { error } = await supabase.from('races').delete().eq('id', id)
+  if (error) throw new Error('Could not remove the race')
+}
