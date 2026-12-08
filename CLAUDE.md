@@ -45,6 +45,8 @@ Browser ──supabase-js (src/services/supabase.js)──▶ Supabase project "
 
 API routes: `GET /api/activities` (merged Zwift+Garmin+Whoop, 30-min in-memory cache), `POST /api/garmin/{connect,disconnect}`, `GET /api/garmin/status`, `GET /auth/whoop/{login,callback}`, `GET /api/whoop/{status,recovery,history}`, `POST /api/whoop/disconnect`, `GET /api/bikereg/search?region=`.
 
+**Logging (api/):** never log tokens, auth codes, request URLs with query strings, raw upstream bodies or personal details. Use `debugLog()` from `api/utils.cjs` (prints only with `DEBUG=true`) for diagnostics, and `upstreamError()` for failed upstream calls; error messages reach logs, HTTP responses and redirect URLs. `data/` holds local personal data and is gitignored.
+
 **State:** the database isn't used by the screens yet (see Database). `ProfileContext` (`src/context/ProfileContext.jsx`) holds the athlete profile (`firstName, lastName, location, ftp, weight, zones, avatarUrl`) and Garmin connection status — read it with `useProfile()`. Everything else is component state. The only persisted client state is `localStorage['ciq_user_workouts']` (calendar workouts, keyed by date). Season/races, schedule blocks, and garage edits reset on reload.
 
 ## Database (Supabase)

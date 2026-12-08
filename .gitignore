@@ -31,3 +31,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local personal data (e.g. data/user-workouts.json from the old local version) — never commit
+data/

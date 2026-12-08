@@ -31,4 +31,20 @@ function estTSS(movingSecs, avgPower, ftp) {
   return Math.round((movingSecs / 3600) * 52)
 }
 
-module.exports = { fmtTime, metersToMiles, metersToFeet, inferIntensity, estTSS }
+// Verbose integration logging, off unless DEBUG=true: it can include request URLs and
+// upstream response bodies. Never log tokens, auth codes or personal details, even here.
+function debugLog(...args) {
+  if (process.env.DEBUG === 'true') console.log('[debug]', ...args)
+}
+
+// Error for a failed upstream call. The message carries only the status and the upstream's
+// short error code (e.g. "invalid_grant"), never the raw body: messages end up in logs,
+// HTTP responses and redirect URLs. The full body goes to debugLog.
+function upstreamError(label, status, bodyText) {
+  debugLog(`${label} ${status} body:`, bodyText.slice(0, 500))
+  let code = ''
+  try { code = JSON.parse(bodyText).error ?? '' } catch {}
+  return new Error(`${label} ${status}${typeof code === 'string' && code ? ` (${code.slice(0, 40)})` : ''}`)
+}
+
+module.exports = { fmtTime, metersToMiles, metersToFeet, inferIntensity, estTSS, debugLog, upstreamError }

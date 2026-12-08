@@ -3,7 +3,7 @@
 const fetch = require('node-fetch')
 const fs    = require('fs')
 const path  = require('path')
-const { fmtTime, inferIntensity, estTSS } = require('./utils.cjs')
+const { fmtTime, inferIntensity, estTSS, debugLog, upstreamError } = require('./utils.cjs')
 
 const WHOOP_BASE    = 'https://api.prod.whoop.com/developer/v2'
 const TOKEN_URL     = 'https://api.prod.whoop.com/oauth/oauth2/token'
@@ -30,7 +30,7 @@ function clearPersistedSession() {
 try {
   if (fs.existsSync(SESSION_FILE)) {
     session = JSON.parse(fs.readFileSync(SESSION_FILE, 'utf8'))
-    console.log('[Whoop] Session restored —', session.profile?.first_name ?? 'unknown user')
+    console.log('[Whoop] Session restored')
   }
 } catch (e) {
   console.warn('[Whoop] Could not restore session:', e.message)
@@ -64,8 +64,7 @@ async function tokenRequest(body) {
     }).toString(),
   })
   if (!res.ok) {
-    const txt = await res.text()
-    throw new Error(`Whoop token error ${res.status}: ${txt}`)
+    throw upstreamError('Whoop token error', res.status, await res.text())
   }
   return res.json()
 }
@@ -103,14 +102,12 @@ async function whoopFetch(path, params = {}) {
   const token = await getAccessToken()
   const url = new URL(`${WHOOP_BASE}${path}`)
   Object.entries(params).forEach(([k, v]) => v != null && url.searchParams.set(k, v))
-  console.log('[Whoop fetch]', url.toString())
+  debugLog('[Whoop fetch]', path)
   const res = await fetch(url.toString(), {
     headers: { Authorization: `Bearer ${token}` },
   })
   if (!res.ok) {
-    const txt = await res.text()
-    console.log('[Whoop fetch] error body:', txt.substring(0, 200))
-    throw new Error(`Whoop API ${res.status}: ${txt}`)
+    throw upstreamError('Whoop API', res.status, await res.text())
   }
   return res.json()
 }
