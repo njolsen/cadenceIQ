@@ -1,4 +1,5 @@
 import { createPortal } from 'react-dom'
+import { formatTss } from '../../lib/tss'
 
 function sourceLabel(src) {
   if (src === 'zwift')  return 'Zwift'
@@ -60,7 +61,7 @@ export default function ActivityDetailModal({ day, onClose }) {
           <div className="flex gap-2 mt-3 flex-wrap">
             <span className="data-value text-xs font-bold px-2.5 py-1 rounded-full"
               style={{ backgroundColor: 'rgba(0,200,150,0.1)', color: '#00A87E' }}>
-              {day.totalTSS} TSS
+              {formatTss(day.totalTSS, day.tssEstimated)} TSS
             </span>
             <span className="data-value text-xs px-2.5 py-1 rounded-full"
               style={{ backgroundColor: 'rgba(15,31,28,0.05)', color: 'var(--color-text)' }}>
@@ -91,7 +92,8 @@ export default function ActivityDetailModal({ day, onClose }) {
               <StatRow label="Avg Power"         value={act.avg_power || null} unit=" W" />
               <StatRow label="Normalized Power"  value={act.normalized_power || null} unit=" W" />
               <StatRow label="Intensity Factor"  value={act.intensity_factor || null} />
-              <StatRow label="TSS"               value={act.est_tss || null} />
+              <StatRow label={act.tss_estimated ? 'TSS (estimated, no power)' : 'TSS'}
+                value={act.est_tss ? formatTss(act.est_tss, act.tss_estimated) : null} />
               <StatRow label="Avg Heart Rate"    value={act.heart_rate || null} unit=" bpm" />
               <StatRow label="Max Heart Rate"    value={act.max_hr || null} unit=" bpm" />
               <StatRow label="Avg Cadence"       value={act.cadence || null} unit=" rpm" />

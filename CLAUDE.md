@@ -43,7 +43,7 @@ Browser ──supabase-js (src/services/supabase.js)──▶ Supabase project "
   Postgres 17 + Auth + row-level security. Not wired into the screens yet.
 ```
 
-API routes: `GET /api/activities` (merged Zwift+Garmin+Whoop, 30-min in-memory cache), `POST /api/garmin/{connect,disconnect}`, `GET /api/garmin/status`, `GET /auth/whoop/{login,callback}`, `GET /api/whoop/{status,recovery,history}` (recovery also carries last night's sleep and wake time; trends are `up`/`down`/`flat`, or `null` with nothing to compare), `POST /api/whoop/disconnect`, `GET /api/bikereg/search?region=`.
+API routes: `GET /api/activities` (merged Zwift+Garmin+Whoop, 30-min in-memory cache keyed by range + FTP; each ride has `est_tss`, `tss_estimated`, `intensity_factor`), `POST /api/garmin/{connect,disconnect}`, `GET /api/garmin/status`, `GET /auth/whoop/{login,callback}`, `GET /api/whoop/{status,recovery,history}` (recovery also carries last night's sleep and wake time; trends are `up`/`down`/`flat`, or `null` with nothing to compare), `POST /api/whoop/disconnect`, `GET /api/bikereg/search?region=`.
 
 **Logging (api/):** never log tokens, auth codes, request URLs with query strings, raw upstream bodies or personal details. Use `debugLog()` from `api/utils.cjs` (prints only with `DEBUG=true`) for diagnostics, and `upstreamError()` for failed upstream calls; error messages reach logs, HTTP responses and redirect URLs. `data/` holds local personal data and is gitignored.
 
@@ -77,6 +77,7 @@ src/
     dates.js                  toIsoDate(d), todayIso() — local 'YYYY-MM-DD'
     powerZones.js             computeZones(ftp) → 7 Coggan zones
     races.js                  RACE_EVENT_TYPES, RACE_PRIORITIES
+    tss.js                    the one TSS / IF formula: rideLoad(), plannedTss(), isHardRide(), formatTss(); also used by api/
   services/                   all fetch() calls live here
     supabase.js               shared Supabase client (null when env keys are missing)
     activitiesApi.js          activities + Garmin connect/status/disconnect
@@ -121,6 +122,7 @@ supabase/migrations/          database schema as SQL migrations (see Database)
 
 | Task | Start here |
 |---|---|
+| TSS / intensity factor (rides and planned workouts) | `lib/tss.js` (app and API) |
 | Readiness score / training recommendation | `sections/athlete/overview/readiness.js` |
 | Daily schedule blocks / free-time math | `overview/dayTime.js`, `overview/DailyReadiness.jsx` |
 | Calendar grid rendering | `calendar/MonthView.jsx` |
@@ -139,6 +141,7 @@ supabase/migrations/          database schema as SQL migrations (see Database)
 - **Feature folders.** Code used by one tab lives in that tab's folder. Shared pure logic goes in `src/lib/`, network calls in `src/services/`, reusable hooks in `src/hooks/`. Sample/static data goes in a `*Data.js` or logic module, not inside components.
 - **Never show sample numbers as if they were the athlete's.** When a source isn't connected, failed to load, or has no value yet, show that state ("Connect Whoop…", "Couldn't load… Retry", "—") instead of a placeholder value. Anything computed from missing inputs says so (e.g. readiness labeled "External load only"). If sample data must stay on a screen for now, give it a visible "Demo data" badge.
 - **Keep files under ~500 lines.** If a component grows past that, extract subcomponents into sibling files.
+- **Training load only comes from `lib/tss.js`** (TSS = hours × IF² × 100, IF = normalized power / FTP, scored with the athlete's FTP, never a device's). Rides without power get a duration estimate with `tss_estimated: true`; show it with `formatTss()` so it reads "~52". The API loads the module with `loadTss()` from `api/utils.cjs`.
 - **Dates** are local-time `'YYYY-MM-DD'` strings. Use `toIsoDate()` / `todayIso()` from `lib/dates.js`; never `toISOString()` for calendar dates (it converts to UTC and can shift the day).
 - **API calls** use relative URLs (`/api/...`) so they go through the Vite proxy — never hardcode `localhost:3001`.
 - **No PropTypes / TypeScript.** Props are documented by destructuring in the signature; don't destructure props a component doesn't use, and don't pass props a child ignores.

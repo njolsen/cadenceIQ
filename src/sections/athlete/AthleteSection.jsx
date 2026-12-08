@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import Avatar from '../../components/Avatar'
 import { useProfile } from '../../context/ProfileContext'
 import { fetchActivities } from '../../services/activitiesApi'
+import { toIsoDate, todayIso } from '../../lib/dates'
 import { getWhoopStatus, getWhoopRecovery, connectWhoop, disconnectWhoop } from '../../services/whoopApi'
 import AnalyticsSection from '../analytics/AnalyticsSection'
 import ActivityDetailModal from './ActivityDetailModal'
@@ -31,7 +32,7 @@ export default function AthleteSection() {
   const [todayBlocks, setTodayBlocks]   = useState(DEFAULT_TODAY_BLOCKS)
   const [planEvents, setPlanEvents]     = useState(() => {
     try {
-      const todayStr = new Date().toISOString().substring(0, 10)
+      const todayStr = todayIso()
       const all = JSON.parse(localStorage.getItem('ciq_user_workouts') ?? '{}')
       return (all[todayStr] ?? []).filter(w => w.type === 'plan')
     } catch { return [] }
@@ -84,8 +85,8 @@ export default function AthleteSection() {
     const today = new Date()
     const twoYearsAgo = new Date(today)
     twoYearsAgo.setFullYear(today.getFullYear() - 2)
-    const start = twoYearsAgo.toISOString().substring(0, 10)
-    const end   = today.toISOString().substring(0, 10)
+    const start = toIsoDate(twoYearsAgo)
+    const end   = toIsoDate(today)
     fetchActivities(start, end, profile.ftp)
       .then(data => setActivityByDate(data.byDate || {}))
       .catch(() => {})
@@ -106,7 +107,7 @@ export default function AthleteSection() {
   }
 
   function handleAddPlanEvent({ id, date, name }) {
-    const todayStr = new Date().toISOString().substring(0, 10)
+    const todayStr = todayIso()
     if (date === todayStr) setPlanEvents(prev => [...prev, { id, name }])
   }
 

@@ -1,7 +1,7 @@
 'use strict'
 
 const { GarminConnect } = require('../node_modules/garmin-connect/dist/index.js')
-const { fmtTime, metersToMiles, metersToFeet, inferIntensity, estTSS } = require('./utils.cjs')
+const { fmtTime, metersToMiles, metersToFeet, loadTss } = require('./utils.cjs')
 const fs   = require('fs')
 const path = require('path')
 
@@ -36,7 +36,7 @@ try {
   console.warn('[Garmin] Could not restore session:', e.message)
 }
 
-function mapActivity(a, ftp) {
+function mapActivity(a, ftp, rideLoad) {
   // startTimeLocal: "2026-06-15 07:30:00"
   const dateStr = a.startTimeLocal ? a.startTimeLocal.substring(0, 10) : null
   if (!dateStr) return null
@@ -45,13 +45,8 @@ function mapActivity(a, ftp) {
   if (movingSecs < 300) return null
 
   const avgPower = a.avgPower || 0
-  const tss = a.trainingStressScore != null
-    ? Math.round(a.trainingStressScore)
-    : estTSS(movingSecs, avgPower, ftp)
-
-  const ifVal = a.intensityFactor != null
-    ? parseFloat(Number(a.intensityFactor).toFixed(3))
-    : (ftp > 0 && avgPower > 0 ? parseFloat((avgPower / ftp).toFixed(3)) : null)
+  // Scored with our FTP, not Garmin's own TSS (which uses the FTP set on the device)
+  const load = rideLoad({ seconds: movingSecs, normalizedPower: a.normPower, avgPower, ftp })
 
   const typeKey = a.activityType?.typeKey || 'cycling'
   let sport = typeKey
@@ -65,8 +60,6 @@ function mapActivity(a, ftp) {
     sport = 'running'
     sportType = typeKey
   }
-
-  const intensity = inferIntensity(avgPower || a.averageHR, ftp)
 
   return {
     id: `garmin_${a.activityId}`,
@@ -84,9 +77,10 @@ function mapActivity(a, ftp) {
     cadence: a.averageBikingCadenceInRevPerMinute || a.averageRunningCadenceInStepsPerMinute || 0,
     heart_rate: a.averageHR || 0,
     avg_power: avgPower,
-    intensity,
-    est_tss: tss,
-    intensity_factor: ifVal,
+    normalized_power: a.normPower ? Math.round(a.normPower) : null,
+    est_tss: load.tss,
+    tss_estimated: load.tssEstimated,
+    intensity_factor: load.intensityFactor,
   }
 }
 
@@ -117,6 +111,8 @@ function disconnectGarmin() {
 async function getGarminActivities(startDate, endDate, ftp = 260) {
   if (!session) return { activities: [], connected: false }
 
+  const { rideLoad } = await loadTss()
+
   // Garmin doesn't support date-range filtering in getActivities,
   // so fetch in batches of 100 and stop when we're past the date range
   const allActivities = []
@@ -135,7 +131,7 @@ async function getGarminActivities(startDate, endDate, ftp = 260) {
         // We've gone past our range — Garmin returns newest first
         return { activities: allActivities, connected: true }
       }
-      const mapped = mapActivity(a, ftp)
+      const mapped = mapActivity(a, ftp, rideLoad)
       if (mapped) allActivities.push(mapped)
     }
 

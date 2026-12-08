@@ -4,7 +4,7 @@ const fs = require('fs')
 const path = require('path')
 const os = require('os')
 const FitParser = require('../node_modules/fit-file-parser/dist/cjs/fit-parser.js').default
-const { fmtTime, metersToMiles, metersToFeet, inferIntensity, estTSS } = require('./utils.cjs')
+const { fmtTime, metersToMiles, metersToFeet, loadTss } = require('./utils.cjs')
 
 // Compute normalized power from per-second power records (30s rolling average, 4th power mean)
 function computeNP(records) {
@@ -27,11 +27,11 @@ function computeNP(records) {
 
 const ZWIFT_DIR = path.join(os.homedir(), 'Documents', 'Zwift', 'Activities')
 
-// In-memory cache: filename → parsed activity
+// In-memory cache: file + FTP → parsed activity (TSS depends on FTP)
 const cache = new Map()
 
-function parseFitFile(filePath, ftp) {
-  const cacheKey = filePath
+function parseFitFile(filePath, ftp, rideLoad) {
+  const cacheKey = `${filePath}|${ftp}`
   if (cache.has(cacheKey)) return Promise.resolve(cache.get(cacheKey))
 
   return new Promise((resolve) => {
@@ -55,9 +55,7 @@ function parseFitFile(filePath, ftp) {
       const avgPower  = s.avg_power || 0
       // Zwift doesn't write NP to the session record — compute it from per-second records
       const normPower = computeNP(data.records || []) || avgPower
-      const tss = estTSS(movingSecs, normPower, ftp)
-      const intensity = inferIntensity(avgPower, ftp)
-      const ifVal = ftp > 0 && normPower > 0 ? parseFloat((normPower / ftp).toFixed(3)) : null
+      const load = rideLoad({ seconds: movingSecs, normalizedPower: normPower, ftp })
 
       const result = {
         id: `zwift_${filename}`,
@@ -76,9 +74,9 @@ function parseFitFile(filePath, ftp) {
         heart_rate: s.avg_heart_rate || 0,
         avg_power: avgPower,
         normalized_power: normPower !== avgPower ? normPower : null,
-        intensity,
-        est_tss: tss,
-        intensity_factor: ifVal,
+        est_tss: load.tss,
+        tss_estimated: load.tssEstimated,
+        intensity_factor: load.intensityFactor,
       }
       cache.set(cacheKey, result)
       resolve(result)
@@ -103,7 +101,8 @@ async function getZwiftActivities(startDate, endDate, ftp = 260) {
     })
     .map(f => path.join(ZWIFT_DIR, f))
 
-  const results = await Promise.all(fitFiles.map(fp => parseFitFile(fp, ftp)))
+  const { rideLoad } = await loadTss()
+  const results = await Promise.all(fitFiles.map(fp => parseFitFile(fp, ftp, rideLoad)))
   const activities = results.filter(Boolean)
 
   return { activities, count: activities.length, dir: ZWIFT_DIR }

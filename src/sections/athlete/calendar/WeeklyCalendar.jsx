@@ -130,6 +130,7 @@ export default function WeeklyCalendar({
     return {
       count: acts.length,
       totalTSS: Math.round(totalTSS),
+      tssEstimated: acts.some(a => a.tss_estimated), // any ride scored without power → show as "~"
       totalDuration: fmtSecs(totalSecs),
       totalDist: totalDist.toFixed(1),
       primary: sorted[0],
