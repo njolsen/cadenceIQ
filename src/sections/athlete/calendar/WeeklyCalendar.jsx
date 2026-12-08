@@ -8,7 +8,7 @@ import TodayRecommendation from './TodayRecommendation'
 export default function WeeklyCalendar({
   seasonData,
   activityByDate = {},
-  athleteFtp = 295,
+  athleteFtp,
   readinessScore,
   wakeTime,
   onAddCalendarEvent,

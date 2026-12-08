@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import DurInput from './DurInput'
 import { plannedTss } from '../../../../lib/tss'
-import { INTERVAL_TYPES, ATHLETE_FTP, ZONE_LEGEND, zoneColor, fmtDurShort } from './workoutMath'
+import { INTERVAL_TYPES, ZONE_LEGEND, zoneColor, fmtDurShort } from './workoutMath'
 
-export default function WorkoutBuilder({ dateStr, existing, onClose, onSave, ftp = ATHLETE_FTP }) {
+export default function WorkoutBuilder({ dateStr, existing, onClose, onSave, ftp }) {
   const d = new Date(dateStr + 'T00:00:00')
   const dayLabel = d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
 

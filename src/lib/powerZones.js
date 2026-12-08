@@ -1,6 +1,7 @@
-// Coggan-style 7-zone power model derived from FTP (watts). Falls back to 360 W.
+// Coggan-style 7-zone power model derived from FTP (watts). No FTP → null (no zones yet).
 export function computeZones(ftp) {
-  const f = Number(ftp) || 360
+  const f = Number(ftp)
+  if (!(f > 0)) return null
   return [
     { id: 'z1', name: 'Z1', label: 'Active Recovery', low: 0,                        high: Math.round(f * 0.55), color: 'var(--zone-1)' },
     { id: 'z2', name: 'Z2', label: 'Endurance',       low: Math.round(f * 0.55) + 1, high: Math.round(f * 0.75), color: 'var(--zone-2)' },

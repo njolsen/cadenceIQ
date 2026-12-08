@@ -21,21 +21,24 @@ function ProfileModal({ onClose }) {
     firstName: profile.firstName,
     lastName:  profile.lastName,
     location:  profile.location,
-    ftp:       profile.ftp,
-    weight:    profile.weight,
+    ftp:       profile.ftp ?? '',
+    weight:    profile.weight ?? '',
     zones:     profile.zones,
   })
+  const [saving, setSaving] = useState(false)
+  const [error, setError]   = useState(null)
 
   function patch(key, val) {
+    setError(null)
     setForm(prev => {
       const next = { ...prev, [key]: val }
-      if (key === 'ftp') next.zones = computeZones(Number(val) || prev.ftp)
+      if (key === 'ftp') next.zones = computeZones(val)
       return next
     })
   }
 
   function resetZones() {
-    setForm(prev => ({ ...prev, zones: computeZones(Number(prev.ftp) || 360) }))
+    setForm(prev => ({ ...prev, zones: computeZones(prev.ftp) }))
   }
 
   function patchZone(id, field, val) {
@@ -45,9 +48,28 @@ function ProfileModal({ onClose }) {
     }))
   }
 
-  function handleSave() {
-    updateProfile({ ...form, ftp: Number(form.ftp) || 360, weight: Number(form.weight) || 0 })
-    onClose()
+  const ftp    = form.ftp === '' ? null : Number(form.ftp)
+  const weight = form.weight === '' ? null : Number(form.weight)
+  const invalid = (ftp !== null && !(ftp >= 50 && ftp <= 700)) ? 'FTP must be between 50 and 700 W'
+    : (weight !== null && !(weight >= 30 && weight <= 200)) ? 'Weight must be between 30 and 200 kg'
+    : null
+
+  async function handleSave() {
+    if (invalid) { setError(invalid); return }
+    setSaving(true)
+    setError(null)
+    try {
+      await updateProfile({ ...form, ftp, weight, zones: ftp ? form.zones : null })
+      onClose()
+    } catch (err) {
+      setError(err.message)
+      setSaving(false)
+    }
+  }
+
+  function changeAvatar(url) {
+    setError(null)
+    updateProfile({ avatarUrl: url }).catch(err => setError(err.message))
   }
 
   return (
@@ -78,10 +100,10 @@ function ProfileModal({ onClose }) {
             <Avatar
               firstName={profile.firstName} lastName={profile.lastName} avatarUrl={profile.avatarUrl}
               size={56}
-              onChange={url => updateProfile({ avatarUrl: url })}
+              onChange={changeAvatar}
             />
             <div>
-              <p className="font-semibold text-sm">{profile.firstName} {profile.lastName}</p>
+              <p className="font-semibold text-sm">{`${profile.firstName} ${profile.lastName}`.trim() || 'Add your name'}</p>
               <p className="text-xs mt-0.5" style={{ color: 'var(--color-text-muted)' }}>{profile.location}</p>
               <p className="text-[11px] mt-0.5" style={{ color: 'var(--color-text-muted)' }}>Click photo to change</p>
             </div>
@@ -129,9 +151,10 @@ function ProfileModal({ onClose }) {
               <div>
                 <label className="text-[11px] font-medium block mb-1" style={{ color: 'var(--color-text-muted)' }}>FTP</label>
                 <div className="flex items-center gap-1.5">
-                  <input type="number" min="50" max="600"
+                  <input type="number" min="50" max="700"
                     className="data-value w-full rounded-xl px-3 py-2 text-sm outline-none"
                     style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.03)' }}
+                    placeholder="—"
                     value={form.ftp}
                     onChange={e => patch('ftp', e.target.value)} />
                   <span className="text-xs shrink-0" style={{ color: 'var(--color-text-muted)' }}>W</span>
@@ -143,6 +166,7 @@ function ProfileModal({ onClose }) {
                   <input type="number" min="30" max="200"
                     className="data-value w-full rounded-xl px-3 py-2 text-sm outline-none"
                     style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.03)' }}
+                    placeholder="—"
                     value={form.weight}
                     onChange={e => patch('weight', e.target.value)} />
                   <span className="text-xs shrink-0" style={{ color: 'var(--color-text-muted)' }}>kg</span>
@@ -157,18 +181,18 @@ function ProfileModal({ onClose }) {
               <div>
                 <p className="section-title">Training Zones</p>
                 <p className="text-[11px] mt-0.5" style={{ color: 'var(--color-text-muted)' }}>
-                  Auto-set from {form.ftp}W FTP · manually adjustable
+                  {form.zones ? `Auto-set from ${form.ftp}W FTP · manually adjustable` : 'Enter your FTP to set your zones'}
                 </p>
               </div>
-              <button onClick={resetZones}
+              {form.zones && <button onClick={resetZones}
                 className="text-[11px] px-2.5 py-1 rounded-full font-medium transition-colors shrink-0 mt-0.5"
                 style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.05)', color: 'var(--color-text-muted)', border: 'var(--border)' }}>
                 Reset to FTP
-              </button>
+              </button>}
             </div>
 
             <div className="space-y-1.5">
-              {form.zones.map(z => (
+              {(form.zones ?? []).map(z => (
                 <div key={z.id}
                   className="flex items-center gap-2.5 rounded-xl px-3 py-2.5"
                   style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.02)', border: 'var(--border)' }}>
@@ -201,8 +225,9 @@ function ProfileModal({ onClose }) {
 
         {/* Footer */}
         <div className="px-6 py-4 shrink-0" style={{ borderTop: 'var(--border)' }}>
-          <button onClick={handleSave} className="btn-primary w-full justify-center">
-            Save changes
+          {error && <p className="text-xs mb-2" style={{ color: 'var(--color-bad-text)' }}>{error}</p>}
+          <button onClick={handleSave} disabled={saving} className="btn-primary w-full justify-center disabled:opacity-60">
+            {saving ? 'Saving…' : 'Save changes'}
           </button>
         </div>
       </div>

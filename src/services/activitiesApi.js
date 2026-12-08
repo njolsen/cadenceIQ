@@ -1,8 +1,8 @@
 // Requests go through the Vite dev-server proxy → Express on :3001
 // In production, set up a real reverse proxy (nginx, etc.)
 
-export async function fetchActivities(startDate, endDate, ftp = 260) {
-  const params = new URLSearchParams({ ftp })
+export async function fetchActivities(startDate, endDate, ftp) {
+  const params = new URLSearchParams(ftp ? { ftp } : {})
   if (startDate) params.set('start', startDate)
   if (endDate)   params.set('end', endDate)
   const r = await fetch(`/api/activities?${params}`)
@@ -33,8 +33,8 @@ export async function disconnectGarmin() {
 }
 
 // Sends one .fit file as the raw body. → { activity, duplicate }; throws with a message to show.
-export async function uploadFitFile(file, ftp = 260) {
-  const r = await fetch(`/api/activities/upload?${new URLSearchParams({ ftp })}`, {
+export async function uploadFitFile(file, ftp) {
+  const r = await fetch(`/api/activities/upload?${new URLSearchParams(ftp ? { ftp } : {})}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/octet-stream' },
     body: file,

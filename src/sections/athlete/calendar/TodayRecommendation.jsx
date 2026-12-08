@@ -35,8 +35,7 @@ export default function TodayRecommendation({ readinessScore, wakeTime, activity
     .filter(r => r.days >= 0)
     .sort((a, b) => a.days - b.days)[0] ?? null
 
-  const ftp = athleteFtp || 295
-  const W = (lo, hi) => ({ lo: Math.round(ftp * lo), hi: Math.round(ftp * hi) })
+  const W = (lo, hi) => athleteFtp ? { lo: Math.round(athleteFtp * lo), hi: Math.round(athleteFtp * hi) } : null
   const daysToRace = nextRace?.days ?? null
 
   const todayPlanEvent = (userWorkouts[TODAY] ?? []).find(w => w.type === 'plan')
