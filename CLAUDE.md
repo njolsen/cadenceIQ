@@ -43,7 +43,7 @@ Browser ──supabase-js (src/services/supabase.js)──▶ Supabase project "
   Postgres 17 + Auth + row-level security. Not wired into the screens yet.
 ```
 
-API routes: `GET /api/activities` (merged Zwift+Garmin+Whoop, 30-min in-memory cache), `POST /api/garmin/{connect,disconnect}`, `GET /api/garmin/status`, `GET /auth/whoop/{login,callback}`, `GET /api/whoop/{status,recovery,history}`, `POST /api/whoop/disconnect`, `GET /api/bikereg/search?region=`.
+API routes: `GET /api/activities` (merged Zwift+Garmin+Whoop, 30-min in-memory cache), `POST /api/garmin/{connect,disconnect}`, `GET /api/garmin/status`, `GET /auth/whoop/{login,callback}`, `GET /api/whoop/{status,recovery,history}` (recovery also carries last night's sleep and wake time; trends are `up`/`down`/`flat`, or `null` with nothing to compare), `POST /api/whoop/disconnect`, `GET /api/bikereg/search?region=`.
 
 **Logging (api/):** never log tokens, auth codes, request URLs with query strings, raw upstream bodies or personal details. Use `debugLog()` from `api/utils.cjs` (prints only with `DEBUG=true`) for diagnostics, and `upstreamError()` for failed upstream calls; error messages reach logs, HTTP responses and redirect URLs. `data/` holds local personal data and is gitignored.
 

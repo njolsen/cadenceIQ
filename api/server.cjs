@@ -142,7 +142,14 @@ app.get('/api/whoop/status', (_req, res) => {
 
 app.get('/api/whoop/recovery', async (_req, res) => {
   try {
-    const [recovery, sleep] = await Promise.all([getLatestRecovery(), getLatestSleep()])
+    // Sleep failing shouldn't hide recovery: report sleep as missing instead.
+    const [recovery, sleep] = await Promise.all([
+      getLatestRecovery(),
+      getLatestSleep().catch(err => {
+        console.error('/api/whoop/recovery sleep error:', err.message)
+        return { sleep: null, sleepTrend: null, wakeTime: null }
+      }),
+    ])
     res.json({ ...recovery, ...sleep })
   } catch (err) {
     console.error('/api/whoop/recovery error:', err.message)
