@@ -4,6 +4,7 @@ import EventForm from './forms/EventForm'
 import GymForm, { GYM_ACCENT } from './forms/GymForm'
 import PlanForm from './forms/PlanForm'
 import WorkoutBuilder from './workout-builder/WorkoutBuilder'
+import { tint } from '../../../lib/colors'
 
 const ITEM_TYPE_ICON  = { bike: '🚴', gym: '🏋️', event: '🏁', plan: '📅' }
 
@@ -36,14 +37,14 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center sm:items-center"
-      style={{ backgroundColor: 'rgba(15,31,28,0.45)' }}
+      style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.45)' }}
       onClick={onClose}
     >
       <div
         className="relative w-full rounded-t-2xl sm:rounded-2xl"
         style={{
-          backgroundColor: '#FFFFFF',
-          boxShadow: '0 20px 60px rgba(15,31,28,0.25)',
+          backgroundColor: 'var(--color-white)',
+          boxShadow: '0 20px 60px rgb(var(--rgb-ink) / 0.25)',
           maxWidth: isBike ? 680 : isGym ? 480 : 400,
           maxHeight: '90vh',
           overflowY: 'auto',
@@ -64,7 +65,7 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
           </div>
           <button onClick={onClose}
             className="w-7 h-7 rounded-full flex items-center justify-center text-sm"
-            style={{ backgroundColor: 'rgba(15,31,28,0.06)', color: 'var(--color-text-muted)' }}>✕</button>
+            style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }}>✕</button>
         </div>
 
         {/* Pick mode — existing items + three add options */}
@@ -77,12 +78,12 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
                 {!selectedItemId && <p className="section-title mb-3">On this day</p>}
                 <div className="space-y-2">
                   {dayWorkouts.filter(w => !selectedItemId || w.id === selectedItemId).map(w => {
-                    const color = ITEM_TYPE_COLOR[w.type] ?? '#637068'
+                    const color = ITEM_TYPE_COLOR[w.type] ?? 'var(--color-text-muted)'
                     const displayName = w.name || (w.type === 'bike' ? 'Bike Workout' : w.type === 'gym' ? 'Gym / Strength' : 'Event')
                     const isEditing = editingId === w.id
                     return (
                       <div key={w.id} className="rounded-xl overflow-hidden"
-                        style={{ border: isEditing ? `1.5px solid ${color}` : 'var(--border)', backgroundColor: 'rgba(15,31,28,0.02)' }}
+                        style={{ border: isEditing ? `1.5px solid ${color}` : 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.02)' }}
                         onContextMenu={e => { e.preventDefault(); e.stopPropagation(); setModalContextMenu({ itemId: w.id, x: e.clientX, y: e.clientY }) }}>
 
                         {/* Header row — always visible */}
@@ -97,19 +98,19 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
                               </p>
                             )}
                             {w.type === 'event' && w.eventType && !isEditing && <p className="text-[10px]" style={{ color: 'var(--color-text-muted)' }}>{w.eventType} · {w.priority}</p>}
-                            {w.type === 'plan' && !isEditing && <p className="text-[10px]" style={{ color: '#B45309' }}>Appears in today's schedule</p>}
+                            {w.type === 'plan' && !isEditing && <p className="text-[10px]" style={{ color: 'var(--color-medium-text)' }}>Appears in today's schedule</p>}
                           </div>
                           {!isEditing && (
                             <div className="flex items-center gap-2">
                               <button className="text-[10px] font-medium px-2 py-1 rounded-lg"
-                                style={{ backgroundColor: 'rgba(15,31,28,0.06)', color: 'var(--color-text-muted)' }}
+                                style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }}
                                 onClick={() => {
                                   if (w.type === 'bike') { setEditBikeItem(w); onSetMode('edit_bike') }
                                   else if (w.type === 'gym') { setEditGymItem(w); onSetMode('edit_gym') }
                                   else startEdit(w)
                                 }}>Edit</button>
                               <button className="text-[10px] font-medium px-2 py-1 rounded-lg"
-                                style={{ backgroundColor: 'rgba(224,82,82,0.08)', color: '#e05252' }}
+                                style={{ backgroundColor: 'rgb(var(--rgb-bad) / 0.08)', color: 'var(--color-bad-text)' }}
                                 onClick={() => onRemoveWorkout(w.id)}>Delete</button>
                             </div>
                           )}
@@ -117,7 +118,7 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
 
                         {/* Expanded detail view — shown when this specific item is selected */}
                         {selectedItemId && !isEditing && (w.notes || w.location || w.type === 'bike') && (
-                          <div className="px-3 pb-3" style={{ borderTop: '0.5px solid rgba(15,31,28,0.08)' }}>
+                          <div className="px-3 pb-3" style={{ borderTop: '0.5px solid rgb(var(--rgb-ink) / 0.08)' }}>
                             {w.type === 'gym' && (
                               w.blocks?.length > 0 ? (
                                 <div className="mt-2 space-y-2.5">
@@ -167,17 +168,17 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
 
                         {/* Edit form */}
                         {isEditing && editDraft && (
-                          <div className="px-3 pb-3" style={{ borderTop: `0.5px solid ${color}33` }}>
+                          <div className="px-3 pb-3" style={{ borderTop: `0.5px solid ${tint(color, 20)}` }}>
                             {w.type === 'bike' && (
                               <div className="space-y-2 pt-2">
                                 <div>
                                   <label className="text-[10px] uppercase tracking-wide mb-1 block" style={{ color: 'var(--color-text-muted)' }}>Name</label>
-                                  <input className="w-full text-xs rounded-lg px-2.5 py-1.5 outline-none" style={{ border: 'var(--border)', backgroundColor: '#FFFFFF' }}
+                                  <input className="w-full text-xs rounded-lg px-2.5 py-1.5 outline-none" style={{ border: 'var(--border)', backgroundColor: 'var(--color-white)' }}
                                     value={editDraft.name || ''} onChange={e => setEditDraft({ ...editDraft, name: e.target.value })} />
                                 </div>
                                 <div>
                                   <label className="text-[10px] uppercase tracking-wide mb-1 block" style={{ color: 'var(--color-text-muted)' }}>Notes</label>
-                                  <textarea className="w-full text-xs rounded-lg px-2.5 py-1.5 outline-none resize-none" rows={2} style={{ border: 'var(--border)', backgroundColor: '#FFFFFF' }}
+                                  <textarea className="w-full text-xs rounded-lg px-2.5 py-1.5 outline-none resize-none" rows={2} style={{ border: 'var(--border)', backgroundColor: 'var(--color-white)' }}
                                     value={editDraft.notes || ''} onChange={e => setEditDraft({ ...editDraft, notes: e.target.value })} />
                                 </div>
                               </div>
@@ -193,7 +194,7 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
                               <div className="space-y-2 pt-2">
                                 <div>
                                   <label className="text-[10px] uppercase tracking-wide mb-1 block" style={{ color: 'var(--color-text-muted)' }}>Name</label>
-                                  <input className="w-full text-xs rounded-lg px-2.5 py-1.5 outline-none" style={{ border: 'var(--border)', backgroundColor: '#FFFFFF' }}
+                                  <input className="w-full text-xs rounded-lg px-2.5 py-1.5 outline-none" style={{ border: 'var(--border)', backgroundColor: 'var(--color-white)' }}
                                     value={editDraft.name || ''} onChange={e => setEditDraft({ ...editDraft, name: e.target.value })} />
                                 </div>
                               </div>
@@ -202,25 +203,25 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
                               <div className="space-y-2 pt-2">
                                 <div>
                                   <label className="text-[10px] uppercase tracking-wide mb-1 block" style={{ color: 'var(--color-text-muted)' }}>Name</label>
-                                  <input className="w-full text-xs rounded-lg px-2.5 py-1.5 outline-none" style={{ border: 'var(--border)', backgroundColor: '#FFFFFF' }}
+                                  <input className="w-full text-xs rounded-lg px-2.5 py-1.5 outline-none" style={{ border: 'var(--border)', backgroundColor: 'var(--color-white)' }}
                                     value={editDraft.name || ''} onChange={e => setEditDraft({ ...editDraft, name: e.target.value })} />
                                 </div>
                                 <div>
                                   <label className="text-[10px] uppercase tracking-wide mb-1 block" style={{ color: 'var(--color-text-muted)' }}>Location</label>
-                                  <input className="w-full text-xs rounded-lg px-2.5 py-1.5 outline-none" style={{ border: 'var(--border)', backgroundColor: '#FFFFFF' }}
+                                  <input className="w-full text-xs rounded-lg px-2.5 py-1.5 outline-none" style={{ border: 'var(--border)', backgroundColor: 'var(--color-white)' }}
                                     value={editDraft.location || ''} onChange={e => setEditDraft({ ...editDraft, location: e.target.value })} />
                                 </div>
                                 <div className="grid grid-cols-2 gap-2">
                                   <div>
                                     <label className="text-[10px] uppercase tracking-wide mb-1 block" style={{ color: 'var(--color-text-muted)' }}>Type</label>
-                                    <select className="w-full text-xs rounded-lg px-2 py-1.5 outline-none" style={{ border: 'var(--border)', backgroundColor: '#FFFFFF' }}
+                                    <select className="w-full text-xs rounded-lg px-2 py-1.5 outline-none" style={{ border: 'var(--border)', backgroundColor: 'var(--color-white)' }}
                                       value={editDraft.eventType || ''} onChange={e => setEditDraft({ ...editDraft, eventType: e.target.value })}>
                                       {['Road Race','Gran Fondo','Time Trial','Criterium','Cyclocross','Gravel','Triathlon','Other'].map(t => <option key={t}>{t}</option>)}
                                     </select>
                                   </div>
                                   <div>
                                     <label className="text-[10px] uppercase tracking-wide mb-1 block" style={{ color: 'var(--color-text-muted)' }}>Priority</label>
-                                    <select className="w-full text-xs rounded-lg px-2 py-1.5 outline-none" style={{ border: 'var(--border)', backgroundColor: '#FFFFFF' }}
+                                    <select className="w-full text-xs rounded-lg px-2 py-1.5 outline-none" style={{ border: 'var(--border)', backgroundColor: 'var(--color-white)' }}
                                       value={editDraft.priority || ''} onChange={e => setEditDraft({ ...editDraft, priority: e.target.value })}>
                                       {['A Race','B Race','C Race','Training'].map(p => <option key={p}>{p}</option>)}
                                     </select>
@@ -230,10 +231,10 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
                             )}
                             <div className="flex gap-2 mt-3">
                               <button className="flex-1 text-xs font-semibold py-1.5 rounded-lg"
-                                style={{ backgroundColor: 'var(--color-accent)', color: '#0F1F1C' }}
+                                style={{ backgroundColor: 'var(--color-blue-text)', color: 'var(--color-white)' }}
                                 onClick={saveEdit}>Save</button>
                               <button className="flex-1 text-xs font-medium py-1.5 rounded-lg"
-                                style={{ backgroundColor: 'rgba(15,31,28,0.06)', color: 'var(--color-text-muted)' }}
+                                style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }}
                                 onClick={cancelEdit}>Cancel</button>
                             </div>
                           </div>
@@ -249,18 +250,18 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
             {!addMode && effectiveSession && !effectiveSession.skipped && (
               <div className={dayWorkouts.length > 0 ? 'mt-4' : ''}>
                 {dayWorkouts.length > 0 && <p className="section-title mb-3">Planned</p>}
-                <div className="rounded-xl overflow-hidden" style={{ border: 'var(--border)', backgroundColor: 'rgba(15,31,28,0.02)' }}>
+                <div className="rounded-xl overflow-hidden" style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.02)' }}>
                   <div className="flex items-center gap-3 px-3 py-2.5">
                     <span className="text-sm">📋</span>
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-semibold truncate" style={{ color: 'var(--color-text)' }}>{effectiveSession.type}</p>
                       <p className="text-[10px]" style={{ color: 'var(--color-text-muted)' }}>
                         {effectiveSession.duration}{effectiveSession.tss ? ` · ${effectiveSession.tss} TSS` : ''}
-                        {effectiveSession.adjusted && <span style={{ color: '#B87000' }}> ⚡ Adjusted</span>}
+                        {effectiveSession.adjusted && <span style={{ color: 'var(--color-medium-text)' }}> ⚡ Adjusted</span>}
                       </p>
                     </div>
                     <button className="text-[10px] font-medium px-2 py-1 rounded-lg"
-                      style={{ backgroundColor: 'rgba(15,31,28,0.06)', color: 'var(--color-text-muted)' }}
+                      style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }}
                       onClick={() => onSetMode('edit_plan')}>Edit</button>
                   </div>
                 </div>
@@ -273,7 +274,7 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
                 <div className="space-y-2.5">
                   <button onClick={() => onSetMode('bike')}
                     className="w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-left"
-                    style={{ border: '1px solid #0A1628', backgroundColor: '#FFFFFF' }}>
+                    style={{ border: '1px solid var(--color-navy)', backgroundColor: 'var(--color-white)' }}>
                     <span className="text-base">🚴</span>
                     <div>
                       <p className="font-semibold text-sm">Bike Workout</p>
@@ -282,7 +283,7 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
                   </button>
                   <button onClick={() => onSetMode('gym')}
                     className="w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-left"
-                    style={{ border: '1px solid #0A1628', backgroundColor: '#FFFFFF' }}>
+                    style={{ border: '1px solid var(--color-navy)', backgroundColor: 'var(--color-white)' }}>
                     <span className="text-base">🏋️</span>
                     <div>
                       <p className="font-semibold text-sm">Gym / Strength</p>
@@ -291,7 +292,7 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
                   </button>
                   <button onClick={() => onSetMode('event')}
                     className="w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-left"
-                    style={{ border: '1px solid #0A1628', backgroundColor: '#FFFFFF' }}>
+                    style={{ border: '1px solid var(--color-navy)', backgroundColor: 'var(--color-white)' }}>
                     <span className="text-base">🏁</span>
                     <div>
                       <p className="font-semibold text-sm">New Event</p>
@@ -300,7 +301,7 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
                   </button>
                   <button onClick={() => onSetMode('plan')}
                     className="w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-left"
-                    style={{ border: '1px solid #0A1628', backgroundColor: '#FFFFFF' }}>
+                    style={{ border: '1px solid var(--color-navy)', backgroundColor: 'var(--color-white)' }}>
                     <span className="text-base">📅</span>
                     <div>
                       <p className="font-semibold text-sm">Life Event</p>
@@ -400,7 +401,7 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
       {modalContextMenu && (
         <div
           className="fixed z-[300] rounded-xl overflow-hidden"
-          style={{ top: modalContextMenu.y, left: modalContextMenu.x, backgroundColor: '#FFFFFF', boxShadow: '0 4px 20px rgba(15,31,28,0.18)', border: 'var(--border)', minWidth: 160 }}
+          style={{ top: modalContextMenu.y, left: modalContextMenu.x, backgroundColor: 'var(--color-white)', boxShadow: '0 4px 20px rgb(var(--rgb-ink) / 0.18)', border: 'var(--border)', minWidth: 160 }}
           onClick={e => e.stopPropagation()}
         >
           <button
@@ -416,7 +417,7 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
           </button>
           <button
             className="w-full text-left px-3 py-2.5 text-xs font-medium flex items-center gap-2"
-            style={{ color: '#e05252', borderTop: 'var(--border)' }}
+            style={{ color: 'var(--color-bad-text)', borderTop: 'var(--border)' }}
             onClick={() => { onRemoveWorkout(modalContextMenu.itemId); setModalContextMenu(null) }}
           >
             ✕ Delete

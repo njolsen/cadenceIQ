@@ -3,7 +3,7 @@ import { toDec, toHHMM, toLabel } from './dayTime'
 
 // Waking-day timeline bar using unified blocks array
 function buildSegs(wake, bed, blocks, windows) {
-  const BLOCK_COLOR = { work: 'rgba(15,31,28,0.28)', school: 'rgba(15,31,28,0.28)', social: 'rgba(15,31,28,0.28)', family: 'rgba(15,31,28,0.28)', other: 'rgba(15,31,28,0.28)' }
+  const BLOCK_COLOR = { work: 'rgb(var(--rgb-ink) / 0.28)', school: 'rgb(var(--rgb-ink) / 0.28)', social: 'rgb(var(--rgb-ink) / 0.28)', family: 'rgb(var(--rgb-ink) / 0.28)', other: 'rgb(var(--rgb-ink) / 0.28)' }
   const BLOCK_LABEL = { work: 'Work', school: 'School', social: 'Social', family: 'Family', other: 'Other' }
   const wD = toDec(wake), bD = toDec(bed), span = bD - wD
   // Clamp blocks to the waking day — skip anything starting after bed, trim anything ending past bed
@@ -13,13 +13,13 @@ function buildSegs(wake, bed, blocks, windows) {
   const raw = [
     ...clampedBlocks.map(b => ({
       start: toDec(b.start), end: toDec(b.end),
-      color: BLOCK_COLOR[b.type] ?? 'rgba(15,31,28,0.20)',
+      color: BLOCK_COLOR[b.type] ?? 'rgb(var(--rgb-ink) / 0.20)',
       label: b.label || BLOCK_LABEL[b.type] || 'Block',
       kind: 'block',
     })),
     ...windows.map(w => ({
       start: w.start, end: w.end,
-      color: '#00C896',
+      color: 'var(--color-good)',
       label: `${w.duration}h`,
       kind: 'gap',
     })),
@@ -27,11 +27,11 @@ function buildSegs(wake, bed, blocks, windows) {
   const segs = []
   let cur = wD
   for (const block of raw) {
-    if (block.start > cur) segs.push({ start: cur, end: block.start, color: 'rgba(15,31,28,0.07)', label: null, kind: 'filler' })
+    if (block.start > cur) segs.push({ start: cur, end: block.start, color: 'rgb(var(--rgb-ink) / 0.07)', label: null, kind: 'filler' })
     segs.push(block)
     cur = Math.max(cur, block.end)
   }
-  if (cur < bD) segs.push({ start: cur, end: bD, color: 'rgba(15,31,28,0.07)', label: null, kind: 'filler' })
+  if (cur < bD) segs.push({ start: cur, end: bD, color: 'rgb(var(--rgb-ink) / 0.07)', label: null, kind: 'filler' })
   return { segs, span }
 }
 
@@ -43,16 +43,16 @@ export default function MiniTimeline({ wake, bed, blocks, windows, dark = false 
   const segs = dark ? rawSegs.map(s => ({
     ...s,
     color: s.kind === 'gap'    ? s.color                      // keep green
-         : s.kind === 'block'  ? 'rgba(255,255,255,0.22)'     // visible on dark
-         :                       'rgba(255,255,255,0.07)',     // filler
+         : s.kind === 'block'  ? 'rgb(var(--rgb-white) / 0.22)'     // visible on dark
+         :                       'rgb(var(--rgb-white) / 0.07)',     // filler
   })) : rawSegs
 
   const labelSegs = segs.filter(s => s.kind === 'gap' && s.label)
   const [hoveredIdx, setHoveredIdx] = useState(null)
 
-  const labelColor     = dark ? 'rgba(255,255,255,0.90)' : '#004d35'
-  const subLabelColor  = dark ? 'rgba(255,255,255,0.60)' : '#006644'
-  const timeLabelColor = dark ? 'rgba(255,255,255,0.30)' : 'rgba(15,31,28,0.30)'
+  const labelColor     = dark ? 'rgb(var(--rgb-white) / 0.90)' : 'var(--color-good-text)'
+  const subLabelColor  = dark ? 'rgb(var(--rgb-white) / 0.60)' : 'var(--color-text-muted)'
+  const timeLabelColor = dark ? 'rgb(var(--rgb-white) / 0.30)' : 'rgb(var(--rgb-ink) / 0.30)'
 
   return (
     <div className="flex-1 flex flex-col gap-1">
@@ -95,7 +95,7 @@ export default function MiniTimeline({ wake, bed, blocks, windows, dark = false 
                   <div className="absolute pointer-events-none"
                     style={{ bottom: 'calc(100% + 5px)', left: '50%', transform: 'translateX(-50%)', zIndex: 10 }}>
                     <div className="data-value px-1.5 py-0.5 rounded-md font-semibold"
-                      style={{ fontSize: 10, whiteSpace: 'nowrap', backgroundColor: '#0A1628', color: '#fff' }}>
+                      style={{ fontSize: 10, whiteSpace: 'nowrap', backgroundColor: 'var(--color-navy)', color: 'var(--color-white)' }}>
                       {hrs}h
                     </div>
                   </div>

@@ -51,11 +51,11 @@ export default function SeasonViewModal({ season, races, onClose, onSaveDates, o
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ backgroundColor: 'rgba(10,22,40,0.55)', backdropFilter: 'blur(4px)' }}
+      style={{ backgroundColor: 'rgb(var(--rgb-navy) / 0.55)', backdropFilter: 'blur(4px)' }}
       onClick={e => { if (e.target === e.currentTarget) onClose() }}
     >
       <div className="w-full max-w-md rounded-2xl relative flex flex-col overflow-hidden"
-        style={{ backgroundColor: '#FFFFFF', boxShadow: '0 8px 40px rgba(15,31,28,0.16)', maxHeight: '90vh' }}>
+        style={{ backgroundColor: 'var(--color-white)', boxShadow: '0 8px 40px rgb(var(--rgb-ink) / 0.16)', maxHeight: '90vh' }}>
 
         {/* Header */}
         <div className="px-6 pt-5 pb-0 shrink-0">
@@ -72,36 +72,36 @@ export default function SeasonViewModal({ season, races, onClose, onSaveDates, o
               {start && end && (
                 <button onClick={() => setEditingDates(v => !v)}
                   className="text-[11px] font-medium px-2.5 py-1 rounded-full"
-                  style={{ backgroundColor: 'rgba(15,31,28,0.05)', color: 'var(--color-text-muted)', border: 'var(--border)' }}>
+                  style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.05)', color: 'var(--color-text-muted)', border: 'var(--border)' }}>
                   {editingDates ? 'Cancel' : 'Edit dates'}
                 </button>
               )}
               <button onClick={onClose}
                 className="w-7 h-7 rounded-full flex items-center justify-center text-sm"
-                style={{ backgroundColor: 'rgba(15,31,28,0.06)', color: 'var(--color-text-muted)' }}>✕</button>
+                style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }}>✕</button>
             </div>
           </div>
 
           {/* Inline date editor */}
           {editingDates && (
-            <div className="mb-4 rounded-xl p-3 space-y-3" style={{ backgroundColor: 'rgba(15,31,28,0.03)', border: 'var(--border)' }}>
+            <div className="mb-4 rounded-xl p-3 space-y-3" style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.03)', border: 'var(--border)' }}>
               <div className="flex gap-3">
                 <div className="flex-1">
                   <p className="text-[11px] mb-1" style={{ color: 'var(--color-text-muted)' }}>Season start</p>
                   <input type="date" value={start} onChange={e => setStart(e.target.value)}
                     className="w-full rounded-xl px-3 py-2 text-sm outline-none"
-                    style={{ border: 'var(--border)', backgroundColor: '#FFFFFF' }} />
+                    style={{ border: 'var(--border)', backgroundColor: 'var(--color-white)' }} />
                 </div>
                 <div className="flex-1">
                   <p className="text-[11px] mb-1" style={{ color: 'var(--color-text-muted)' }}>Season end</p>
                   <input type="date" value={end} onChange={e => setEnd(e.target.value)}
                     className="w-full rounded-xl px-3 py-2 text-sm outline-none"
-                    style={{ border: 'var(--border)', backgroundColor: '#FFFFFF' }} />
+                    style={{ border: 'var(--border)', backgroundColor: 'var(--color-white)' }} />
                 </div>
               </div>
               <button onClick={handleSaveDates}
                 className="w-full py-2 rounded-full text-sm font-semibold"
-                style={{ backgroundColor: canSaveDates ? '#0A1628' : 'rgba(15,31,28,0.1)', color: canSaveDates ? '#fff' : 'var(--color-text-muted)', cursor: canSaveDates ? 'pointer' : 'not-allowed' }}>
+                style={{ backgroundColor: canSaveDates ? 'var(--color-navy)' : 'rgb(var(--rgb-ink) / 0.1)', color: canSaveDates ? 'var(--color-white)' : 'var(--color-text-muted)', cursor: canSaveDates ? 'pointer' : 'not-allowed' }}>
                 Save dates
               </button>
             </div>
@@ -119,14 +119,14 @@ export default function SeasonViewModal({ season, races, onClose, onSaveDates, o
                 className="flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium transition-colors relative"
                 style={{
                   color: activeTab === tab.key ? 'var(--color-text)' : 'var(--color-text-muted)',
-                  borderBottom: activeTab === tab.key ? '2px solid #0A1628' : '2px solid transparent',
+                  borderBottom: activeTab === tab.key ? '2px solid var(--color-navy)' : '2px solid transparent',
                   marginBottom: '-1px',
                 }}
               >
                 {tab.label}
                 {tab.badge && (
                   <span className="text-[9px] font-bold px-1 py-px rounded"
-                    style={{ backgroundColor: '#FF6B00', color: '#fff', letterSpacing: '0.02em' }}>
+                    style={{ backgroundColor: 'var(--color-blue-text)', color: 'var(--color-white)', letterSpacing: '0.02em' }}>
                     {tab.badge}
                   </span>
                 )}
@@ -147,7 +147,7 @@ export default function SeasonViewModal({ season, races, onClose, onSaveDates, o
                   {['All', ...BIKEREG_REGIONS].map(r => (
                     <button key={r} onClick={() => setBrRegion(r)}
                       className="px-2 py-0.5 rounded-full text-[10px] font-medium transition-all"
-                      style={{ backgroundColor: brRegion === r ? '#0A1628' : 'rgba(15,31,28,0.06)', color: brRegion === r ? '#fff' : 'var(--color-text-muted)' }}>
+                      style={{ backgroundColor: brRegion === r ? 'var(--color-navy)' : 'rgb(var(--rgb-ink) / 0.06)', color: brRegion === r ? 'var(--color-white)' : 'var(--color-text-muted)' }}>
                       {r}
                     </button>
                   ))}
@@ -155,7 +155,7 @@ export default function SeasonViewModal({ season, races, onClose, onSaveDates, o
               </div>
               <input
                 className="w-full rounded-xl px-3 py-2.5 text-sm outline-none"
-                style={{ border: 'var(--border)', backgroundColor: 'rgba(15,31,28,0.03)' }}
+                style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.03)' }}
                 placeholder="Search events or locations…"
                 value={brSearch} onChange={e => setBrSearch(e.target.value)}
                 autoFocus
@@ -164,7 +164,7 @@ export default function SeasonViewModal({ season, races, onClose, onSaveDates, o
                 {brTypeOptions.map(t => (
                   <button key={t} onClick={() => setBrType(t)}
                     className="px-2.5 py-1 rounded-full text-xs font-medium transition-all"
-                    style={{ backgroundColor: brType === t ? '#0A1628' : 'rgba(15,31,28,0.06)', color: brType === t ? '#fff' : 'var(--color-text)' }}>
+                    style={{ backgroundColor: brType === t ? 'var(--color-navy)' : 'rgb(var(--rgb-ink) / 0.06)', color: brType === t ? 'var(--color-white)' : 'var(--color-text)' }}>
                     {t}
                   </button>
                 ))}
@@ -176,13 +176,13 @@ export default function SeasonViewModal({ season, races, onClose, onSaveDates, o
               {brLoading && (
                 <div className="flex flex-col items-center py-10 gap-2">
                   <div className="w-5 h-5 rounded-full border-2 animate-spin"
-                    style={{ borderColor: 'rgba(15,31,28,0.1)', borderTopColor: '#0A1628' }} />
+                    style={{ borderColor: 'rgb(var(--rgb-ink) / 0.1)', borderTopColor: 'var(--color-navy)' }} />
                   <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>Loading from BikeReg…</p>
                 </div>
               )}
               {!brLoading && brError && (
                 <div className="text-center py-8">
-                  <p className="text-xs font-medium" style={{ color: '#E85555' }}>Could not load events</p>
+                  <p className="text-xs font-medium" style={{ color: 'var(--color-bad-text)' }}>Could not load events</p>
                   <p className="text-[11px] mt-1" style={{ color: 'var(--color-text-muted)' }}>Make sure the API server is running</p>
                 </div>
               )}
@@ -196,7 +196,7 @@ export default function SeasonViewModal({ season, races, onClose, onSaveDates, o
                 const dateStr   = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
                 return (
                   <div key={e.id} className="rounded-xl px-3 py-3"
-                    style={{ border: isPending ? '1px solid #0A1628' : 'var(--border)', backgroundColor: '#FFFFFF', boxShadow: '0 1px 4px rgba(15,31,28,0.05)' }}>
+                    style={{ border: isPending ? '1px solid var(--color-navy)' : 'var(--border)', backgroundColor: 'var(--color-white)', boxShadow: '0 1px 4px rgb(var(--rgb-ink) / 0.05)' }}>
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex-1 min-w-0">
                         <p className="font-semibold text-sm leading-tight truncate" style={{ color: 'var(--color-text)' }}>{e.name}</p>
@@ -204,7 +204,7 @@ export default function SeasonViewModal({ season, races, onClose, onSaveDates, o
                       </div>
                       {isAdded ? (
                         <span className="shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold"
-                          style={{ backgroundColor: 'rgba(0,200,150,0.1)', color: '#00C896' }}>✓ Added</span>
+                          style={{ backgroundColor: 'rgb(var(--rgb-good) / 0.1)', color: 'var(--color-good-text)' }}>✓ Added</span>
                       ) : isPending ? (
                         <button onClick={() => setPendingAddId(null)}
                           className="shrink-0 text-xs"
@@ -212,7 +212,7 @@ export default function SeasonViewModal({ season, races, onClose, onSaveDates, o
                       ) : (
                         <button onClick={() => { setPendingAddId(e.id); setPendingPri('B Race') }}
                           className="shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold"
-                          style={{ backgroundColor: '#0A1628', color: '#fff' }}>+ Add</button>
+                          style={{ backgroundColor: 'var(--color-navy)', color: 'var(--color-white)' }}>+ Add</button>
                       )}
                     </div>
 
@@ -222,12 +222,12 @@ export default function SeasonViewModal({ season, races, onClose, onSaveDates, o
                         <p className="text-[11px] mb-2" style={{ color: 'var(--color-text-muted)' }}>Priority for your season</p>
                         <div className="flex gap-1.5 mb-3">
                           {RACE_PRIORITIES.map(p => {
-                            const pc = p === 'A Race' ? '#FF2D78' : p === 'B Race' ? '#F5A623' : '#637068'
+                            const pc = p === 'A Race' ? 'var(--color-pink)' : p === 'B Race' ? 'var(--color-medium)' : 'var(--color-text-muted)'
                             const active = pendingPri === p
                             return (
                               <button key={p} onClick={() => setPendingPri(p)}
                                 className="flex-1 py-1.5 rounded-full text-xs font-semibold transition-all"
-                                style={{ backgroundColor: active ? pc : 'rgba(15,31,28,0.06)', color: active ? '#fff' : 'var(--color-text)' }}>
+                                style={{ backgroundColor: active ? pc : 'rgb(var(--rgb-ink) / 0.06)', color: active ? 'var(--color-white)' : 'var(--color-text)' }}>
                                 {p}
                               </button>
                             )
@@ -239,7 +239,7 @@ export default function SeasonViewModal({ season, races, onClose, onSaveDates, o
                           setActiveTab('my_races')
                         }}
                           className="w-full py-2 rounded-full text-sm font-semibold"
-                          style={{ backgroundColor: '#0A1628', color: '#fff' }}>
+                          style={{ backgroundColor: 'var(--color-navy)', color: 'var(--color-white)' }}>
                           Add to My Races
                         </button>
                       </div>
@@ -253,7 +253,7 @@ export default function SeasonViewModal({ season, races, onClose, onSaveDates, o
                         <>
                           <span style={{ color: 'var(--color-text-muted)', fontSize: 10 }}>·</span>
                           <span className="text-[9px] font-semibold px-1.5 py-px rounded"
-                            style={{ backgroundColor: 'rgba(99,112,104,0.1)', color: 'var(--color-text-muted)', letterSpacing: '0.03em' }}>
+                            style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.1)', color: 'var(--color-text-muted)', letterSpacing: '0.03em' }}>
                             SERIES
                           </span>
                         </>
@@ -262,7 +262,7 @@ export default function SeasonViewModal({ season, races, onClose, onSaveDates, o
                         <>
                           <span style={{ color: 'var(--color-text-muted)', fontSize: 10 }}>·</span>
                           <a href={e.url} target="_blank" rel="noopener noreferrer"
-                            className="text-[10px] font-medium" style={{ color: '#FF6B00' }}>bikereg.com →</a>
+                            className="text-[10px] font-medium" style={{ color: 'var(--color-blue-text)' }}>bikereg.com →</a>
                         </>
                       )}
                     </div>
@@ -284,7 +284,7 @@ export default function SeasonViewModal({ season, races, onClose, onSaveDates, o
                 {!adding && (
                   <button onClick={() => setAdding(true)}
                     className="text-[11px] font-semibold px-2.5 py-1 rounded-full"
-                    style={{ backgroundColor: 'rgba(255,45,120,0.08)', color: '#FF2D78' }}>
+                    style={{ backgroundColor: 'rgb(var(--rgb-pink) / 0.08)', color: 'var(--color-pink-text)' }}>
                     + Add manually
                   </button>
                 )}
@@ -297,27 +297,27 @@ export default function SeasonViewModal({ season, races, onClose, onSaveDates, o
 
             <div className="space-y-3">
               {sortedRaces.map(r => {
-                const priColor = r.priority === 'A Race' ? '#FF2D78' : r.priority === 'B Race' ? '#F5A623' : '#637068'
-                const priBg    = r.priority === 'A Race' ? 'rgba(255,45,120,0.08)' : r.priority === 'B Race' ? 'rgba(245,166,35,0.10)' : 'rgba(99,112,104,0.08)'
+                const priColor = r.priority === 'A Race' ? 'var(--color-pink)' : r.priority === 'B Race' ? 'var(--color-medium)' : 'var(--color-text-muted)'
+                const priBg    = r.priority === 'A Race' ? 'rgb(var(--rgb-pink) / 0.08)' : r.priority === 'B Race' ? 'rgb(var(--rgb-medium) / 0.10)' : 'rgb(var(--rgb-ink) / 0.08)'
                 const d        = new Date(r.date + 'T12:00:00')
                 const today    = new Date(todayIso())
                 const days     = Math.ceil((d - today) / 86400000)
                 const dateLabel = d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
                 const countdown = days < 0 ? { text: 'Past', color: 'var(--color-text-muted)' }
-                  : days === 0 ? { text: 'Today', color: '#FF2D78' }
-                  : days <= 14 ? { text: `${days}d away`, color: '#E85555' }
-                  : days <= 60 ? { text: `${days}d away`, color: '#F5A623' }
+                  : days === 0 ? { text: 'Today', color: 'var(--color-pink-text)' }
+                  : days <= 14 ? { text: `${days}d away`, color: 'var(--color-bad-text)' }
+                  : days <= 60 ? { text: `${days}d away`, color: 'var(--color-medium-text)' }
                   : { text: `${days}d away`, color: 'var(--color-text-muted)' }
                 return (
                   <div key={r.id} className="rounded-2xl overflow-hidden"
-                    style={{ border: 'var(--border)', backgroundColor: '#FFFFFF', boxShadow: '0 2px 8px rgba(15,31,28,0.08), 0 1px 3px rgba(15,31,28,0.06)' }}>
+                    style={{ border: 'var(--border)', backgroundColor: 'var(--color-white)', boxShadow: '0 2px 8px rgb(var(--rgb-ink) / 0.08), 0 1px 3px rgb(var(--rgb-ink) / 0.06)' }}>
                     <div className="px-4 py-3">
                       {/* Name row */}
                       <div className="flex items-start justify-between gap-2 mb-2">
                         <p className="font-semibold text-sm leading-tight" style={{ color: 'var(--color-text)' }}>{r.name}</p>
                         <button onClick={() => onRemoveRace(r.id)}
                           className="w-5 h-5 rounded-full flex items-center justify-center shrink-0 text-xs mt-0.5"
-                          style={{ backgroundColor: 'rgba(15,31,28,0.06)', color: 'var(--color-text-muted)' }}>✕</button>
+                          style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }}>✕</button>
                       </div>
                       {/* Chips row */}
                       <div className="flex items-center gap-1.5 flex-wrap mb-2.5">
@@ -327,25 +327,25 @@ export default function SeasonViewModal({ season, races, onClose, onSaveDates, o
                         </span>
                         {r.eventType && (
                           <span className="text-[10px] font-medium px-2 py-0.5 rounded-full"
-                            style={{ backgroundColor: 'rgba(15,31,28,0.05)', color: 'var(--color-text-muted)' }}>
+                            style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.05)', color: 'var(--color-text-muted)' }}>
                             {r.eventType}
                           </span>
                         )}
                         {r.location && (
                           <span className="text-[10px] font-medium px-2 py-0.5 rounded-full"
-                            style={{ backgroundColor: 'rgba(15,31,28,0.05)', color: 'var(--color-text-muted)' }}>
+                            style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.05)', color: 'var(--color-text-muted)' }}>
                             📍 {r.location}
                           </span>
                         )}
                         {/* Registration status badge */}
                         {r.registered ? (
                           <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
-                            style={{ backgroundColor: 'rgba(0,200,150,0.08)', color: '#00C896', border: '1px solid rgba(0,200,150,0.2)' }}>
+                            style={{ backgroundColor: 'rgb(var(--rgb-good) / 0.08)', color: 'var(--color-good-text)', border: '1px solid rgb(var(--rgb-good) / 0.2)' }}>
                             ✓ Registered
                           </span>
                         ) : (
                           <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
-                            style={{ backgroundColor: 'rgba(245,158,11,0.1)', color: '#D97706', border: '1px solid rgba(245,158,11,0.25)' }}>
+                            style={{ backgroundColor: 'rgb(var(--rgb-medium) / 0.12)', color: 'var(--color-medium-text)', border: '1px solid rgb(var(--rgb-medium) / 0.30)' }}>
                             ⚠ Not Registered
                           </span>
                         )}
@@ -361,15 +361,15 @@ export default function SeasonViewModal({ season, races, onClose, onSaveDates, o
                           onClick={() => onUpdateRace({ id: r.id, registered: !r.registered })}
                           className="flex items-center gap-1.5 text-[11px] font-medium rounded-full px-2.5 py-1 transition-all"
                           style={{
-                            backgroundColor: r.registered ? 'rgba(0,200,150,0.08)' : 'rgba(245,158,11,0.08)',
-                            color: r.registered ? '#00C896' : '#D97706',
+                            backgroundColor: r.registered ? 'rgb(var(--rgb-good) / 0.08)' : 'rgb(var(--rgb-medium) / 0.12)',
+                            color: r.registered ? 'var(--color-good)' : 'var(--color-medium-text)',
                           }}>
                           <span>{r.registered ? '✓ Mark unregistered' : '○ Mark as registered'}</span>
                         </button>
                         {r.url && !r.registered && (
                           <a href={r.url} target="_blank" rel="noopener noreferrer"
                             className="text-[11px] font-semibold"
-                            style={{ color: '#FF6B00' }}>
+                            style={{ color: 'var(--color-blue-text)' }}>
                             Register on BikeReg →
                           </a>
                         )}
@@ -382,11 +382,11 @@ export default function SeasonViewModal({ season, races, onClose, onSaveDates, o
 
             {/* Inline add form */}
             {adding && (
-              <div className="mt-3 rounded-xl p-4 space-y-3" style={{ backgroundColor: 'rgba(15,31,28,0.03)', border: 'var(--border)' }}>
+              <div className="mt-3 rounded-xl p-4 space-y-3" style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.03)', border: 'var(--border)' }}>
                 <p className="text-xs font-semibold" style={{ color: 'var(--color-text)' }}>New event</p>
                 <input
                   className="w-full rounded-xl px-3 py-2.5 text-sm outline-none"
-                  style={{ border: 'var(--border)', backgroundColor: '#FFFFFF' }}
+                  style={{ border: 'var(--border)', backgroundColor: 'var(--color-white)' }}
                   placeholder="Event name (e.g. Tour of Somerville)"
                   value={evtName} onChange={e => setEvtName(e.target.value)}
                   autoFocus
@@ -396,13 +396,13 @@ export default function SeasonViewModal({ season, races, onClose, onSaveDates, o
                     <p className="text-[11px] mb-1" style={{ color: 'var(--color-text-muted)' }}>Date</p>
                     <input type="date" value={evtDate} onChange={e => setEvtDate(e.target.value)}
                       className="w-full rounded-xl px-3 py-2 text-sm outline-none"
-                      style={{ border: 'var(--border)', backgroundColor: '#FFFFFF' }} />
+                      style={{ border: 'var(--border)', backgroundColor: 'var(--color-white)' }} />
                   </div>
                   <div className="flex-1">
                     <p className="text-[11px] mb-1" style={{ color: 'var(--color-text-muted)' }}>Location</p>
                     <input
                       className="w-full rounded-xl px-3 py-2 text-sm outline-none"
-                      style={{ border: 'var(--border)', backgroundColor: '#FFFFFF' }}
+                      style={{ border: 'var(--border)', backgroundColor: 'var(--color-white)' }}
                       placeholder="City, State"
                       value={evtLoc} onChange={e => setEvtLoc(e.target.value)}
                     />
@@ -414,7 +414,7 @@ export default function SeasonViewModal({ season, races, onClose, onSaveDates, o
                     {RACE_EVENT_TYPES.map(t => (
                       <button key={t} onClick={() => setEvtType(t)}
                         className="px-2.5 py-1 rounded-full text-xs font-medium transition-all"
-                        style={{ backgroundColor: evtType === t ? '#0A1628' : 'rgba(15,31,28,0.06)', color: evtType === t ? '#fff' : 'var(--color-text)' }}>
+                        style={{ backgroundColor: evtType === t ? 'var(--color-navy)' : 'rgb(var(--rgb-ink) / 0.06)', color: evtType === t ? 'var(--color-white)' : 'var(--color-text)' }}>
                         {t}
                       </button>
                     ))}
@@ -426,7 +426,7 @@ export default function SeasonViewModal({ season, races, onClose, onSaveDates, o
                     {RACE_PRIORITIES.map(p => (
                       <button key={p} onClick={() => setEvtPri(p)}
                         className="flex-1 py-1.5 rounded-full text-xs font-semibold transition-all"
-                        style={{ backgroundColor: evtPri === p ? '#FF2D78' : 'rgba(15,31,28,0.06)', color: evtPri === p ? '#fff' : 'var(--color-text)' }}>
+                        style={{ backgroundColor: evtPri === p ? 'var(--color-pink)' : 'rgb(var(--rgb-ink) / 0.06)', color: evtPri === p ? 'var(--color-white)' : 'var(--color-text)' }}>
                         {p}
                       </button>
                     ))}
@@ -435,10 +435,10 @@ export default function SeasonViewModal({ season, races, onClose, onSaveDates, o
                 <div className="flex gap-2 pt-1">
                   <button onClick={() => setAdding(false)}
                     className="flex-1 py-2 rounded-full text-sm font-medium"
-                    style={{ backgroundColor: 'rgba(15,31,28,0.05)', color: 'var(--color-text-muted)' }}>Cancel</button>
+                    style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.05)', color: 'var(--color-text-muted)' }}>Cancel</button>
                   <button onClick={handleAddEvent}
                     className="flex-1 py-2 rounded-full text-sm font-semibold"
-                    style={{ backgroundColor: '#FF2D78', color: '#fff', opacity: canAddEvt ? 1 : 0.4, cursor: canAddEvt ? 'pointer' : 'not-allowed' }}>
+                    style={{ backgroundColor: 'var(--color-pink)', color: 'var(--color-white)', opacity: canAddEvt ? 1 : 0.4, cursor: canAddEvt ? 'pointer' : 'not-allowed' }}>
                     Add event
                   </button>
                 </div>
@@ -452,7 +452,7 @@ export default function SeasonViewModal({ season, races, onClose, onSaveDates, o
           <div className="px-6 py-4 shrink-0" style={{ borderTop: 'var(--border)' }}>
             <button onClick={onClose}
               className="w-full py-2.5 rounded-full text-sm font-semibold"
-              style={{ backgroundColor: '#0A1628', color: '#fff' }}>
+              style={{ backgroundColor: 'var(--color-navy)', color: 'var(--color-white)' }}>
               Done
             </button>
           </div>

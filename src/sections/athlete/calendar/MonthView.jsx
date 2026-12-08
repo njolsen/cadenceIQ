@@ -3,6 +3,7 @@ import { TODAY, TRAINING_PLAN, MONTHS_RANGE, ITEM_TYPE_COLOR, parsePlanSecs } fr
 import SportIcon from './SportIcon'
 import { toIsoDate } from '../../../lib/dates'
 import { formatTss } from '../../../lib/tss'
+import { tint } from '../../../lib/colors'
 
 // MonthView renders only the scrollable grid content — nav/headers live in WeeklyCalendar
 export default function MonthView({ dividerRefs, todayRowRef, seasonData, onDaySelect, onDayAdd, onDaySelectItem, onRemoveItem, onCopyItem, onSkipSession, onPasteToDay, getDaySummary, userWorkouts, sessionOverrides, copiedItem, scheduleBlocks = [], onActivitySelect }) {
@@ -69,7 +70,7 @@ export default function MonthView({ dividerRefs, todayRowRef, seasonData, onDayS
                 return <div key={key} ref={el => { dividerRefs.current[key] = el }} data-month-key={key} style={{ height: 0 }} />
               })}
               <div ref={isThisWeek ? todayRowRef : null} className="flex"
-                style={{ borderBottom: '1px solid rgba(15,31,28,0.20)', borderTop: wi === 0 ? '1px solid rgba(15,31,28,0.20)' : 'none' }}>
+                style={{ borderBottom: '1px solid rgb(var(--rgb-ink) / 0.20)', borderTop: wi === 0 ? '1px solid rgb(var(--rgb-ink) / 0.20)' : 'none' }}>
                 <div className="grid flex-1" style={{ gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' }}>
                 {weekDays.map((date) => {
                   const dateStr = toIsoDate(date)
@@ -84,8 +85,8 @@ export default function MonthView({ dividerRefs, todayRowRef, seasonData, onDayS
                             onClick={() => copiedItem ? onPasteToDay(dateStr) : onDaySelect(dateStr)}
                             className="relative flex flex-col text-left transition-colors group"
                             style={{
-                              backgroundColor: copiedItem ? 'rgba(0,200,150,0.05)' : isToday ? 'rgba(255,45,120,0.04)' : isSecondaryMonth ? 'rgba(15,31,28,0.025)' : '#FFFFFF',
-                              borderRight: '1px solid rgba(15,31,28,0.20)',
+                              backgroundColor: copiedItem ? 'rgb(var(--rgb-blue) / 0.05)' : isToday ? 'rgb(var(--rgb-pink) / 0.04)' : isSecondaryMonth ? 'rgb(var(--rgb-ink) / 0.025)' : 'var(--color-white)',
+                              borderRight: '1px solid rgb(var(--rgb-ink) / 0.20)',
                               padding: '10px 10px 26px 10px',
                               minHeight: '140px',
                               cursor: copiedItem ? 'copy' : 'pointer',
@@ -95,18 +96,18 @@ export default function MonthView({ dividerRefs, todayRowRef, seasonData, onDayS
                             {/* Date + tick */}
                             <div className="flex items-center justify-between w-full mb-1.5">
                               <span className={`data-value text-sm font-bold${isToday ? ' w-6 h-6 rounded-full flex items-center justify-center text-white text-xs' : ''}`}
-                                style={{ backgroundColor: isToday ? '#FF2D78' : 'transparent', color: isToday ? '#FFFFFF' : 'var(--color-text-muted)' }}>
+                                style={{ backgroundColor: isToday ? 'var(--color-pink)' : 'transparent', color: isToday ? 'var(--color-white)' : 'var(--color-text-muted)' }}>
                                 {date.getDate()}
                               </span>
                               {actDay && !race && (
-                                <span className="text-[10px] font-bold" style={{ color: '#00A87E' }}>✓</span>
+                                <span className="text-[10px] font-bold" style={{ color: 'var(--color-good-text)' }}>✓</span>
                               )}
                             </div>
 
                             {/* Race — its own mini-box */}
                             {race && (
-                              <div className="rounded-lg px-2 py-1.5 mb-1" style={{ backgroundColor: 'rgba(255,45,120,0.06)', border: '0.5px solid rgba(255,45,120,0.2)' }}>
-                                <p className="text-xs font-semibold truncate" style={{ color: race.priority === 'A race' ? '#CC1A5C' : '#0A1628' }}>🏁 {race.name}</p>
+                              <div className="rounded-lg px-2 py-1.5 mb-1" style={{ backgroundColor: 'rgb(var(--rgb-pink) / 0.06)', border: '0.5px solid rgb(var(--rgb-pink) / 0.2)' }}>
+                                <p className="text-xs font-semibold truncate" style={{ color: race.priority === 'A race' ? 'var(--color-pink-text)' : 'var(--color-navy)' }}>🏁 {race.name}</p>
                               </div>
                             )}
 
@@ -114,11 +115,11 @@ export default function MonthView({ dividerRefs, todayRowRef, seasonData, onDayS
                             {actDay && !race && (
                               <div
                                 className="rounded-lg px-2 py-1.5 flex-1 flex flex-col justify-between cursor-pointer"
-                                style={{ backgroundColor: 'rgba(0,168,126,0.06)', border: '0.5px solid rgba(0,168,126,0.2)' }}
+                                style={{ backgroundColor: 'rgb(var(--rgb-blue) / 0.07)', border: '0.5px solid rgb(var(--rgb-good) / 0.2)' }}
                                 onClick={e => { e.stopPropagation(); onActivitySelect?.(actDay) }}
                               >
                                 <p className="text-xs font-semibold leading-tight flex items-center gap-1" style={{ color: 'var(--color-text)' }}>
-                                  <SportIcon sport={actDay.primary.sport} size={12} color="#1A2421" />
+                                  <SportIcon sport={actDay.primary.sport} size={12} color="var(--color-text)" />
                                   {actDay.primary.sport}
                                 </p>
                                 {actDay.totalDuration && (
@@ -128,7 +129,7 @@ export default function MonthView({ dividerRefs, todayRowRef, seasonData, onDayS
                                   {actDay.totalDist > 0 && (
                                     <span className="data-value text-[10px]" style={{ color: 'var(--color-text-muted)' }}>{parseFloat(actDay.totalDist).toFixed(1)} mi</span>
                                   )}
-                                  <span className="data-value text-[10px] font-semibold" style={{ color: '#00A87E' }}
+                                  <span className="data-value text-[10px] font-semibold" style={{ color: 'var(--color-good-text)' }}
                                     title={actDay.tssEstimated ? 'Estimated from duration (no power data)' : undefined}>{formatTss(actDay.totalTSS, actDay.tssEstimated)} TSS</span>
                                 </div>
                               </div>
@@ -136,13 +137,13 @@ export default function MonthView({ dividerRefs, todayRowRef, seasonData, onDayS
 
                             {/* Planned — compact 1-line so user items fit below */}
                             {!actDay && session && !race && !sessionOverrides?.[dateStr]?.skipped && (
-                              <div className="rounded-lg px-2 py-1.5 flex items-center justify-between gap-1 cursor-pointer" style={{ backgroundColor: 'rgba(15,31,28,0.03)', border: '0.5px solid rgba(15,31,28,0.12)' }}
+                              <div className="rounded-lg px-2 py-1.5 flex items-center justify-between gap-1 cursor-pointer" style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.03)', border: '0.5px solid rgb(var(--rgb-ink) / 0.12)' }}
                                 onClick={e => { e.stopPropagation(); onDaySelect(dateStr) }}
                                 onContextMenu={e => { e.preventDefault(); e.stopPropagation(); setContextMenu({ dateStr, itemId: '__planned__', label: session.type, x: e.clientX, y: e.clientY }) }}>
                                 <p className="text-xs font-semibold leading-none truncate" style={{ color: 'var(--color-text)' }}>{session.type}</p>
                                 <div className="flex items-center gap-1.5 shrink-0">
                                   <span className="data-value text-[10px]" style={{ color: 'var(--color-text-muted)' }}>{session.duration}</span>
-                                  {session?.adjusted && <span className="text-[9px]" style={{ color: '#B87000' }}>⚡</span>}
+                                  {session?.adjusted && <span className="text-[9px]" style={{ color: 'var(--color-medium-text)' }}>⚡</span>}
                                 </div>
                               </div>
                             )}
@@ -151,10 +152,10 @@ export default function MonthView({ dividerRefs, todayRowRef, seasonData, onDayS
                             {isToday && scheduleBlocks.length > 0 && (
                               <div className="flex flex-wrap gap-1 mb-1">
                                 {scheduleBlocks.map(blk => {
-                                  const blkColor = { work: '#1B6FD8', family: '#E86D2E', school: '#A78BFA', social: '#F5A623', commitment: '#94A3B8' }[blk.type] ?? '#637068'
+                                  const blkColor = { work: 'var(--color-blue)', family: 'var(--color-faint)', school: 'var(--color-blue)', social: 'var(--color-faint)', commitment: 'var(--color-faint)' }[blk.type] ?? 'var(--color-text-muted)'
                                   return (
                                     <span key={blk.id} className="text-[9px] font-medium px-1.5 py-0.5 rounded"
-                                      style={{ backgroundColor: `${blkColor}14`, color: blkColor }}>
+                                      style={{ backgroundColor: tint(blkColor, 14), color: 'var(--color-text)' }}>
                                       {blk.label || blk.type}
                                     </span>
                                   )
@@ -164,15 +165,15 @@ export default function MonthView({ dividerRefs, todayRowRef, seasonData, onDayS
 
                             {/* User-added items — each in its own mini-box */}
                             {(userWorkouts[dateStr] ?? []).map((w, wi2) => {
-                              const color  = ITEM_TYPE_COLOR[w.type] ?? '#00C896'
-                              const bg     = w.type === 'gym'   ? 'rgba(167,139,250,0.08)'
-                                           : w.type === 'event' ? 'rgba(255,45,120,0.06)'
-                                           : w.type === 'plan'  ? 'rgba(245,158,11,0.08)'
-                                           : 'rgba(0,200,150,0.06)'
-                              const border = w.type === 'gym'   ? 'rgba(167,139,250,0.25)'
-                                           : w.type === 'event' ? 'rgba(255,45,120,0.2)'
-                                           : w.type === 'plan'  ? 'rgba(245,158,11,0.3)'
-                                           : 'rgba(0,200,150,0.2)'
+                              const color  = ITEM_TYPE_COLOR[w.type] ?? 'var(--color-blue)'
+                              const bg     = w.type === 'gym'   ? 'rgb(var(--rgb-icon) / 0.08)'
+                                           : w.type === 'event' ? 'rgb(var(--rgb-pink) / 0.06)'
+                                           : w.type === 'plan'  ? 'rgb(var(--rgb-faint) / 0.08)'
+                                           : 'rgb(var(--rgb-blue) / 0.07)'
+                              const border = w.type === 'gym'   ? 'rgb(var(--rgb-icon) / 0.25)'
+                                           : w.type === 'event' ? 'rgb(var(--rgb-pink) / 0.2)'
+                                           : w.type === 'plan'  ? 'rgb(var(--rgb-faint) / 0.3)'
+                                           : 'rgb(var(--rgb-blue) / 0.25)'
                               const label = w.name || (w.type === 'gym' ? 'Gym' : w.type === 'event' ? 'Event' : w.type === 'plan' ? 'Life Event' : 'Ride')
                               return (
                                 <div key={wi2} className="rounded-lg px-2 py-1.5 mt-1 cursor-pointer"
@@ -197,7 +198,7 @@ export default function MonthView({ dividerRefs, todayRowRef, seasonData, onDayS
                               title="Add to this day"
                             >
                               <span className="w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold leading-none"
-                                style={{ backgroundColor: '#0F1F1C', color: '#ffffff' }}>
+                                style={{ backgroundColor: 'var(--color-navy)', color: 'var(--color-white)' }}>
                                 +
                               </span>
                             </div>
@@ -207,7 +208,7 @@ export default function MonthView({ dividerRefs, todayRowRef, seasonData, onDayS
                       </div>
 
                       {/* Week total */}
-                      <div className="flex flex-col justify-center gap-3" style={{ width: 112, paddingLeft: 12, backgroundColor: 'rgba(15,31,28,0.09)' }}>
+                      <div className="flex flex-col justify-center gap-3" style={{ width: 112, paddingLeft: 12, backgroundColor: 'rgb(var(--rgb-ink) / 0.09)' }}>
                         {(planTSS > 0 || actTSS > 0 || userBikeMins > 0) && (
                           <>
                             <div>
@@ -234,26 +235,26 @@ export default function MonthView({ dividerRefs, todayRowRef, seasonData, onDayS
                               )}
                             </div>
                             <div>
-                              <p className="text-[10px] uppercase tracking-wide mb-1" style={{ color: '#00A87E', letterSpacing: '0.06em' }}>Actual</p>
+                              <p className="text-[10px] uppercase tracking-wide mb-1" style={{ color: 'var(--color-good-text)', letterSpacing: '0.06em' }}>Actual</p>
                               {actSecs > 0 ? (
                                 <>
                                   {actTSS > 0 && (
                                     <div className="flex items-baseline gap-0.5">
-                                      <span className="data-value text-sm font-bold" style={{ color: '#00A87E' }}>{actTSS}</span>
-                                      <span className="text-[10px] uppercase" style={{ color: 'rgba(0,168,126,0.6)' }}>TSS</span>
+                                      <span className="data-value text-sm font-bold" style={{ color: 'var(--color-good-text)' }}>{actTSS}</span>
+                                      <span className="text-[10px] uppercase" style={{ color: 'rgb(var(--rgb-good) / 0.6)' }}>TSS</span>
                                     </div>
                                   )}
                                   <div className="flex items-baseline gap-0.5">
-                                    <span className="data-value text-sm font-bold" style={{ color: '#00A87E' }}>{(actSecs / 3600).toFixed(1)}</span>
-                                    <span className="text-[10px] uppercase" style={{ color: 'rgba(0,168,126,0.6)' }}>h</span>
+                                    <span className="data-value text-sm font-bold" style={{ color: 'var(--color-good-text)' }}>{(actSecs / 3600).toFixed(1)}</span>
+                                    <span className="text-[10px] uppercase" style={{ color: 'rgb(var(--rgb-good) / 0.6)' }}>h</span>
                                   </div>
                                   <div className="flex items-baseline gap-0.5">
                                     {actMiles > 0 ? (
-                                      <span className="data-value text-sm font-bold" style={{ color: '#00A87E' }}>{actMiles.toFixed(0)}</span>
+                                      <span className="data-value text-sm font-bold" style={{ color: 'var(--color-good-text)' }}>{actMiles.toFixed(0)}</span>
                                     ) : (
-                                      <span className="data-value text-sm font-bold" style={{ color: 'rgba(0,168,126,0.4)' }}>—</span>
+                                      <span className="data-value text-sm font-bold" style={{ color: 'rgb(var(--rgb-good) / 0.4)' }}>—</span>
                                     )}
-                                    <span className="text-[10px] uppercase" style={{ color: 'rgba(0,168,126,0.6)' }}>mi</span>
+                                    <span className="text-[10px] uppercase" style={{ color: 'rgb(var(--rgb-good) / 0.6)' }}>mi</span>
                                   </div>
                                 </>
                               ) : (
@@ -272,7 +273,7 @@ export default function MonthView({ dividerRefs, todayRowRef, seasonData, onDayS
       {contextMenu && (
         <div
           className="fixed z-[200] rounded-xl overflow-hidden"
-          style={{ top: contextMenu.y, left: contextMenu.x, backgroundColor: '#FFFFFF', boxShadow: '0 4px 20px rgba(15,31,28,0.18)', border: 'var(--border)', minWidth: 160 }}
+          style={{ top: contextMenu.y, left: contextMenu.x, backgroundColor: 'var(--color-white)', boxShadow: '0 4px 20px rgb(var(--rgb-ink) / 0.18)', border: 'var(--border)', minWidth: 160 }}
           onClick={e => e.stopPropagation()}
         >
           <div className="px-3 py-2" style={{ borderBottom: 'var(--border)' }}>
@@ -289,7 +290,7 @@ export default function MonthView({ dividerRefs, todayRowRef, seasonData, onDayS
           )}
           <button
             className="w-full text-left px-3 py-2.5 text-xs font-medium flex items-center gap-2"
-            style={{ color: '#e05252', borderTop: contextMenu.itemId !== '__planned__' ? 'var(--border)' : 'none' }}
+            style={{ color: 'var(--color-bad-text)', borderTop: contextMenu.itemId !== '__planned__' ? 'var(--border)' : 'none' }}
             onClick={() => {
               if (contextMenu.itemId === '__planned__') {
                 onSkipSession(contextMenu.dateStr)

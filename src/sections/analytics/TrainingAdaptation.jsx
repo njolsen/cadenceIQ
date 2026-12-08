@@ -1,3 +1,5 @@
+import { tint } from '../../lib/colors'
+
 // ─── Scoring ──────────────────────────────────────────────────────────────────
 
 const WEEK_SESSIONS = [
@@ -47,18 +49,18 @@ export default function TrainingAdaptation() {
     <div
       className="rounded-2xl overflow-hidden"
       style={{
-        backgroundColor: '#0F1F1C',
-        border: '0.5px solid rgba(255,255,255,0.07)',
+        backgroundColor: 'var(--color-navy)',
+        border: '0.5px solid rgb(var(--rgb-white) / 0.07)',
       }}
     >
-      <div className="px-5 pt-4 pb-3 flex items-center justify-between" style={{ borderBottom: '0.5px solid rgba(255,255,255,0.07)' }}>
-        <p className="data-value text-[11px] uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.45)' }}>
+      <div className="px-5 pt-4 pb-3 flex items-center justify-between" style={{ borderBottom: '0.5px solid rgb(var(--rgb-white) / 0.07)' }}>
+        <p className="data-value text-[11px] uppercase tracking-widest" style={{ color: 'rgb(var(--rgb-white) / 0.45)' }}>
           Training adaptation — last 14 days
         </p>
       </div>
       <div className="px-5 py-5 space-y-5">
-        <SummaryBar label="Endurance Base"   sub="Cardiovascular + respiratory fitness" pct={enduranceBase}   color="#00C896" />
-        <SummaryBar label="Muscular Fitness" sub="Leg strength + neuromuscular power"   pct={muscularFitness} color="#1B6FD8" />
+        <SummaryBar label="Endurance Base"   sub="Cardiovascular + respiratory fitness" pct={enduranceBase}   color="var(--color-blue)" />
+        <SummaryBar label="Muscular Fitness" sub="Leg strength + neuromuscular power"   pct={muscularFitness} color="var(--color-blue-text)" />
       </div>
     </div>
   )
@@ -71,15 +73,15 @@ function SummaryBar({ label, sub, pct, color }) {
     <div>
       <div className="flex items-start justify-between mb-2">
         <div>
-          <p className="data-value text-sm font-semibold" style={{ color: 'rgba(255,255,255,0.85)' }}>{label}</p>
-          <p className="text-[11px] mt-0.5" style={{ color: 'rgba(255,255,255,0.35)' }}>{sub}</p>
+          <p className="data-value text-sm font-semibold" style={{ color: 'rgb(var(--rgb-white) / 0.85)' }}>{label}</p>
+          <p className="text-[11px] mt-0.5" style={{ color: 'rgb(var(--rgb-white) / 0.35)' }}>{sub}</p>
         </div>
         <span className="data-value text-2xl font-bold leading-none ml-4" style={{ color }}>{pct}%</span>
       </div>
-      <div className="h-2 rounded-full" style={{ backgroundColor: 'rgba(255,255,255,0.07)' }}>
+      <div className="h-2 rounded-full" style={{ backgroundColor: 'rgb(var(--rgb-white) / 0.07)' }}>
         <div
           className="h-2 rounded-full transition-all"
-          style={{ width: `${pct}%`, backgroundColor: color, boxShadow: `0 0 8px ${color}80` }}
+          style={{ width: `${pct}%`, backgroundColor: color, boxShadow: `0 0 8px ${tint(color, 50)}` }}
         />
       </div>
     </div>

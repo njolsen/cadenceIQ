@@ -56,13 +56,13 @@ export default function EventForm({ onSave, onCancel, seasonRaces = [] }) {
             className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium relative"
             style={{
               color: tab === t.key ? 'var(--color-text)' : 'var(--color-text-muted)',
-              borderBottom: tab === t.key ? '2px solid #0A1628' : '2px solid transparent',
+              borderBottom: tab === t.key ? '2px solid var(--color-navy)' : '2px solid transparent',
               marginBottom: '-1px',
             }}>
             {t.label}
             {t.badge && (
               <span className="text-[8px] font-bold px-1 py-px rounded"
-                style={{ backgroundColor: '#FF6B00', color: '#fff' }}>{t.badge}</span>
+                style={{ backgroundColor: 'var(--color-blue-text)', color: 'var(--color-white)' }}>{t.badge}</span>
             )}
           </button>
         ))}
@@ -76,14 +76,14 @@ export default function EventForm({ onSave, onCancel, seasonRaces = [] }) {
             {['All', ...BIKEREG_REGIONS].map(r => (
               <button key={r} onClick={() => setBrRegion(r)}
                 className="px-2 py-0.5 rounded-full text-[9px] font-medium transition-all"
-                style={{ backgroundColor: brRegion === r ? '#0A1628' : 'rgba(15,31,28,0.06)', color: brRegion === r ? '#fff' : 'var(--color-text-muted)' }}>
+                style={{ backgroundColor: brRegion === r ? 'var(--color-navy)' : 'rgb(var(--rgb-ink) / 0.06)', color: brRegion === r ? 'var(--color-white)' : 'var(--color-text-muted)' }}>
                 {r}
               </button>
             ))}
           </div>
           <input
             className="w-full rounded-xl px-3 py-2.5 text-sm outline-none"
-            style={{ border: 'var(--border)', backgroundColor: 'rgba(15,31,28,0.03)' }}
+            style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.03)' }}
             placeholder="Search events or locations…"
             value={brSearch} onChange={e => setBrSearch(e.target.value)}
             autoFocus
@@ -94,7 +94,7 @@ export default function EventForm({ onSave, onCancel, seasonRaces = [] }) {
               {brTypeOptions.map(t => (
                 <button key={t} onClick={() => setBrType(t)}
                   className="px-2 py-0.5 rounded-full text-[9px] font-medium transition-all"
-                  style={{ backgroundColor: brType === t ? '#0A1628' : 'rgba(15,31,28,0.06)', color: brType === t ? '#fff' : 'var(--color-text-muted)' }}>
+                  style={{ backgroundColor: brType === t ? 'var(--color-navy)' : 'rgb(var(--rgb-ink) / 0.06)', color: brType === t ? 'var(--color-white)' : 'var(--color-text-muted)' }}>
                   {t}
                 </button>
               ))}
@@ -104,12 +104,12 @@ export default function EventForm({ onSave, onCancel, seasonRaces = [] }) {
             {brLoading && (
               <div className="flex items-center justify-center gap-2 py-6">
                 <div className="w-4 h-4 rounded-full border-2 animate-spin"
-                  style={{ borderColor: 'rgba(15,31,28,0.1)', borderTopColor: '#0A1628' }} />
+                  style={{ borderColor: 'rgb(var(--rgb-ink) / 0.1)', borderTopColor: 'var(--color-navy)' }} />
                 <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>Loading…</span>
               </div>
             )}
             {!brLoading && brError && (
-              <p className="text-xs text-center py-4" style={{ color: '#E85555' }}>Could not load events. Is the API server running?</p>
+              <p className="text-xs text-center py-4" style={{ color: 'var(--color-bad-text)' }}>Could not load events. Is the API server running?</p>
             )}
             {!brLoading && !brError && brResults.length === 0 && (
               <p className="text-xs text-center py-4" style={{ color: 'var(--color-text-muted)' }}>No events found.</p>
@@ -120,7 +120,7 @@ export default function EventForm({ onSave, onCancel, seasonRaces = [] }) {
               return (
                 <div key={e.id}
                   className="rounded-xl px-3 py-2.5 flex items-start justify-between gap-2"
-                  style={{ border: 'var(--border)', backgroundColor: '#FFFFFF' }}>
+                  style={{ border: 'var(--border)', backgroundColor: 'var(--color-white)' }}>
                   <div className="flex-1 min-w-0">
                     <p className="font-semibold text-xs leading-tight truncate">{e.name}</p>
                     <p className="text-[10px] mt-0.5" style={{ color: 'var(--color-text-muted)' }}>
@@ -130,11 +130,11 @@ export default function EventForm({ onSave, onCancel, seasonRaces = [] }) {
                   </div>
                   {isAdded ? (
                     <span className="shrink-0 text-[10px] font-semibold px-2 py-1 rounded-full"
-                      style={{ backgroundColor: 'rgba(0,200,150,0.1)', color: '#00C896' }}>✓ In season</span>
+                      style={{ backgroundColor: 'rgb(var(--rgb-good) / 0.1)', color: 'var(--color-good-text)' }}>✓ In season</span>
                   ) : (
                     <button onClick={ev => { ev.stopPropagation(); fillFromBikeReg(e) }}
                       className="shrink-0 text-[10px] font-semibold px-2.5 py-1 rounded-full"
-                      style={{ backgroundColor: '#0A1628', color: '#fff' }}>Select</button>
+                      style={{ backgroundColor: 'var(--color-navy)', color: 'var(--color-white)' }}>Select</button>
                   )}
                 </div>
               )
@@ -143,7 +143,7 @@ export default function EventForm({ onSave, onCancel, seasonRaces = [] }) {
           <div className="flex gap-2 pt-1">
             <button onClick={onCancel}
               className="flex-1 py-2.5 rounded-full text-sm font-medium"
-              style={{ backgroundColor: 'rgba(15,31,28,0.05)', color: 'var(--color-text-muted)' }}>Cancel</button>
+              style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.05)', color: 'var(--color-text-muted)' }}>Cancel</button>
           </div>
         </div>
       )}
@@ -153,21 +153,21 @@ export default function EventForm({ onSave, onCancel, seasonRaces = [] }) {
         <div className="space-y-3">
           <input
             className="w-full rounded-xl px-3 py-2.5 text-sm outline-none"
-            style={{ border: 'var(--border)', backgroundColor: 'rgba(15,31,28,0.03)' }}
+            style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.03)' }}
             placeholder="Event name (e.g. Tour of Somerville)"
             value={name} onChange={e => setName(e.target.value)}
           />
           <div className="flex gap-2">
             <input
               className="flex-1 rounded-xl px-3 py-2.5 text-sm outline-none"
-              style={{ border: 'var(--border)', backgroundColor: 'rgba(15,31,28,0.03)' }}
+              style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.03)' }}
               placeholder="City"
               value={city} onChange={e => setCity(e.target.value)}
             />
             <select
               value={stateCode} onChange={e => setStateCode(e.target.value)}
               className="rounded-xl px-3 py-2.5 text-sm outline-none"
-              style={{ border: 'var(--border)', backgroundColor: 'rgba(15,31,28,0.03)', color: stateCode ? '#1A2421' : '#637068', width: 80 }}>
+              style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.03)', color: stateCode ? 'var(--color-text)' : 'var(--color-text-muted)', width: 80 }}>
               <option value="">State</option>
               {US_STATES.map(s => <option key={s} value={s}>{s}</option>)}
             </select>
@@ -179,8 +179,8 @@ export default function EventForm({ onSave, onCancel, seasonRaces = [] }) {
                 <button key={t} onClick={() => setEventType(t)}
                   className="px-3 py-1.5 rounded-full text-xs font-medium transition-all"
                   style={{
-                    backgroundColor: eventType === t ? '#0A1628' : 'rgba(15,31,28,0.05)',
-                    color: eventType === t ? '#fff' : 'var(--color-text)',
+                    backgroundColor: eventType === t ? 'var(--color-navy)' : 'rgb(var(--rgb-ink) / 0.05)',
+                    color: eventType === t ? 'var(--color-white)' : 'var(--color-text)',
                   }}>
                   {t}
                 </button>
@@ -194,8 +194,8 @@ export default function EventForm({ onSave, onCancel, seasonRaces = [] }) {
                 <button key={p} onClick={() => setPriority(p)}
                   className="flex-1 py-2 rounded-full text-xs font-semibold transition-all"
                   style={{
-                    backgroundColor: priority === p ? '#FF2D78' : 'rgba(15,31,28,0.05)',
-                    color: priority === p ? '#fff' : 'var(--color-text)',
+                    backgroundColor: priority === p ? 'var(--color-pink)' : 'rgb(var(--rgb-ink) / 0.05)',
+                    color: priority === p ? 'var(--color-white)' : 'var(--color-text)',
                   }}>
                   {p}
                 </button>
@@ -205,11 +205,11 @@ export default function EventForm({ onSave, onCancel, seasonRaces = [] }) {
           <div className="flex gap-2 pt-1">
             <button onClick={onCancel}
               className="flex-1 py-2.5 rounded-full text-sm font-medium"
-              style={{ backgroundColor: 'rgba(15,31,28,0.05)', color: 'var(--color-text-muted)' }}>Cancel</button>
+              style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.05)', color: 'var(--color-text-muted)' }}>Cancel</button>
             <button
               onClick={() => { if (canSubmit) onSave({ type: 'event', name: name.trim(), location, eventType, priority }) }}
               className="flex-1 py-2.5 rounded-full text-sm font-semibold"
-              style={{ backgroundColor: '#FF2D78', color: '#fff', opacity: canSubmit ? 1 : 0.45 }}>
+              style={{ backgroundColor: 'var(--color-pink)', color: 'var(--color-white)', opacity: canSubmit ? 1 : 0.45 }}>
               Add event
             </button>
           </div>

@@ -1,4 +1,4 @@
-export default function Avatar({ firstName = '', lastName = '', avatarUrl = null, size = 40, onChange, bgColor = '#0A1628' }) {
+export default function Avatar({ firstName = '', lastName = '', avatarUrl = null, size = 40, onChange, bgColor = 'var(--color-navy)' }) {
   const initials = `${firstName[0] ?? ''}${lastName[0] ?? ''}`.toUpperCase()
   const fontSize  = Math.round(size * 0.36)
 
@@ -13,7 +13,7 @@ export default function Avatar({ firstName = '', lastName = '', avatarUrl = null
   const inner = avatarUrl
     ? <img src={avatarUrl} alt={`${firstName} ${lastName}`}
         className="w-full h-full object-cover" />
-    : <span className="font-semibold select-none" style={{ fontSize, color: '#fff', letterSpacing: '0.02em' }}>
+    : <span className="font-semibold select-none" style={{ fontSize, color: 'var(--color-white)', letterSpacing: '0.02em' }}>
         {initials}
       </span>
 
@@ -25,8 +25,8 @@ export default function Avatar({ firstName = '', lastName = '', avatarUrl = null
           {inner}
         </div>
         <div className="absolute inset-0 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
-          style={{ backgroundColor: 'rgba(0,0,0,0.45)' }}>
-          <span style={{ fontSize: Math.round(size * 0.22), color: '#fff' }}>✎</span>
+          style={{ backgroundColor: 'rgb(var(--rgb-black) / 0.45)' }}>
+          <span style={{ fontSize: Math.round(size * 0.22), color: 'var(--color-white)' }}>✎</span>
         </div>
         <input type="file" accept="image/*" className="sr-only" onChange={handleFileChange} />
       </label>

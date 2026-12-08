@@ -3,14 +3,18 @@ export default {
   content: ['./index.html', './src/**/*.{js,jsx,ts,tsx}'],
   theme: {
     extend: {
+      // Colors come from src/styles/tokens.css, so Tailwind classes and inline styles match.
       colors: {
-        header:  '#0F1F1C',
-        accent:  '#00C896',
-        'accent-dim': '#00A87E',
-        bg:      '#F0F2F1',
-        surface: '#FFFFFF',
-        ink:     '#1A2421',
-        muted:   '#637068',
+        navy:    'var(--color-navy)',
+        bg:      'var(--color-bg)',
+        surface: 'var(--color-surface)',
+        ink:     'var(--color-text)',
+        muted:   'var(--color-text-muted)',
+        blue:    { DEFAULT: 'var(--color-blue)', text: 'var(--color-blue-text)' },
+        pink:    { DEFAULT: 'var(--color-pink)', text: 'var(--color-pink-text)' },
+        good:    { DEFAULT: 'var(--color-good)', text: 'var(--color-good-text)' },
+        medium:  { DEFAULT: 'var(--color-medium)', text: 'var(--color-medium-text)' },
+        bad:     { DEFAULT: 'var(--color-bad)', text: 'var(--color-bad-text)' },
       },
       fontFamily: {
         ui:   ['DM Sans', 'system-ui', 'sans-serif'],

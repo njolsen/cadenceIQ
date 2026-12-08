@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-const PLAN_ACCENT   = '#F59E0B'
+const PLAN_ACCENT   = 'var(--color-faint)'
 
 const PLAN_PRESETS  = ['Travel', 'Vacation', 'Event', 'Rest Day']
 
@@ -18,9 +18,9 @@ export default function PlanForm({ onSave, onCancel }) {
           <button key={p} onClick={() => setName(p)}
             className="flex items-center gap-2.5 px-4 py-3 rounded-xl text-left transition-all"
             style={{
-              backgroundColor: name === p ? PLAN_ACCENT : 'rgba(15,31,28,0.04)',
-              border: name === p ? `1.5px solid ${PLAN_ACCENT}` : '1px solid rgba(15,31,28,0.10)',
-              color: name === p ? '#fff' : 'var(--color-text)',
+              backgroundColor: name === p ? PLAN_ACCENT : 'rgb(var(--rgb-ink) / 0.04)',
+              border: name === p ? `1.5px solid ${PLAN_ACCENT}` : '1px solid rgb(var(--rgb-ink) / 0.10)',
+              color: name === p ? 'var(--color-white)' : 'var(--color-text)',
             }}>
             <span className="text-base leading-none">
               {p === 'Travel' ? '✈️' : p === 'Vacation' ? '🌴' : p === 'Event' ? '🎉' : '😴'}
@@ -32,11 +32,11 @@ export default function PlanForm({ onSave, onCancel }) {
       <div className="flex gap-2 pt-1">
         <button onClick={onCancel}
           className="flex-1 py-2.5 rounded-full text-sm font-medium"
-          style={{ backgroundColor: 'rgba(15,31,28,0.05)', color: 'var(--color-text-muted)' }}>Cancel</button>
+          style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.05)', color: 'var(--color-text-muted)' }}>Cancel</button>
         <button
           onClick={() => { if (canSave) onSave({ type: 'plan', name: name.trim() }) }}
           className="flex-1 py-2.5 rounded-full text-sm font-semibold"
-          style={{ backgroundColor: PLAN_ACCENT, color: '#fff', opacity: canSave ? 1 : 0.45 }}>
+          style={{ backgroundColor: PLAN_ACCENT, color: 'var(--color-white)', opacity: canSave ? 1 : 0.45 }}>
           Add to calendar
         </button>
       </div>

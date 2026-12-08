@@ -1,15 +1,55 @@
 :root {
-  /* Colors */
-  --color-header:     #0F1F1C;
-  --color-navy:       #0A1628;  /* actual app chrome: TopNav, sub-tab bar, dark panels */
-  --color-brand:      #FF2D78;  /* logo, today marker, season arc, race highlights */
-  --color-accent:     #00C896;
-  --color-accent-dim: #00A87E;
-  --color-bg:         #F0F2F1;
-  --color-surface:    #FFFFFF;
-  --color-text:       #1A2421;
-  --color-text-muted: #637068;
-  --color-border:     rgba(15, 31, 28, 0.12);
+  /* ── Colors (CIQ-52 palette) — the only place hex values live ───────────────
+     Meaning colors have a bright fill (dots, bars, charts, anything on navy) and a
+     darker -text shade for words on white or light grey (passes 4.5:1).
+     The --rgb-* channels are for see-through tints: rgb(var(--rgb-good) / 0.1). */
+
+  /* Platform */
+  --color-navy:        #0A1628;  /* app chrome: nav, tab bars, dark panels, active pills */
+  --color-bg:          #EEF1F5;  /* light grey page background */
+  --color-white:       #FFFFFF;
+  --color-surface:     var(--color-white);  /* cards */
+  --color-text:        #18212C;  /* dark grey: body text */
+  --color-icon:        #3B4552;  /* dark grey: icons, strong borders */
+  --color-text-muted:  #5A6573;  /* dark grey: labels, secondary text */
+  --color-faint:       #9AA5B1;  /* placeholders, disabled, rest/plan days */
+  --color-line:        #DCE2EA;  /* solid dividers */
+  --color-border:      rgb(var(--rgb-ink) / 0.12);
+  --color-blue:        #3D8BFF;  /* action: buttons, selection, focus; on navy */
+  --color-blue-text:   #1F63D6;  /* action text and button fill on white */
+  --color-pink:        #FF2D78;  /* highlight: logo, today, races, season arc */
+  --color-pink-text:   #D61F63;
+
+  /* Status: only for meaning (readiness, compliance, wear, trends), never decoration */
+  --color-good:        #1DB97A;
+  --color-good-text:   #0E7A50;
+  --color-medium:      #F2B01E;
+  --color-medium-text: #8A5D00;
+  --color-bad:         #E5484D;
+  --color-bad-text:    #C42F35;
+  --color-bad-deep:    #8E1B21;
+
+  /* Training zones (workout builder, zone tables) */
+  --zone-1: var(--color-faint);     /* active recovery */
+  --zone-2: var(--color-blue);      /* endurance */
+  --zone-3: var(--color-good);      /* tempo */
+  --zone-4: var(--color-medium);    /* threshold */
+  --zone-5: var(--color-bad);       /* VO2 max */
+  --zone-6: var(--color-bad-text);  /* anaerobic */
+  --zone-7: var(--color-bad-deep);  /* neuromuscular */
+
+  /* Channels for tints */
+  --rgb-ink:    24 33 44;     /* = --color-text: borders, hovers, subtle fills */
+  --rgb-navy:   10 22 40;
+  --rgb-white:  255 255 255;
+  --rgb-black:  0 0 0;
+  --rgb-blue:   61 139 255;
+  --rgb-pink:   255 45 120;
+  --rgb-good:   29 185 122;
+  --rgb-medium: 242 176 30;
+  --rgb-bad:    229 72 77;
+  --rgb-icon:   59 69 82;
+  --rgb-faint:  154 165 177;
 
   /* Typography */
   --font-ui:   'DM Sans', system-ui, sans-serif;
@@ -26,8 +66,8 @@
   --border: 0.5px solid var(--color-border);
 
   /* Shadows */
-  --shadow-sm: 0 1px 3px rgba(15, 31, 28, 0.06);
-  --shadow-md: 0 4px 16px rgba(15, 31, 28, 0.08);
+  --shadow-sm: 0 1px 3px rgb(var(--rgb-ink) / 0.06);
+  --shadow-md: 0 4px 16px rgb(var(--rgb-ink) / 0.08);
 
   /* Spacing scale */
   --space-1: 4px;

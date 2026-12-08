@@ -30,18 +30,18 @@ export default function SignInScreen() {
   }
 
   return (
-    <div className="h-screen flex items-center justify-center px-4" style={{ backgroundColor: 'var(--color-navy, #0A1628)' }}>
-      <div className="w-full max-w-sm rounded-2xl p-7" style={{ backgroundColor: 'var(--color-surface, #FFFFFF)', boxShadow: '0 12px 40px rgba(0,0,0,0.35)' }}>
+    <div className="h-screen flex items-center justify-center px-4" style={{ backgroundColor: 'var(--color-navy)' }}>
+      <div className="w-full max-w-sm rounded-2xl p-7" style={{ backgroundColor: 'var(--color-surface)', boxShadow: '0 12px 40px rgb(var(--rgb-black) / 0.35)' }}>
         <Logo size={30} textClass="text-lg" />
 
         {status === 'sent' ? (
           <div className="mt-6 space-y-3">
             <p className="font-semibold text-base">Check your email</p>
-            <p className="text-sm" style={{ color: 'var(--color-text-muted, #637068)' }}>
-              We sent a sign-in link to <span className="font-medium" style={{ color: 'var(--color-text, #1A2421)' }}>{email.trim()}</span>.
+            <p className="text-sm" style={{ color: 'var(--color-text-muted)' }}>
+              We sent a sign-in link to <span className="font-medium" style={{ color: 'var(--color-text)' }}>{email.trim()}</span>.
               Open it on this device to continue. The link works once and expires after an hour.
             </p>
-            <button onClick={() => setStatus('idle')} className="text-sm font-medium" style={{ color: 'var(--color-accent-dim, #00A87E)' }}>
+            <button onClick={() => setStatus('idle')} className="text-sm font-medium" style={{ color: 'var(--color-blue-text)' }}>
               Use a different email
             </button>
           </div>
@@ -49,20 +49,20 @@ export default function SignInScreen() {
           <form onSubmit={sendLink} className="mt-6 space-y-3">
             <div>
               <p className="font-semibold text-base">Sign in</p>
-              <p className="text-sm mt-0.5" style={{ color: 'var(--color-text-muted, #637068)' }}>We'll email you a link — no password needed.</p>
+              <p className="text-sm mt-0.5" style={{ color: 'var(--color-text-muted)' }}>We'll email you a link — no password needed.</p>
             </div>
             <input
               type="email" autoComplete="email" autoFocus
               placeholder="you@example.com"
               value={email} onChange={e => { setEmail(e.target.value); if (status === 'error') setStatus('idle') }}
               className="w-full rounded-xl px-3 py-2.5 text-sm outline-none"
-              style={{ border: 'var(--border, 0.5px solid rgba(15,31,28,0.12))', backgroundColor: 'rgba(15,31,28,0.03)' }}
+              style={{ border: 'var(--border, 0.5px solid rgb(var(--rgb-ink) / 0.12))', backgroundColor: 'rgb(var(--rgb-ink) / 0.03)' }}
             />
-            {status === 'error' && <p className="text-xs" style={{ color: '#E85555' }}>{error}</p>}
+            {status === 'error' && <p className="text-xs" style={{ color: 'var(--color-bad-text)' }}>{error}</p>}
             <button
               type="submit" disabled={!valid || status === 'sending'}
               className="w-full py-2.5 rounded-full text-sm font-semibold transition-opacity"
-              style={{ backgroundColor: 'var(--color-navy, #0A1628)', color: '#FFFFFF', opacity: valid && status !== 'sending' ? 1 : 0.45 }}
+              style={{ backgroundColor: 'var(--color-navy)', color: 'var(--color-white)', opacity: valid && status !== 'sending' ? 1 : 0.45 }}
             >
               {status === 'sending' ? 'Sending…' : 'Email me a sign-in link'}
             </button>

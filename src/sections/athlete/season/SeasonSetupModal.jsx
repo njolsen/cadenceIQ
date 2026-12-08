@@ -34,12 +34,12 @@ export default function SeasonSetupModal({ onClose, onConfirm }) {
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ backgroundColor: 'rgba(10,22,40,0.55)', backdropFilter: 'blur(4px)' }}
+      style={{ backgroundColor: 'rgb(var(--rgb-navy) / 0.55)', backdropFilter: 'blur(4px)' }}
       onClick={e => { if (e.target === e.currentTarget) onClose() }}
     >
       <div
         className="w-full max-w-lg rounded-2xl p-6 relative max-h-[85vh] flex flex-col"
-        style={{ backgroundColor: '#FFFFFF', boxShadow: '0 8px 40px rgba(15,31,28,0.16)' }}
+        style={{ backgroundColor: 'var(--color-white)', boxShadow: '0 8px 40px rgb(var(--rgb-ink) / 0.16)' }}
       >
         {/* Step bar */}
         <div className="flex items-center gap-2 mb-5 shrink-0">
@@ -47,7 +47,7 @@ export default function SeasonSetupModal({ onClose, onConfirm }) {
             <div
               key={s}
               className="h-1 flex-1 rounded-full transition-all"
-              style={{ backgroundColor: s <= step ? '#0A1628' : 'rgba(15,31,28,0.10)' }}
+              style={{ backgroundColor: s <= step ? 'var(--color-navy)' : 'rgb(var(--rgb-ink) / 0.10)' }}
             />
           ))}
         </div>
@@ -56,7 +56,7 @@ export default function SeasonSetupModal({ onClose, onConfirm }) {
         <button
           onClick={onClose}
           className="absolute top-5 right-5 w-7 h-7 rounded-full flex items-center justify-center text-sm"
-          style={{ backgroundColor: 'rgba(15,31,28,0.06)', color: 'var(--color-text-muted)' }}
+          style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }}
         >✕</button>
 
         {/* ── Step 1: Season dates ── */}
@@ -73,7 +73,7 @@ export default function SeasonSetupModal({ onClose, onConfirm }) {
                 <input
                   type="date"
                   className="w-full rounded-xl px-3 py-2.5 text-sm outline-none"
-                  style={{ border: 'var(--border)', backgroundColor: 'rgba(15,31,28,0.03)', fontFamily: 'var(--font-data)' }}
+                  style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.03)', fontFamily: 'var(--font-data)' }}
                   value={season.start}
                   onChange={e => setSeason(s => ({ ...s, start: e.target.value }))}
                 />
@@ -83,7 +83,7 @@ export default function SeasonSetupModal({ onClose, onConfirm }) {
                 <input
                   type="date"
                   className="w-full rounded-xl px-3 py-2.5 text-sm outline-none"
-                  style={{ border: 'var(--border)', backgroundColor: 'rgba(15,31,28,0.03)', fontFamily: 'var(--font-data)' }}
+                  style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.03)', fontFamily: 'var(--font-data)' }}
                   value={season.end}
                   onChange={e => setSeason(s => ({ ...s, end: e.target.value }))}
                 />
@@ -115,7 +115,7 @@ export default function SeasonSetupModal({ onClose, onConfirm }) {
                 <div
                   key={i}
                   className="rounded-xl p-4"
-                  style={{ border: 'var(--border)', backgroundColor: 'rgba(15,31,28,0.02)' }}
+                  style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.02)' }}
                 >
                   {/* Race header */}
                   <div className="flex items-center justify-between mb-3">
@@ -126,7 +126,7 @@ export default function SeasonSetupModal({ onClose, onConfirm }) {
                       <button
                         onClick={() => removeRace(i)}
                         className="text-xs px-2 py-0.5 rounded-full transition-colors"
-                        style={{ color: '#C94444', backgroundColor: 'rgba(232,85,85,0.08)' }}
+                        style={{ color: 'var(--color-bad-text)', backgroundColor: 'rgb(var(--rgb-bad) / 0.08)' }}
                       >
                         Remove
                       </button>
@@ -140,7 +140,7 @@ export default function SeasonSetupModal({ onClose, onConfirm }) {
                         <p className="section-title mb-1.5">Race name</p>
                         <input
                           className="w-full rounded-lg px-3 py-2 text-sm outline-none"
-                          style={{ border: 'var(--border)', backgroundColor: 'rgba(15,31,28,0.04)' }}
+                          style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.04)' }}
                           placeholder="e.g. 70.3 Austin"
                           value={race.name}
                           onChange={e => updateRace(i, 'name', e.target.value)}
@@ -151,7 +151,7 @@ export default function SeasonSetupModal({ onClose, onConfirm }) {
                         <input
                           type="date"
                           className="w-full rounded-lg px-3 py-2 text-sm outline-none"
-                          style={{ border: 'var(--border)', backgroundColor: 'rgba(15,31,28,0.04)', fontFamily: 'var(--font-data)' }}
+                          style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.04)', fontFamily: 'var(--font-data)' }}
                           value={race.date}
                           onChange={e => updateRace(i, 'date', e.target.value)}
                         />
@@ -164,7 +164,7 @@ export default function SeasonSetupModal({ onClose, onConfirm }) {
                         <p className="section-title mb-1.5">Distance / format</p>
                         <select
                           className="w-full rounded-lg px-3 py-2 text-sm outline-none"
-                          style={{ border: 'var(--border)', backgroundColor: 'rgba(15,31,28,0.04)' }}
+                          style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.04)' }}
                           value={race.distance}
                           onChange={e => updateRace(i, 'distance', e.target.value)}
                         >
@@ -176,7 +176,7 @@ export default function SeasonSetupModal({ onClose, onConfirm }) {
                         <p className="section-title mb-1.5">Priority</p>
                         <select
                           className="w-full rounded-lg px-3 py-2 text-sm outline-none"
-                          style={{ border: 'var(--border)', backgroundColor: 'rgba(15,31,28,0.04)' }}
+                          style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.04)' }}
                           value={race.priority}
                           onChange={e => updateRace(i, 'priority', e.target.value)}
                         >
@@ -191,7 +191,7 @@ export default function SeasonSetupModal({ onClose, onConfirm }) {
                         <p className="section-title mb-1.5">Goal <span className="normal-case font-normal tracking-normal">(optional)</span></p>
                         <input
                           className="w-full rounded-lg px-3 py-2 text-sm outline-none"
-                          style={{ border: 'var(--border)', backgroundColor: 'rgba(15,31,28,0.04)' }}
+                          style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.04)' }}
                           placeholder="e.g. Sub 4:30, Top 10 AG"
                           value={race.goal}
                           onChange={e => updateRace(i, 'goal', e.target.value)}
@@ -201,7 +201,7 @@ export default function SeasonSetupModal({ onClose, onConfirm }) {
                         <p className="section-title mb-1.5">Location <span className="normal-case font-normal tracking-normal">(optional)</span></p>
                         <input
                           className="w-full rounded-lg px-3 py-2 text-sm outline-none"
-                          style={{ border: 'var(--border)', backgroundColor: 'rgba(15,31,28,0.04)' }}
+                          style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.04)' }}
                           placeholder="e.g. Austin, TX"
                           value={race.location}
                           onChange={e => updateRace(i, 'location', e.target.value)}

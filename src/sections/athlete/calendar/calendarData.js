@@ -24,7 +24,7 @@ function monthsAround(center = new Date(), back = MONTHS_BACK, ahead = MONTHS_AH
 
 export const MONTHS_RANGE = monthsAround()
 
-export const ITEM_TYPE_COLOR = { bike: '#00C896', gym: '#A78BFA', event: '#FF2D78', plan: '#F59E0B' }
+export const ITEM_TYPE_COLOR = { bike: 'var(--color-blue)', gym: 'var(--color-icon)', event: 'var(--color-pink)', plan: 'var(--color-faint)' }
 
 export function parsePlanSecs(str) {
   if (!str) return 0

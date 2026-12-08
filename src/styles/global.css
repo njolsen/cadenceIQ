@@ -32,11 +32,11 @@
 
   .btn-primary {
     @apply inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-medium transition-colors;
-    background-color: var(--color-header);
-    color: #ffffff;
+    background-color: var(--color-blue-text);
+    color: var(--color-white);
   }
   .btn-primary:hover {
-    background-color: #0d1e2e;
+    background-color: color-mix(in srgb, var(--color-blue-text) 85%, var(--color-navy));
   }
 
   .btn-ghost {
@@ -44,7 +44,7 @@
     color: var(--color-text-muted);
   }
   .btn-ghost:hover {
-    background-color: rgba(15, 31, 28, 0.06);
+    background-color: rgb(var(--rgb-ink) / 0.06);
   }
 
   .tab-pill {
@@ -52,11 +52,11 @@
     color: var(--color-text-muted);
   }
   .tab-pill.active {
-    background-color: var(--color-header);
-    color: #ffffff;
+    background-color: var(--color-navy);
+    color: var(--color-white);
   }
   .tab-pill:not(.active):hover {
-    background-color: rgba(15, 31, 28, 0.06);
+    background-color: rgb(var(--rgb-ink) / 0.06);
     color: var(--color-text);
   }
 

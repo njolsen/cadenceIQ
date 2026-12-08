@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import DurInput from './DurInput'
 import { plannedTss } from '../../../../lib/tss'
-import { INTERVAL_TYPES, ATHLETE_FTP, zoneColor, fmtDurShort } from './workoutMath'
+import { INTERVAL_TYPES, ATHLETE_FTP, ZONE_LEGEND, zoneColor, fmtDurShort } from './workoutMath'
 
 export default function WorkoutBuilder({ dateStr, existing, onClose, onSave, ftp = ATHLETE_FTP }) {
   const d = new Date(dateStr + 'T00:00:00')
@@ -101,7 +101,7 @@ export default function WorkoutBuilder({ dateStr, existing, onClose, onSave, ftp
   const PH = 52
 
   return (
-    <div className="rounded-2xl p-5" style={{ border: 'var(--border)', boxShadow: '0 4px 20px rgba(15,31,28,0.10)', backgroundColor: '#FFFFFF' }}>
+    <div className="rounded-2xl p-5" style={{ border: 'var(--border)', boxShadow: '0 4px 20px rgb(var(--rgb-ink) / 0.10)', backgroundColor: 'var(--color-white)' }}>
 
       {/* Header */}
       <div className="flex items-start justify-between mb-4">
@@ -111,15 +111,15 @@ export default function WorkoutBuilder({ dateStr, existing, onClose, onSave, ftp
         </div>
         <button onClick={onClose}
           className="w-7 h-7 rounded-full flex items-center justify-center text-sm"
-          style={{ backgroundColor: 'rgba(15,31,28,0.06)', color: 'var(--color-text-muted)' }}>✕</button>
+          style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }}>✕</button>
       </div>
 
       {/* Prior load note */}
       <div className="rounded-xl px-3 py-2.5 mb-5 flex items-start gap-2"
-        style={{ backgroundColor: 'rgba(245,166,35,0.06)', border: '0.5px solid rgba(245,166,35,0.2)' }}>
+        style={{ backgroundColor: 'rgb(var(--rgb-medium) / 0.06)', border: '0.5px solid rgb(var(--rgb-medium) / 0.2)' }}>
         <span className="text-xs mt-0.5">⚡</span>
         <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-muted)' }}>
-          <span className="font-medium" style={{ color: '#B87000' }}>Prior day load moderate.</span>
+          <span className="font-medium" style={{ color: 'var(--color-medium-text)' }}>Prior day load moderate.</span>
           {' '}Yesterday's 10.5h of commitments may reduce adaptability — consider keeping intensity at the lower end of the target range.
         </p>
       </div>
@@ -131,7 +131,7 @@ export default function WorkoutBuilder({ dateStr, existing, onClose, onSave, ftp
           <p className="section-title mb-2">Workout name</p>
           <input
             className="w-full rounded-xl px-3 py-2.5 text-sm outline-none"
-            style={{ border: 'var(--border)', backgroundColor: 'rgba(15,31,28,0.03)' }}
+            style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.03)' }}
             placeholder="e.g. Tuesday intervals, Pre-race activation"
             value={name}
             onChange={e => setName(e.target.value)}
@@ -148,13 +148,13 @@ export default function WorkoutBuilder({ dateStr, existing, onClose, onSave, ftp
                 onClick={() => addBlock(it.id)}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-all"
                 style={{
-                  backgroundColor: 'rgba(15,31,28,0.05)',
+                  backgroundColor: 'rgb(var(--rgb-ink) / 0.05)',
                   border: 'var(--border)',
                   color: 'var(--color-text)',
                   cursor: 'pointer',
                 }}
                 title={it.desc}>
-                <span style={{ color: 'var(--color-accent)', fontSize: 9, fontWeight: 700 }}>{idx + 1}</span>
+                <span style={{ color: 'var(--color-blue-text)', fontSize: 9, fontWeight: 700 }}>{idx + 1}</span>
                 {it.label}
               </button>
             ))}
@@ -166,7 +166,7 @@ export default function WorkoutBuilder({ dateStr, existing, onClose, onSave, ftp
           <div className="flex items-center justify-between mb-2">
             <p className="section-title">Workout timeline</p>
             {blocks.length > 0 && (
-              <span className="data-value text-xs font-bold" style={{ color: 'var(--color-accent)' }}>
+              <span className="data-value text-xs font-bold" style={{ color: 'var(--color-blue-text)' }}>
                 {fmtMin(totalMin)} total
               </span>
             )}
@@ -174,7 +174,7 @@ export default function WorkoutBuilder({ dateStr, existing, onClose, onSave, ftp
 
           {blocks.length === 0 ? (
             <div className="rounded-xl flex flex-col items-center justify-center gap-1.5 py-8"
-              style={{ border: '1.5px dashed rgba(15,31,28,0.15)', backgroundColor: 'rgba(15,31,28,0.02)' }}>
+              style={{ border: '1.5px dashed rgb(var(--rgb-ink) / 0.15)', backgroundColor: 'rgb(var(--rgb-ink) / 0.02)' }}>
               <p className="text-sm font-medium" style={{ color: 'var(--color-text-muted)' }}>No blocks yet</p>
               <p className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>Click an interval block above to add it</p>
             </div>
@@ -192,20 +192,20 @@ export default function WorkoutBuilder({ dateStr, existing, onClose, onSave, ftp
                   return (
                     <div className="flex items-center gap-0.5">
                       <button onClick={onDec} className="w-5 h-5 rounded-full flex items-center justify-center"
-                        style={{ backgroundColor: 'rgba(15,31,28,0.06)', color: 'var(--color-text-muted)', fontSize: 12 }}>−</button>
+                        style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)', fontSize: 12 }}>−</button>
                       <span className={`data-value text-xs font-semibold ${minW} text-center`}>{isDur ? fmtDurShort(val) : `${val}${suffix}`}</span>
                       <button onClick={onInc} className="w-5 h-5 rounded-full flex items-center justify-center"
-                        style={{ backgroundColor: 'rgba(15,31,28,0.06)', color: 'var(--color-text)', fontSize: 12 }}>+</button>
+                        style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text)', fontSize: 12 }}>+</button>
                     </div>
                   )
                 }
 
                 return (
                   <div key={block.id} className="rounded-xl overflow-hidden"
-                    style={{ border: 'var(--border)', backgroundColor: '#FFFFFF' }}>
+                    style={{ border: 'var(--border)', backgroundColor: 'var(--color-white)' }}>
 
                     {/* Header row */}
-                    <div className="flex items-center gap-2.5 px-3 py-2" style={{ borderBottom: isStructured ? '0.5px solid rgba(15,31,28,0.06)' : 'none', backgroundColor: isStructured ? 'rgba(15,31,28,0.02)' : 'transparent' }}>
+                    <div className="flex items-center gap-2.5 px-3 py-2" style={{ borderBottom: isStructured ? '0.5px solid rgb(var(--rgb-ink) / 0.06)' : 'none', backgroundColor: isStructured ? 'rgb(var(--rgb-ink) / 0.02)' : 'transparent' }}>
                       <div style={{ display: 'flex', height: MH + 'px', gap: '1.5px', alignItems: 'flex-end', flexShrink: 0 }}>
                         {shape.map((s, si) => (
                           <div key={si} style={{
@@ -218,12 +218,12 @@ export default function WorkoutBuilder({ dateStr, existing, onClose, onSave, ftp
                       </div>
                       <p className="text-xs font-semibold flex-1">{it?.label}</p>
                       <span className="data-value text-xs font-semibold px-2 py-0.5 rounded-full flex-shrink-0"
-                        style={{ backgroundColor: 'rgba(0,200,150,0.08)', color: '#00A87E' }}>
+                        style={{ backgroundColor: 'rgb(var(--rgb-blue) / 0.10)', color: 'var(--color-blue-text)' }}>
                         {fmtMin(dur)}
                       </span>
                       <button onClick={() => removeBlock(block.id)}
                         className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] ml-0.5 flex-shrink-0"
-                        style={{ backgroundColor: 'rgba(15,31,28,0.06)', color: 'var(--color-text-muted)' }}>✕</button>
+                        style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }}>✕</button>
                     </div>
 
                     {/* Config row — duration + intensity for simple types, interval config for structured */}
@@ -283,7 +283,7 @@ export default function WorkoutBuilder({ dateStr, existing, onClose, onSave, ftp
                               = {fmtMin(dur)} total
                             </p>
                           </div>
-                          <div className="flex items-center gap-4 flex-wrap pt-1" style={{ borderTop: '0.5px solid rgba(15,31,28,0.06)' }}>
+                          <div className="flex items-center gap-4 flex-wrap pt-1" style={{ borderTop: '0.5px solid rgb(var(--rgb-ink) / 0.06)' }}>
                             <div className="flex items-center gap-1.5">
                               <p className="text-[10px]" style={{ color: 'var(--color-text-muted)' }}>Work % FTP</p>
                               <Stepper val={block.workFtpPct ?? 95} suffix="%"
@@ -333,7 +333,7 @@ export default function WorkoutBuilder({ dateStr, existing, onClose, onSave, ftp
                               = {fmtMin(dur)} total
                             </p>
                           </div>
-                          <div className="flex items-center gap-4 flex-wrap pt-1" style={{ borderTop: '0.5px solid rgba(15,31,28,0.06)' }}>
+                          <div className="flex items-center gap-4 flex-wrap pt-1" style={{ borderTop: '0.5px solid rgb(var(--rgb-ink) / 0.06)' }}>
                             <div className="flex items-center gap-1.5">
                               <p className="text-[10px]" style={{ color: 'var(--color-text-muted)' }}>Hard % FTP</p>
                               <Stepper val={block.hardFtpPct ?? 85} suffix="%"
@@ -381,7 +381,7 @@ export default function WorkoutBuilder({ dateStr, existing, onClose, onSave, ftp
                               = {fmtMin(dur)} total
                             </p>
                           </div>
-                          <div className="flex items-center gap-4 flex-wrap pt-1" style={{ borderTop: '0.5px solid rgba(15,31,28,0.06)' }}>
+                          <div className="flex items-center gap-4 flex-wrap pt-1" style={{ borderTop: '0.5px solid rgb(var(--rgb-ink) / 0.06)' }}>
                             <div className="flex items-center gap-1.5">
                               <p className="text-[10px]" style={{ color: 'var(--color-text-muted)' }}>{block.type === 'ramp_up' ? 'Start' : 'Start'} % FTP</p>
                               <Stepper
@@ -434,12 +434,12 @@ export default function WorkoutBuilder({ dateStr, existing, onClose, onSave, ftp
 
         {/* Workout shape preview */}
         {blocks.length > 0 && (
-          <div className="rounded-xl overflow-hidden" style={{ backgroundColor: 'rgba(15,31,28,0.03)', border: 'var(--border)', padding: '10px 12px 8px' }}>
+          <div className="rounded-xl overflow-hidden" style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.03)', border: 'var(--border)', padding: '10px 12px 8px' }}>
             <div className="flex items-center justify-between mb-2">
               <p className="section-title">Workout shape</p>
               {autoTSS > 0 && (
                 <span className="data-value text-[11px] font-semibold px-2 py-0.5 rounded-full"
-                  style={{ backgroundColor: 'rgba(0,200,150,0.10)', color: '#00A87E' }}>
+                  style={{ backgroundColor: 'rgb(var(--rgb-blue) / 0.10)', color: 'var(--color-blue-text)' }}>
                   ~{autoTSS} TSS
                 </span>
               )}
@@ -455,11 +455,11 @@ export default function WorkoutBuilder({ dateStr, existing, onClose, onSave, ftp
                 }} />
               ))}
             </div>
-            <div style={{ height: '1px', backgroundColor: 'rgba(15,31,28,0.10)', margin: '0 0 4px' }} />
+            <div style={{ height: '1px', backgroundColor: 'rgb(var(--rgb-ink) / 0.10)', margin: '0 0 4px' }} />
             <div className="flex items-center justify-between">
               <span className="data-value text-[9px]" style={{ color: 'var(--color-text-muted)' }}>Start</span>
               <div className="flex items-center gap-2.5">
-                {[['#9CA8A4','Z1'],['#4A9EE8','Z2'],['#22C55E','Z3'],['#F5A623','Z4'],['#E85555','Z5+']].map(([c,l]) => (
+                {ZONE_LEGEND.map(([c,l]) => (
                   <span key={l} className="flex items-center gap-1 text-[9px]" style={{ color: 'var(--color-text-muted)' }}>
                     <span style={{ width: 6, height: 6, borderRadius: 1, backgroundColor: c, display: 'inline-block' }} />{l}
                   </span>
@@ -474,13 +474,13 @@ export default function WorkoutBuilder({ dateStr, existing, onClose, onSave, ftp
         <div className="flex gap-2 pt-1">
           <button onClick={onClose}
             className="flex-1 py-2 rounded-full text-sm font-medium"
-            style={{ backgroundColor: 'rgba(15,31,28,0.05)', color: 'var(--color-text-muted)' }}>
+            style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.05)', color: 'var(--color-text-muted)' }}>
             Cancel
           </button>
           <button
             onClick={() => { if (onSave) onSave({ name, blocks, intensityMode, ftpPct, powerLow, powerHigh, hrPct, hrLow, hrHigh, totalMin, tss: autoTSS }); else onClose() }}
             className="flex-1 py-2 rounded-full text-sm font-semibold"
-            style={{ backgroundColor: 'var(--color-header)', color: 'var(--color-accent)' }}>
+            style={{ backgroundColor: 'var(--color-blue-text)', color: 'var(--color-white)' }}>
             Save workout
           </button>
         </div>

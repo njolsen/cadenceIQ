@@ -39,8 +39,8 @@ export default function TimeInput({ value, onChange }) {
         onClick={() => setOpen(v => !v)}
         className="data-value text-xs rounded-lg px-2.5 py-1.5 flex items-center gap-1.5 transition-colors"
         style={{
-          border: open ? '0.5px solid var(--color-accent)' : 'var(--border)',
-          backgroundColor: '#FFFFFF',
+          border: open ? '0.5px solid var(--color-blue)' : 'var(--border)',
+          backgroundColor: 'var(--color-white)',
           color: value ? 'var(--color-text)' : 'var(--color-text-muted)',
           minWidth: 88,
         }}
@@ -55,8 +55,8 @@ export default function TimeInput({ value, onChange }) {
           className="absolute z-50 overflow-y-auto rounded-xl py-1 mt-1"
           style={{
             top: '100%', left: 0,
-            backgroundColor: '#FFFFFF',
-            boxShadow: '0 8px 24px rgba(0,0,0,0.12)',
+            backgroundColor: 'var(--color-white)',
+            boxShadow: '0 8px 24px rgb(var(--rgb-black) / 0.12)',
             border: 'var(--border)',
             maxHeight: 192,
             minWidth: 110,
@@ -71,8 +71,8 @@ export default function TimeInput({ value, onChange }) {
                 onClick={() => { onChange(opt); setOpen(false) }}
                 className="w-full text-left px-3 py-1.5 data-value text-xs transition-colors"
                 style={{
-                  backgroundColor: selected ? 'rgba(0,200,150,0.08)' : 'transparent',
-                  color: selected ? '#00A87E' : 'var(--color-text)',
+                  backgroundColor: selected ? 'rgb(var(--rgb-blue) / 0.10)' : 'transparent',
+                  color: selected ? 'var(--color-blue-text)' : 'var(--color-text)',
                   fontWeight: selected ? 600 : 400,
                 }}
               >

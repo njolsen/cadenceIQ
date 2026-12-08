@@ -13,7 +13,7 @@ function sourceLabel(src) {
 function StatRow({ label, value, unit }) {
   if (value == null || value === 0 || value === '') return null
   return (
-    <div className="flex items-baseline justify-between py-2.5" style={{ borderBottom: '0.5px solid rgba(15,31,28,0.08)' }}>
+    <div className="flex items-baseline justify-between py-2.5" style={{ borderBottom: '0.5px solid rgb(var(--rgb-ink) / 0.08)' }}>
       <span className="text-sm" style={{ color: 'var(--color-text-muted)' }}>{label}</span>
       <span className="data-value text-sm font-semibold" style={{ color: 'var(--color-text)' }}>
         {value}{unit ? <span className="font-normal text-xs ml-0.5" style={{ color: 'var(--color-text-muted)' }}>{unit}</span> : null}
@@ -33,12 +33,12 @@ export default function ActivityDetailModal({ day, onClose }) {
   return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-end justify-center sm:items-center"
-      style={{ backgroundColor: 'rgba(15,31,28,0.45)' }}
+      style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.45)' }}
       onClick={onClose}
     >
       <div
         className="relative w-full rounded-t-2xl sm:rounded-2xl overflow-y-auto"
-        style={{ backgroundColor: '#FFFFFF', boxShadow: '0 20px 60px rgba(15,31,28,0.25)', maxWidth: 400, maxHeight: '90vh' }}
+        style={{ backgroundColor: 'var(--color-white)', boxShadow: '0 20px 60px rgb(var(--rgb-ink) / 0.25)', maxWidth: 400, maxHeight: '90vh' }}
         onClick={e => e.stopPropagation()}
       >
         {/* Header */}
@@ -55,22 +55,22 @@ export default function ActivityDetailModal({ day, onClose }) {
             <button
               onClick={onClose}
               className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 text-sm"
-              style={{ backgroundColor: 'rgba(15,31,28,0.06)', color: 'var(--color-text-muted)' }}
+              style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }}
             >✕</button>
           </div>
           {/* Summary pills */}
           <div className="flex gap-2 mt-3 flex-wrap">
             <span className="data-value text-xs font-bold px-2.5 py-1 rounded-full"
-              style={{ backgroundColor: 'rgba(0,200,150,0.1)', color: '#00A87E' }}>
+              style={{ backgroundColor: 'rgb(var(--rgb-good) / 0.1)', color: 'var(--color-good-text)' }}>
               {formatTss(day.totalTSS, day.tssEstimated)} TSS
             </span>
             <span className="data-value text-xs px-2.5 py-1 rounded-full"
-              style={{ backgroundColor: 'rgba(15,31,28,0.05)', color: 'var(--color-text)' }}>
+              style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.05)', color: 'var(--color-text)' }}>
               {day.totalDuration}
             </span>
             {day.totalDist > 0 && (
               <span className="data-value text-xs px-2.5 py-1 rounded-full"
-                style={{ backgroundColor: 'rgba(15,31,28,0.05)', color: 'var(--color-text)' }}>
+                style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.05)', color: 'var(--color-text)' }}>
                 {parseFloat(day.totalDist).toFixed(1)} mi
               </span>
             )}
@@ -107,7 +107,7 @@ export default function ActivityDetailModal({ day, onClose }) {
         <div className="px-5 pb-5 pt-3">
           <button
             onClick={onClose}
-            className="w-full text-sm font-semibold py-2.5 rounded-xl transition-opacity hover:opacity-80 bg-header text-white"
+            className="w-full text-sm font-semibold py-2.5 rounded-xl transition-opacity hover:opacity-80 bg-blue-text text-white"
           >Done</button>
         </div>
       </div>

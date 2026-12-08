@@ -53,15 +53,15 @@ function ProfileModal({ onClose }) {
   return (
     <div
       className="fixed inset-0 z-50 flex items-start justify-end"
-      style={{ backgroundColor: 'rgba(10,22,40,0.4)', backdropFilter: 'blur(4px)' }}
+      style={{ backgroundColor: 'rgb(var(--rgb-navy) / 0.4)', backdropFilter: 'blur(4px)' }}
       onClick={e => { if (e.target === e.currentTarget) onClose() }}
     >
       <div
         className="h-full flex flex-col"
         style={{
           width: 420,
-          backgroundColor: '#FFFFFF',
-          boxShadow: '-12px 0 48px rgba(0,0,0,0.18)',
+          backgroundColor: 'var(--color-white)',
+          boxShadow: '-12px 0 48px rgb(var(--rgb-black) / 0.18)',
         }}
       >
         {/* Header */}
@@ -70,7 +70,7 @@ function ProfileModal({ onClose }) {
             <h2 className="font-semibold text-base">Profile</h2>
             <button onClick={onClose}
               className="w-7 h-7 rounded-full flex items-center justify-center text-sm"
-              style={{ backgroundColor: 'rgba(15,31,28,0.06)', color: 'var(--color-text-muted)' }}>
+              style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }}>
               ✕
             </button>
           </div>
@@ -99,14 +99,14 @@ function ProfileModal({ onClose }) {
                 <div>
                   <label className="text-[11px] font-medium block mb-1" style={{ color: 'var(--color-text-muted)' }}>First Name</label>
                   <input className="w-full rounded-xl px-3 py-2 text-sm outline-none"
-                    style={{ border: 'var(--border)', backgroundColor: 'rgba(15,31,28,0.03)' }}
+                    style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.03)' }}
                     value={form.firstName}
                     onChange={e => patch('firstName', e.target.value)} />
                 </div>
                 <div>
                   <label className="text-[11px] font-medium block mb-1" style={{ color: 'var(--color-text-muted)' }}>Last Name</label>
                   <input className="w-full rounded-xl px-3 py-2 text-sm outline-none"
-                    style={{ border: 'var(--border)', backgroundColor: 'rgba(15,31,28,0.03)' }}
+                    style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.03)' }}
                     value={form.lastName}
                     onChange={e => patch('lastName', e.target.value)} />
                 </div>
@@ -114,7 +114,7 @@ function ProfileModal({ onClose }) {
               <div>
                 <label className="text-[11px] font-medium block mb-1" style={{ color: 'var(--color-text-muted)' }}>Location</label>
                 <input className="w-full rounded-xl px-3 py-2 text-sm outline-none"
-                  style={{ border: 'var(--border)', backgroundColor: 'rgba(15,31,28,0.03)' }}
+                  style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.03)' }}
                   placeholder="City, State"
                   value={form.location}
                   onChange={e => patch('location', e.target.value)} />
@@ -131,7 +131,7 @@ function ProfileModal({ onClose }) {
                 <div className="flex items-center gap-1.5">
                   <input type="number" min="50" max="600"
                     className="data-value w-full rounded-xl px-3 py-2 text-sm outline-none"
-                    style={{ border: 'var(--border)', backgroundColor: 'rgba(15,31,28,0.03)' }}
+                    style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.03)' }}
                     value={form.ftp}
                     onChange={e => patch('ftp', e.target.value)} />
                   <span className="text-xs shrink-0" style={{ color: 'var(--color-text-muted)' }}>W</span>
@@ -142,7 +142,7 @@ function ProfileModal({ onClose }) {
                 <div className="flex items-center gap-1.5">
                   <input type="number" min="30" max="200"
                     className="data-value w-full rounded-xl px-3 py-2 text-sm outline-none"
-                    style={{ border: 'var(--border)', backgroundColor: 'rgba(15,31,28,0.03)' }}
+                    style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.03)' }}
                     value={form.weight}
                     onChange={e => patch('weight', e.target.value)} />
                   <span className="text-xs shrink-0" style={{ color: 'var(--color-text-muted)' }}>kg</span>
@@ -162,7 +162,7 @@ function ProfileModal({ onClose }) {
               </div>
               <button onClick={resetZones}
                 className="text-[11px] px-2.5 py-1 rounded-full font-medium transition-colors shrink-0 mt-0.5"
-                style={{ backgroundColor: 'rgba(15,31,28,0.05)', color: 'var(--color-text-muted)', border: 'var(--border)' }}>
+                style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.05)', color: 'var(--color-text-muted)', border: 'var(--border)' }}>
                 Reset to FTP
               </button>
             </div>
@@ -171,21 +171,21 @@ function ProfileModal({ onClose }) {
               {form.zones.map(z => (
                 <div key={z.id}
                   className="flex items-center gap-2.5 rounded-xl px-3 py-2.5"
-                  style={{ backgroundColor: 'rgba(15,31,28,0.02)', border: 'var(--border)' }}>
+                  style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.02)', border: 'var(--border)' }}>
                   <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: z.color }} />
                   <span className="text-xs font-bold w-5 shrink-0">{z.name}</span>
                   <span className="text-xs flex-1 truncate" style={{ color: 'var(--color-text-muted)' }}>{z.label}</span>
                   <div className="flex items-center gap-1 shrink-0">
                     <input type="number"
                       className="data-value text-[11px] w-14 rounded-lg px-1.5 py-1 outline-none text-center"
-                      style={{ border: 'var(--border)', backgroundColor: '#FFFFFF' }}
+                      style={{ border: 'var(--border)', backgroundColor: 'var(--color-white)' }}
                       value={z.low}
                       onChange={e => patchZone(z.id, 'low', e.target.value)} />
                     <span className="text-[10px]" style={{ color: 'var(--color-text-muted)' }}>–</span>
                     {z.high !== null ? (
                       <input type="number"
                         className="data-value text-[11px] w-14 rounded-lg px-1.5 py-1 outline-none text-center"
-                        style={{ border: 'var(--border)', backgroundColor: '#FFFFFF' }}
+                        style={{ border: 'var(--border)', backgroundColor: 'var(--color-white)' }}
                         value={z.high}
                         onChange={e => patchZone(z.id, 'high', e.target.value)} />
                     ) : (
@@ -242,12 +242,12 @@ function SettingsModal({ onClose }) {
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center"
-      style={{ backgroundColor: 'rgba(10,22,40,0.5)', backdropFilter: 'blur(4px)' }}
+      style={{ backgroundColor: 'rgb(var(--rgb-navy) / 0.5)', backdropFilter: 'blur(4px)' }}
       onClick={e => { if (e.target === e.currentTarget) onClose() }}
     >
       <div
         className="w-full max-w-sm rounded-2xl"
-        style={{ backgroundColor: '#FFFFFF', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}
+        style={{ backgroundColor: 'var(--color-white)', boxShadow: '0 20px 60px rgb(var(--rgb-black) / 0.2)' }}
       >
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4"
@@ -255,7 +255,7 @@ function SettingsModal({ onClose }) {
           <h2 className="font-semibold text-base">Settings</h2>
           <button onClick={onClose}
             className="w-7 h-7 rounded-full flex items-center justify-center text-sm"
-            style={{ backgroundColor: 'rgba(15,31,28,0.06)', color: 'var(--color-text-muted)' }}>
+            style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }}>
             ✕
           </button>
         </div>
@@ -265,10 +265,10 @@ function SettingsModal({ onClose }) {
 
           {/* Whoop */}
           <div className="rounded-2xl p-4"
-            style={{ border: 'var(--border)', backgroundColor: 'rgba(0,200,150,0.03)' }}>
+            style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-good) / 0.03)' }}>
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-xl flex items-center justify-center text-lg shrink-0"
-                style={{ backgroundColor: 'rgba(0,200,150,0.10)' }}>
+                style={{ backgroundColor: 'rgb(var(--rgb-good) / 0.10)' }}>
                 💚
               </div>
               <div className="flex-1 min-w-0">
@@ -276,8 +276,8 @@ function SettingsModal({ onClose }) {
                 <p className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>Connected · synced 6:42 am</p>
               </div>
               <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium shrink-0"
-                style={{ backgroundColor: 'rgba(0,200,150,0.10)', border: '0.5px solid rgba(0,200,150,0.25)', color: '#00A87E' }}>
-                <span className="w-1.5 h-1.5 rounded-full inline-block" style={{ backgroundColor: '#00C896' }} />
+                style={{ backgroundColor: 'rgb(var(--rgb-good) / 0.10)', border: '0.5px solid rgb(var(--rgb-good) / 0.25)', color: 'var(--color-good-text)' }}>
+                <span className="w-1.5 h-1.5 rounded-full inline-block" style={{ backgroundColor: 'var(--color-good)' }} />
                 Live
               </div>
             </div>
@@ -285,10 +285,10 @@ function SettingsModal({ onClose }) {
 
           {/* Garmin */}
           <div className="rounded-2xl p-4"
-            style={{ border: 'var(--border)', backgroundColor: 'rgba(26,111,216,0.03)' }}>
+            style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-blue) / 0.03)' }}>
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-xl flex items-center justify-center text-lg shrink-0"
-                style={{ backgroundColor: 'rgba(26,111,216,0.10)' }}>
+                style={{ backgroundColor: 'rgb(var(--rgb-blue) / 0.10)' }}>
                 ⌚
               </div>
               <div className="flex-1 min-w-0">
@@ -302,13 +302,13 @@ function SettingsModal({ onClose }) {
               {garminStatus.connected ? (
                 <button onClick={handleGarminDisconnect}
                   className="text-[11px] px-2.5 py-1 rounded-full font-medium shrink-0 transition-opacity hover:opacity-70"
-                  style={{ backgroundColor: 'rgba(232,85,85,0.08)', color: '#C94444', border: '0.5px solid rgba(232,85,85,0.2)' }}>
+                  style={{ backgroundColor: 'rgb(var(--rgb-bad) / 0.08)', color: 'var(--color-bad-text)', border: '0.5px solid rgb(var(--rgb-bad) / 0.2)' }}>
                   Disconnect
                 </button>
               ) : (
                 <button onClick={() => setShowGarminForm(v => !v)}
                   className="text-[11px] px-2.5 py-1 rounded-full font-medium shrink-0 transition-colors"
-                  style={{ backgroundColor: 'rgba(26,111,216,0.10)', color: '#1B6FD8', border: '0.5px solid rgba(26,111,216,0.25)' }}>
+                  style={{ backgroundColor: 'rgb(var(--rgb-blue) / 0.10)', color: 'var(--color-blue-text)', border: '0.5px solid rgb(var(--rgb-blue) / 0.25)' }}>
                   {showGarminForm ? 'Cancel' : 'Connect'}
                 </button>
               )}
@@ -319,19 +319,19 @@ function SettingsModal({ onClose }) {
                 style={{ borderTop: 'var(--border)' }}>
                 <input type="email" required autoComplete="username"
                   className="w-full rounded-xl px-3 py-2 text-sm outline-none"
-                  style={{ border: 'var(--border)', backgroundColor: 'rgba(15,31,28,0.03)' }}
+                  style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.03)' }}
                   placeholder="Garmin email"
                   value={garminUser}
                   onChange={e => setGarminUser(e.target.value)} />
                 <input type="password" required autoComplete="current-password"
                   className="w-full rounded-xl px-3 py-2 text-sm outline-none"
-                  style={{ border: 'var(--border)', backgroundColor: 'rgba(15,31,28,0.03)' }}
+                  style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.03)' }}
                   placeholder="Password"
                   value={garminPass}
                   onChange={e => setGarminPass(e.target.value)} />
                 {garminError && (
                   <p className="text-xs rounded-xl px-3 py-2"
-                    style={{ backgroundColor: 'rgba(232,85,85,0.08)', color: '#C94444' }}>
+                    style={{ backgroundColor: 'rgb(var(--rgb-bad) / 0.08)', color: 'var(--color-bad-text)' }}>
                     {garminError}
                   </p>
                 )}
@@ -347,10 +347,10 @@ function SettingsModal({ onClose }) {
 
           {/* Oura Ring */}
           <div className="rounded-2xl p-4"
-            style={{ border: 'var(--border)', backgroundColor: 'rgba(15,31,28,0.02)' }}>
+            style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.02)' }}>
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-xl flex items-center justify-center text-lg shrink-0"
-                style={{ backgroundColor: 'rgba(15,31,28,0.06)' }}>
+                style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)' }}>
                 💍
               </div>
               <div className="flex-1 min-w-0">
@@ -359,7 +359,7 @@ function SettingsModal({ onClose }) {
               </div>
               <button
                 className="text-[11px] px-2.5 py-1 rounded-full font-medium shrink-0 transition-colors"
-                style={{ backgroundColor: 'rgba(15,31,28,0.06)', color: 'var(--color-text-muted)', border: 'var(--border)' }}>
+                style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)', border: 'var(--border)' }}>
                 Connect
               </button>
             </div>
@@ -369,10 +369,10 @@ function SettingsModal({ onClose }) {
 
           {/* Zwift */}
           <div className="rounded-2xl p-4"
-            style={{ border: 'var(--border)', backgroundColor: 'rgba(252,103,25,0.02)' }}>
+            style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-faint) / 0.02)' }}>
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-xl flex items-center justify-center text-lg shrink-0"
-                style={{ backgroundColor: 'rgba(252,103,25,0.10)' }}>
+                style={{ backgroundColor: 'rgb(var(--rgb-faint) / 0.10)' }}>
                 🚴
               </div>
               <div className="flex-1 min-w-0">
@@ -386,8 +386,8 @@ function SettingsModal({ onClose }) {
               </div>
               {zwift?.found && (
                 <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium shrink-0"
-                  style={{ backgroundColor: 'rgba(252,103,25,0.10)', border: '0.5px solid rgba(252,103,25,0.25)', color: '#D94F00' }}>
-                  <span className="w-1.5 h-1.5 rounded-full inline-block" style={{ backgroundColor: '#FC6719' }} />
+                  style={{ backgroundColor: 'rgb(var(--rgb-faint) / 0.10)', border: '0.5px solid rgb(var(--rgb-faint) / 0.25)', color: 'var(--color-icon)' }}>
+                  <span className="w-1.5 h-1.5 rounded-full inline-block" style={{ backgroundColor: 'var(--color-faint)' }} />
                   Found
                 </div>
               )}
@@ -428,7 +428,7 @@ export default function TopNav() {
   return (
     <header
       className="h-14 px-6 flex items-center justify-between shrink-0"
-      style={{ backgroundColor: '#0A1628', borderBottom: '0.5px solid rgba(255,255,255,0.08)' }}
+      style={{ backgroundColor: 'var(--color-navy)', borderBottom: '0.5px solid rgb(var(--rgb-white) / 0.08)' }}
     >
       {/* Wordmark */}
       <Logo />
@@ -445,7 +445,7 @@ export default function TopNav() {
               }`
             }
             style={({ isActive }) =>
-              isActive ? { backgroundColor: '#FFFFFF', color: '#0A1628' } : {}
+              isActive ? { backgroundColor: 'var(--color-white)', color: 'var(--color-navy)' } : {}
             }
           >
             {label}
@@ -458,11 +458,11 @@ export default function TopNav() {
         <button
           onClick={() => setDropOpen(o => !o)}
           className="rounded-full transition-all"
-          style={{ outline: dropOpen ? '2px solid rgba(255,255,255,0.50)' : '2px solid rgba(255,255,255,0.22)', outlineOffset: 2 }}
+          style={{ outline: dropOpen ? '2px solid rgb(var(--rgb-white) / 0.50)' : '2px solid rgb(var(--rgb-white) / 0.22)', outlineOffset: 2 }}
         >
           <Avatar
             firstName={profile.firstName} lastName={profile.lastName} avatarUrl={profile.avatarUrl}
-            size={32} bgColor="rgba(255,255,255,0.18)"
+            size={32} bgColor="rgb(var(--rgb-white) / 0.18)"
           />
         </button>
 
@@ -470,8 +470,8 @@ export default function TopNav() {
           <div
             className="absolute right-0 top-10 w-52 rounded-2xl overflow-hidden z-50 py-1"
             style={{
-              backgroundColor: '#FFFFFF',
-              boxShadow: '0 8px 32px rgba(0,0,0,0.18)',
+              backgroundColor: 'var(--color-white)',
+              boxShadow: '0 8px 32px rgb(var(--rgb-black) / 0.18)',
               border: 'var(--border)',
             }}
           >

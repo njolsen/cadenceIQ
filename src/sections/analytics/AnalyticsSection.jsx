@@ -11,6 +11,7 @@ import {
   CartesianGrid,
 } from 'recharts'
 import TrainingAdaptation from './TrainingAdaptation'
+import { tint } from '../../lib/colors'
 
 const TABS   = ['Load', 'Performance', 'Health']
 const RANGES = [
@@ -103,22 +104,22 @@ function CiqTooltip({ active, payload, label, suffixes = {} }) {
   if (!active || !payload?.length) return null
   return (
     <div style={{
-      backgroundColor: '#fff',
-      border: '0.5px solid rgba(15,31,28,0.12)',
+      backgroundColor: 'var(--color-white)',
+      border: '0.5px solid rgb(var(--rgb-ink) / 0.12)',
       borderRadius: 12,
       padding: '10px 14px',
-      boxShadow: '0 4px 16px rgba(15,31,28,0.10)',
+      boxShadow: '0 4px 16px rgb(var(--rgb-ink) / 0.10)',
       fontSize: 12,
       minWidth: 120,
     }}>
-      <p style={{ color: '#637068', marginBottom: 6, fontFamily: 'DM Sans, system-ui' }}>{label}</p>
+      <p style={{ color: 'var(--color-text-muted)', marginBottom: 6, fontFamily: 'DM Sans, system-ui' }}>{label}</p>
       {payload.map((p, i) => (
         <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, marginBottom: 2 }}>
           <span style={{ color: p.color, display: 'flex', alignItems: 'center', gap: 5, fontFamily: 'DM Sans, system-ui' }}>
             <span style={{ width: 6, height: 6, borderRadius: '50%', backgroundColor: p.color, display: 'inline-block', flexShrink: 0 }} />
             {p.name}
           </span>
-          <span style={{ fontFamily: 'DM Mono, monospace', color: '#1A2421', fontWeight: 500 }}>
+          <span style={{ fontFamily: 'DM Mono, monospace', color: 'var(--color-text)', fontWeight: 500 }}>
             {p.value}{suffixes[p.dataKey] || ''}
           </span>
         </div>
@@ -132,15 +133,15 @@ function CiqTooltip({ active, payload, label, suffixes = {} }) {
 function RangeSelector({ range, onRange }) {
   return (
     <div className="flex items-center gap-0.5 p-0.5 rounded-xl"
-      style={{ backgroundColor: 'rgba(15,31,28,0.07)' }}>
+      style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.07)' }}>
       {RANGES.map(r => (
         <button key={r.label}
           onClick={() => onRange(r)}
           className="px-3 py-1 rounded-lg text-xs font-medium transition-all"
           style={{
-            backgroundColor: range.label === r.label ? '#fff' : 'transparent',
-            color:            range.label === r.label ? '#0F1F1C' : '#637068',
-            boxShadow:        range.label === r.label ? '0 1px 3px rgba(15,31,28,0.10)' : 'none',
+            backgroundColor: range.label === r.label ? 'var(--color-white)' : 'transparent',
+            color:            range.label === r.label ? 'var(--color-navy)' : 'var(--color-text-muted)',
+            boxShadow:        range.label === r.label ? '0 1px 3px rgb(var(--rgb-ink) / 0.10)' : 'none',
           }}>
           {r.label}
         </button>
@@ -161,8 +162,8 @@ function KpiTile({ label, value, unit, change, positive }) {
         {change != null && (
           <span className="text-xs font-medium data-value px-2 py-0.5 rounded-full mb-0.5 shrink-0"
             style={{
-              backgroundColor: positive ? 'rgba(0,200,150,0.12)' : 'rgba(232,85,85,0.10)',
-              color:            positive ? '#00A87E' : '#C94444',
+              backgroundColor: positive ? 'rgb(var(--rgb-good) / 0.12)' : 'rgb(var(--rgb-bad) / 0.10)',
+              color:            positive ? 'var(--color-good-text)' : 'var(--color-bad-text)',
             }}>
             {positive && change > 0 ? '+' : ''}{change}
           </span>
@@ -175,14 +176,14 @@ function KpiTile({ label, value, unit, change, positive }) {
 function EmptyChart({ message = 'No data in this range' }) {
   return (
     <div className="h-40 flex items-center justify-center rounded-xl"
-      style={{ backgroundColor: 'rgba(15,31,28,0.03)', border: '0.5px dashed rgba(15,31,28,0.15)' }}>
+      style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.03)', border: '0.5px dashed rgb(var(--rgb-ink) / 0.15)' }}>
       <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>{message}</p>
     </div>
   )
 }
 
-const AXIS_STYLE = { fontSize: 11, fill: '#637068', fontFamily: 'DM Mono, monospace' }
-const GRID_PROPS = { strokeDasharray: '3 0', stroke: 'rgba(15,31,28,0.06)', vertical: false }
+const AXIS_STYLE = { fontSize: 11, fill: 'var(--color-text-muted)', fontFamily: 'DM Mono, monospace' }
+const GRID_PROPS = { strokeDasharray: '3 0', stroke: 'rgb(var(--rgb-ink) / 0.06)', vertical: false }
 
 // ─── Load tab ─────────────────────────────────────────────────────────────────
 
@@ -199,9 +200,9 @@ function LoadTab({ activities, range }) {
   const ctlChange = today.ctl != null && monthAgo.ctl != null ? today.ctl - monthAgo.ctl : null
 
   const lines = [
-    { key: 'ctl', name: 'CTL', color: '#00C896' },
-    { key: 'atl', name: 'ATL', color: '#FF8C69' },
-    { key: 'tsb', name: 'TSB', color: '#94A3B8', dashed: true },
+    { key: 'ctl', name: 'CTL', color: 'var(--color-blue)' },
+    { key: 'atl', name: 'ATL', color: 'var(--color-pink)' },
+    { key: 'tsb', name: 'TSB', color: 'var(--color-faint)', dashed: true },
   ]
 
   return (
@@ -226,11 +227,11 @@ function LoadTab({ activities, range }) {
                 onClick={() => toggle(key)}
                 className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-all"
                 style={{
-                  backgroundColor: show[key] ? `${color}18` : 'rgba(15,31,28,0.05)',
-                  color:            show[key] ? color : '#637068',
-                  border:           `0.5px solid ${show[key] ? `${color}40` : 'rgba(15,31,28,0.10)'}`,
+                  backgroundColor: show[key] ? `${tint(color, 9)}` : 'rgb(var(--rgb-ink) / 0.05)',
+                  color:            show[key] ? 'var(--color-text)' : 'var(--color-text-muted)', // the dot carries the series color
+                  border:           `0.5px solid ${show[key] ? `${tint(color, 25)}` : 'rgb(var(--rgb-ink) / 0.10)'}`,
                 }}>
-                <span style={{ width: 6, height: 6, borderRadius: '50%', backgroundColor: show[key] ? color : '#9CA3AF', display: 'inline-block' }} />
+                <span style={{ width: 6, height: 6, borderRadius: '50%', backgroundColor: show[key] ? color : 'var(--color-faint)', display: 'inline-block' }} />
                 {name}
               </button>
             ))}
@@ -243,10 +244,10 @@ function LoadTab({ activities, range }) {
               <XAxis dataKey="label" tick={AXIS_STYLE} tickLine={false} axisLine={false} interval={tickInterval(range.days)} />
               <YAxis tick={AXIS_STYLE} tickLine={false} axisLine={false} />
               <Tooltip content={p => <CiqTooltip {...p} />} />
-              <ReferenceLine y={0} stroke="rgba(15,31,28,0.18)" strokeDasharray="3 3" />
-              {show.ctl && <Line type="monotone" dataKey="ctl" name="CTL" stroke="#00C896" strokeWidth={2} dot={false} activeDot={{ r: 4, fill: '#00C896' }} />}
-              {show.atl && <Line type="monotone" dataKey="atl" name="ATL" stroke="#FF8C69" strokeWidth={2} dot={false} activeDot={{ r: 4, fill: '#FF8C69' }} />}
-              {show.tsb && <Line type="monotone" dataKey="tsb" name="TSB" stroke="#94A3B8" strokeWidth={1.5} dot={false} strokeDasharray="4 2" activeDot={{ r: 4, fill: '#94A3B8' }} />}
+              <ReferenceLine y={0} stroke="rgb(var(--rgb-ink) / 0.18)" strokeDasharray="3 3" />
+              {show.ctl && <Line type="monotone" dataKey="ctl" name="CTL" stroke="var(--color-blue)" strokeWidth={2} dot={false} activeDot={{ r: 4, fill: 'var(--color-blue)' }} />}
+              {show.atl && <Line type="monotone" dataKey="atl" name="ATL" stroke="var(--color-pink)" strokeWidth={2} dot={false} activeDot={{ r: 4, fill: 'var(--color-pink)' }} />}
+              {show.tsb && <Line type="monotone" dataKey="tsb" name="TSB" stroke="var(--color-faint)" strokeWidth={1.5} dot={false} strokeDasharray="4 2" activeDot={{ r: 4, fill: 'var(--color-faint)' }} />}
             </LineChart>
           </ResponsiveContainer>
         )}
@@ -262,7 +263,7 @@ function LoadTab({ activities, range }) {
               <XAxis dataKey="label" tick={AXIS_STYLE} tickLine={false} axisLine={false} interval="preserveStartEnd" />
               <YAxis tick={AXIS_STYLE} tickLine={false} axisLine={false} />
               <Tooltip content={p => <CiqTooltip {...p} suffixes={{ tss: ' TSS' }} />} />
-              <Bar dataKey="tss" name="TSS" fill="#00C896" fillOpacity={0.80} radius={[3, 3, 0, 0]} />
+              <Bar dataKey="tss" name="TSS" fill="var(--color-blue)" fillOpacity={0.80} radius={[3, 3, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         )}
@@ -301,13 +302,13 @@ function PerformanceTab({ activities, range, profile }) {
       <div className="card p-5">
         <div className="flex items-center justify-between mb-4">
           <p className="section-title">WEEKLY VOLUME</p>
-          <div className="flex gap-1 p-0.5 rounded-lg" style={{ backgroundColor: 'rgba(15,31,28,0.07)' }}>
+          <div className="flex gap-1 p-0.5 rounded-lg" style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.07)' }}>
             {[{ k: 'tss', l: 'TSS' }, { k: 'hours', l: 'Hours' }].map(({ k, l }) => (
               <button key={k} onClick={() => setMetric(k)}
                 className="px-2.5 py-0.5 rounded-md text-xs font-medium transition-all"
                 style={{
-                  backgroundColor: metric === k ? '#0F1F1C' : 'transparent',
-                  color:            metric === k ? '#fff'    : '#637068',
+                  backgroundColor: metric === k ? 'var(--color-navy)' : 'transparent',
+                  color:            metric === k ? 'var(--color-white)'    : 'var(--color-text-muted)',
                 }}>
                 {l}
               </button>
@@ -321,7 +322,7 @@ function PerformanceTab({ activities, range, profile }) {
               <XAxis dataKey="label" tick={AXIS_STYLE} tickLine={false} axisLine={false} interval="preserveStartEnd" />
               <YAxis tick={AXIS_STYLE} tickLine={false} axisLine={false} />
               <Tooltip content={p => <CiqTooltip {...p} suffixes={{ tss: ' TSS', hours: 'h' }} />} />
-              <Bar dataKey={metric} name={metric === 'tss' ? 'TSS' : 'Hours'} fill="#0F1F1C" fillOpacity={0.75} radius={[3, 3, 0, 0]} />
+              <Bar dataKey={metric} name={metric === 'tss' ? 'TSS' : 'Hours'} fill="var(--color-navy)" fillOpacity={0.75} radius={[3, 3, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         )}
@@ -393,8 +394,8 @@ function HealthTab({ whoopHistory, range }) {
               <XAxis dataKey="label" tick={AXIS_STYLE} tickLine={false} axisLine={false} interval={tickInterval(range.days)} />
               <YAxis tick={AXIS_STYLE} tickLine={false} axisLine={false} />
               <Tooltip content={p => <CiqTooltip {...p} suffixes={{ recovery: '%', strain: '' }} />} />
-              <Line type="monotone" dataKey="recovery" name="Recovery" stroke="#00C896" strokeWidth={2} dot={false} activeDot={{ r: 4, fill: '#00C896' }} />
-              <Line type="monotone" dataKey="strain"   name="Strain"   stroke="#FF8C69" strokeWidth={2} dot={false} activeDot={{ r: 4, fill: '#FF8C69' }} connectNulls />
+              <Line type="monotone" dataKey="recovery" name="Recovery" stroke="var(--color-good)" strokeWidth={2} dot={false} activeDot={{ r: 4, fill: 'var(--color-good)' }} />
+              <Line type="monotone" dataKey="strain"   name="Strain"   stroke="var(--color-pink)" strokeWidth={2} dot={false} activeDot={{ r: 4, fill: 'var(--color-pink)' }} connectNulls />
             </LineChart>
           </ResponsiveContainer>
         )}
@@ -410,9 +411,9 @@ function HealthTab({ whoopHistory, range }) {
               <XAxis dataKey="label" tick={AXIS_STYLE} tickLine={false} axisLine={false} interval={tickInterval(range.days)} />
               <YAxis domain={[0, 12]} tick={AXIS_STYLE} tickLine={false} axisLine={false} />
               <Tooltip content={p => <CiqTooltip {...p} suffixes={{ sleep: 'h' }} />} />
-              <ReferenceLine y={8} stroke="rgba(15,31,28,0.20)" strokeDasharray="4 2"
-                label={{ value: '8h', position: 'insideTopRight', fontSize: 10, fill: '#637068', fontFamily: 'DM Mono, monospace' }} />
-              <Bar dataKey="sleep" name="Sleep" fill="#4A90E2" fillOpacity={0.75} radius={[3, 3, 0, 0]} />
+              <ReferenceLine y={8} stroke="rgb(var(--rgb-ink) / 0.20)" strokeDasharray="4 2"
+                label={{ value: '8h', position: 'insideTopRight', fontSize: 10, fill: 'var(--color-text-muted)', fontFamily: 'DM Mono, monospace' }} />
+              <Bar dataKey="sleep" name="Sleep" fill="var(--color-blue)" fillOpacity={0.75} radius={[3, 3, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         )}
@@ -428,7 +429,7 @@ function HealthTab({ whoopHistory, range }) {
               <XAxis dataKey="label" tick={AXIS_STYLE} tickLine={false} axisLine={false} interval={tickInterval(range.days)} />
               <YAxis tick={AXIS_STYLE} tickLine={false} axisLine={false} />
               <Tooltip content={p => <CiqTooltip {...p} suffixes={{ calories: ' kcal' }} />} />
-              <Bar dataKey="calories" name="Calories" fill="#FF8C69" fillOpacity={0.75} radius={[3, 3, 0, 0]} />
+              <Bar dataKey="calories" name="Calories" fill="var(--color-pink)" fillOpacity={0.75} radius={[3, 3, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         )}
@@ -476,13 +477,13 @@ export default function AnalyticsSection({ embedded = false }) {
       {/* Tab bar + range selector */}
       <div className="flex items-center justify-between mb-5 flex-wrap gap-3">
         <div className="flex items-center gap-0.5 px-1.5 py-1.5 rounded-2xl w-fit"
-          style={{ backgroundColor: '#0A1628' }}>
+          style={{ backgroundColor: 'var(--color-navy)' }}>
           {TABS.map(tab => (
             <button key={tab} onClick={() => setActiveTab(tab)}
               className="px-4 py-1.5 rounded-xl text-sm font-medium transition-all"
               style={{
-                backgroundColor: activeTab === tab ? '#fff' : 'transparent',
-                color:            activeTab === tab ? '#0A1628' : '#ffffff',
+                backgroundColor: activeTab === tab ? 'var(--color-white)' : 'transparent',
+                color:            activeTab === tab ? 'var(--color-navy)' : 'var(--color-white)',
               }}>
               {tab}
             </button>
