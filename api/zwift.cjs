@@ -3,85 +3,41 @@
 const fs = require('fs')
 const path = require('path')
 const os = require('os')
-const FitParser = require('../node_modules/fit-file-parser/dist/cjs/fit-parser.js').default
-const { fmtTime, metersToMiles, metersToFeet, loadTss } = require('./utils.cjs')
-
-// Compute normalized power from per-second power records (30s rolling average, 4th power mean)
-function computeNP(records) {
-  const powers = records.filter(r => r.power != null).map(r => r.power)
-  if (powers.length < 30) return 0
-  const W = 30
-  const win = new Array(W).fill(0)
-  let winSum = 0, sum4 = 0, n = 0
-  for (let i = 0; i < powers.length; i++) {
-    winSum = winSum - win[i % W] + powers[i]
-    win[i % W] = powers[i]
-    if (i >= W - 1) {
-      const avg = winSum / W
-      sum4 += avg * avg * avg * avg
-      n++
-    }
-  }
-  return n > 0 ? Math.round(Math.pow(sum4 / n, 0.25)) : 0
-}
+const { loadTss } = require('./utils.cjs')
+const { rideFromFit } = require('./fit.cjs')
 
 const ZWIFT_DIR = path.join(os.homedir(), 'Documents', 'Zwift', 'Activities')
 
 // In-memory cache: file + FTP → parsed activity (TSS depends on FTP)
 const cache = new Map()
 
-function parseFitFile(filePath, ftp, rideLoad) {
+async function parseFitFile(filePath, ftp, rideLoad) {
   const cacheKey = `${filePath}|${ftp}`
-  if (cache.has(cacheKey)) return Promise.resolve(cache.get(cacheKey))
+  if (cache.has(cacheKey)) return cache.get(cacheKey)
+  let buf
+  try { buf = fs.readFileSync(filePath) } catch { return null }
+  const ride = await rideFromFit(buf, { ftp, rideLoad })
+  if (!ride) return null
+  const filename = path.basename(filePath, '.fit')
+  const result = {
+    ...ride,
+    id: `zwift_${filename}`,
+    source: 'zwift',
+    name: 'Zwift · Virtual Ride',
+    sport_type: 'virtual_ride',
+    date: filename.substring(0, 10), // Zwift names files by local start time: YYYY-MM-DD-HH-MM-SS
+  }
+  cache.set(cacheKey, result)
+  return result
+}
 
-  return new Promise((resolve) => {
-    const parser = new FitParser({ force: true, mode: 'list', lengthUnit: 'm', speedUnit: 'm/s' })
-    let buf
-    try {
-      buf = fs.readFileSync(filePath)
-    } catch (e) {
-      return resolve(null)
-    }
-    parser.parse(buf, (err, data) => {
-      if (err || !data?.sessions?.length) return resolve(null)
-      const s = data.sessions[0]
-
-      const filename = path.basename(filePath, '.fit')
-      const dateStr = filename.substring(0, 10) // YYYY-MM-DD from filename (local time)
-
-      const movingSecs = Math.round(s.total_timer_time || s.total_elapsed_time || 0)
-      if (movingSecs < 300) return resolve(null) // skip files under 5 min
-
-      const avgPower  = s.avg_power || 0
-      // Zwift doesn't write NP to the session record — compute it from per-second records
-      const normPower = computeNP(data.records || []) || avgPower
-      const load = rideLoad({ seconds: movingSecs, normalizedPower: normPower, ftp })
-
-      const result = {
-        id: `zwift_${filename}`,
-        source: 'zwift',
-        name: 'Zwift · Virtual Ride',
-        sport: 'cycling',
-        sport_type: 'virtual_ride',
-        date: dateStr,
-        start_time: s.start_time,
-        moving_time_s: movingSecs,
-        duration: fmtTime(movingSecs),
-        distance_mi: metersToMiles(s.total_distance || 0),
-        elevation_ft: metersToFeet(s.total_ascent || 0),
-        calories: s.total_calories || 0,
-        cadence: s.avg_cadence || 0,
-        heart_rate: s.avg_heart_rate || 0,
-        avg_power: avgPower,
-        normalized_power: normPower !== avgPower ? normPower : null,
-        est_tss: load.tss,
-        tss_estimated: load.tssEstimated,
-        intensity_factor: load.intensityFactor,
-      }
-      cache.set(cacheKey, result)
-      resolve(result)
-    })
-  })
+function getZwiftStatus() {
+  try {
+    const count = fs.readdirSync(ZWIFT_DIR).filter(f => f.endsWith('.fit')).length
+    return { found: true, count }
+  } catch {
+    return { found: false, count: 0 }
+  }
 }
 
 async function getZwiftActivities(startDate, endDate, ftp = 260) {
@@ -108,4 +64,4 @@ async function getZwiftActivities(startDate, endDate, ftp = 260) {
   return { activities, count: activities.length, dir: ZWIFT_DIR }
 }
 
-module.exports = { getZwiftActivities }
+module.exports = { getZwiftActivities, getZwiftStatus }

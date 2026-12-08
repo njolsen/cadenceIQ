@@ -34,7 +34,9 @@ Browser (React 18 + Vite 4 + Tailwind 3 + Recharts + React Router 7)
   │  fetch('/api/...')  — relative URLs only; Vite proxy forwards to :3001
   ▼
 Express (api/server.cjs, CommonJS)
+  ├─ api/fit.cjs     .fit → activity (any device); shared by the Zwift scan and uploads
   ├─ api/zwift.cjs   reads ~/Documents/Zwift/Activities/*.fit (server must run on the athlete's machine)
+  ├─ api/uploads.cjs .fit files uploaded by hand, kept in data/uploads/<start ms>.fit (gitignored)
   ├─ api/garmin.cjs  unofficial garmin-connect login; token cached in .garmin-session.json
   ├─ api/whoop.cjs   OAuth 2.0; tokens cached in .whoop-session.json
   └─ /api/bikereg/search  proxies BikeReg's public search
@@ -43,7 +45,7 @@ Browser ──supabase-js (src/services/supabase.js)──▶ Supabase project "
   Postgres 17 + Auth + row-level security. Not wired into the screens yet.
 ```
 
-API routes: `GET /api/activities` (merged Zwift+Garmin+Whoop, 30-min in-memory cache keyed by range + FTP; each ride has `est_tss`, `tss_estimated`, `intensity_factor`), `POST /api/garmin/{connect,disconnect}`, `GET /api/garmin/status`, `GET /auth/whoop/{login,callback}`, `GET /api/whoop/{status,recovery,history}` (recovery also carries last night's sleep and wake time; trends are `up`/`down`/`flat`, or `null` with nothing to compare), `POST /api/whoop/disconnect`, `GET /api/bikereg/search?region=`.
+API routes: `GET /api/activities` (merged Zwift+Garmin+Whoop+uploads, 30-min in-memory cache keyed by range + FTP; each ride has `est_tss`, `tss_estimated`, `intensity_factor`), `POST /api/garmin/{connect,disconnect}`, `GET /api/garmin/status`, `GET /auth/whoop/{login,callback}`, `GET /api/whoop/{status,recovery,history}` (recovery also carries last night's sleep and wake time; trends are `up`/`down`/`flat`, or `null` with nothing to compare), `POST /api/whoop/disconnect`, `POST /api/activities/upload?ftp=` (raw .fit body → `{ activity, duplicate }`), `GET /api/zwift/status`, `GET /api/bikereg/search?region=`.
 
 **Logging (api/):** never log tokens, auth codes, request URLs with query strings, raw upstream bodies or personal details. Use `debugLog()` from `api/utils.cjs` (prints only with `DEBUG=true`) for diagnostics, and `upstreamError()` for failed upstream calls; error messages reach logs, HTTP responses and redirect URLs. `data/` holds local personal data and is gitignored.
 
@@ -100,6 +102,7 @@ src/
         WeeklyCalendar.jsx    container: workouts state (localStorage), month header, modals
         MonthView.jsx         continuous-scroll month grid, context menu, copy/paste
         TodayRecommendation.jsx  yesterday/today strip
+        FitUpload.jsx         "↑ Upload .fit" button on the month header
         DayAddModal.jsx       add/edit items on a day; routes to the forms below
         forms/GymForm.jsx, forms/PlanForm.jsx, forms/EventForm.jsx (manual or BikeReg)
         workout-builder/WorkoutBuilder.jsx  interval-block workout editor; DurInput.jsx; workoutMath.js

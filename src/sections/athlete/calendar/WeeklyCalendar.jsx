@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { TRAINING_PLAN, MONTH_NAMES, DAY_NAMES, MONTHS_RANGE } from './calendarData'
 import DayAddModal from './DayAddModal'
+import FitUpload from './FitUpload'
 import MonthView from './MonthView'
 import TodayRecommendation from './TodayRecommendation'
 
@@ -16,6 +17,7 @@ export default function WeeklyCalendar({
   onRemovePlanEvent,
   scheduleBlocks = [],
   onActivitySelect,
+  onActivitiesChanged,
 }) {
   const [dayModal, setDayModal] = useState(null)   // null | { date, mode: 'pick'|'bike'|'gym'|'event'|'plan' }
   const [userWorkouts, setUserWorkouts] = useState(() => {
@@ -179,8 +181,11 @@ export default function WeeklyCalendar({
           />
         </div>
 
-        {/* Month nav — centered */}
-        <div className="flex items-center justify-center gap-2 py-1.5" style={{ borderBottom: 'var(--border)' }}>
+        {/* Month nav — centered; .fit upload on the right */}
+        <div className="relative flex items-center justify-center gap-2 py-1.5" style={{ borderBottom: 'var(--border)' }}>
+          <div className="absolute right-3 top-1/2 -translate-y-1/2 flex justify-end" style={{ maxWidth: 'calc(50% - 120px)' }}>
+            <FitUpload ftp={athleteFtp} onUploaded={onActivitiesChanged} />
+          </div>
           <button onClick={() => jumpMonth(-1)}
             className="w-6 h-6 rounded-full flex items-center justify-center"
             style={{ backgroundColor: 'rgba(15,31,28,0.06)', color: 'var(--color-text-muted)' }}>‹</button>

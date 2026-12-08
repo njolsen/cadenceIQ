@@ -1,0 +1,94 @@
+'use strict'
+
+// Reads a .fit recording (any device: Garmin, Wahoo, Hammerhead, Zwift...) into the
+// activity shape the app uses. Shared by the Zwift folder scan and manual uploads.
+
+const FitParser = require('../node_modules/fit-file-parser/dist/cjs/fit-parser.js').default
+const { fmtTime, metersToMiles, metersToFeet } = require('./utils.cjs')
+
+const MIN_SECONDS = 300 // recordings under 5 minutes aren't counted as rides
+
+// Bytes 8–11 of every FIT file header read ".FIT".
+function isFitFile(buf) {
+  return Buffer.isBuffer(buf) && buf.length >= 14 && buf.toString('ascii', 8, 12) === '.FIT'
+}
+
+// Normalized power from per-second power: 30 s rolling average, then the 4th-power mean.
+function computeNP(records) {
+  const powers = records.filter(r => r.power != null).map(r => r.power)
+  if (powers.length < 30) return 0
+  const W = 30
+  const win = new Array(W).fill(0)
+  let winSum = 0, sum4 = 0, n = 0
+  for (let i = 0; i < powers.length; i++) {
+    winSum = winSum - win[i % W] + powers[i]
+    win[i % W] = powers[i]
+    if (i >= W - 1) {
+      const avg = winSum / W
+      sum4 += avg * avg * avg * avg
+      n++
+    }
+  }
+  return n > 0 ? Math.round(Math.pow(sum4 / n, 0.25)) : 0
+}
+
+function parse(buf) {
+  return new Promise(resolve => {
+    const parser = new FitParser({ force: true, mode: 'list', lengthUnit: 'm', speedUnit: 'm/s' })
+    parser.parse(buf, (err, data) => resolve(err ? null : data))
+  })
+}
+
+// Local 'YYYY-MM-DD' of the ride's start. The activity message carries the device's local
+// time next to UTC, which gives the rider's offset; without it, the server's timezone is used.
+function localStartDate(start, activity) {
+  const ts = activity?.timestamp, local = activity?.local_timestamp
+  if (ts instanceof Date && local instanceof Date) {
+    const offsetMs = local.getTime() - ts.getTime() // local_timestamp is local time written as if UTC
+    return new Date(start.getTime() + offsetMs).toISOString().substring(0, 10)
+  }
+  const d = start
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+// Returns null for files that aren't a usable ride (unreadable, no session, under 5 minutes).
+async function rideFromFit(buf, { ftp, rideLoad }) {
+  if (!isFitFile(buf)) return null
+  const data = await parse(buf)
+  const s = data?.sessions?.[0]
+  if (!s) return null
+
+  const movingSecs = Math.round(s.total_timer_time || s.total_elapsed_time || 0)
+  if (movingSecs < MIN_SECONDS) return null
+  const start = s.start_time instanceof Date ? s.start_time : null
+  if (!start || isNaN(start)) return null
+
+  const avgPower  = s.avg_power || 0
+  // Many devices (Zwift included) don't write NP to the session — compute it from the records
+  const normPower = s.normalized_power || computeNP(data.records || []) || avgPower
+  const load = rideLoad({ seconds: movingSecs, normalizedPower: normPower, ftp })
+  const sport = String(s.sport || 'cycling').toLowerCase()
+  const virtual = String(s.sub_sport || '').toLowerCase().includes('virtual')
+
+  return {
+    sport: sport === 'cycling' || sport === 'e_biking' ? 'cycling' : sport,
+    sport_type: virtual ? 'virtual_ride' : sport,
+    date: localStartDate(start, data.activity),
+    start_time: start,
+    moving_time_s: movingSecs,
+    duration: fmtTime(movingSecs),
+    distance_mi: metersToMiles(s.total_distance || 0),
+    elevation_ft: metersToFeet(s.total_ascent || 0),
+    calories: s.total_calories || 0,
+    cadence: s.avg_cadence || 0,
+    heart_rate: s.avg_heart_rate || 0,
+    max_hr: s.max_heart_rate || 0,
+    avg_power: avgPower,
+    normalized_power: normPower && normPower !== avgPower ? normPower : null,
+    est_tss: load.tss,
+    tss_estimated: load.tssEstimated,
+    intensity_factor: load.intensityFactor,
+  }
+}
+
+module.exports = { rideFromFit, isFitFile }
