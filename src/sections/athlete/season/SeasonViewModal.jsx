@@ -234,7 +234,7 @@ export default function SeasonViewModal({ season, races, onClose, onSaveDates, o
                           })}
                         </div>
                         <button onClick={() => {
-                          onAddRace({ name: e.name, date: e.date, location: e.location, eventType: e.eventType, priority: pendingPri, url: e.url, registered: false })
+                          onAddRace({ name: e.name, date: e.date, location: e.location, eventType: e.eventType, priority: pendingPri, url: e.url, registered: false, source: 'bikereg', externalId: String(e.id) })
                           setPendingAddId(null)
                           setActiveTab('my_races')
                         }}
@@ -297,7 +297,8 @@ export default function SeasonViewModal({ season, races, onClose, onSaveDates, o
 
             <div className="space-y-3">
               {sortedRaces.map(r => {
-                const priColor = r.priority === 'A Race' ? 'var(--color-pink)' : r.priority === 'B Race' ? 'var(--color-medium)' : 'var(--color-text-muted)'
+                const priColor = r.priority === 'A Race' ? 'var(--color-pink-text)' : r.priority === 'B Race' ? 'var(--color-medium-text)' : 'var(--color-text-muted)'
+                const nextPri  = RACE_PRIORITIES[(RACE_PRIORITIES.indexOf(r.priority) + 1) % RACE_PRIORITIES.length]
                 const priBg    = r.priority === 'A Race' ? 'rgb(var(--rgb-pink) / 0.08)' : r.priority === 'B Race' ? 'rgb(var(--rgb-medium) / 0.10)' : 'rgb(var(--rgb-ink) / 0.08)'
                 const d        = new Date(r.date + 'T12:00:00')
                 const today    = new Date(todayIso())
@@ -321,10 +322,12 @@ export default function SeasonViewModal({ season, races, onClose, onSaveDates, o
                       </div>
                       {/* Chips row */}
                       <div className="flex items-center gap-1.5 flex-wrap mb-2.5">
-                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
+                        <button onClick={() => onUpdateRace(r.id, { priority: nextPri })}
+                          title={`Change to ${nextPri}`}
+                          className="text-[10px] font-semibold px-2 py-0.5 rounded-full transition-opacity hover:opacity-75"
                           style={{ backgroundColor: priBg, color: priColor }}>
-                          {r.priority ?? 'Unrated'}
-                        </span>
+                          {r.priority} ⇄
+                        </button>
                         {r.eventType && (
                           <span className="text-[10px] font-medium px-2 py-0.5 rounded-full"
                             style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.05)', color: 'var(--color-text-muted)' }}>
@@ -358,7 +361,7 @@ export default function SeasonViewModal({ season, races, onClose, onSaveDates, o
                       {/* Registration action row */}
                       <div className="flex items-center justify-between pt-2.5" style={{ borderTop: 'var(--border)' }}>
                         <button
-                          onClick={() => onUpdateRace({ id: r.id, registered: !r.registered })}
+                          onClick={() => onUpdateRace(r.id, { registered: !r.registered })}
                           className="flex items-center gap-1.5 text-[11px] font-medium rounded-full px-2.5 py-1 transition-all"
                           style={{
                             backgroundColor: r.registered ? 'rgb(var(--rgb-good) / 0.08)' : 'rgb(var(--rgb-medium) / 0.12)',

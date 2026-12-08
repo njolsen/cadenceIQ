@@ -6,9 +6,8 @@ import { formatTss } from '../../../lib/tss'
 import { tint } from '../../../lib/colors'
 
 // MonthView renders only the scrollable grid content — nav/headers live in WeeklyCalendar
-export default function MonthView({ dividerRefs, todayRowRef, seasonData, onDaySelect, onDayAdd, onDaySelectItem, onRemoveItem, onCopyItem, onSkipSession, onPasteToDay, getDaySummary, userWorkouts, sessionOverrides, copiedItem, scheduleBlocks = [], onActivitySelect }) {
+export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDayAdd, onDaySelectItem, onRemoveItem, onCopyItem, onSkipSession, onPasteToDay, getDaySummary, userWorkouts, sessionOverrides, copiedItem, scheduleBlocks = [], onActivitySelect }) {
   const today = TODAY
-  const races = seasonData?.races ?? []
   const [contextMenu, setContextMenu] = useState(null)
 
   useEffect(() => {
@@ -77,7 +76,6 @@ export default function MonthView({ dividerRefs, todayRowRef, seasonData, onDayS
                   const session = TRAINING_PLAN[dateStr]
                   const actDay  = getDaySummary(dateStr)
                   const isToday = dateStr === today
-                  const race    = races.find(r => r.date === dateStr && !r.id)
                   const isSecondaryMonth = date.getMonth() !== primaryMonth || date.getFullYear() !== primaryYear
                   return (
                           <button
@@ -99,20 +97,14 @@ export default function MonthView({ dividerRefs, todayRowRef, seasonData, onDayS
                                 style={{ backgroundColor: isToday ? 'var(--color-pink)' : 'transparent', color: isToday ? 'var(--color-white)' : 'var(--color-text-muted)' }}>
                                 {date.getDate()}
                               </span>
-                              {actDay && !race && (
+                              {actDay && (
                                 <span className="text-[10px] font-bold" style={{ color: 'var(--color-good-text)' }}>✓</span>
                               )}
                             </div>
 
-                            {/* Race — its own mini-box */}
-                            {race && (
-                              <div className="rounded-lg px-2 py-1.5 mb-1" style={{ backgroundColor: 'rgb(var(--rgb-pink) / 0.06)', border: '0.5px solid rgb(var(--rgb-pink) / 0.2)' }}>
-                                <p className="text-xs font-semibold truncate" style={{ color: race.priority === 'A race' ? 'var(--color-pink-text)' : 'var(--color-navy)' }}>🏁 {race.name}</p>
-                              </div>
-                            )}
 
                             {/* Completed activity — mini-box */}
-                            {actDay && !race && (
+                            {actDay && (
                               <div
                                 className="rounded-lg px-2 py-1.5 flex-1 flex flex-col justify-between cursor-pointer"
                                 style={{ backgroundColor: 'rgb(var(--rgb-blue) / 0.07)', border: '0.5px solid rgb(var(--rgb-good) / 0.2)' }}
@@ -136,7 +128,7 @@ export default function MonthView({ dividerRefs, todayRowRef, seasonData, onDayS
                             )}
 
                             {/* Planned — compact 1-line so user items fit below */}
-                            {!actDay && session && !race && !sessionOverrides?.[dateStr]?.skipped && (
+                            {!actDay && session && !sessionOverrides?.[dateStr]?.skipped && (
                               <div className="rounded-lg px-2 py-1.5 flex items-center justify-between gap-1 cursor-pointer" style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.03)', border: '0.5px solid rgb(var(--rgb-ink) / 0.12)' }}
                                 onClick={e => { e.stopPropagation(); onDaySelect(dateStr) }}
                                 onContextMenu={e => { e.preventDefault(); e.stopPropagation(); setContextMenu({ dateStr, itemId: '__planned__', label: session.type, x: e.clientX, y: e.clientY }) }}>

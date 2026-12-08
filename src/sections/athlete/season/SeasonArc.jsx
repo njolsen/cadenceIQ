@@ -1,7 +1,7 @@
 import { todayIso } from '../../../lib/dates'
 
 export default function SeasonArc({ seasonData, onEditDates, onSetupSeason }) {
-  if (!seasonData) {
+  if (!seasonData?.season) {
     return (
       <div className="flex items-center gap-3 mb-1">
         <span className="section-title whitespace-nowrap">Season</span>

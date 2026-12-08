@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
 import Avatar from '../../components/Avatar'
 import { useProfile } from '../../context/ProfileContext'
+import { useAuth } from '../../context/AuthContext'
+import { loadSeason, saveSeasonDates, addRace, updateRace, removeRace } from '../../services/seasonApi'
 import { fetchActivities } from '../../services/activitiesApi'
 import { toIsoDate, todayIso } from '../../lib/dates'
 import { getWhoopStatus, getWhoopRecovery, connectWhoop, disconnectWhoop } from '../../services/whoopApi'
@@ -10,23 +12,18 @@ import WeeklyCalendar from './calendar/WeeklyCalendar'
 import OverviewTab from './overview/OverviewTab'
 import SeasonArc from './season/SeasonArc'
 import SeasonViewModal from './season/SeasonViewModal'
-import SeasonSetupModal from './season/SeasonSetupModal'
 
 const TABS = ['Overview', 'Training & Racing Calendar', 'Analytics']
-
-// Default season — pre-seeded so the arc renders immediately
-const DEFAULT_SEASON = {
-  season: { start: '2026-01-01', end: '2026-11-30' },
-  races: [],
-}
 
 const DEFAULT_TODAY_BLOCKS = []
 
 export default function AthleteSection() {
   const { profile, garminStatus } = useProfile()
+  const { user } = useAuth()
+  const userId = user?.id ?? null
   const [activeTab, setActiveTab]       = useState('Overview')
-  const [seasonData, setSeasonData]     = useState(DEFAULT_SEASON)
-  const [showSeasonModal, setShowSeasonModal]         = useState(false)
+  const [seasonData, setSeasonData]     = useState({ season: null, races: [] }) // season: { id, start, end } | null
+  const [seasonError, setSeasonError]   = useState(null)
   const [showSeasonDateModal, setShowSeasonDateModal] = useState(false)
   const [activityByDate, setActivityByDate] = useState({})
   const [todayBlocks, setTodayBlocks]   = useState(DEFAULT_TODAY_BLOCKS)
@@ -93,19 +90,32 @@ export default function AthleteSection() {
       .catch(() => {})
   }
 
-  function handleAddCalendarEvent(event) {
-    setSeasonData(prev => ({
-      ...prev,
-      races: [...(prev.races ?? []), event],
-    }))
-  }
+  // Season and races are saved first, then shown; a failed save shows a banner and changes nothing.
+  useEffect(() => {
+    setSeasonError(null)
+    loadSeason(userId).then(setSeasonData).catch(err => setSeasonError(err.message))
+  }, [userId])
 
-  function handleRemoveCalendarEvent(eventId) {
-    setSeasonData(prev => ({
-      ...prev,
-      races: (prev.races ?? []).filter(r => r.id !== eventId),
-    }))
+  function saveSeason(action) {
+    setSeasonError(null)
+    return action().catch(err => setSeasonError(err.message))
   }
+  const handleSaveSeasonDates = dates => saveSeason(async () => {
+    const season = await saveSeasonDates(userId, seasonData.season, dates)
+    setSeasonData(prev => ({ ...prev, season }))
+  })
+  const handleAddRace = race => saveSeason(async () => {
+    const saved = await addRace(userId, race)
+    setSeasonData(prev => ({ ...prev, races: [...prev.races, saved] }))
+  })
+  const handleUpdateRace = (id, patch) => saveSeason(async () => {
+    const saved = await updateRace(userId, id, patch)
+    setSeasonData(prev => ({ ...prev, races: prev.races.map(r => r.id === id ? saved : r) }))
+  })
+  const handleRemoveRace = id => saveSeason(async () => {
+    await removeRace(userId, id)
+    setSeasonData(prev => ({ ...prev, races: prev.races.filter(r => r.id !== id) }))
+  })
 
   function handleAddPlanEvent({ id, date, name }) {
     const todayStr = todayIso()
@@ -155,6 +165,16 @@ export default function AthleteSection() {
     </div>
   )
 
+  const seasonBanner = seasonError && (
+    <div
+      className="mb-4 px-4 py-3 rounded-xl text-sm flex items-center justify-between"
+      style={{ backgroundColor: 'rgb(var(--rgb-bad) / 0.1)', color: 'var(--color-bad-text)', border: '0.5px solid rgb(var(--rgb-bad) / 0.25)' }}
+    >
+      <span>{seasonError}. Check your connection and try again.</span>
+      <button onClick={() => setSeasonError(null)} className="ml-4 opacity-60 hover:opacity-100">✕</button>
+    </div>
+  )
+
   if (activeTab === 'Analytics') {
     return (
       <div className="max-w-6xl w-full mx-auto px-6 pt-6">
@@ -172,8 +192,9 @@ export default function AthleteSection() {
         <div className="shrink-0 max-w-6xl w-full mx-auto px-6 pt-6">
           {pageHeader}
           {subTabs}
+          {seasonBanner}
           <div className="card mb-4 px-6 py-3">
-            <SeasonArc seasonData={seasonData} onEditDates={() => setShowSeasonDateModal(true)} />
+            <SeasonArc seasonData={seasonData} onEditDates={() => setShowSeasonDateModal(true)} onSetupSeason={() => setShowSeasonDateModal(true)} />
           </div>
         </div>
         {/* Calendar fills all remaining height, stretches full width */}
@@ -184,8 +205,9 @@ export default function AthleteSection() {
             athleteFtp={profile.ftp}
             readinessScore={whoopLive?.recovery ?? null}
             wakeTime={whoopLive?.wakeTime ?? null}
-            onAddCalendarEvent={handleAddCalendarEvent}
-            onRemoveCalendarEvent={handleRemoveCalendarEvent}
+            onAddRace={handleAddRace}
+            onUpdateRace={handleUpdateRace}
+            onRemoveRace={handleRemoveRace}
             onAddPlanEvent={handleAddPlanEvent}
             onRemovePlanEvent={handleRemovePlanEvent}
             scheduleBlocks={todayBlocks}
@@ -198,16 +220,10 @@ export default function AthleteSection() {
             season={seasonData.season}
             races={seasonData.races ?? []}
             onClose={() => setShowSeasonDateModal(false)}
-            onSaveDates={season => setSeasonData(prev => ({ ...prev, season }))}
-            onAddRace={race => setSeasonData(prev => ({ ...prev, races: [...(prev.races ?? []), { id: Date.now(), ...race }] }))}
-            onRemoveRace={id => setSeasonData(prev => ({ ...prev, races: (prev.races ?? []).filter(r => r.id !== id) }))}
-            onUpdateRace={updates => setSeasonData(prev => ({ ...prev, races: (prev.races ?? []).map(r => r.id === updates.id ? { ...r, ...updates } : r) }))}
-          />
-        )}
-        {showSeasonModal && (
-          <SeasonSetupModal
-            onClose={() => setShowSeasonModal(false)}
-            onConfirm={data => { setSeasonData(data); setShowSeasonModal(false) }}
+            onSaveDates={handleSaveSeasonDates}
+            onAddRace={handleAddRace}
+            onRemoveRace={handleRemoveRace}
+            onUpdateRace={handleUpdateRace}
           />
         )}
         {activityModal && (
@@ -221,6 +237,7 @@ export default function AthleteSection() {
     <div className="max-w-6xl mx-auto px-6 py-6">
       {pageHeader}
       {subTabs}
+      {seasonBanner}
       {whoopError && (
         <div
           className="mb-4 px-4 py-3 rounded-xl text-sm flex items-center justify-between"
@@ -241,12 +258,6 @@ export default function AthleteSection() {
           onRetryWhoop={fetchWhoopRecovery}
           onConnectWhoop={connectWhoop}
           onDisconnectWhoop={handleDisconnectWhoop}
-        />
-      )}
-      {showSeasonModal && (
-        <SeasonSetupModal
-          onClose={() => setShowSeasonModal(false)}
-          onConfirm={data => { setSeasonData(data); setShowSeasonModal(false) }}
         />
       )}
     </div>

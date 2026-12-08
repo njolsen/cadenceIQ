@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { RACE_EVENT_TYPES, RACE_PRIORITIES } from '../../../lib/races'
 import { ITEM_TYPE_COLOR } from './calendarData'
 import EventForm from './forms/EventForm'
 import GymForm, { GYM_ACCENT } from './forms/GymForm'
@@ -216,14 +217,14 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
                                     <label className="text-[10px] uppercase tracking-wide mb-1 block" style={{ color: 'var(--color-text-muted)' }}>Type</label>
                                     <select className="w-full text-xs rounded-lg px-2 py-1.5 outline-none" style={{ border: 'var(--border)', backgroundColor: 'var(--color-white)' }}
                                       value={editDraft.eventType || ''} onChange={e => setEditDraft({ ...editDraft, eventType: e.target.value })}>
-                                      {['Road Race','Gran Fondo','Time Trial','Criterium','Cyclocross','Gravel','Triathlon','Other'].map(t => <option key={t}>{t}</option>)}
+                                      {RACE_EVENT_TYPES.map(t => <option key={t}>{t}</option>)}
                                     </select>
                                   </div>
                                   <div>
                                     <label className="text-[10px] uppercase tracking-wide mb-1 block" style={{ color: 'var(--color-text-muted)' }}>Priority</label>
                                     <select className="w-full text-xs rounded-lg px-2 py-1.5 outline-none" style={{ border: 'var(--border)', backgroundColor: 'var(--color-white)' }}
                                       value={editDraft.priority || ''} onChange={e => setEditDraft({ ...editDraft, priority: e.target.value })}>
-                                      {['A Race','B Race','C Race','Training'].map(p => <option key={p}>{p}</option>)}
+                                      {RACE_PRIORITIES.map(p => <option key={p}>{p}</option>)}
                                     </select>
                                   </div>
                                 </div>

@@ -22,6 +22,7 @@ export default function EventForm({ onSave, onCancel, seasonRaces = [] }) {
   const [brSearch,  setBrSearch]  = useState('')
   const [brRegion,  setBrRegion]  = useState('All')
   const [brType,    setBrType]    = useState('All')
+  const [brPick,    setBrPick]    = useState(null)  // the BikeReg event the form was filled from
   const canSubmit = name.trim().length > 0
   const location  = [city.trim(), stateCode].filter(Boolean).join(', ')
 
@@ -41,6 +42,7 @@ export default function EventForm({ onSave, onCancel, seasonRaces = [] }) {
     setCity(loc ?? '')
     setStateCode(st ?? '')
     setEventType(BR_TO_APP_TYPE[e.eventType] ?? e.eventType)
+    setBrPick({ source: 'bikereg', externalId: String(e.id), url: e.url ?? '' })
     setTab('manual')
   }
 
@@ -207,7 +209,7 @@ export default function EventForm({ onSave, onCancel, seasonRaces = [] }) {
               className="flex-1 py-2.5 rounded-full text-sm font-medium"
               style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.05)', color: 'var(--color-text-muted)' }}>Cancel</button>
             <button
-              onClick={() => { if (canSubmit) onSave({ type: 'event', name: name.trim(), location, eventType, priority }) }}
+              onClick={() => { if (canSubmit) onSave({ type: 'event', name: name.trim(), location, eventType, priority, ...brPick }) }}
               className="flex-1 py-2.5 rounded-full text-sm font-semibold"
               style={{ backgroundColor: 'var(--color-pink)', color: 'var(--color-white)', opacity: canSubmit ? 1 : 0.45 }}>
               Add event
