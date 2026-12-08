@@ -30,7 +30,7 @@ try {
     const client = new GarminConnect({})
     client.loadToken(saved.tokens.oauth1, saved.tokens.oauth2)
     session = { client, name: saved.name, connectedAt: saved.connectedAt }
-    console.log('[Garmin] Session restored —', saved.name ?? 'unknown user')
+    console.log('[Garmin] Session restored')
   }
 } catch (e) {
   console.warn('[Garmin] Could not restore session:', e.message)

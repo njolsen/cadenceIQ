@@ -10,6 +10,7 @@ const { connectGarmin, getGarminStatus, disconnectGarmin, getGarminActivities } 
 const { getAuthUrl, connectWhoop, getWhoopStatus, disconnectWhoop,
         getLatestRecovery, getLatestSleep, getWhoopActivities,
         getWhoopHistory }                                                            = require('./whoop.cjs')
+const { debugLog }                                                                  = require('./utils.cjs')
 
 const app  = express()
 const PORT = 3001
@@ -119,13 +120,13 @@ app.get('/auth/whoop/login', (_req, res) => {
 // Step 2 — Whoop redirects back here with ?code=...
 app.get('/auth/whoop/callback', async (req, res) => {
   const { code, error } = req.query
-  console.log('[Whoop callback] hit — code:', code ? code.substring(0, 8) + '...' : 'none', 'error:', error || 'none')
+  debugLog('[Whoop callback] code received:', Boolean(code), 'error:', error || 'none')
   if (error || !code) {
     return res.redirect(`${FRONTEND_ORIGIN}/athlete?whoop_error=${encodeURIComponent(error || 'no_code')}`)
   }
   try {
     await connectWhoop(code)
-    console.log('[Whoop callback] session stored OK —', JSON.stringify(getWhoopStatus()))
+    debugLog('[Whoop callback] session stored')
     res.redirect(`${FRONTEND_ORIGIN}/athlete?whoop=connected`)
   } catch (err) {
     console.error('/auth/whoop/callback error:', err.message)
