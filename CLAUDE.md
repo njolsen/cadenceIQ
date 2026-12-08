@@ -2,7 +2,7 @@
 
 Cycling training platform for self-coached athletes: daily readiness, a training & racing calendar, load/performance/health analytics, equipment ("My Garage") tracking, and a social feed. Design philosophy: **data-dense but calm** — numbers everywhere, visual noise nowhere.
 
-Single-user, local-first prototype moving to a hosted backend. Most data is sample data in component modules; real data comes from a local Express server that reads Zwift `.fit` files, Garmin Connect, Whoop, and BikeReg. A Supabase (Postgres) database with schema v1 holds the profile (CIQ-7), season + races (CIQ-8) and planned workouts (CIQ-9); the other screens move to it story by story (CIQ-10 onward).
+Single-user, local-first prototype moving to a hosted backend. Most data is sample data in component modules; real data comes from a local Express server that reads Zwift `.fit` files, Garmin Connect, Whoop, and BikeReg. A Supabase (Postgres) database with schema v1 holds the profile (CIQ-7), season + races (CIQ-8), planned workouts (CIQ-9) and each day's schedule (CIQ-10); the garage moves to it next (CIQ-11).
 
 ## Commands
 
@@ -42,20 +42,20 @@ Express (api/server.cjs, CommonJS)
   └─ /api/bikereg/search  proxies BikeReg's public search
 
 Browser ──supabase-js (src/services/supabase.js)──▶ Supabase project "cadenceiq" (us-east-1, free tier)
-  Postgres 17 + Auth + row-level security. Screens use it via src/services/*Api.js (profile, season, races so far).
+  Postgres 17 + Auth + row-level security. Screens use it via src/services/*Api.js (profile, season + races, workouts, schedule days).
 ```
 
 API routes: `GET /api/activities` (merged Zwift+Garmin+Whoop+uploads, 30-min in-memory cache keyed by range + FTP; each ride has `est_tss`, `tss_estimated`, `intensity_factor`), `POST /api/garmin/{connect,disconnect}`, `GET /api/garmin/status`, `GET /auth/whoop/{login,callback}`, `GET /api/whoop/{status,recovery,history}` (recovery also carries last night's sleep and wake time; trends are `up`/`down`/`flat`, or `null` with nothing to compare), `POST /api/whoop/disconnect`, `POST /api/activities/upload?ftp=` (raw .fit body → `{ activity, duplicate }`), `GET /api/zwift/status`, `GET /api/bikereg/search?region=`, `GET /api/legacy/user-workouts` + `POST /api/legacy/user-workouts/imported` (one-time import of the old Mac workouts file).
 
 **Logging (api/):** never log tokens, auth codes, request URLs with query strings, raw upstream bodies or personal details. Use `debugLog()` from `api/utils.cjs` (prints only with `DEBUG=true`) for diagnostics, and `upstreamError()` for failed upstream calls; error messages reach logs, HTTP responses and redirect URLs. `data/` holds local personal data and is gitignored.
 
-**State:** `ProfileContext` (`src/context/ProfileContext.jsx`) loads the athlete profile (`firstName, lastName, location, ftp, weight (kg), zones, avatarUrl`) from the `profiles` row before rendering the app (localStorage `ciq_profile` in local-only mode), and holds Garmin connection status — read it with `useProfile()`. `updateProfile(patch)` saves first and throws if the save fails. `ftp`, `weight` and `zones` are `null` until the athlete enters them: code that needs FTP must handle that (no made-up fallback FTP; the API scores rides without FTP as duration estimates). **Season and races** (`services/seasonApi.js`, `seasons` + `races` tables, or localStorage `ciq_season` when local-only) are loaded by `AthleteSection` into `seasonData = { season: { id, start, end } | null, races }`; its `handleAddRace / handleUpdateRace(id, patch) / handleRemoveRace / handleSaveSeasonDates` save first, then update state, and show a banner if a save fails. **Races are the calendar's event items**: `WeeklyCalendar` merges them into each day's items as `type: 'event'` and routes edits back to the race handlers, so the season panel and the calendar show one list. Race priority is `'A Race' | 'B Race' | 'C Race'` in the app, `A/B/C` in the database. **Planned workouts** (bike / gym / plan; `services/workoutsApi.js`, `workouts` table, or localStorage `ciq_user_workouts` when local-only) are loaded by `AthleteSection` too, as `{ date: [items] }`, with `handleAddWorkout / handleUpdateWorkout / handleRemoveWorkout(date, …)`; an item's details live in the row's `structure` jsonb unchanged. The first load moves this browser's old `ciq_user_workouts` and the old Mac `data/user-workouts.json` (read via `GET /api/legacy/user-workouts`, then renamed to `user-workouts.imported.json`) into the database, skipping duplicates. Everything else is component state. Schedule blocks and garage edits reset on reload.
+**State:** `ProfileContext` (`src/context/ProfileContext.jsx`) loads the athlete profile (`firstName, lastName, location, ftp, weight (kg), zones, avatarUrl`) from the `profiles` row before rendering the app (localStorage `ciq_profile` in local-only mode), and holds Garmin connection status — read it with `useProfile()`. `updateProfile(patch)` saves first and throws if the save fails. `ftp`, `weight` and `zones` are `null` until the athlete enters them: code that needs FTP must handle that (no made-up fallback FTP; the API scores rides without FTP as duration estimates). **Season and races** (`services/seasonApi.js`, `seasons` + `races` tables, or localStorage `ciq_season` when local-only) are loaded by `AthleteSection` into `seasonData = { season: { id, start, end } | null, races }`; its `handleAddRace / handleUpdateRace(id, patch) / handleRemoveRace / handleSaveSeasonDates` save first, then update state, and show a banner if a save fails. **Races are the calendar's event items**: `WeeklyCalendar` merges them into each day's items as `type: 'event'` and routes edits back to the race handlers, so the season panel and the calendar show one list. Race priority is `'A Race' | 'B Race' | 'C Race'` in the app, `A/B/C` in the database. **Planned workouts** (bike / gym / plan; `services/workoutsApi.js`, `workouts` table, or localStorage `ciq_user_workouts` when local-only) are loaded by `AthleteSection` too, as `{ date: [items] }`, with `handleAddWorkout / handleUpdateWorkout / handleRemoveWorkout(date, …)`; an item's details live in the row's `structure` jsonb unchanged. The first load moves this browser's old `ciq_user_workouts` and the old Mac `data/user-workouts.json` (read via `GET /api/legacy/user-workouts`, then renamed to `user-workouts.imported.json`) into the database, skipping duplicates. **Each day's readiness inputs** (`services/scheduleApi.js`, one `schedule_days` row per date, or localStorage `ciq_schedule` when local-only): `{ date, wake, bed, blocks, stress, injury, loggedAt }`. `AthleteSection` loads today's day and saves it with `handleSaveToday(patch)`, which queues saves so quick edits can't overwrite each other; the calendar's today strip reads the same blocks. Whoop's wake time is saved with the day so the timeline can be redrawn later. The Overview's ‹ › arrows show earlier days as saved, read-only: only today is ever written. Everything else is component state. Garage edits reset on reload.
 
 ## Database (Supabase)
 
 - Project `cadenceiq`, ref `bmjccelvqgzfkkudlyxq`, org "CadenceIQ", region us-east-1. Claude can reach it through the Supabase MCP tools (`apply_migration`, `execute_sql`, `list_tables`, `get_advisors`).
 - **Schema lives in `supabase/migrations/*.sql`** — the repo is the source of truth. To change the schema: add a new timestamped migration file (never edit one that's been applied), apply the same SQL with `apply_migration`, then run `get_advisors` (security + performance) and fix anything it flags in a further migration.
-- Tables (v1): `profiles` (1 per user, auto-created at sign-up), `seasons`, `races` (also the calendar's "event" items), `workouts` (planned calendar items: bike / gym / plan, structure in `jsonb`), `schedule_days` (wake/bed + blocks per date), `bikes`, `components`, `activities` (completed rides from any source; `unique (user_id, source, external_id)` makes syncs idempotent), `recovery_days` (per date per source).
+- Tables (v1): `profiles` (1 per user, auto-created at sign-up), `seasons`, `races` (also the calendar's "event" items), `workouts` (planned calendar items: bike / gym / plan, structure in `jsonb`), `schedule_days` (wake/bed, blocks, modifiers, logged_at per date), `bikes`, `components`, `activities` (completed rides from any source; `unique (user_id, source, external_id)` makes syncs idempotent), `recovery_days` (per date per source).
 - Rules: every row has `user_id`; **RLS on every table**, policies are "own rows only" (`(select auth.uid()) = user_id`). Children reference parents by `(id, user_id)` so a row can't point at another user's data. Units are metric (m, kg, s) — convert for display per `profiles.units`. Derived values (wear status, bike mileage, CTL/ATL/TSB, zones) are computed, not stored.
 - **Sign-in (CIQ-46):** Supabase Auth, passwordless email link (`signInWithOtp`, `shouldCreateUser: false`). `AuthProvider` (`context/AuthContext.jsx`, `useAuth()` → `{ enabled, loading, session, user, signOut }`) wraps the app; `AuthGate` shows `SignInScreen` until there's a session. No Supabase keys → `enabled: false` and the app runs local-only with no sign-in. Accounts are created in the Supabase dashboard (public sign-up is off); the profile row is created by trigger. Data code should read `user.id` from `useAuth()`.
 - Keys: the frontend uses only the **publishable** key, from `.env.local` (gitignored). The secret / service_role key never goes in the frontend or the repo.
@@ -87,6 +87,7 @@ src/
     profileApi.js             loadProfile / saveProfile (profiles row, or localStorage when local-only)
     seasonApi.js              season dates + races: load, save dates, add/update/remove race (moves pre-CIQ-8 calendar events into races once)
     workoutsApi.js            planned workouts: load (one-time import of old browser + Mac file workouts), add/update/remove
+    scheduleApi.js            each day's wake/bed, schedule blocks, modifiers, logged time: loadDay / saveDay (upsert by date)
     activitiesApi.js          activities + Garmin connect/status/disconnect
     whoopApi.js               Whoop status/connect/recovery/disconnect
     bikeregApi.js             BikeReg search, regions, result filtering
@@ -97,8 +98,9 @@ src/
       AthleteSection.jsx      page shell: header, sub-tabs (Overview / Training & Racing Calendar / Analytics), season + Whoop + activity state
       ActivityDetailModal.jsx
       overview/               "Overview" tab — daily readiness
-        OverviewTab.jsx
-        DailyReadiness.jsx    readiness hero, bedtime, schedule blocks, modifiers, training recommendation
+        OverviewTab.jsx       day arrows (past days view-only), loads past days, loading/error states
+        DailyReadiness.jsx    readiness hero, bedtime, modifiers, log button, training recommendation; saves via onSave(patch)
+        ScheduleBlocks.jsx    step 2: preset chips, calendar plan items, schedule blocks add/edit/remove
         MiniTimeline.jsx      day timeline bar (wake → bed, blocks, free gaps)
         TimeInput.jsx, ModifierRow.jsx
         readiness.js          readiness scoring/colors, trainingRec(), internalHealth() (live Whoop values or null)
@@ -131,7 +133,8 @@ supabase/migrations/          database schema as SQL migrations (see Database)
 |---|---|
 | TSS / intensity factor (rides and planned workouts) | `lib/tss.js` (app and API) |
 | Readiness score / training recommendation | `sections/athlete/overview/readiness.js` |
-| Daily schedule blocks / free-time math | `overview/dayTime.js`, `overview/DailyReadiness.jsx` |
+| Daily schedule blocks / free-time math | `overview/dayTime.js`, `overview/ScheduleBlocks.jsx`, `overview/DailyReadiness.jsx` |
+| Saving a day's schedule / modifiers | `services/scheduleApi.js`, `handleSaveToday` in `AthleteSection.jsx` |
 | Calendar grid rendering | `calendar/MonthView.jsx` |
 | What happens when you add something to a day | `calendar/DayAddModal.jsx` → `calendar/forms/*` |
 | Structured workout editor | `calendar/workout-builder/` |
@@ -184,9 +187,11 @@ supabase/migrations/          database schema as SQL migrations (see Database)
 - The calendar renders 12 months back and 12 ahead of today (`calendarData.monthsAround`), computed once at load; it does not roll over if the tab stays open past midnight.
 - `TRAINING_PLAN` in `calendarData.js` is empty; planned sessions only come from user-added workouts.
 - `/analytics` redirects to `/athlete`; Analytics is rendered as a tab inside the Athlete page.
-- Largest remaining files, candidates for the next split: `EquipmentSection.jsx` (~1,180 lines), `DailyReadiness.jsx` (~620), `SocialSection.jsx` (~530), `AnalyticsSection.jsx` (~510), `TopNav.jsx` (~500), `WorkoutBuilder.jsx` (~500).
+- Largest remaining files, candidates for the next split: `EquipmentSection.jsx` (~1,180 lines), `SocialSection.jsx` (~530), `AnalyticsSection.jsx` (~510), `TopNav.jsx` (~500), `WorkoutBuilder.jsx` (~500).
 - Vite 4 / Tailwind 3 were originally pinned for Node 16. The project builds on Node 22; upgrade deliberately, not incidentally.
-- Supabase schema v1 and sign-in are live. Profile, season, races and planned workouts are stored there; schedule and garage still reset on reload until CIQ-10+.
+- Supabase schema v1 and sign-in are live. Profile, season, races, planned workouts and daily schedules are stored there; the garage still resets on reload until CIQ-11.
+- Past days on the Overview show readiness as external load only: Whoop recovery isn't stored per day yet (`recovery_days` table exists, not filled).
+- "Today" is fixed when the Athlete page loads; if the tab stays open past midnight, edits still go to the day shown.
 - "Skip" on the calendar only applies to `TRAINING_PLAN` sessions, which is empty, so it does nothing today; the `workouts.skipped` column is unused until plans exist.
 
 ## Roadmap
@@ -194,7 +199,6 @@ supabase/migrations/          database schema as SQL migrations (see Database)
 Done: readiness overview with Whoop, training & racing calendar with workout builder / gym / events / plans, season + BikeReg race search, PMC (CTL/ATL/TSB) load chart, performance and health analytics, garage (bikes, component wear, bike fit), social feed mock.
 
 Next candidates:
-- Persist season, races, and schedule blocks (localStorage → backend)
 - Workout library / reusable templates; plan builder with periodization
 - Service reminders when components hit wear limits
 - Power gains: FTP tests tied to equipment changes

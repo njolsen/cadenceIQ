@@ -1,4 +1,4 @@
-export default function ModifierRow({ label, options, value, onChange }) {
+export default function ModifierRow({ label, options, value, onChange, disabled = false }) {
   function optStyle(opt) {
     const active = value === opt.value
     if (!active) return { backgroundColor: 'transparent', color: 'var(--color-text-muted)', border: '0.5px solid transparent' }
@@ -12,8 +12,8 @@ export default function ModifierRow({ label, options, value, onChange }) {
       <span className="text-[11px] w-14 shrink-0" style={{ color: 'var(--color-text-muted)' }}>{label}</span>
       <div className="flex items-center gap-1">
         {options.map(opt => (
-          <button key={opt.value} onClick={() => onChange(opt.value)}
-            className="text-[11px] px-2 py-0.5 rounded-full transition-colors"
+          <button key={opt.value} onClick={() => onChange(opt.value)} disabled={disabled}
+            className="text-[11px] px-2 py-0.5 rounded-full transition-colors disabled:cursor-default"
             style={{ fontWeight: value === opt.value ? 600 : 400, ...optStyle(opt) }}>
             {opt.label}
           </button>
