@@ -5,6 +5,7 @@ import { useProfile } from '../../context/ProfileContext'
 import { useAuth } from '../../context/AuthContext'
 import { loadSeason, saveSeasonDates, addRace, updateRace, removeRace } from '../../services/seasonApi'
 import { loadWorkouts, addWorkout, updateWorkout, removeWorkout } from '../../services/workoutsApi'
+import { loadDay, saveDay } from '../../services/scheduleApi'
 import { fetchActivities } from '../../services/activitiesApi'
 import { toIsoDate, todayIso } from '../../lib/dates'
 import { getWhoopStatus, getWhoopRecovery, connectWhoop, disconnectWhoop } from '../../services/whoopApi'
@@ -16,8 +17,6 @@ import SeasonArc from './season/SeasonArc'
 import SeasonViewModal from './season/SeasonViewModal'
 
 const TABS = ['Overview', 'Training & Racing Calendar', 'Analytics']
-
-const DEFAULT_TODAY_BLOCKS = []
 
 export default function AthleteSection() {
   const { profile, garminStatus } = useProfile()
@@ -31,7 +30,12 @@ export default function AthleteSection() {
   const [ridesStatus, setRidesStatus]   = useState('loading') // 'loading' | 'ready' | 'error'
   const [ridesFtp, setRidesFtp]         = useState(null)      // the FTP the loaded rides were scored with
   const ridesRequest = useRef(0)
-  const [todayBlocks, setTodayBlocks]   = useState(DEFAULT_TODAY_BLOCKS)
+  const [todayDate]                     = useState(todayIso) // fixed for the session (see Known gaps)
+  const [today, setToday]               = useState(null)    // today's schedule day; null until loaded
+  const [todayStatus, setTodayStatus]   = useState('loading') // 'loading' | 'ready' | 'error'
+  const [todayReload, setTodayReload]   = useState(0)
+  const todayRef  = useRef(null)
+  const daySaves  = useRef(Promise.resolve())
   const [workouts, setWorkouts]         = useState({}) // planned bike / gym / plan items by date
   const [seasonLoaded, setSeasonLoaded] = useState(false)
   const [legacyEvents, setLegacyEvents] = useState([]) // races found in the old workouts file
@@ -112,6 +116,27 @@ export default function AthleteSection() {
     return () => { current = false }
   }, [userId])
 
+  // Today's schedule, bedtime and modifiers.
+  useEffect(() => {
+    let current = true
+    setTodayStatus('loading')
+    loadDay(userId, todayDate)
+      .then(day => { if (current) { todayRef.current = day; setToday(day); setTodayStatus('ready') } })
+      .catch(() => { if (current) setTodayStatus('error') })
+    return () => { current = false }
+  }, [userId, todayDate, todayReload])
+
+  // Saves run one after another, each on top of the last saved day, so quick edits can't
+  // overwrite each other. A failed save shows the banner and leaves the day as it was.
+  const handleSaveToday = patch => {
+    daySaves.current = daySaves.current.then(() => saveData(async () => {
+      const saved = await saveDay(userId, { ...todayRef.current, ...patch })
+      todayRef.current = saved
+      setToday(saved)
+    }))
+    return daySaves.current
+  }
+
   // Races from the old workouts file join the race list once, unless already there.
   useEffect(() => {
     if (!seasonLoaded || !legacyEvents.length) return
@@ -157,9 +182,6 @@ export default function AthleteSection() {
     await removeWorkout(userId, id)
     setWorkouts(prev => ({ ...prev, [date]: (prev[date] ?? []).filter(w => w.id !== id) }))
   })
-
-  // Today's non-training commitments (travel, vacation…) shown on the Overview.
-  const planEvents = (workouts[todayIso()] ?? []).filter(w => w.type === 'plan')
 
   const pageHeader = (
     <div className="flex items-end justify-between mb-6">
@@ -244,7 +266,7 @@ export default function AthleteSection() {
             onAddWorkout={handleAddWorkout}
             onUpdateWorkout={handleUpdateWorkout}
             onRemoveWorkout={handleRemoveWorkout}
-            scheduleBlocks={todayBlocks}
+            scheduleBlocks={today?.blocks ?? []}
             onActivitySelect={day => setActivityModal(day)}
             onActivitiesChanged={refreshActivities}
           />
@@ -283,9 +305,12 @@ export default function AthleteSection() {
       )}
       {activeTab === 'Overview' && (
         <OverviewTab
-          todayBlocks={todayBlocks}
-          setTodayBlocks={setTodayBlocks}
-          planEvents={planEvents}
+          todayDate={todayDate}
+          today={today}
+          todayStatus={todayStatus}
+          onRetryToday={() => setTodayReload(n => n + 1)}
+          onSaveToday={handleSaveToday}
+          workouts={workouts}
           whoopStatus={whoopStatus}
           whoopLive={whoopLive}
           whoopLoadFailed={whoopLoadFailed}

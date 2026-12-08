@@ -18,7 +18,7 @@ function fmtTime(v) {
   return `${h % 12 || 12}:${String(m).padStart(2,'0')} ${ampm}`
 }
 
-export default function TimeInput({ value, onChange }) {
+export default function TimeInput({ value, onChange, disabled = false }) {
   const [open, setOpen]   = useState(false)
   const wrapRef           = useRef(null)
   const selRef            = useRef(null)
@@ -37,7 +37,8 @@ export default function TimeInput({ value, onChange }) {
     <div ref={wrapRef} className="relative">
       <button
         onClick={() => setOpen(v => !v)}
-        className="data-value text-xs rounded-lg px-2.5 py-1.5 flex items-center gap-1.5 transition-colors"
+        disabled={disabled}
+        className="data-value text-xs rounded-lg px-2.5 py-1.5 flex items-center gap-1.5 transition-colors disabled:cursor-default"
         style={{
           border: open ? '0.5px solid var(--color-blue)' : 'var(--border)',
           backgroundColor: 'var(--color-white)',
@@ -45,10 +46,10 @@ export default function TimeInput({ value, onChange }) {
           minWidth: 88,
         }}
       >
-        <span className="flex-1 text-left">{value ? fmtTime(value) : 'Pick time'}</span>
-        <svg width="8" height="8" viewBox="0 0 8 8" fill="none" style={{ opacity: 0.35, flexShrink: 0 }}>
+        <span className="flex-1 text-left">{value ? fmtTime(value) : disabled ? '—' : 'Pick time'}</span>
+        {!disabled && <svg width="8" height="8" viewBox="0 0 8 8" fill="none" style={{ opacity: 0.35, flexShrink: 0 }}>
           <path d="M1 3L4 6L7 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-        </svg>
+        </svg>}
       </button>
       {open && (
         <div
