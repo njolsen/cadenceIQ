@@ -135,12 +135,6 @@ export default function AthleteSection() {
           <h1 className="text-2xl font-semibold">{`${profile.firstName} ${profile.lastName}`.trim() || 'Your profile'}</h1>
         </div>
       </div>
-      <span
-        className="text-xs px-3 py-1 rounded-full font-medium"
-        style={{ backgroundColor: 'rgb(var(--rgb-blue) / 0.10)', color: 'var(--color-blue-text)' }}
-      >
-        Cat 1 Road
-      </span>
     </div>
   )
 
