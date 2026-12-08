@@ -14,21 +14,12 @@ function metersToFeet(m) {
   return Math.round(m * 3.28084)
 }
 
-function inferIntensity(avgPower, ftp) {
-  if (!avgPower || !ftp) return 'low'
-  const r = avgPower / ftp
-  if (r >= 0.90) return 'high'
-  if (r >= 0.76) return 'med'
-  return 'low'
-}
-
-function estTSS(movingSecs, avgPower, ftp) {
-  if (avgPower > 0 && ftp > 0) {
-    const ifVal = avgPower / ftp
-    return Math.round((movingSecs / 3600) * ifVal * ifVal * 100)
-  }
-  // duration-based fallback (endurance estimate)
-  return Math.round((movingSecs / 3600) * 52)
+// Training load comes from src/lib/tss.js, shared with the app so both score rides the
+// same way. It's an ES module, so CommonJS loads it with import(); this caches the promise.
+let tssModule = null
+function loadTss() {
+  tssModule ??= import('../src/lib/tss.js')
+  return tssModule
 }
 
 // Verbose integration logging, off unless DEBUG=true: it can include request URLs and
@@ -47,4 +38,4 @@ function upstreamError(label, status, bodyText) {
   return new Error(`${label} ${status}${typeof code === 'string' && code ? ` (${code.slice(0, 40)})` : ''}`)
 }
 
-module.exports = { fmtTime, metersToMiles, metersToFeet, inferIntensity, estTSS, debugLog, upstreamError }
+module.exports = { fmtTime, metersToMiles, metersToFeet, loadTss, debugLog, upstreamError }

@@ -1,5 +1,6 @@
 import { TODAY } from './calendarData'
 import { toIsoDate } from '../../../lib/dates'
+import { isHardRide } from '../../../lib/tss'
 import { UNKNOWN_READINESS, NO_RECOVERY_NOTE } from '../overview/readiness'
 
 export default function TodayRecommendation({ readinessScore, wakeTime, activityByDate, userWorkouts, athleteFtp, seasonData, scheduleBlocks = [] }) {
@@ -16,8 +17,7 @@ export default function TodayRecommendation({ readinessScore, wakeTime, activity
 
   const yesterdayTSS   = Math.round(stravaTSS)
   const hadWorkout     = stravaSecs > 0 || userBikeMins > 0 || userYest.some(w => w.type !== 'event' && w.type !== 'plan')
-  const isHighIntensity = yesterdayTSS > 100 ||
-    stravaYest.some(a => a.est_tss && a.moving_time_s && (a.est_tss / (a.moving_time_s / 3600)) > 70)
+  const isHighIntensity = yesterdayTSS > 100 || stravaYest.some(isHardRide)
 
   let yesterdayLabel = 'Rest day'
   if (hadWorkout) {

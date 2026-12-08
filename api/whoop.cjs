@@ -3,7 +3,7 @@
 const fetch = require('node-fetch')
 const fs    = require('fs')
 const path  = require('path')
-const { fmtTime, inferIntensity, estTSS, debugLog, upstreamError } = require('./utils.cjs')
+const { fmtTime, loadTss, debugLog, upstreamError } = require('./utils.cjs')
 
 const WHOOP_BASE    = 'https://api.prod.whoop.com/developer/v2'
 const TOKEN_URL     = 'https://api.prod.whoop.com/oauth/oauth2/token'
@@ -182,11 +182,10 @@ function mapSleep(s) {
   }
 }
 
-function mapWorkout(w, ftp = 295) {
+function mapWorkout(w, rideLoad) {
   const score = w.score ?? {}
   const movingSecs = score.duration ? Math.round(score.duration / 1000) : 0
-  const avgPower = score.average_force ?? 0 // Whoop doesn't give watts; placeholder
-  const tss = estTSS(movingSecs, avgPower, ftp)
+  const load = rideLoad({ seconds: movingSecs }) // Whoop has no power data: duration estimate
 
   // Whoop sport IDs → readable types
   const sportMap = {
@@ -206,8 +205,8 @@ function mapWorkout(w, ftp = 295) {
     max_hr:     score.max_heart_rate ?? 0,
     strain:     score.strain ?? null,
     calories:   score.kilojoules ? Math.round(score.kilojoules * 0.239006) : 0,
-    intensity:  inferIntensity(score.average_heart_rate, ftp),
-    est_tss:    tss,
+    est_tss:    load.tss,
+    tss_estimated: load.tssEstimated,
   }
 }
 
@@ -316,13 +315,14 @@ async function getLatestSleep() {
   }
 }
 
-async function getWhoopActivities(startDate, endDate, ftp = 295) {
+async function getWhoopActivities(startDate, endDate) {
   if (!session) return { activities: [], connected: false }
+  const { rideLoad } = await loadTss()
   const records = await fetchAll('/activity/workout', {
     start: `${startDate}T00:00:00Z`,
     end:   `${endDate}T23:59:59Z`,
   })
-  const activities = records.map(w => mapWorkout(w, ftp)).filter(w => w.date && w.moving_time_s > 300)
+  const activities = records.map(w => mapWorkout(w, rideLoad)).filter(w => w.date && w.moving_time_s > 300)
   return { activities, connected: true }
 }
 

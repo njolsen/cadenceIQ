@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import DurInput from './DurInput'
+import { plannedTss } from '../../../../lib/tss'
 import { INTERVAL_TYPES, ATHLETE_FTP, zoneColor, fmtDurShort } from './workoutMath'
 
 export default function WorkoutBuilder({ dateStr, existing, onClose, onSave, ftp = ATHLETE_FTP }) {
@@ -95,8 +96,8 @@ export default function WorkoutBuilder({ dateStr, existing, onClose, onSave, ftp
   // Preview: flatten all blocks into proportional segments
   const allPreviewSegs = blocks.flatMap(b => getBlockShape(b))
   const previewTotal   = allPreviewSegs.reduce((s, x) => s + x.dur, 0)
-  // Auto-TSS: TSS = sum of (durHours × IF² × 100) per segment, where IF = v (FTP fraction)
-  const autoTSS = Math.round(allPreviewSegs.reduce((s, seg) => s + (seg.dur / 60) * seg.v * seg.v * 100, 0))
+  // Auto-TSS from the shared formula; each segment's IF is its FTP fraction
+  const autoTSS = plannedTss(allPreviewSegs.map(seg => ({ minutes: seg.dur, ftpFraction: seg.v })))
   const PH = 52
 
   return (

@@ -38,14 +38,14 @@ function indexByDate(activities) {
 // requests so only one parse runs at a time, and cache the result for 5 min.
 
 const ACTIVITY_CACHE_TTL = 30 * 60 * 1000
-let activityCache = null   // { data, ts }
-let activityInFlight = null  // shared Promise while a parse is running
+let activityCache = null   // { key, data, ts } — key is range + FTP, since TSS depends on FTP
+const activityInFlight = new Map()  // key → shared Promise while a parse is running
 
 async function buildActivities(start, end, ftp) {
   const [zwiftResult, garminResult, whoopResult] = await Promise.all([
     getZwiftActivities(start, end, ftp),
     getGarminActivities(start, end, ftp),
-    getWhoopActivities(start ?? '2020-01-01', end ?? new Date().toISOString().substring(0, 10), ftp),
+    getWhoopActivities(start ?? '2020-01-01', end ?? new Date().toISOString().substring(0, 10)),
   ])
   const all = [...zwiftResult.activities, ...garminResult.activities, ...whoopResult.activities]
   return {
@@ -63,18 +63,20 @@ app.get('/api/activities', async (req, res) => {
   const { start, end, ftp: ftpStr } = req.query
   const ftp = parseInt(ftpStr || '260', 10)
 
-  if (activityCache && Date.now() - activityCache.ts < ACTIVITY_CACHE_TTL) {
+  const key = `${start}|${end}|${ftp}`
+
+  if (activityCache?.key === key && Date.now() - activityCache.ts < ACTIVITY_CACHE_TTL) {
     return res.json(activityCache.data)
   }
 
-  if (!activityInFlight) {
-    activityInFlight = buildActivities(start, end, ftp)
-      .then(data => { activityCache = { data, ts: Date.now() }; return data })
-      .finally(() => { activityInFlight = null })
+  if (!activityInFlight.has(key)) {
+    activityInFlight.set(key, buildActivities(start, end, ftp)
+      .then(data => { activityCache = { key, data, ts: Date.now() }; return data })
+      .finally(() => activityInFlight.delete(key)))
   }
 
   try {
-    res.json(await activityInFlight)
+    res.json(await activityInFlight.get(key))
   } catch (err) {
     console.error('/api/activities error:', err.message)
     res.status(500).json({ error: err.message })

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { TODAY, TRAINING_PLAN, MONTHS_RANGE, ITEM_TYPE_COLOR, parsePlanSecs } from './calendarData'
 import SportIcon from './SportIcon'
 import { toIsoDate } from '../../../lib/dates'
+import { formatTss } from '../../../lib/tss'
 
 // MonthView renders only the scrollable grid content — nav/headers live in WeeklyCalendar
 export default function MonthView({ dividerRefs, todayRowRef, seasonData, onDaySelect, onDayAdd, onDaySelectItem, onRemoveItem, onCopyItem, onSkipSession, onPasteToDay, getDaySummary, userWorkouts, sessionOverrides, copiedItem, scheduleBlocks = [], onActivitySelect }) {
@@ -127,7 +128,8 @@ export default function MonthView({ dividerRefs, todayRowRef, seasonData, onDayS
                                   {actDay.totalDist > 0 && (
                                     <span className="data-value text-[10px]" style={{ color: 'var(--color-text-muted)' }}>{parseFloat(actDay.totalDist).toFixed(1)} mi</span>
                                   )}
-                                  <span className="data-value text-[10px] font-semibold" style={{ color: '#00A87E' }}>{actDay.totalTSS} TSS</span>
+                                  <span className="data-value text-[10px] font-semibold" style={{ color: '#00A87E' }}
+                                    title={actDay.tssEstimated ? 'Estimated from duration (no power data)' : undefined}>{formatTss(actDay.totalTSS, actDay.tssEstimated)} TSS</span>
                                 </div>
                               </div>
                             )}

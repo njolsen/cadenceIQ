@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useProfile } from '../../context/ProfileContext'
 import { fetchActivities } from '../../services/activitiesApi'
+import { toIsoDate } from '../../lib/dates'
 import {
   ResponsiveContainer,
   LineChart, Line,
@@ -43,7 +44,7 @@ function computePMC(activities, visibleDays) {
   const cur    = new Date(primeStart)
 
   while (cur <= today) {
-    const d   = cur.toISOString().substring(0, 10)
+    const d   = toIsoDate(cur) // local date, matching activity dates
     const tss = tssMap[d] || 0
     ctl += K_CTL * (tss - ctl)
     atl += K_ATL * (tss - atl)
@@ -72,7 +73,7 @@ function groupByWeek(activities, days) {
     if (d < cutoff) return
     const dow = d.getDay() || 7
     d.setDate(d.getDate() - (dow - 1)) // roll back to Monday
-    const key = d.toISOString().substring(0, 10)
+    const key = toIsoDate(d)
     if (!map[key]) {
       map[key] = {
         week:  key,
@@ -450,8 +451,8 @@ export default function AnalyticsSection({ embedded = false }) {
     const today      = new Date()
     const twoYearsAgo = new Date(today)
     twoYearsAgo.setFullYear(today.getFullYear() - 2)
-    const start = twoYearsAgo.toISOString().substring(0, 10)
-    const end   = today.toISOString().substring(0, 10)
+    const start = toIsoDate(twoYearsAgo)
+    const end   = toIsoDate(today)
 
     Promise.all([
       fetchActivities(start, end, profile.ftp)
