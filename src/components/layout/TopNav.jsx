@@ -5,6 +5,7 @@ import { computeZones } from '../../lib/powerZones'
 import Avatar from '../Avatar'
 import Logo from '../Logo'
 import { useAuth } from '../../context/AuthContext'
+import { getZwiftStatus } from '../../services/activitiesApi'
 
 const NAV_ITEMS = [
   { to: '/athlete',   label: 'Athlete' },
@@ -213,6 +214,8 @@ function ProfileModal({ onClose }) {
 
 function SettingsModal({ onClose }) {
   const { garminStatus, handleGarminConnect, handleGarminDisconnect } = useProfile()
+  const [zwift, setZwift] = useState(undefined) // undefined = checking, null = server unreachable
+  useEffect(() => { getZwiftStatus().then(setZwift).catch(() => setZwift(null)) }, [])
   const [showGarminForm, setShowGarminForm] = useState(false)
   const [garminUser, setGarminUser]         = useState('')
   const [garminPass, setGarminPass]         = useState('')
@@ -375,15 +378,24 @@ function SettingsModal({ onClose }) {
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-semibold">Zwift</p>
                 <p className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
-                  Connected · local .fit files
+                  {zwift === undefined ? 'Checking…'
+                    : zwift === null ? "Can't reach the CadenceIQ server"
+                    : zwift.found ? `Reading ${zwift.count} ride file${zwift.count === 1 ? '' : 's'} from Documents/Zwift/Activities`
+                    : 'No Zwift folder on the computer running CadenceIQ'}
                 </p>
               </div>
-              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium shrink-0"
-                style={{ backgroundColor: 'rgba(252,103,25,0.10)', border: '0.5px solid rgba(252,103,25,0.25)', color: '#D94F00' }}>
-                <span className="w-1.5 h-1.5 rounded-full inline-block" style={{ backgroundColor: '#FC6719' }} />
-                Live
-              </div>
+              {zwift?.found && (
+                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium shrink-0"
+                  style={{ backgroundColor: 'rgba(252,103,25,0.10)', border: '0.5px solid rgba(252,103,25,0.25)', color: '#D94F00' }}>
+                  <span className="w-1.5 h-1.5 rounded-full inline-block" style={{ backgroundColor: '#FC6719' }} />
+                  Found
+                </div>
+              )}
             </div>
+            <p className="text-[11px] mt-2.5 leading-snug" style={{ color: 'var(--color-text-muted)' }}>
+              Zwift has no public API, so CadenceIQ reads the ride files Zwift saves on this computer.
+              Rides from anywhere else: use <span className="font-medium">↑ Upload .fit</span> on the calendar.
+            </p>
           </div>
         </div>
       </div>

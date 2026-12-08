@@ -6,6 +6,7 @@ function sourceLabel(src) {
   if (src === 'garmin') return 'Garmin'
   if (src === 'whoop')  return 'Whoop'
   if (src === 'strava') return 'Strava'
+  if (src === 'upload') return 'Uploaded .fit'
   return src ?? 'Unknown'
 }
 

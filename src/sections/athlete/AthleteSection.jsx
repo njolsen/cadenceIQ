@@ -189,6 +189,7 @@ export default function AthleteSection() {
             onRemovePlanEvent={handleRemovePlanEvent}
             scheduleBlocks={todayBlocks}
             onActivitySelect={day => setActivityModal(day)}
+            onActivitiesChanged={refreshActivities}
           />
         </div>
         {showSeasonDateModal && (

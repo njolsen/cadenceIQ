@@ -478,13 +478,6 @@ export default function WorkoutBuilder({ dateStr, existing, onClose, onSave, ftp
             Cancel
           </button>
           <button
-            className="px-4 py-2 rounded-full text-sm font-medium flex items-center gap-2 opacity-50 cursor-not-allowed"
-            style={{ backgroundColor: '#FC6719', color: '#fff' }}
-            disabled
-            title="Zwift integration coming soon">
-            <span className="text-base">⚡</span> Send to Zwift
-          </button>
-          <button
             onClick={() => { if (onSave) onSave({ name, blocks, intensityMode, ftpPct, powerLow, powerHigh, hrPct, hrLow, hrHigh, totalMin, tss: autoTSS }); else onClose() }}
             className="flex-1 py-2 rounded-full text-sm font-semibold"
             style={{ backgroundColor: 'var(--color-header)', color: 'var(--color-accent)' }}>

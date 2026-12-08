@@ -5,7 +5,8 @@ require('dotenv').config()
 const express   = require('express')
 const cors      = require('cors')
 const fetch     = require('node-fetch')
-const { getZwiftActivities }                                                        = require('./zwift.cjs')
+const { getZwiftActivities, getZwiftStatus }                                        = require('./zwift.cjs')
+const { saveUpload, getUploadedActivities }                                        = require('./uploads.cjs')
 const { connectGarmin, getGarminStatus, disconnectGarmin, getGarminActivities }    = require('./garmin.cjs')
 const { getAuthUrl, connectWhoop, getWhoopStatus, disconnectWhoop,
         getLatestRecovery, getLatestSleep, getWhoopActivities,
@@ -42,18 +43,20 @@ let activityCache = null   // { key, data, ts } — key is range + FTP, since TS
 const activityInFlight = new Map()  // key → shared Promise while a parse is running
 
 async function buildActivities(start, end, ftp) {
-  const [zwiftResult, garminResult, whoopResult] = await Promise.all([
+  const [zwiftResult, garminResult, whoopResult, uploadResult] = await Promise.all([
     getZwiftActivities(start, end, ftp),
     getGarminActivities(start, end, ftp),
     getWhoopActivities(start ?? '2020-01-01', end ?? new Date().toISOString().substring(0, 10)),
+    getUploadedActivities(start, end, ftp),
   ])
-  const all = [...zwiftResult.activities, ...garminResult.activities, ...whoopResult.activities]
+  const all = [...zwiftResult.activities, ...garminResult.activities, ...whoopResult.activities, ...uploadResult.activities]
   return {
     byDate: indexByDate(all),
     meta: {
       zwift:  { count: zwiftResult.activities.length, dir: zwiftResult.dir, error: zwiftResult.error },
       garmin: { connected: garminResult.connected, count: garminResult.activities.length },
       whoop:  { connected: whoopResult.connected,  count: whoopResult.activities.length },
+      uploads: { count: uploadResult.activities.length },
       ftp,
     },
   }
@@ -81,6 +84,23 @@ app.get('/api/activities', async (req, res) => {
     console.error('/api/activities error:', err.message)
     res.status(500).json({ error: err.message })
   }
+})
+
+// A .fit file sent as the raw request body. Saved to data/uploads/ and scored with the
+// shared formula; the activity cache is cleared so the next load includes it.
+app.post('/api/activities/upload', express.raw({ type: '*/*', limit: '25mb' }), async (req, res) => {
+  const ftp = parseInt(req.query.ftp || '260', 10)
+  try {
+    const result = await saveUpload(req.body, ftp)
+    if (!result.duplicate) activityCache = null
+    res.json(result)
+  } catch (err) {
+    res.status(400).json({ error: err.message })
+  }
+})
+
+app.get('/api/zwift/status', (_req, res) => {
+  res.json(getZwiftStatus())
 })
 
 // ─── Garmin ────────────────────────────────────────────────────────────────────

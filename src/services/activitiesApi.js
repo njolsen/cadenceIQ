@@ -31,3 +31,21 @@ export async function disconnectGarmin() {
   const r = await fetch('/api/garmin/disconnect', { method: 'POST' })
   return r.json()
 }
+
+// Sends one .fit file as the raw body. → { activity, duplicate }; throws with a message to show.
+export async function uploadFitFile(file, ftp = 260) {
+  const r = await fetch(`/api/activities/upload?${new URLSearchParams({ ftp })}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream' },
+    body: file,
+  })
+  const data = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error(data.error || "Upload failed. Is the CadenceIQ server running?")
+  return data
+}
+
+export async function getZwiftStatus() {
+  const r = await fetch('/api/zwift/status')
+  if (!r.ok) return null
+  return r.json()
+}
