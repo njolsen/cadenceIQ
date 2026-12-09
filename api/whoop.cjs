@@ -242,9 +242,10 @@ async function connectWhoop(code, userId) {
 
 async function getWhoopStatus() {
   const s = await getSession()
-  if (!s) return { connected: false }
+  if (!s) return { connected: false, configured: Boolean(getClientId() && getClientSecret()) }
   return {
     connected:   true,
+    configured:  true,
     name:        s.profile ? [s.profile.first_name, s.profile.last_name].filter(Boolean).join(' ') : 'Whoop User',
     connectedAt: s.connectedAt ?? null,
   }
