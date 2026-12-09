@@ -1,9 +1,11 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { useProfile } from '../../context/ProfileContext'
 import RidesStatus from '../../components/RidesStatus'
 import { loadRides } from '../../services/ridesApi'
 import { useAuth } from '../../context/AuthContext'
-import { toIsoDate } from '../../lib/dates'
+import { toIsoDate, todayIso } from '../../lib/dates'
+import { pmcSeries, extendTo, historyStart, addDays } from '../../lib/pmc'
+import { loadDailyMetrics, saveDailyMetrics } from '../../services/dailyMetricsApi'
 import {
   ResponsiveContainer,
   LineChart, Line,
@@ -23,74 +25,32 @@ const RANGES = [
   { label: '1Y',  days: 365 },
 ]
 
-// ─── PMC (Performance Management Chart) computation ───────────────────────────
-// Standard TrainingPeaks model: CTL = 42-day EWA, ATL = 7-day EWA, TSB = CTL - ATL
+// ─── PMC (Performance Management Chart) ───────────────────────────────────────
+// The series comes from lib/pmc.js (shared with the nightly job); this only picks the range.
 
-function computePMC(activities, visibleDays) {
-  const K_CTL = 1 - Math.exp(-1 / 42)
-  const K_ATL = 1 - Math.exp(-1 / 7)
-
-  const tssMap = {}
-  activities.forEach(a => {
-    if (!a.date) return
-    tssMap[a.date] = (tssMap[a.date] || 0) + (a.est_tss || 0)
-  })
-
-  const today      = new Date()
-  const primeStart = new Date(today)
-  primeStart.setDate(primeStart.getDate() - (visibleDays + 120)) // 120-day warm-up
-  const visStart   = new Date(today)
-  visStart.setDate(visStart.getDate() - visibleDays)
-
-  let ctl = 0, atl = 0
-  const result = []
-  const cur    = new Date(primeStart)
-
-  while (cur <= today) {
-    const d   = toIsoDate(cur) // local date, matching activity dates
-    const tss = tssMap[d] || 0
-    ctl += K_CTL * (tss - ctl)
-    atl += K_ATL * (tss - atl)
-    if (cur >= visStart) {
-      result.push({
-        date:  d,
-        label: cur.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-        ctl:   Math.round(ctl),
-        atl:   Math.round(atl),
-        tsb:   Math.round(ctl - atl),
-        tss,
-      })
-    }
-    cur.setDate(cur.getDate() + 1)
-  }
-  return result
+function visiblePmc(series, days) {
+  const from = addDays(todayIso(), -days)
+  return series.filter(p => p.date >= from).map(p => ({
+    ...p,
+    label: new Date(p.date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+    ctl: Math.round(p.ctl), atl: Math.round(p.atl), tsb: Math.round(p.tsb),
+  }))
 }
 
-function groupByWeek(activities, days) {
-  const cutoff = new Date()
-  cutoff.setDate(cutoff.getDate() - days)
+// Daily points → weekly TSS (weeks start Monday).
+function groupByWeek(points) {
   const map = {}
-  activities.forEach(a => {
-    if (!a.date) return
-    const d   = new Date(a.date + 'T12:00:00')
-    if (d < cutoff) return
+  points.forEach(p => {
+    const d   = new Date(p.date + 'T12:00:00')
     const dow = d.getDay() || 7
     d.setDate(d.getDate() - (dow - 1)) // roll back to Monday
     const key = toIsoDate(d)
-    if (!map[key]) {
-      map[key] = {
-        week:  key,
-        label: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-        tss:   0, hours: 0, rides: 0,
-      }
-    }
-    map[key].tss   += a.est_tss || 0
-    map[key].hours += (a.moving_time_s || 0) / 3600
-    map[key].rides += 1
+    if (!map[key]) map[key] = { week: key, label: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }), tss: 0 }
+    map[key].tss += p.tss
   })
   return Object.values(map)
     .sort((a, b) => a.week.localeCompare(b.week))
-    .map(w => ({ ...w, tss: Math.round(w.tss), hours: +w.hours.toFixed(1) }))
+    .map(w => ({ ...w, tss: Math.round(w.tss) }))
 }
 
 function tickInterval(days) {
@@ -189,12 +149,12 @@ const GRID_PROPS = { strokeDasharray: '3 0', stroke: 'rgb(var(--rgb-ink) / 0.06)
 
 // ─── Load tab ─────────────────────────────────────────────────────────────────
 
-function LoadTab({ activities, range }) {
+function LoadTab({ pmc, range }) {
   const [show, setShow] = useState({ ctl: true, atl: true, tsb: true })
   const toggle = k => setShow(s => ({ ...s, [k]: !s[k] }))
 
-  const pmcData    = useMemo(() => computePMC(activities, range.days),       [activities, range.days])
-  const weeklyData = useMemo(() => groupByWeek(activities, range.days),      [activities, range.days])
+  const pmcData    = useMemo(() => visiblePmc(pmc, range.days), [pmc, range.days])
+  const weeklyData = useMemo(() => groupByWeek(pmcData),         [pmcData])
 
   const today       = pmcData[pmcData.length - 1]        ?? {}
   const monthAgo    = pmcData[pmcData.length - 29]       ?? {}
@@ -458,13 +418,22 @@ export default function AnalyticsSection({ embedded = false }) {
   const [whoopHistory, setWhoopHistory] = useState(undefined) // undefined = loading, null = none
   const [ridesStatus, setRidesStatus] = useState('loading') // 'loading' | 'ready' | 'saved' | 'error'
   const [reloadKey, setReloadKey]     = useState(0)
+  const [storedPmc, setStoredPmc]     = useState(undefined) // daily_metrics: undefined = loading, null = none / local-only
+  const savedFor = useRef(null)
+  const [today] = useState(todayIso)
+
+  // Stored fitness first, so the Load tab draws before the rides arrive.
+  useEffect(() => {
+    let current = true
+    loadDailyMetrics(userId)
+      .then(rows => { if (current) setStoredPmc(rows?.length ? rows : null) })
+      .catch(() => { if (current) setStoredPmc(null) })
+    return () => { current = false }
+  }, [userId])
 
   useEffect(() => {
-    const today      = new Date()
-    const twoYearsAgo = new Date(today)
-    twoYearsAgo.setFullYear(today.getFullYear() - 2)
-    const start = toIsoDate(twoYearsAgo)
-    const end   = toIsoDate(today)
+    const end   = today
+    const start = historyStart(end)
 
     let current = true
     setRidesStatus('loading')
@@ -476,7 +445,19 @@ export default function AnalyticsSection({ embedded = false }) {
       .then(h => { if (current) setWhoopHistory(h ? { recovery: h.recovery ?? [], sleep: h.sleep ?? [], cycles: h.cycles ?? [] } : null) })
       .catch(() => { if (current) setWhoopHistory(null) })
     return () => { current = false }
-  }, [userId, profile.ftp, reloadKey])
+  }, [userId, profile.ftp, reloadKey]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const ridesIn = ridesStatus === 'ready' || ridesStatus === 'saved'
+  const computedPmc = useMemo(() => (ridesIn ? pmcSeries(activities, today) : null), [ridesIn, activities, today])
+  const pmc = computedPmc ?? (storedPmc ? extendTo(storedPmc, today) : null)
+
+  // Keep daily_metrics current: save the days that changed since the last stored run.
+  useEffect(() => {
+    if (!computedPmc || storedPmc === undefined || savedFor.current === computedPmc) return
+    savedFor.current = computedPmc
+    saveDailyMetrics(userId, computedPmc, storedPmc, profile.ftp)
+      .catch(err => console.warn('Fitness not saved:', err.message))
+  }, [computedPmc, storedPmc]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className={embedded ? 'pb-6' : 'max-w-4xl mx-auto px-6 py-6'}>
@@ -505,16 +486,16 @@ export default function AnalyticsSection({ embedded = false }) {
         <RangeSelector range={range} onRange={setRange} />
       </div>
 
-      {(ridesStatus === 'loading' || ridesStatus === 'error') && activeTab !== 'Health' ? (
+      {(ridesStatus === 'loading' || ridesStatus === 'error') && !(activeTab === 'Load' && pmc) && activeTab !== 'Health' ? (
         <div className="h-56 flex items-center justify-center">
           <div className="w-full max-w-xl"><RidesStatus status={ridesStatus} onRetry={() => setReloadKey(k => k + 1)} /></div>
         </div>
       ) : (
         <>
-          {ridesStatus === 'saved' && activeTab !== 'Health' && (
+          {ridesStatus !== 'ready' && activeTab !== 'Health' && (
             <div className="mb-4"><RidesStatus status={ridesStatus} onRetry={() => setReloadKey(k => k + 1)} /></div>
           )}
-          {activeTab === 'Load'        && <LoadTab        activities={activities} range={range} />}
+          {activeTab === 'Load'        && <LoadTab        pmc={pmc ?? []} range={range} />}
           {activeTab === 'Performance' && <PerformanceTab activities={activities} range={range} profile={profile} />}
           {activeTab === 'Health'      && <HealthTab      whoopHistory={whoopHistory} range={range} />}
         </>

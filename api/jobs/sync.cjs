@@ -2,8 +2,10 @@
 
 // Nightly sync (CIQ-14): for every rider with Whoop or Strava tokens in integration_tokens,
 // fetch what's new since the last successful run and save it (Strava → activities,
-// Whoop → recovery_days). Each provider run is logged to sync_runs. Exits non-zero if any
-// run failed, so the GitHub Actions run turns red and GitHub emails the owner.
+// Whoop → recovery_days). Each provider run is logged to sync_runs. Then (CIQ-15) every
+// rider's fitness / fatigue / form is recomputed from their saved rides into daily_metrics,
+// with the same code the app uses (src/lib/pmc.js). Exits non-zero if anything failed, so
+// the GitHub Actions run turns red and GitHub emails the owner.
 //
 //   node api/jobs/sync.cjs
 // Needs SUPABASE_URL, SUPABASE_SECRET_KEY and the Whoop / Strava client id + secret.
@@ -71,16 +73,59 @@ async function syncWhoop(db, userId, since) {
 
 const SYNC = { strava: syncStrava, whoop: syncWhoop }
 
+const PAGE = 1000
+
+async function readAll(query) {
+  const rows = []
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await query().range(from, from + PAGE - 1)
+    if (error) throw new Error('Could not read saved data')
+    rows.push(...data)
+    if (data.length < PAGE) return rows
+  }
+}
+
+// One rider's daily_metrics, recomputed from every saved ride in the window and scored at the
+// profile's FTP. `end` is today's date. → number of days stored.
+async function refreshMetrics(db, userId, ftp, end) {
+  const { ACTIVITY_COLUMNS } = await import('../../src/lib/activityRows.js')
+  const { pmcFromRows, historyStart } = await import('../../src/lib/pmc.js')
+  const start = historyStart(end)
+  const rows = await readAll(() => db.from('activities').select(ACTIVITY_COLUMNS)
+    .eq('user_id', userId).gte('date', start).lte('date', end).order('start_time').order('id'))
+  const series = pmcFromRows(rows, ftp, end)
+  const computedAt = new Date().toISOString()
+  await upsertChunks(db, 'daily_metrics',
+    series.map(p => ({ ...p, user_id: userId, ftp, computed_at: computedAt })), 'user_id,date')
+  const del = db.from('daily_metrics').delete().eq('user_id', userId)
+  const { error } = await (series.length ? del.lt('date', series[0].date) : del)
+  if (error) throw new Error('Could not clear old daily_metrics')
+  return series.length
+}
+
+async function refreshAllMetrics(db, end) {
+  const { data: profiles, error } = await db.from('profiles').select('id, ftp')
+  if (error) throw new Error('Could not read profiles')
+  let failures = 0
+  for (const p of profiles) {
+    try {
+      await refreshMetrics(db, p.id, p.ftp ?? null, end)
+    } catch (err) {
+      failures++
+      console.error(`metrics: failed: ${String(err.message).slice(0, 200)}`)
+    }
+  }
+  if (!failures) console.log('metrics: ok')
+  return failures
+}
+
 async function main() {
   const db = getAdmin()
   if (!db) throw new Error('SUPABASE_URL and SUPABASE_SECRET_KEY are required')
 
   const { data: connections, error } = await db.from('integration_tokens').select('user_id, provider')
   if (error) throw new Error('Could not read integration_tokens')
-  if (!connections.length) {
-    console.log('No Whoop or Strava connections to sync.')
-    return 0
-  }
+  if (!connections.length) console.log('No Whoop or Strava connections to sync.')
 
   let failures = 0
   for (const { user_id: userId, provider } of connections) {
@@ -100,6 +145,9 @@ async function main() {
     const { error: logError } = await db.from('sync_runs').insert(run)
     if (logError) { failures++; console.error(`${provider}: could not write sync_runs`) }
   }
+  // After the syncs, so today's new rides count. The job runs mid-morning in the Americas
+  // (12:23 UTC), when the UTC date is the riders' local date.
+  failures += await refreshAllMetrics(db, isoDay(Date.now()))
   return failures
 }
 
@@ -109,4 +157,4 @@ if (require.main === module) {
     .catch(err => { console.error(`Sync failed: ${err.message}`); process.exitCode = 1 })
 }
 
-module.exports = { main, sinceFor }
+module.exports = { main, sinceFor, refreshMetrics }
