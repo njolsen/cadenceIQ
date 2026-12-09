@@ -13,6 +13,7 @@ const { connectGarmin, getGarminStatus, disconnectGarmin, getGarminActivities } 
 const { getAuthUrl, connectWhoop, getWhoopStatus, disconnectWhoop,
         getLatestRecovery, getLatestSleep, getWhoopActivities,
         getWhoopHistory }                                                            = require('./whoop.cjs')
+const { mergeActivities }                                                           = require('./merge.cjs')
 const { debugLog }                                                                  = require('./utils.cjs')
 
 const app  = express()
@@ -36,7 +37,7 @@ function indexByDate(activities) {
   return byDate
 }
 
-// ─── Activities (Zwift + Garmin + Whoop) ──────────────────────────────────────
+// ─── Activities (Zwift + Garmin + Whoop + uploads) ──────────────────────────────────────
 // Parsing 500+ FIT files is slow on a cold start. We deduplicate concurrent
 // requests so only one parse runs at a time, and cache the result for 5 min.
 
@@ -51,10 +52,12 @@ async function buildActivities(start, end, ftp) {
     getWhoopActivities(start ?? '2020-01-01', end ?? new Date().toISOString().substring(0, 10)),
     getUploadedActivities(start, end, ftp),
   ])
-  const all = [...zwiftResult.activities, ...garminResult.activities, ...whoopResult.activities, ...uploadResult.activities]
+  const all    = [...zwiftResult.activities, ...garminResult.activities, ...whoopResult.activities, ...uploadResult.activities]
+  const merged = mergeActivities(all)  // one ride recorded by several sources counts once
   return {
-    byDate: indexByDate(all),
+    byDate: indexByDate(merged),
     meta: {
+      merged: all.length - merged.length,
       zwift:  { count: zwiftResult.activities.length, dir: zwiftResult.dir, error: zwiftResult.error },
       garmin: { connected: garminResult.connected, count: garminResult.activities.length },
       whoop:  { connected: whoopResult.connected,  count: whoopResult.activities.length },
