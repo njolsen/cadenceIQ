@@ -5,6 +5,7 @@ import { computeZones } from '../../lib/powerZones'
 import Avatar from '../Avatar'
 import Logo from '../Logo'
 import StravaCard from './StravaCard'
+import WhoopCard from './WhoopCard'
 import { useAuth } from '../../context/AuthContext'
 import { getZwiftStatus } from '../../services/activitiesApi'
 
@@ -289,25 +290,7 @@ function SettingsModal({ onClose }) {
         <div className="px-5 py-5 space-y-4">
           <p className="section-title">Wearables</p>
 
-          {/* Whoop */}
-          <div className="rounded-2xl p-4"
-            style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-good) / 0.03)' }}>
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl flex items-center justify-center text-lg shrink-0"
-                style={{ backgroundColor: 'rgb(var(--rgb-good) / 0.10)' }}>
-                💚
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold">Whoop</p>
-                <p className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>Connected · synced 6:42 am</p>
-              </div>
-              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium shrink-0"
-                style={{ backgroundColor: 'rgb(var(--rgb-good) / 0.10)', border: '0.5px solid rgb(var(--rgb-good) / 0.25)', color: 'var(--color-good-text)' }}>
-                <span className="w-1.5 h-1.5 rounded-full inline-block" style={{ backgroundColor: 'var(--color-good)' }} />
-                Live
-              </div>
-            </div>
-          </div>
+          <WhoopCard />
 
           {/* Garmin */}
           <div className="rounded-2xl p-4"
@@ -381,13 +364,8 @@ function SettingsModal({ onClose }) {
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-semibold">Oura Ring</p>
-                <p className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>Not connected</p>
+                <p className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>Not available yet</p>
               </div>
-              <button
-                className="text-[11px] px-2.5 py-1 rounded-full font-medium shrink-0 transition-colors"
-                style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)', border: 'var(--border)' }}>
-                Connect
-              </button>
             </div>
           </div>
 

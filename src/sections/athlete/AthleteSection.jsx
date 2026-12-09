@@ -9,7 +9,7 @@ import { loadWorkouts, addWorkout, updateWorkout, removeWorkout } from '../../se
 import { loadDay, saveDay } from '../../services/scheduleApi'
 import { loadRides } from '../../services/ridesApi'
 import { toIsoDate, todayIso } from '../../lib/dates'
-import { getWhoopStatus, getWhoopRecovery, connectWhoop, disconnectWhoop } from '../../services/whoopApi'
+import { getWhoopStatus, getWhoopRecovery, connectWhoop, disconnectWhoop, WHOOP_DISCONNECTED } from '../../services/whoopApi'
 import { syncWhoopDays } from '../../services/recoveryApi'
 import AnalyticsSection from '../analytics/AnalyticsSection'
 import ActivityDetailModal from './ActivityDetailModal'
@@ -66,8 +66,19 @@ export default function AthleteSection() {
       // Save recent days to recovery_days (180 days the first time) so past days keep their
       // recovery. Background work: a failure only means past days stay as last saved.
       syncWhoopDays(userId).catch(err => console.warn('Whoop days not saved:', err.message))
-    })
+    }).catch(() => setWhoopStatus({ connected: false }))
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Disconnected here or from Settings.
+  useEffect(() => {
+    function onDisconnected() {
+      setWhoopStatus({ connected: false })
+      setWhoopLive(null)
+      setWhoopLoadFailed(false)
+    }
+    window.addEventListener(WHOOP_DISCONNECTED, onDisconnected)
+    return () => window.removeEventListener(WHOOP_DISCONNECTED, onDisconnected)
+  }, [])
 
   function fetchWhoopRecovery() {
     setWhoopLoadFailed(false)
@@ -77,11 +88,7 @@ export default function AthleteSection() {
   }
 
   function handleDisconnectWhoop() {
-    disconnectWhoop().then(() => {
-      setWhoopStatus({ connected: false })
-      setWhoopLive(null)
-      setWhoopLoadFailed(false)
-    })
+    disconnectWhoop().catch(err => setWhoopError(err.message))
   }
 
   // Re-pull activities whenever the Garmin connection flips (connect/disconnect).
