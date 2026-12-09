@@ -12,7 +12,7 @@ const { saveUpload, getUploadedActivities }                                     
 const { connectGarmin, getGarminStatus, disconnectGarmin, getGarminActivities }    = require('./garmin.cjs')
 const { getAuthUrl, connectWhoop, getWhoopStatus, disconnectWhoop,
         getLatestRecovery, getLatestSleep, getWhoopActivities,
-        getWhoopHistory }                                                            = require('./whoop.cjs')
+        getWhoopHistory, getWhoopDays }                                              = require('./whoop.cjs')
 const { getAuthUrl: getStravaAuthUrl, connectStrava, getStravaStatus, disconnectStrava,
         getStravaActivities, getStravaHistory }                                      = require('./strava.cjs')
 const { mergeActivities }                                                           = require('./merge.cjs')
@@ -246,6 +246,18 @@ app.get('/api/whoop/recovery', async (_req, res) => {
 app.post('/api/whoop/disconnect', (_req, res) => {
   disconnectWhoop()
   res.json({ success: true })
+})
+
+// One row per day since ?since=YYYY-MM-DD, for the app to save to recovery_days.
+app.get('/api/whoop/days', async (req, res) => {
+  const since = /^\d{4}-\d{2}-\d{2}$/.test(req.query.since || '') ? req.query.since : null
+  if (!since) return res.status(400).json({ error: 'since=YYYY-MM-DD required' })
+  try {
+    res.json({ days: await getWhoopDays(since) })
+  } catch (err) {
+    console.error('/api/whoop/days error:', err.message)
+    res.status(502).json({ error: err.message })
+  }
 })
 
 app.get('/api/whoop/history', async (req, res) => {

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useAuth } from '../../../context/AuthContext'
 import { loadDay } from '../../../services/scheduleApi'
+import { loadRecoveryDay } from '../../../services/recoveryApi'
 import { toIsoDate } from '../../../lib/dates'
 import DailyReadiness from './DailyReadiness'
 
@@ -15,17 +16,20 @@ export default function OverviewTab({ todayDate, today, todayStatus, onRetryToda
   const { user } = useAuth()
   const userId = user?.id ?? null
   const [viewDate, setViewDate] = useState(todayDate)
-  const [past, setPast] = useState({ status: 'idle', day: null }) // the past day being viewed
+  const [past, setPast] = useState({ status: 'idle', day: null, recovery: null }) // the past day being viewed
   const [pastReload, setPastReload] = useState(0)
   const isToday = viewDate === todayDate
 
   useEffect(() => {
     if (isToday) return
     let current = true
-    setPast({ status: 'loading', day: null })
-    loadDay(userId, viewDate)
-      .then(day => { if (current) setPast({ status: 'ready', day }) })
-      .catch(() => { if (current) setPast({ status: 'error', day: null }) })
+    setPast({ status: 'loading', day: null, recovery: null })
+    // Saved Whoop recovery is optional: without it the day shows external load only.
+    Promise.all([loadDay(userId, viewDate), loadRecoveryDay(userId, viewDate).catch(() => null)])
+      .then(([day, recovery]) => {
+        if (current) setPast({ status: 'ready', day, recovery: recovery && { ...recovery, recoveryDate: recovery.date } })
+      })
+      .catch(() => { if (current) setPast({ status: 'error', day: null, recovery: null }) })
     return () => { current = false }
   }, [userId, viewDate, isToday, pastReload])
 
@@ -66,7 +70,7 @@ export default function OverviewTab({ todayDate, today, todayStatus, onRetryToda
           onSave={onSaveToday}
           planEvents={planEvents}
           whoopStatus={whoopStatus}
-          whoopLive={isToday ? whoopLive : null}
+          whoopLive={isToday ? whoopLive : past.recovery}
           whoopLoadFailed={whoopLoadFailed}
           onRetryWhoop={onRetryWhoop}
           onConnectWhoop={onConnectWhoop}

@@ -11,13 +11,15 @@ export default function DailyReadiness({ day, readOnly, onSave, planEvents = [],
   const whoop = internalHealth(whoopLive)
   const hasRecovery = whoop.recovery != null
   // 'past' | 'disconnected' | 'loading' | 'error' | 'ready'
-  const whoopState = readOnly ? 'past' : !whoopStatus?.connected ? 'disconnected' : whoopLive ? 'ready' : whoopLoadFailed ? 'error' : 'loading'
+  // A past day shows the Whoop recovery saved for it (recovery_days), or 'past' when none was saved.
+  const whoopState = readOnly ? (whoopLive ? 'ready' : 'past') : !whoopStatus?.connected ? 'disconnected' : whoopLive ? 'ready' : whoopLoadFailed ? 'error' : 'loading'
 
   const { blocks, bed, stress, injury } = day
   const hasCheckedIn = Boolean(day.loggedAt)
   // Wake comes from Whoop when available (read-only); otherwise the athlete sets it. Whoop's
   // wake is saved with the day so a past day's timeline can be redrawn without Whoop.
-  const wake = whoop.wakeTime ?? day.wake ?? '06:00' // 06:00 only for timeline math until set
+  // A past day keeps the wake saved with it (local clock time); saved Whoop wake fills a gap.
+  const wake = (readOnly ? day.wake : null) ?? whoop.wakeTime ?? day.wake ?? '06:00' // 06:00 only for timeline math until set
   const effectiveBed = bed ?? '22:00' // fallback for timeline calculations until user sets bedtime
   const save = patch => onSave({ wake: whoop.wakeTime ?? day.wake, ...patch })
 
@@ -130,7 +132,7 @@ export default function DailyReadiness({ day, readOnly, onSave, planEvents = [],
                   </div>
                   {whoopState === 'past' && (
                     <p className="text-[11px] leading-snug" style={{ color: 'rgb(var(--rgb-white) / 0.70)' }}>
-                      Recovery isn't stored for past days yet, so this day's readiness is external load only.
+                      No Whoop recovery was saved for this day, so its readiness is external load only.
                     </p>
                   )}
                   {whoopState === 'disconnected' && (
