@@ -146,7 +146,7 @@ src/
     analytics/
       AnalyticsSection.jsx    Load (CTL/ATL/TSB PMC), Performance, Health (Whoop history), Journal; embedded in the Athlete tab
       TrainingAdaptation.jsx
-      ReadinessJournal.jsx    Journal tab: 90 days of readiness + advice vs what was done, adherence and next-morning stats
+      ReadinessJournal.jsx    Journal tab: 90 days of readiness + advice vs what was done, adherence and next-morning stats card
       journal.js              actualDay(), adherence(), buildJournal(), journalStats()
     equipment/
       EquipmentSection.jsx    My Garage page: loads the garage, save handlers, bike groups, retired list, empty state

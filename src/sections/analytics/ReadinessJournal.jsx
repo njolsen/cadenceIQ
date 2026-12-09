@@ -110,15 +110,15 @@ export default function ReadinessJournal({ userId, activities, today }) {
         </div>
       ) : (
         <div className="card overflow-hidden">
-          <div className="hidden sm:grid grid-cols-[7rem_4rem_4rem_1fr_1fr_5.5rem_4rem] gap-3 px-4 py-2 section-title"
+          <div className="hidden sm:grid grid-cols-[7rem_4rem_4rem_1fr_1fr_5.5rem] gap-3 px-4 py-2 section-title"
             style={{ borderBottom: 'var(--border)' }}>
-            <span>Day</span><span>Ready</span><span>Recov.</span><span>Advised</span><span>Did</span><span>Result</span><span title="Whoop recovery the next morning">Next</span>
+            <span>Day</span><span>Ready</span><span>Recov.</span><span>Advised</span><span>Did</span><span>Result</span>
           </div>
           {rows.map(r => {
             const a = r.adherence && ADHERENCE[r.adherence]
             const recomputed = r.readiness?.source === 'recomputed'
             return (
-              <div key={r.date} className="grid grid-cols-[1fr_auto] sm:grid-cols-[7rem_4rem_4rem_1fr_1fr_5.5rem_4rem] gap-x-3 gap-y-1 px-4 py-2.5 text-[13px] items-center"
+              <div key={r.date} className="grid grid-cols-[1fr_auto] sm:grid-cols-[7rem_4rem_4rem_1fr_1fr_5.5rem] gap-x-3 gap-y-1 px-4 py-2.5 text-[13px] items-center"
                 style={{ borderBottom: 'var(--border)' }}>
                 <span className="font-medium">{dayLabel(r.date)}{r.date === today && <span className="ml-1.5 text-[10px]" style={{ color: 'var(--color-pink-text)' }}>today</span>}</span>
                 <span className="sm:order-none order-1 text-right sm:text-left"
@@ -144,10 +144,6 @@ export default function ReadinessJournal({ userId, activities, today }) {
                   {a ? (
                     <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full" style={{ color: a.color, backgroundColor: a.bg }}>{a.label}</span>
                   ) : <span style={{ color: 'var(--color-faint)' }}>—</span>}
-                </span>
-                <span className="order-5 sm:order-none text-right sm:text-left">
-                  <span className="sm:hidden text-[11px] mr-1" style={{ color: 'var(--color-text-muted)' }}>Next</span>
-                  <Score value={r.nextRecovery} />
                 </span>
               </div>
             )
