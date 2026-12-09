@@ -1,3 +1,5 @@
+import { startConnect } from './oauthConnect'
+
 // All requests go through the Vite proxy → Express server on :3001
 
 export async function getWhoopStatus() {
@@ -6,12 +8,9 @@ export async function getWhoopStatus() {
   return r.json()
 }
 
+// Leaves the app for Whoop's login page (see oauthConnect.js). Throws with a message to show.
 export function connectWhoop() {
-  // Opens the Whoop OAuth page in the same window.
-  // After authorization, Whoop redirects back to /auth/whoop/callback on the
-  // Express server, which exchanges the code and redirects to the frontend
-  // with ?whoop=connected in the URL.
-  window.location.href = '/auth/whoop/login'
+  return startConnect('whoop')
 }
 
 export async function disconnectWhoop() {

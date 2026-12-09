@@ -1,5 +1,7 @@
 import { supabase } from './supabase'
 import { toIsoDate } from '../lib/dates'
+import { startConnect } from './oauthConnect'
+import { stravaActivityRow } from '../lib/activityRows'
 
 // Strava connect (OAuth runs on the Express server, which keeps the tokens) and the
 // history import into the `activities` table. The server fetches and scores the rides;
@@ -16,44 +18,14 @@ export async function getStravaStatus() {
   return r.json()
 }
 
-// Leaves the app for Strava's consent page; the server's callback comes back to
-// /athlete?strava=connected (or ?strava_error=…).
+// Leaves the app for Strava's consent page (see oauthConnect.js). Throws with a message to show.
 export function connectStrava() {
-  window.location.href = '/auth/strava/login'
+  return startConnect('strava')
 }
 
 export async function disconnectStrava() {
   const r = await fetch('/api/strava/disconnect', { method: 'POST' })
   if (!r.ok) throw new Error('Could not disconnect Strava')
-}
-
-const nullIfZero = v => (v ? v : null)
-
-function toRow(userId, a) {
-  return {
-    user_id:          userId,
-    source:           'strava',
-    external_id:      a.external_id,
-    name:             a.name,
-    sport:            a.sport,
-    sport_type:       a.sport_type,
-    start_time:       a.start_time,
-    date:             a.date,
-    moving_time_s:    a.moving_time_s,
-    elapsed_time_s:   a.elapsed_time_s,
-    distance_m:       a.distance_m ? Math.round(a.distance_m * 10) / 10 : null,
-    elevation_gain_m: a.elevation_m ? Math.round(a.elevation_m * 10) / 10 : null,
-    calories:         nullIfZero(a.calories),
-    avg_cadence:      nullIfZero(a.cadence),
-    avg_hr:           nullIfZero(a.heart_rate),
-    max_hr:           nullIfZero(a.max_hr),
-    avg_power:        nullIfZero(a.avg_power),
-    normalized_power: nullIfZero(a.normalized_power),
-    intensity_factor: a.intensity_factor ?? null,
-    tss:              a.est_tss ?? null,
-    tss_estimated:    a.tss_estimated,
-    gear_external_id: a.gear_id,
-  }
 }
 
 // How much Strava history is saved: { count, newest (ISO time) | null }.
@@ -88,7 +60,7 @@ export async function importStravaHistory(userId, ftp) {
   const body = await r.json().catch(() => ({}))
   if (!r.ok) throw new Error(body.error || "Can't reach the CadenceIQ server")
 
-  const rows = (body.activities ?? []).map(a => toRow(userId, a))
+  const rows = (body.activities ?? []).map(a => stravaActivityRow(userId, a))
   for (let i = 0; i < rows.length; i += CHUNK) {
     const { error } = await supabase.from('activities')
       .upsert(rows.slice(i, i + CHUNK), { onConflict: 'user_id,source,external_id' })

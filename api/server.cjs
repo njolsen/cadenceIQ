@@ -16,6 +16,8 @@ const { getAuthUrl, connectWhoop, getWhoopStatus, disconnectWhoop,
 const { getAuthUrl: getStravaAuthUrl, connectStrava, getStravaStatus, disconnectStrava,
         getStravaActivities, getStravaHistory }                                      = require('./strava.cjs')
 const { mergeActivities }                                                           = require('./merge.cjs')
+const { createState, takeState }                                                    = require('./oauthState.cjs')
+const { getAdmin, userFromRequest }                                                 = require('./supabaseAdmin.cjs')
 const { debugLog }                                                                  = require('./utils.cjs')
 
 const app  = express()
@@ -51,7 +53,10 @@ async function buildActivities(start, end, ftp) {
   const [zwiftResult, garminResult, whoopResult, uploadResult, stravaResult] = await Promise.all([
     getZwiftActivities(start, end, ftp),
     getGarminActivities(start, end, ftp),
-    getWhoopActivities(start ?? '2020-01-01', end ?? new Date().toISOString().substring(0, 10)),
+    getWhoopActivities(start ?? '2020-01-01', end ?? new Date().toISOString().substring(0, 10)).catch(err => {
+      console.error('/api/activities whoop error:', err.message)
+      return { activities: [], connected: true, error: err.message }
+    }),
     getUploadedActivities(start, end, ftp),
     // A Strava failure (rate limit, revoked access) leaves the other sources showing.
     getStravaActivities(start, end, ftp).catch(err => {
@@ -68,7 +73,7 @@ async function buildActivities(start, end, ftp) {
       merged: all.length - merged.length,
       zwift:  { count: zwiftResult.activities.length, dir: zwiftResult.dir, error: zwiftResult.error },
       garmin: { connected: garminResult.connected, count: garminResult.activities.length },
-      whoop:  { connected: whoopResult.connected,  count: whoopResult.activities.length },
+      whoop:  { connected: whoopResult.connected,  count: whoopResult.activities.length, error: whoopResult.error },
       uploads: { count: uploadResult.activities.length },
       strava: { connected: stravaResult.connected, count: stravaResult.activities.length, error: stravaResult.error },
       ftp,
@@ -144,13 +149,19 @@ app.post('/api/garmin/disconnect', (_req, res) => {
 
 // ─── Strava ────────────────────────────────────────────────────────────────────
 
-app.get('/auth/strava/login', (_req, res) => {
+// The app asks for the login link with the rider's Supabase session (Authorization: Bearer),
+// so the tokens can be saved for that rider. Required when tokens go to the database.
+async function startOAuth(provider, authUrlFor, req, res) {
   try {
-    res.redirect(getStravaAuthUrl())
+    const userId = await userFromRequest(req)
+    if (getAdmin() && !userId) return res.status(401).json({ error: 'Sign in to CadenceIQ first' })
+    res.json({ url: authUrlFor(createState(provider, userId)) })
   } catch (err) {
     res.status(500).json({ error: err.message })
   }
-})
+}
+
+app.post('/api/strava/connect', (req, res) => startOAuth('strava', getStravaAuthUrl, req, res))
 
 // Strava redirects back with ?code, ?state and the granted ?scope (or ?error=access_denied).
 app.get('/auth/strava/callback', async (req, res) => {
@@ -159,8 +170,10 @@ app.get('/auth/strava/callback', async (req, res) => {
   if (error || !code) {
     return res.redirect(`${FRONTEND_ORIGIN}/athlete?strava_error=${encodeURIComponent(error === 'access_denied' ? 'Strava access was declined' : 'Strava login failed')}`)
   }
+  const started = takeState('strava', state)
+  if (!started) return res.redirect(`${FRONTEND_ORIGIN}/athlete?strava_error=${encodeURIComponent('Strava login expired or was not started here. Try again')}`)
   try {
-    await connectStrava(code, state, scope)
+    await connectStrava(code, scope, started.userId)
     activityCache = null
     res.redirect(`${FRONTEND_ORIGIN}/athlete?strava=connected`)
   } catch (err) {
@@ -169,14 +182,22 @@ app.get('/auth/strava/callback', async (req, res) => {
   }
 })
 
-app.get('/api/strava/status', (_req, res) => {
-  res.json(getStravaStatus())
+app.get('/api/strava/status', async (_req, res) => {
+  try {
+    res.json(await getStravaStatus())
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
 })
 
 app.post('/api/strava/disconnect', async (_req, res) => {
-  await disconnectStrava()
-  activityCache = null
-  res.json({ success: true })
+  try {
+    await disconnectStrava()
+    activityCache = null
+    res.json({ success: true })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
 })
 
 // Every activity since ?since=YYYY-MM-DD, scored with ?ftp=, for the app to save to the database.
@@ -194,25 +215,21 @@ app.get('/api/strava/history', async (req, res) => {
 
 // ─── Whoop OAuth ───────────────────────────────────────────────────────────────
 
-// Step 1 — redirect user to Whoop's authorization page
-app.get('/auth/whoop/login', (_req, res) => {
-  try {
-    res.redirect(getAuthUrl())
-  } catch (err) {
-    res.status(500).json({ error: err.message })
-  }
-})
+app.post('/api/whoop/connect', (req, res) => startOAuth('whoop', getAuthUrl, req, res))
 
-// Step 2 — Whoop redirects back here with ?code=...
+// Whoop redirects back here with ?code and ?state (or ?error).
 app.get('/auth/whoop/callback', async (req, res) => {
-  const { code, error } = req.query
+  const { code, state, error } = req.query
   debugLog('[Whoop callback] code received:', Boolean(code), 'error:', error || 'none')
   if (error || !code) {
-    return res.redirect(`${FRONTEND_ORIGIN}/athlete?whoop_error=${encodeURIComponent(error || 'no_code')}`)
+    return res.redirect(`${FRONTEND_ORIGIN}/athlete?whoop_error=${encodeURIComponent(error === 'access_denied' ? 'Whoop access was declined' : 'Whoop login failed')}`)
   }
+  const started = takeState('whoop', state)
+  if (!started) return res.redirect(`${FRONTEND_ORIGIN}/athlete?whoop_error=${encodeURIComponent('Whoop login expired or was not started here. Try again')}`)
   try {
-    await connectWhoop(code)
+    await connectWhoop(code, started.userId)
     debugLog('[Whoop callback] session stored')
+    activityCache = null
     res.redirect(`${FRONTEND_ORIGIN}/athlete?whoop=connected`)
   } catch (err) {
     console.error('/auth/whoop/callback error:', err.message)
@@ -222,8 +239,12 @@ app.get('/auth/whoop/callback', async (req, res) => {
 
 // ─── Whoop data ────────────────────────────────────────────────────────────────
 
-app.get('/api/whoop/status', (_req, res) => {
-  res.json(getWhoopStatus())
+app.get('/api/whoop/status', async (_req, res) => {
+  try {
+    res.json(await getWhoopStatus())
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
 })
 
 app.get('/api/whoop/recovery', async (_req, res) => {
@@ -243,9 +264,14 @@ app.get('/api/whoop/recovery', async (_req, res) => {
   }
 })
 
-app.post('/api/whoop/disconnect', (_req, res) => {
-  disconnectWhoop()
-  res.json({ success: true })
+app.post('/api/whoop/disconnect', async (_req, res) => {
+  try {
+    await disconnectWhoop()
+    activityCache = null
+    res.json({ success: true })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
 })
 
 // One row per day since ?since=YYYY-MM-DD, for the app to save to recovery_days.
@@ -387,6 +413,9 @@ app.get('/api/bikereg/search', async (req, res) => {
 
 app.listen(PORT, () => {
   console.log(`CadenceIQ API  →  http://localhost:${PORT}`)
+  console.log(getAdmin()
+    ? '  Whoop / Strava tokens: database (integration_tokens), shared with the nightly sync'
+    : '  Whoop / Strava tokens: local session files (set SUPABASE_URL + SUPABASE_SECRET_KEY for the nightly sync)')
   if (!process.env.WHOOP_CLIENT_ID) {
     console.warn('  ⚠  WHOOP_CLIENT_ID not set — Whoop OAuth will not work')
     console.warn('     Copy .env.example → .env and fill in your credentials')
