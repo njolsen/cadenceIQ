@@ -6,6 +6,38 @@ import { ROLE_LABEL } from './todayOptions'
 const ZONE_COLOR = Object.fromEntries(ZONE_LEGEND.map(([color, name]) => [name, color]))
 const muted = { color: 'var(--color-text-muted)' }
 const signed = v => (v > 0 ? `+${v}` : `${v}`)
+const TONE = { good: 'var(--color-good)', medium: 'var(--color-medium)', bad: 'var(--color-bad)', neutral: 'var(--color-faint)' }
+
+// The inputs behind the advice and what would change it (CIQ-21).
+function WhyPanel({ factors, changes }) {
+  return (
+    <div className="mt-3 pt-3 grid gap-3 sm:grid-cols-2" style={{ borderTop: 'var(--border)' }}>
+      <div>
+        <p className="section-title mb-1.5">Why this advice</p>
+        <ul className="space-y-1">
+          {factors.map(f => (
+            <li key={f.text} className="flex items-start gap-2 text-xs">
+              <span className="w-1.5 h-1.5 rounded-full mt-1.5 shrink-0" style={{ backgroundColor: TONE[f.tone] }} />
+              <span>{f.text}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      {changes.length > 0 && (
+        <div>
+          <p className="section-title mb-1.5">What would change it</p>
+          <ul className="space-y-1">
+            {changes.map(c => (
+              <li key={c} className="flex items-start gap-2 text-xs" style={muted}>
+                <span className="shrink-0">→</span><span>{c}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  )
+}
 
 function OptionTile({ option, picked, otherPicked, busy, onPick, onUndo }) {
   const balanced = option.role === 'balanced'
@@ -58,8 +90,9 @@ function OptionTile({ option, picked, otherPicked, busy, onPick, onUndo }) {
 
 // Today's three options (CIQ-79): conservative / balanced (the advice) / ambitious, each with
 // what it costs tomorrow. "Do this" adds the workout to today's calendar and saves the pick
-// with the day; a past day shows the advice and the pick saved with it.
-export default function TodayOptions({ result, saved, choice, readOnly, logged, busy, onPick, onUndo }) {
+// with the day; below them, why the advice is what it is (CIQ-21). A past day shows the
+// advice and the pick saved with it.
+export default function TodayOptions({ result, saved, choice, readOnly, logged, why, busy, onPick, onUndo }) {
   if (readOnly) {
     return (
       <div className="card px-5 py-3.5">
@@ -92,6 +125,7 @@ export default function TodayOptions({ result, saved, choice, readOnly, logged, 
             busy={busy} onPick={onPick} onUndo={onUndo} />
         ))}
       </div>
+      {why && <WhyPanel factors={why.factors} changes={why.changes} />}
       {!logged && (
         <p className="text-[11px] mt-2.5" style={muted}>Plan your day so the options fit your schedule and how you feel.</p>
       )}
