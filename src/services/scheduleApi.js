@@ -8,14 +8,15 @@ import { supabase } from './supabase'
 // App day shape: { date, wake: 'HH:MM' | null, bed: 'HH:MM' | null,
 //   blocks: [{ id, type, label, start, end }], stress, injury, loggedAt: ISO time | null,
 //   readiness: what the Overview showed once logged (readiness.js readinessSnapshot) | null,
-//   choice: the option picked on the Overview (CIQ-79, see TodayOptions.jsx) | null }
+//   choice: the option picked on the Overview (CIQ-79, see TodayOptions.jsx) | null,
+//   calendar: Google Calendar sync state { ignored: [event ids], syncedAt } | null (CIQ-20) }
 
 const LOCAL_KEY = 'ciq_schedule'
-const COLUMNS = 'date, wake_time, bed_time, blocks, modifiers, logged_at, readiness, choice'
+const COLUMNS = 'date, wake_time, bed_time, blocks, modifiers, logged_at, readiness, choice, calendar'
 
 const inDb = userId => Boolean(supabase && userId)
 
-export const emptyDay = date => ({ date, wake: null, bed: null, blocks: [], stress: 'none', injury: 'none', loggedAt: null, readiness: null, choice: null })
+export const emptyDay = date => ({ date, wake: null, bed: null, blocks: [], stress: 'none', injury: 'none', loggedAt: null, readiness: null, choice: null, calendar: null })
 
 const hhmm = t => (t ? t.slice(0, 5) : null) // Postgres returns 'HH:MM:SS'
 
@@ -30,6 +31,7 @@ function fromRow(r) {
     loggedAt: r.logged_at ?? null,
     readiness: r.readiness ?? null,
     choice: r.choice ?? null,
+    calendar: r.calendar ?? null,
   }
 }
 
@@ -43,6 +45,7 @@ function toRow(day) {
     logged_at: day.loggedAt,
     readiness: day.loggedAt ? day.readiness ?? null : null, // un-logging clears it
     choice: day.choice ?? null,
+    calendar: day.calendar ?? null,
   }
 }
 

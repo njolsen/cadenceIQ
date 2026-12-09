@@ -5,6 +5,7 @@ import { computeZones } from '../../lib/powerZones'
 import Avatar from '../Avatar'
 import Logo from '../Logo'
 import StravaCard from './StravaCard'
+import GoogleCalendarCard from './GoogleCalendarCard'
 import WhoopCard from './WhoopCard'
 import { useAuth } from '../../context/AuthContext'
 import { getZwiftStatus } from '../../services/activitiesApi'
@@ -301,6 +302,10 @@ function SettingsModal({ onClose }) {
               </div>
             </div>
           </div>
+
+          <p className="section-title pt-1">Calendar</p>
+
+          <GoogleCalendarCard />
 
           <p className="section-title pt-1">Training Platforms</p>
 

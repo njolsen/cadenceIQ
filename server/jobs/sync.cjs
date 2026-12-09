@@ -121,7 +121,8 @@ async function main() {
   const db = getAdmin()
   if (!db) throw new Error('SUPABASE_URL and SUPABASE_SECRET_KEY are required')
 
-  const { data: connections, error } = await db.from('integration_tokens').select('user_id, provider')
+  // Only providers with something to sync (Google Calendar is read live by the app, CIQ-20).
+  const { data: connections, error } = await db.from('integration_tokens').select('user_id, provider').in('provider', Object.keys(SYNC))
   if (error) throw new Error('Could not read integration_tokens')
   if (!connections.length) console.log('No Whoop or Strava connections to sync.')
 

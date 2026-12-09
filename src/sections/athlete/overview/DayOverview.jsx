@@ -18,7 +18,7 @@ import PlanMyDay from './PlanMyDay'
 // for today's reasons; onAddWorkout / onRemoveWorkout:
 // the calendar's handlers, used by "Do this" (each resolves to the saved item / true, or
 // undefined when the save failed and the page shows the error).
-export default function DayOverview({ children, day, readOnly, onSave, planEvents = [], dayItems = [], races = [], load = null, baseline = null, onOpenCalendar, onAddWorkout, onRemoveWorkout, whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop, onConnectWhoop, onDisconnectWhoop }) {
+export default function DayOverview({ children, day, readOnly, onSave, calendarSync = null, planEvents = [], dayItems = [], races = [], load = null, baseline = null, onOpenCalendar, onAddWorkout, onRemoveWorkout, whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop, onConnectWhoop, onDisconnectWhoop }) {
   const [planOpen, setPlanOpen] = useState(false)
   const [picking, setPicking] = useState(false)
   const closePlan = useCallback(() => setPlanOpen(false), [])
@@ -100,7 +100,7 @@ export default function DayOverview({ children, day, readOnly, onSave, planEvent
       {planOpen && createPortal(
         <PlanMyDay
           day={day} scores={scores} whoop={whoop} wake={wake} effectiveBed={effectiveBed}
-          readOnly={readOnly} planEvents={planEvents} save={save} onClose={closePlan}
+          readOnly={readOnly} planEvents={planEvents} calendarSync={calendarSync} save={save} onClose={closePlan}
         />,
         document.body,
       )}

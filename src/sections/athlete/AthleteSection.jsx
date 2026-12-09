@@ -15,6 +15,7 @@ import AnalyticsSection from '../analytics/AnalyticsSection'
 import ActivityDetailModal from './ActivityDetailModal'
 import WeeklyCalendar from './calendar/WeeklyCalendar'
 import OverviewTab from './overview/OverviewTab'
+import { useGoogleCalendar } from './useGoogleCalendar'
 import SeasonArc from './season/SeasonArc'
 import SeasonViewModal from './season/SeasonViewModal'
 
@@ -148,14 +149,19 @@ export default function AthleteSection() {
 
   // Saves run one after another, each on top of the last saved day, so quick edits can't
   // overwrite each other. A failed save shows the banner and leaves the day as it was.
+  // patch may be a function of the latest saved day (→ patch, or null to save nothing).
   const handleSaveToday = patch => {
     daySaves.current = daySaves.current.then(() => saveData(async () => {
-      const saved = await saveDay(userId, { ...todayRef.current, ...patch })
+      const p = typeof patch === 'function' ? patch(todayRef.current) : patch
+      if (!p) return
+      const saved = await saveDay(userId, { ...todayRef.current, ...p })
       todayRef.current = saved
       setToday(saved)
     }))
     return daySaves.current
   }
+
+  const gcal = useGoogleCalendar({ todayDate, todayReady: todayStatus === 'ready', saveToday: handleSaveToday })
 
   // Races from the old workouts file join the race list once, unless already there.
   useEffect(() => {
@@ -317,6 +323,15 @@ export default function AthleteSection() {
       {pageHeader}
       {subTabs}
       {seasonBanner}
+      {gcal.connectError && (
+        <div
+          className="mb-4 px-4 py-3 rounded-xl text-sm flex items-center justify-between"
+          style={{ backgroundColor: 'rgb(var(--rgb-bad) / 0.1)', color: 'var(--color-bad-text)', border: '0.5px solid rgb(var(--rgb-bad) / 0.25)' }}
+        >
+          <span><strong>Google Calendar connection failed:</strong> {gcal.connectError}</span>
+          <button onClick={gcal.clearConnectError} className="ml-4 opacity-60 hover:opacity-100">✕</button>
+        </div>
+      )}
       {whoopError && (
         <div
           className="mb-4 px-4 py-3 rounded-xl text-sm flex items-center justify-between"
@@ -333,6 +348,7 @@ export default function AthleteSection() {
           todayStatus={todayStatus}
           onRetryToday={() => setTodayReload(n => n + 1)}
           onSaveToday={handleSaveToday}
+          calendarSync={gcal.connected ? gcal : null}
           workouts={workouts}
           activityByDate={activityByDate}
           races={seasonData.races ?? []}

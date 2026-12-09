@@ -1,0 +1,70 @@
+import { describe, it, expect } from 'vitest'
+import { eventBlock, mergeCalendarBlocks, applyBlockEdits, localDayRange } from './calendarBlocks'
+
+const DAY = '2026-12-09'
+// ISO instants for local clock times, so the tests pass in any time zone.
+const at = (date, h, m = 0) => { const [y, mo, d] = date.split('-').map(Number); return new Date(y, mo - 1, d, h, m).toISOString() }
+const ev = (id, title, h1, h2, date = DAY, date2 = date) => ({ id, title, start: at(date, h1), end: at(date2, h2) })
+const own = { id: 'b1', type: 'work', label: 'Work', start: '09:00', end: '17:00' }
+
+describe('eventBlock', () => {
+  it('turns an event into a block in local time', () => {
+    expect(eventBlock(ev('e1', 'Standup', 9, 10), DAY)).toEqual({ id: 'gcal-e1', type: 'other', label: 'Standup', start: '09:00', end: '10:00', source: 'google', eventId: 'e1' })
+  })
+  it('clips an event that crosses midnight, and ignores one on another day', () => {
+    expect(eventBlock(ev('e2', 'Red-eye', 22, 6, '2026-12-08', DAY), DAY)).toMatchObject({ start: '00:00', end: '06:00' })
+    expect(eventBlock(ev('e3', 'Late', 23, 2, DAY, '2026-12-10'), DAY)).toMatchObject({ start: '23:00', end: '23:59' })
+    expect(eventBlock(ev('e4', 'Tomorrow', 9, 10, '2026-12-10'), DAY)).toBeNull()
+  })
+  it('an untitled event reads Busy', () => {
+    expect(eventBlock({ ...ev('e5', '', 12, 13) }, DAY).label).toBe('Busy')
+  })
+})
+
+describe('mergeCalendarBlocks', () => {
+  it("adds today's events after the rider's own blocks, sorted by time", () => {
+    const { blocks, changed } = mergeCalendarBlocks([own], [ev('e2', 'Dentist', 15, 16), ev('e1', 'Standup', 9, 10)], DAY)
+    expect(blocks.map(b => b.label)).toEqual(['Work', 'Standup', 'Dentist'])
+    expect(changed).toBe(true)
+  })
+  it('follows a moved event, keeps an edited block, drops a cancelled one', () => {
+    const first = mergeCalendarBlocks([own], [ev('e1', 'Standup', 9, 10), ev('e2', 'Dentist', 15, 16), ev('e3', 'Call', 18, 19)], DAY).blocks
+    const edited = first.map(b => (b.eventId === 'e2' ? { ...b, type: 'family', end: '17:00', edited: true } : b))
+    const { blocks } = mergeCalendarBlocks(edited, [ev('e1', 'Standup', 9, 11), ev('e2', 'Dentist', 14, 15)], DAY)
+    expect(blocks.find(b => b.eventId === 'e1')).toMatchObject({ start: '09:00', end: '11:00', id: 'gcal-e1' })
+    expect(blocks.find(b => b.eventId === 'e2')).toMatchObject({ start: '15:00', end: '17:00', type: 'family' })
+    expect(blocks.some(b => b.eventId === 'e3')).toBe(false)
+  })
+  it("never brings back an event the rider removed, and reports no change when there's none", () => {
+    const events = [ev('e1', 'Standup', 9, 10)]
+    expect(mergeCalendarBlocks([own], events, DAY, ['e1'])).toEqual({ blocks: [own], changed: false })
+    const once = mergeCalendarBlocks([own], events, DAY).blocks
+    expect(mergeCalendarBlocks(once, events, DAY).changed).toBe(false)
+  })
+  it('an edited block stays even when its event is deleted', () => {
+    const kept = { id: 'gcal-e9', type: 'other', label: 'Gone', start: '12:00', end: '13:00', source: 'google', eventId: 'e9', edited: true }
+    expect(mergeCalendarBlocks([kept], [], DAY).blocks).toEqual([kept])
+  })
+})
+
+describe('applyBlockEdits', () => {
+  const cal = { id: 'gcal-e1', type: 'other', label: 'Standup', start: '09:00', end: '10:00', source: 'google', eventId: 'e1' }
+  it('marks an edited calendar block so the calendar stops updating it', () => {
+    const { blocks, calendar } = applyBlockEdits([own, cal], [own, { ...cal, end: '10:30' }], null)
+    expect(blocks[1]).toMatchObject({ end: '10:30', edited: true })
+    expect(calendar).toBeNull()
+  })
+  it('remembers a removed calendar block; own blocks change freely', () => {
+    const { blocks, calendar } = applyBlockEdits([own, cal], [{ ...own, end: '18:00' }], { ignored: ['e0'], syncedAt: 'x' })
+    expect(blocks).toEqual([{ ...own, end: '18:00' }])
+    expect(calendar).toEqual({ ignored: ['e0', 'e1'], syncedAt: 'x' })
+  })
+})
+
+describe('localDayRange', () => {
+  it('spans the local day', () => {
+    const { timeMin, timeMax } = localDayRange(DAY)
+    expect(new Date(timeMax) - new Date(timeMin)).toBeGreaterThanOrEqual(23 * 3600000)
+    expect(new Date(timeMin).getHours()).toBe(0)
+  })
+})

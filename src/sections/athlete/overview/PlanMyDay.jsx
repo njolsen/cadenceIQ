@@ -5,10 +5,36 @@ import ModifierRow from './ModifierRow'
 import { scoreColor } from './readiness'
 import TimeInput from './TimeInput'
 import ScheduleBlocks from './ScheduleBlocks'
+import { applyBlockEdits } from './calendarBlocks'
+
+// Google Calendar's part in today's schedule: how many blocks came from it, when it last
+// synced, and Refresh (or what went wrong, with Retry).
+function CalendarSyncLine({ sync, count }) {
+  const muted = { color: 'var(--color-text-muted)' }
+  const when = sync.syncedAt ? sync.syncedAt.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).toLowerCase() : null
+  return (
+    <div className="flex items-center gap-2 text-[11px] rounded-xl px-3 py-2" style={{ backgroundColor: 'rgb(var(--rgb-blue) / 0.05)', border: '0.5px solid rgb(var(--rgb-blue) / 0.18)' }}>
+      <span>📅</span>
+      {sync.state === 'error' ? (
+        <span className="flex-1" style={{ color: 'var(--color-bad-text)' }}>Couldn't read Google Calendar: {sync.error}</span>
+      ) : (
+        <span className="flex-1" style={muted}>
+          {sync.state === 'syncing' ? 'Reading Google Calendar…'
+            : `${count} block${count === 1 ? '' : 's'} from Google Calendar${when ? ` · synced ${when}` : ''}. Edit or remove any of them.`}
+        </span>
+      )}
+      <button onClick={sync.refresh} disabled={sync.state === 'syncing'} className="font-semibold shrink-0 disabled:opacity-50" style={{ color: 'var(--color-blue-text)' }}>
+        {sync.state === 'error' ? 'Retry' : 'Refresh'}
+      </button>
+    </div>
+  )
+}
 
 // The day's inputs (bedtime, schedule blocks, modifiers, Log): a drawer on desktop, a full
 // screen on a phone. Every change goes through save(patch); readOnly shows a past day as saved.
-export default function PlanMyDay({ day, scores, whoop, wake, effectiveBed, readOnly, planEvents, save, onClose }) {
+// calendarSync: Google Calendar's sync state for today ({ state, error, syncedAt, refresh }),
+// null when it isn't connected or the day is read-only.
+export default function PlanMyDay({ day, scores, whoop, wake, effectiveBed, readOnly, planEvents, calendarSync, save, onClose }) {
   const { blocks, bed, stress, injury } = day
   const hasCheckedIn = Boolean(day.loggedAt)
   const { windows, freeHours: totalFreeHours, modPenalty, externalScore } = scores
@@ -104,7 +130,10 @@ export default function PlanMyDay({ day, scores, whoop, wake, effectiveBed, read
 
             <div className="pl-7 space-y-2">
 
-              <ScheduleBlocks blocks={blocks} bed={bed} planEvents={planEvents} readOnly={readOnly} onChange={next => save({ blocks: next })} />
+              {calendarSync && <CalendarSyncLine sync={calendarSync} count={blocks.filter(b => b.source === 'google').length} />}
+
+              <ScheduleBlocks blocks={blocks} bed={bed} planEvents={planEvents} readOnly={readOnly}
+                onChange={next => save(applyBlockEdits(blocks, next, day.calendar ?? null))} />
 
               {/* Best ride window */}
               {windows.length > 0 && (

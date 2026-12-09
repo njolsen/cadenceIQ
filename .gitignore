@@ -7,6 +7,7 @@
 .whoop-session.json
 .garmin-session.json   # retired (CIQ-16); the server deletes an old one at startup
 .strava-session.json
+.google-session.json
 
 # Logs
 logs
