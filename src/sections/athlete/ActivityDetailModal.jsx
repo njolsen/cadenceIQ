@@ -10,6 +10,11 @@ function sourceLabel(src) {
   return src ?? 'Unknown'
 }
 
+// Every source that recorded this ride, e.g. "Zwift + Garmin + Whoop" (merged by the API).
+function sourcesLabel(act) {
+  return (act?.sources ?? [act?.source]).map(sourceLabel).join(' + ')
+}
+
 function StatRow({ label, value, unit }) {
   if (value == null || value === 0 || value === '') return null
   return (
@@ -49,7 +54,7 @@ export default function ActivityDetailModal({ day, ftp, onClose }) {
                 {acts[0]?.name ?? 'Activity'}
               </p>
               <p className="text-xs mt-0.5" style={{ color: 'var(--color-text-muted)' }}>
-                {fmtDate(acts[0]?.date)} · {sourceLabel(acts[0]?.source)}
+                {fmtDate(acts[0]?.date)}{acts.length === 1 ? ` · ${sourcesLabel(acts[0])}` : ''}
               </p>
             </div>
             <button
@@ -84,7 +89,7 @@ export default function ActivityDetailModal({ day, ftp, onClose }) {
               {acts.length > 1 && (
                 <p className="text-[10px] uppercase tracking-widest font-semibold mt-3 mb-1"
                   style={{ color: 'var(--color-text-muted)' }}>
-                  Activity {i + 1} — {act.name}
+                  Activity {i + 1} — {act.name} · {sourcesLabel(act)}
                 </p>
               )}
               <StatRow label="Duration"          value={act.duration} />

@@ -39,13 +39,14 @@ Express (api/server.cjs, CommonJS)
   ├─ api/uploads.cjs .fit files uploaded by hand, kept in data/uploads/<start ms>.fit (gitignored)
   ├─ api/garmin.cjs  unofficial garmin-connect login; token cached in .garmin-session.json
   ├─ api/whoop.cjs   OAuth 2.0; tokens cached in .whoop-session.json
+  ├─ api/merge.cjs   one ride recorded by several sources → one activity (TSS counted once)
   └─ /api/bikereg/search  proxies BikeReg's public search
 
 Browser ──supabase-js (src/services/supabase.js)──▶ Supabase project "cadenceiq" (us-east-1, free tier)
   Postgres 17 + Auth + row-level security. Screens use it via src/services/*Api.js (profile, season + races, workouts, schedule days, garage).
 ```
 
-API routes: `GET /api/activities` (merged Zwift+Garmin+Whoop+uploads, 30-min in-memory cache keyed by range + FTP; each ride has `est_tss`, `tss_estimated`, `intensity_factor`), `POST /api/garmin/{connect,disconnect}`, `GET /api/garmin/status`, `GET /auth/whoop/{login,callback}`, `GET /api/whoop/{status,recovery,history}` (recovery also carries last night's sleep and wake time; trends are `up`/`down`/`flat`, or `null` with nothing to compare), `POST /api/whoop/disconnect`, `POST /api/activities/upload?ftp=` (raw .fit body → `{ activity, duplicate }`), `GET /api/zwift/status`, `GET /api/bikereg/search?region=`, `GET /api/legacy/user-workouts` + `POST /api/legacy/user-workouts/imported` (one-time import of the old Mac workouts file).
+API routes: `GET /api/activities` (Zwift+Garmin+Whoop+uploads, 30-min in-memory cache keyed by range + FTP; each ride has `est_tss`, `tss_estimated`, `intensity_factor`, and `sources` — every source that recorded it. `mergeActivities()` in `api/merge.cjs` folds activities from different sources that start within 15 min and overlap for 60%+ of the longer one into one: the one with power wins, then heart rate, then Zwift > upload > Garmin > Whoop; it keeps its own id and TSS and borrows missing HR, distance, elevation, cadence, calories and Whoop strain from the others. Same-source activities and ones without a start time are never merged; `meta.merged` counts folded activities), `POST /api/garmin/{connect,disconnect}`, `GET /api/garmin/status`, `GET /auth/whoop/{login,callback}`, `GET /api/whoop/{status,recovery,history}` (recovery also carries last night's sleep and wake time; trends are `up`/`down`/`flat`, or `null` with nothing to compare), `POST /api/whoop/disconnect`, `POST /api/activities/upload?ftp=` (raw .fit body → `{ activity, duplicate }`), `GET /api/zwift/status`, `GET /api/bikereg/search?region=`, `GET /api/legacy/user-workouts` + `POST /api/legacy/user-workouts/imported` (one-time import of the old Mac workouts file).
 
 **Logging (api/):** never log tokens, auth codes, request URLs with query strings, raw upstream bodies or personal details. Use `debugLog()` from `api/utils.cjs` (prints only with `DEBUG=true`) for diagnostics, and `upstreamError()` for failed upstream calls; error messages reach logs, HTTP responses and redirect URLs. `data/` holds local personal data and is gitignored.
 
@@ -139,6 +140,7 @@ supabase/migrations/          database schema as SQL migrations (see Database)
 | Task | Start here |
 |---|---|
 | TSS / intensity factor (rides and planned workouts) | `lib/tss.js` (app and API) |
+| Which activities count as the same ride | `api/merge.cjs` |
 | Readiness score / training recommendation | `sections/athlete/overview/readiness.js` |
 | Daily schedule blocks / free-time math | `overview/dayTime.js`, `overview/ScheduleBlocks.jsx`, `overview/DailyReadiness.jsx` |
 | Saving a day's schedule / modifiers | `services/scheduleApi.js`, `handleSaveToday` in `AthleteSection.jsx` |

@@ -184,27 +184,29 @@ function mapSleep(s) {
 
 function mapWorkout(w, rideLoad) {
   const score = w.score ?? {}
-  const movingSecs = score.duration ? Math.round(score.duration / 1000) : 0
+  // Whoop gives start and end, not a duration.
+  const movingSecs = w.start && w.end ? Math.max(0, Math.round((new Date(w.end) - new Date(w.start)) / 1000)) : 0
   const load = rideLoad({ seconds: movingSecs }) // Whoop has no power data: duration estimate
 
-  // Whoop sport IDs → readable types
-  const sportMap = {
-    0: 'Activity', 1: 'Cycling', 71: 'Cycling', 72: 'Mountain Biking',
-    96: 'Running', 44: 'Weightlifting', 45: 'CrossFit', 63: 'Yoga',
-  }
+  // v2 workouts carry sport_name ('cycling', 'mountain-biking', 'spin'); sport_id 1 is cycling.
+  const rawName = w.sport_name ? String(w.sport_name) : w.sport_id === 1 ? 'cycling' : 'Whoop workout'
+  const name    = rawName.charAt(0).toUpperCase() + rawName.slice(1).replace(/[-_]/g, ' ')
+  const cycling = /cycl|bik|spin/i.test(rawName) || w.sport_id === 1
 
   return {
     id:         `whoop_${w.id}`,
     source:     'whoop',
-    name:       sportMap[w.sport_id] ?? 'Whoop Workout',
-    sport:      w.sport_id === 1 || w.sport_id === 71 || w.sport_id === 72 ? 'cycling' : 'other',
-    date:       isoToDateStr(w.start),
+    name,
+    sport:      cycling ? 'cycling' : 'other',
+    date:       w.start ? localParts(w.start, w.timezone_offset).date : null,
+    start_time: w.start ? new Date(w.start) : null,
     moving_time_s: movingSecs,
     duration:   fmtTime(movingSecs),
+    distance_mi: score.distance_meter ? +(score.distance_meter / 1609.344).toFixed(1) : 0,
     heart_rate: score.average_heart_rate ?? 0,
     max_hr:     score.max_heart_rate ?? 0,
-    strain:     score.strain ?? null,
-    calories:   score.kilojoules ? Math.round(score.kilojoules * 0.239006) : 0,
+    strain:     score.strain != null ? +score.strain.toFixed(1) : null,
+    calories:   score.kilojoule ? Math.round(score.kilojoule * 0.239006) : 0,
     est_tss:    load.tss,
     tss_estimated: load.tssEstimated,
   }
