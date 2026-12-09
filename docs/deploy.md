@@ -38,6 +38,8 @@ Supabase key with that prefix is the publishable one.
 | `WHOOP_REDIRECT_URI` | `https://<your-app>.vercel.app/auth/whoop/callback` | API |
 | `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` | strava.com/settings/api | API |
 | `STRAVA_REDIRECT_URI` | `https://<your-app>.vercel.app/auth/strava/callback` | API |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google Cloud OAuth client (see "Google Calendar" below) | API |
+| `GOOGLE_REDIRECT_URI` | `https://<your-app>.vercel.app/auth/google/callback` | API |
 | `FRONTEND_ORIGIN` | `https://<your-app>.vercel.app` | API: where OAuth callbacks send the rider back |
 | `OAUTH_STATE_SECRET` | 32+ random characters (`openssl rand -hex 32`) | API: signs the OAuth state |
 
@@ -50,6 +52,8 @@ variable needs a redeploy (it's baked into the build).
   `https://<your-app>.vercel.app/auth/whoop/callback` (keep the localhost one for local work).
 - **Strava** (strava.com/settings/api): set **Authorization Callback Domain** to
   `<your-app>.vercel.app`. Strava always allows `localhost` too, so local work keeps working.
+- **Google** (Google Cloud → APIs & Services → Credentials → your OAuth client → Authorized
+  redirect URIs): add `https://<your-app>.vercel.app/auth/google/callback` next to the localhost one.
 
 ### 4. Supabase Auth URLs
 Supabase → Authentication → URL Configuration:
@@ -60,8 +64,33 @@ The sign-in email link returns to whichever origin asked for it.
 
 ### 5. Check it
 1. Open the Vercel URL on your phone, request a sign-in link, open it on the phone.
-2. Settings → connect Strava and Whoop; each should come back "connected".
+2. Settings → connect Strava, Whoop and Google Calendar; each should come back "connected".
 3. Calendar shows rides; Overview shows today's Whoop recovery.
+
+## Google Calendar (CIQ-20)
+
+Free, and nothing to verify while you're the only user. One-time, in the Google Cloud console
+(console.cloud.google.com), signed in as the Google account whose calendar you want read:
+
+1. **Create a project** (e.g. "CadenceIQ"). No billing account is needed.
+2. **APIs & Services → Library**: enable the **Google Calendar API**.
+3. **APIs & Services → OAuth consent screen** (Google Auth Platform → Branding / Audience /
+   Data access): user type **External**, app name "CadenceIQ", your email as support and
+   developer contact. Under Data access add the scope
+   `https://www.googleapis.com/auth/calendar.readonly`. Under Audience leave it in **Testing**
+   and add your own Google address as a **test user**.
+4. **APIs & Services → Credentials → Create credentials → OAuth client ID**: type **Web
+   application**; Authorized redirect URIs: `http://localhost:3001/auth/google/callback` and
+   `https://<your-app>.vercel.app/auth/google/callback`.
+5. Copy the client ID and secret into `.env` (local) and Vercel's environment variables as
+   `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` (+ `GOOGLE_REDIRECT_URI` on Vercel). Never in
+   chat, the repo or a `VITE_` variable.
+6. Settings → Calendar → **Connect** on Google Calendar.
+
+While the app is in Testing, Google shows an "unverified app" warning on the consent screen
+(continue past it) and **expires the connection after 7 days**: reconnect from Settings when
+the Plan my day line says access expired. Publishing the app for beta riders needs Google's
+verification of the calendar scope (free, takes a while); that's a beta-phase step.
 
 ## What's different when hosted
 

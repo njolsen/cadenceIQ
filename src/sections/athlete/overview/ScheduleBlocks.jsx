@@ -165,7 +165,16 @@ export default function ScheduleBlocks({ blocks, bed, planEvents, readOnly, onCh
             onClick={readOnly ? undefined : () => { setEditingId(b.id); setEditForm({ type: b.type, label: b.label, start: b.start, end: b.end }) }}>
             <span className="w-2 h-2 rounded-sm shrink-0" style={{ backgroundColor: BLOCK_COLOR[b.type] ?? 'var(--color-faint)' }} />
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-semibold">{b.label}</p>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <p className="text-xs font-semibold">{b.label}</p>
+                {b.source === 'google' && (
+                  <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full shrink-0"
+                    title={b.edited ? 'Edited here, so the calendar no longer updates it' : 'Kept in step with your calendar until you edit it'}
+                    style={{ backgroundColor: 'rgb(var(--rgb-blue) / 0.10)', color: 'var(--color-blue-text)', letterSpacing: '0.02em' }}>
+                    Google Calendar{b.edited ? ' · edited' : ''}
+                  </span>
+                )}
+              </div>
               <p className="data-value text-[10px]" style={{ color: 'var(--color-text-muted)' }}>
                 {toLabel(toDec(b.start))} – {toLabel(toDec(b.end))} · {dur.toFixed(1)}h
               </p>

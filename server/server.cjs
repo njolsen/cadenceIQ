@@ -14,6 +14,8 @@ const { getAuthUrl, connectWhoop, getWhoopStatus, disconnectWhoop,
         getWhoopHistory, getWhoopDays }                                              = require('./whoop.cjs')
 const { getAuthUrl: getStravaAuthUrl, connectStrava, getStravaStatus, disconnectStrava,
         getStravaActivities, getStravaHistory }                                      = require('./strava.cjs')
+const { getAuthUrl: getGoogleAuthUrl, connectGoogle, getGoogleStatus, disconnectGoogle,
+        getBusyEvents }                                                              = require('./google.cjs')
 const { createState, takeState }                                                    = require('./oauthState.cjs')
 const { getAdmin, userFromRequest }                                                 = require('./supabaseAdmin.cjs')
 const { asRider }                                                                   = require('./riderState.cjs')
@@ -255,6 +257,58 @@ app.get('/api/strava/history', async (req, res) => {
   }
 })
 
+// ─── Google Calendar (read-only, CIQ-20) ───────────────────────────────────────
+
+app.post('/api/google/connect', (req, res) => startOAuth('google', getGoogleAuthUrl, req, res))
+
+// Google redirects back with ?code and ?state (or ?error=access_denied).
+app.get('/auth/google/callback', async (req, res) => {
+  const { code, error } = req.query
+  debugLog('[Google callback] code received:', Boolean(code), 'error:', error || 'none')
+  const fail = msg => res.redirect(`${FRONTEND_ORIGIN}/athlete?google_error=${encodeURIComponent(msg)}`)
+  if (error || !code) return fail(error === 'access_denied' ? 'Google Calendar access was declined' : 'Google login failed')
+  const started = finishOAuth('google', req, res)
+  if (!started) return fail('Google login expired or was not started here. Try again')
+  try {
+    await asRider(started.userId, () => connectGoogle(code))
+    res.redirect(`${FRONTEND_ORIGIN}/athlete?google=connected`)
+  } catch (err) {
+    console.error('/auth/google/callback error:', err.message)
+    fail(err.message)
+  }
+})
+
+app.get('/api/google/status', async (_req, res) => {
+  try {
+    res.json(await getGoogleStatus())
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+app.post('/api/google/disconnect', async (_req, res) => {
+  try {
+    await disconnectGoogle()
+    res.json({ success: true })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// Busy events between ?timeMin and ?timeMax (ISO instants: the browser sends its own local
+// day, since only it knows the rider's time zone). → { events: [{ id, title, start, end }] }
+const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/
+app.get('/api/google/events', async (req, res) => {
+  const { timeMin, timeMax } = req.query
+  if (!ISO_INSTANT.test(timeMin || '') || !ISO_INSTANT.test(timeMax || '')) return res.status(400).json({ error: 'timeMin and timeMax (ISO times) required' })
+  try {
+    res.json({ events: await getBusyEvents(timeMin, timeMax) })
+  } catch (err) {
+    console.error('/api/google/events error:', err.message)
+    res.status(502).json({ error: err.message })
+  }
+})
+
 // ─── Whoop OAuth ───────────────────────────────────────────────────────────────
 
 app.post('/api/whoop/connect', (req, res) => startOAuth('whoop', getAuthUrl, req, res))
@@ -458,8 +512,8 @@ module.exports = app // Vercel runs the app as a function (api/index.js)
 if (require.main === module) app.listen(PORT, () => {
   console.log(`CadenceIQ API  →  http://localhost:${PORT}`)
   console.log(getAdmin()
-    ? '  Whoop / Strava tokens: database (integration_tokens), shared with the nightly sync'
-    : '  Whoop / Strava tokens: local session files (set SUPABASE_URL + SUPABASE_SECRET_KEY for the nightly sync)')
+    ? '  Whoop / Strava / Google tokens: database (integration_tokens), shared with the nightly sync'
+    : '  Whoop / Strava / Google tokens: local session files (set SUPABASE_URL + SUPABASE_SECRET_KEY for the nightly sync)')
   if (!process.env.WHOOP_CLIENT_ID) {
     console.warn('  ⚠  WHOOP_CLIENT_ID not set — Whoop OAuth will not work')
     console.warn('     Copy .env.example → .env and fill in your credentials')
