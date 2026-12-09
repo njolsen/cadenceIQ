@@ -61,6 +61,17 @@ export async function loadRecoveryDay(userId, date) {
   return data ? fromRow(data) : null
 }
 
+// Saved days from start to end (inclusive) → { date: day }.
+export async function loadRecoveryDays(userId, start, end) {
+  if (!inDb(userId)) {
+    return Object.fromEntries(Object.entries(readLocal()).filter(([d]) => d >= start && d <= end).map(([d, r]) => [d, fromRow(r)]))
+  }
+  const { data, error } = await supabase.from('recovery_days').select(COLUMNS)
+    .eq('source', SOURCE).gte('date', start).lte('date', end)
+  if (error) throw new Error("Couldn't load saved recovery")
+  return Object.fromEntries(data.map(r => [r.date, fromRow(r)]))
+}
+
 async function newestSavedDate(userId) {
   if (!inDb(userId)) return Object.keys(readLocal()).sort().pop() ?? null
   const { data, error } = await supabase.from('recovery_days').select('date')

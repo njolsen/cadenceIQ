@@ -1,0 +1,102 @@
+import { describe, it, expect } from 'vitest'
+import { actualDay, adherence, buildJournal, journalStats } from './journal'
+
+const ride = (date, min, extra = {}) => ({ date, name: `Ride ${date}`, moving_time_s: min * 60, est_tss: min, tss_estimated: false, intensity_factor: 0.7, ...extra })
+const logged = (date, readiness = null, extra = {}) => ({
+  date, wake: '06:00', bed: '22:00', blocks: [], stress: 'none', injury: 'none', loggedAt: `${date}T07:00:00Z`, readiness, ...extra,
+})
+const snap = (kind, score = 70) => ({ score, partial: false, recovery: 70, external: 70, availHours: 16, rec: { kind, label: kind } })
+
+describe('actualDay', () => {
+  it('no rides, or under 20 minutes, is rest', () => {
+    expect(actualDay([]).kind).toBe('rest')
+    expect(actualDay([ride('d', 19)]).kind).toBe('rest')
+  })
+  it('a measured ride at IF ≥ 0.84 is hard, even when long', () => {
+    expect(actualDay([ride('d', 200, { intensity_factor: 0.86 })]).kind).toBe('hard')
+  })
+  it('an estimated ride is never hard', () => {
+    expect(actualDay([ride('d', 50, { intensity_factor: 0.9, tss_estimated: true })]).kind).toBe('easy')
+  })
+  it('2.5 hours or more in a day is long', () => {
+    expect(actualDay([ride('d', 90), ride('d', 60)]).kind).toBe('long')
+  })
+  it('with power: easy below IF 0.65, else endurance', () => {
+    expect(actualDay([ride('d', 90, { intensity_factor: 0.6 })]).kind).toBe('easy')
+    expect(actualDay([ride('d', 90, { intensity_factor: 0.7 })]).kind).toBe('endurance')
+  })
+  it('without power: under an hour is easy, longer is endurance', () => {
+    const noPower = { intensity_factor: null, tss_estimated: true }
+    expect(actualDay([ride('d', 45, noPower)]).kind).toBe('easy')
+    expect(actualDay([ride('d', 75, noPower)]).kind).toBe('endurance')
+  })
+  it('adds up time, TSS and names', () => {
+    const a = actualDay([ride('d', 30), ride('d', 40, { tss_estimated: true })])
+    expect(a).toMatchObject({ seconds: 4200, tss: 70, tssEstimated: true, names: ['Ride d', 'Ride d'] })
+  })
+})
+
+describe('adherence', () => {
+  it.each([
+    ['rest', 'rest', 'followed'], ['endurance', 'endurance', 'followed'], ['hard', 'long', 'followed'],
+    ['endurance', 'easy', 'easier'], ['hard', 'rest', 'easier'],
+    ['rest', 'easy', 'harder'], ['easy', 'hard', 'harder'],
+  ])('advised %s, did %s → %s', (rec, did, out) => expect(adherence(rec, did)).toBe(out))
+})
+
+describe('buildJournal', () => {
+  const start = '2026-12-01', end = '2026-12-05'
+  it('lists days with something to show, newest first, and skips empty days', () => {
+    const rows = buildJournal({
+      days: [logged('2026-12-02', snap('endurance')), { ...logged('2026-12-03'), loggedAt: null }],
+      recoveries: { '2026-12-04': { recovery: 55 } },
+      rides: [ride('2026-12-02', 90), ride('2026-11-30', 60)],
+      start, end,
+    })
+    expect(rows.map(r => r.date)).toEqual(['2026-12-04', '2026-12-02'])
+  })
+  it('uses the saved snapshot and pairs it with the ride and next morning', () => {
+    const [row] = buildJournal({
+      days: [logged('2026-12-02', snap('endurance', 72))],
+      recoveries: { '2026-12-03': { recovery: 81 } },
+      rides: [ride('2026-12-02', 90)], start, end: '2026-12-02',
+    })
+    expect(row.readiness).toMatchObject({ score: 72, source: 'saved', rec: { kind: 'endurance' } })
+    expect(row.actual.kind).toBe('endurance')
+    expect(row.adherence).toBe('followed')
+    expect(row.nextRecovery).toBe(81)
+  })
+  it('recomputes a day logged before snapshots, with that day\'s Whoop recovery', () => {
+    // 16 free hours → external 100; recovery 40 → readiness 70; ≥3h window, < 75 → endurance 2–3h
+    const [row] = buildJournal({
+      days: [logged('2026-12-02')], recoveries: { '2026-12-02': { recovery: 40 } },
+      rides: [], start, end: '2026-12-02',
+    })
+    expect(row.readiness).toMatchObject({ score: 70, external: 100, recovery: 40, partial: false, source: 'recomputed' })
+    expect(row.readiness.rec.kind).toBe('endurance')
+    expect(row.adherence).toBe('easier')
+  })
+  it('an unlogged day has no readiness or adherence', () => {
+    const [row] = buildJournal({ days: [], rides: [ride('2026-12-02', 60)], start, end: '2026-12-02' })
+    expect(row).toMatchObject({ readiness: null, adherence: null })
+  })
+})
+
+describe('journalStats', () => {
+  const rows = [
+    { date: '2026-12-05', adherence: 'harder', readiness: { score: 90 }, nextRecovery: null }, // today: left out
+    { date: '2026-12-04', adherence: 'followed', readiness: { score: 80 }, nextRecovery: 70 },
+    { date: '2026-12-03', adherence: 'followed', readiness: { score: 60 }, nextRecovery: 60 },
+    { date: '2026-12-02', adherence: 'harder', readiness: { score: 40 }, nextRecovery: 30 },
+    { date: '2026-12-01', adherence: null, readiness: null, nextRecovery: 50 },
+  ]
+  it('counts logged days before today and averages next-morning recovery per group', () => {
+    expect(journalStats(rows, '2026-12-05')).toEqual({
+      logged: 3, followed: 2, easier: 0, harder: 1, followedPct: 67, avgReadiness: 60,
+      nextRecovery: { followed: 65, easier: null, harder: 30 }, outcomeDays: 3,
+    })
+  })
+  it('no logged days → nulls, not zeros', () => {
+    expect(journalStats([], '2026-12-05')).toMatchObject({ logged: 0, followedPct: null, avgReadiness: null })
+  })
+})
