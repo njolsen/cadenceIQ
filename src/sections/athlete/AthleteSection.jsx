@@ -332,6 +332,8 @@ export default function AthleteSection() {
           onSaveToday={handleSaveToday}
           workouts={workouts}
           activityByDate={activityByDate}
+          races={seasonData.races ?? []}
+          onOpenCalendar={() => setActiveTab('Training & Racing Calendar')}
           ridesStatus={ridesStatus}
           onRetryRides={refreshActivities}
           whoopStatus={whoopStatus}

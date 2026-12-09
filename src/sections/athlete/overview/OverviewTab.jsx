@@ -13,7 +13,7 @@ const shiftDate = (iso, days) => {
 }
 
 // Today is editable; earlier days are shown as they were saved and can't be changed.
-export default function OverviewTab({ todayDate, today, todayStatus, onRetryToday, onSaveToday, workouts, activityByDate, ridesStatus, onRetryRides, whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop, onConnectWhoop, onDisconnectWhoop }) {
+export default function OverviewTab({ todayDate, today, todayStatus, onRetryToday, onSaveToday, workouts, activityByDate, races, onOpenCalendar, ridesStatus, onRetryRides, whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop, onConnectWhoop, onDisconnectWhoop }) {
   const { user } = useAuth()
   const userId = user?.id ?? null
   const [viewDate, setViewDate] = useState(todayDate)
@@ -75,6 +75,9 @@ export default function OverviewTab({ todayDate, today, todayStatus, onRetryToda
           readOnly={!isToday}
           onSave={onSaveToday}
           planEvents={planEvents}
+          dayItems={workouts[viewDate] ?? []}
+          races={races}
+          onOpenCalendar={onOpenCalendar}
           whoopStatus={whoopStatus}
           whoopLive={isToday ? whoopLive : past.recovery}
           whoopLoadFailed={whoopLoadFailed}

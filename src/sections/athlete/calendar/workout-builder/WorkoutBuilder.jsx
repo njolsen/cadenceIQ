@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import DurInput from './DurInput'
 import { plannedTss } from '../../../../lib/tss'
-import { INTERVAL_TYPES, ZONE_LEGEND, zoneColor, fmtDurShort } from './workoutMath'
+import { INTERVAL_TYPES, ZONE_LEGEND, zoneColor, fmtDurShort, blockShape, blockMinutes } from './workoutMath'
 
 export default function WorkoutBuilder({ dateStr, existing, onClose, onSave, ftp }) {
   const d = new Date(dateStr + 'T00:00:00')
@@ -15,49 +15,6 @@ export default function WorkoutBuilder({ dateStr, existing, onClose, onSave, ftp
     return s > 0 ? `${m}m ${s}s` : `${m}m`
   }
 
-  // Returns shape segments for a block, using its live interval config
-  function getBlockShape(b) {
-    const s = b.sets ?? 4, st = b.steps ?? 4
-    switch (b.type) {
-      case 'hard_easy':
-        return Array.from({ length: s }, () => [
-          { dur: b.workMin ?? 4, v: (b.workFtpPct ?? 95) / 100 },
-          { dur: b.restMin ?? 2, v: (b.restFtpPct ?? 55) / 100 },
-        ]).flat()
-      case 'hard_harder_easy':
-        return Array.from({ length: s }, () => [
-          { dur: b.hardMin ?? 3,   v: (b.hardFtpPct ?? 85) / 100 },
-          { dur: b.harderMin ?? 2, v: (b.harderFtpPct ?? 100) / 100 },
-          { dur: b.easyMin ?? 2,   v: (b.easyFtpPct ?? 50) / 100 },
-        ]).flat()
-      case 'ramp_up': {
-        const lo = (b.ftpLow ?? 35) / 100, hi = (b.ftpHigh ?? 88) / 100
-        return Array.from({ length: st }, (_, i) => ({
-          dur: b.stepMin ?? 5, v: lo + (i / Math.max(st - 1, 1)) * (hi - lo),
-        }))
-      }
-      case 'ramp_down': {
-        const hi = (b.ftpHigh ?? 88) / 100, lo = (b.ftpLow ?? 35) / 100
-        return Array.from({ length: st }, (_, i) => ({
-          dur: b.stepMin ?? 5, v: hi - (i / Math.max(st - 1, 1)) * (hi - lo),
-        }))
-      }
-      default:
-        return [{ dur: b.durationMin ?? 15, v: (b.ftpPct ?? 60) / 100 }]
-    }
-  }
-
-  // Calculated total minutes for a block
-  function calcBlockDuration(b) {
-    switch (b.type) {
-      case 'hard_easy':        return (b.sets ?? 4) * ((b.workMin ?? 4) + (b.restMin ?? 2))
-      case 'hard_harder_easy': return (b.sets ?? 3) * ((b.hardMin ?? 3) + (b.harderMin ?? 2) + (b.easyMin ?? 2))
-      case 'ramp_up':
-      case 'ramp_down':        return (b.steps ?? 4) * (b.stepMin ?? 5)
-      default:                 return b.durationMin ?? 15
-    }
-  }
-
   const [name,          setName]          = useState(existing?.name ?? existing?.type ?? '')
   const [blocks,        setBlocks]        = useState(existing?.blocks ?? [])
   // Workout-level intensity
@@ -69,7 +26,7 @@ export default function WorkoutBuilder({ dateStr, existing, onClose, onSave, ftp
   const [hrLow]          = useState(existing?.hrLow ?? 140)
   const [hrHigh]         = useState(existing?.hrHigh ?? 160)
 
-  const totalMin = blocks.reduce((s, b) => s + calcBlockDuration(b), 0)
+  const totalMin = blocks.reduce((s, b) => s + blockMinutes(b), 0)
 
   function addBlock(typeId) {
     const defaults = {
@@ -94,7 +51,7 @@ export default function WorkoutBuilder({ dateStr, existing, onClose, onSave, ftp
   }
 
   // Preview: flatten all blocks into proportional segments
-  const allPreviewSegs = blocks.flatMap(b => getBlockShape(b))
+  const allPreviewSegs = blocks.flatMap(b => blockShape(b))
   const previewTotal   = allPreviewSegs.reduce((s, x) => s + x.dur, 0)
   // Auto-TSS from the shared formula; each segment's IF is its FTP fraction
   const autoTSS = plannedTss(allPreviewSegs.map(seg => ({ minutes: seg.dur, ftpFraction: seg.v })))
@@ -182,9 +139,9 @@ export default function WorkoutBuilder({ dateStr, existing, onClose, onSave, ftp
             <div className="space-y-1.5">
               {blocks.map((block) => {
                 const it    = INTERVAL_TYPES.find(t => t.id === block.type)
-                const shape = getBlockShape(block)
+                const shape = blockShape(block)
                 const tot   = shape.reduce((s, x) => s + x.dur, 0)
-                const dur   = calcBlockDuration(block)
+                const dur   = blockMinutes(block)
                 const MH    = 24
                 const isStructured = ['hard_easy','hard_harder_easy','ramp_up','ramp_down'].includes(block.type)
 
