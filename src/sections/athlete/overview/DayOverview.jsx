@@ -6,6 +6,7 @@ import TodayOptions from './TodayOptions'
 import TodayPlanCard from './TodayPlanCard'
 import { todayPlan } from './todayPlan'
 import { todayOptions } from './todayOptions'
+import { adviceFactors, adviceChanges } from './adviceWhy'
 import { nextRace } from '../../../lib/races'
 import PlanMyDay from './PlanMyDay'
 
@@ -13,10 +14,11 @@ import PlanMyDay from './PlanMyDay'
 // (recap…), the day's calendar plan, then three options for what to ride; the inputs live in Plan my day. The day is the saved day (see
 // services/scheduleApi.js) plus Whoop. Every change goes through onSave(patch); readOnly (a
 // past day) shows the day as saved, with no editing.
-// load: loadContext() for the day (fitness, fatigue, last 7 days); onAddWorkout / onRemoveWorkout:
+// load: loadContext() for the day (fitness, fatigue, last 7 days); baseline: recoveryBaseline()
+// for today's reasons; onAddWorkout / onRemoveWorkout:
 // the calendar's handlers, used by "Do this" (each resolves to the saved item / true, or
 // undefined when the save failed and the page shows the error).
-export default function DayOverview({ children, day, readOnly, onSave, planEvents = [], dayItems = [], races = [], load = null, onOpenCalendar, onAddWorkout, onRemoveWorkout, whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop, onConnectWhoop, onDisconnectWhoop }) {
+export default function DayOverview({ children, day, readOnly, onSave, planEvents = [], dayItems = [], races = [], load = null, baseline = null, onOpenCalendar, onAddWorkout, onRemoveWorkout, whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop, onConnectWhoop, onDisconnectWhoop }) {
   const [planOpen, setPlanOpen] = useState(false)
   const [picking, setPicking] = useState(false)
   const closePlan = useCallback(() => setPlanOpen(false), [])
@@ -48,6 +50,9 @@ export default function DayOverview({ children, day, readOnly, onSave, planEvent
   const options = readOnly ? null : todayOptions({
     scores, load, planned: dayItems.find(i => i.type === 'bike') ?? null, race: nextRace(races, day.date),
   })
+
+  // Why the advice is what it is, and what would change it (CIQ-21).
+  const why = readOnly ? null : { factors: adviceFactors({ scores, day, whoop, baseline }), changes: adviceChanges({ scores }) }
 
   // The workout an earlier pick added, while it's still on the calendar.
   const addedId = day.choice?.workoutId && dayItems.some(i => i.id === day.choice.workoutId) ? day.choice.workoutId : null
@@ -90,7 +95,7 @@ export default function DayOverview({ children, day, readOnly, onSave, planEvent
       {children}
       <TodayPlanCard plan={plan} readOnly={readOnly} logged={Boolean(day.loggedAt)} onOpenCalendar={onOpenCalendar} />
       <TodayOptions result={options} saved={day.readiness} choice={day.choice ?? null} readOnly={readOnly} logged={Boolean(day.loggedAt)}
-        busy={picking} onPick={pick} onUndo={undoPick} />
+        why={why} busy={picking} onPick={pick} onUndo={undoPick} />
       {/* Rendered on <body> so the page's spacing and stacking don't apply to the overlay */}
       {planOpen && createPortal(
         <PlanMyDay

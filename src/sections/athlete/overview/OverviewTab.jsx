@@ -1,11 +1,13 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useAuth } from '../../../context/AuthContext'
 import { loadDay } from '../../../services/scheduleApi'
-import { loadRecoveryDay } from '../../../services/recoveryApi'
+import { loadRecoveryDay, loadRecoveryDays } from '../../../services/recoveryApi'
 import { toIsoDate } from '../../../lib/dates'
 import DayOverview from './DayOverview'
 import RecapCard from './RecapCard'
 import { loadContext } from './todayOptions'
+import { recoveryBaseline } from './adviceWhy'
+import { addDays } from '../../../lib/pmc'
 
 const shiftDate = (iso, days) => {
   const d = new Date(iso + 'T12:00:00')
@@ -34,6 +36,17 @@ export default function OverviewTab({ todayDate, today, todayStatus, onRetryToda
       .catch(() => { if (current) setPast({ status: 'error', day: null, recovery: null }) })
     return () => { current = false }
   }, [userId, viewDate, isToday, pastReload])
+
+  // The week's saved Whoop days, so today's HRV / resting HR / sleep can be read against the
+  // rider's usual (CIQ-21). Optional: without it the reasons fall back to Whoop's own trend.
+  const [baseline, setBaseline] = useState(null)
+  useEffect(() => {
+    let current = true
+    loadRecoveryDays(userId, addDays(todayDate, -7), addDays(todayDate, -1))
+      .then(days => { if (current) setBaseline(recoveryBaseline(days, todayDate)) })
+      .catch(() => {})
+    return () => { current = false }
+  }, [userId, todayDate])
 
   const status = isToday ? todayStatus : past.status
   const day = isToday ? today : past.day
@@ -81,6 +94,7 @@ export default function OverviewTab({ todayDate, today, todayStatus, onRetryToda
           dayItems={workouts[viewDate] ?? []}
           races={races}
           load={load}
+          baseline={isToday ? baseline : null}
           onOpenCalendar={onOpenCalendar}
           onAddWorkout={onAddWorkout}
           onRemoveWorkout={onRemoveWorkout}
