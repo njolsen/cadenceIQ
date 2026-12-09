@@ -5,7 +5,7 @@
 
 # OAuth / session caches — contain live tokens, never commit
 .whoop-session.json
-.garmin-session.json
+.garmin-session.json   # retired (CIQ-16); the server deletes an old one at startup
 .strava-session.json
 
 # Logs

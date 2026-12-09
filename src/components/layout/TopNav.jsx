@@ -240,31 +240,8 @@ function ProfileModal({ onClose }) {
 // ─── Settings Modal ────────────────────────────────────────────────────────────
 
 function SettingsModal({ onClose }) {
-  const { garminStatus, handleGarminConnect, handleGarminDisconnect } = useProfile()
   const [zwift, setZwift] = useState(undefined) // undefined = checking, null = server unreachable
   useEffect(() => { getZwiftStatus().then(setZwift).catch(() => setZwift(null)) }, [])
-  const [showGarminForm, setShowGarminForm] = useState(false)
-  const [garminUser, setGarminUser]         = useState('')
-  const [garminPass, setGarminPass]         = useState('')
-  const [connecting, setConnecting]         = useState(false)
-  const [garminError, setGarminError]       = useState(null)
-
-  async function doConnect(e) {
-    e.preventDefault()
-    if (!garminUser || !garminPass) return
-    setConnecting(true)
-    setGarminError(null)
-    try {
-      await handleGarminConnect(garminUser, garminPass)
-      setShowGarminForm(false)
-      setGarminUser('')
-      setGarminPass('')
-    } catch (err) {
-      setGarminError(err.message || 'Login failed — check your credentials')
-    } finally {
-      setConnecting(false)
-    }
-  }
 
   return (
     <div
@@ -292,66 +269,22 @@ function SettingsModal({ onClose }) {
 
           <WhoopCard />
 
-          {/* Garmin */}
+          {/* Garmin: rides come in through Strava until official access (CIQ-27) */}
           <div className="rounded-2xl p-4"
-            style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-blue) / 0.03)' }}>
+            style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.02)' }}>
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-xl flex items-center justify-center text-lg shrink-0"
-                style={{ backgroundColor: 'rgb(var(--rgb-blue) / 0.10)' }}>
+                style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)' }}>
                 ⌚
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-semibold">Garmin Connect</p>
-                <p className="text-[11px] truncate" style={{ color: 'var(--color-text-muted)' }}>
-                  {garminStatus.connected
-                    ? `Connected as ${garminStatus.name ?? 'Athlete'}`
-                    : 'Not connected'}
+                <p className="text-[11px] leading-snug" style={{ color: 'var(--color-text-muted)' }}>
+                  Rides arrive through Strava: turn on Strava in the Garmin Connect app.
+                  A direct connection waits on Garmin's developer program.
                 </p>
               </div>
-              {garminStatus.connected ? (
-                <button onClick={handleGarminDisconnect}
-                  className="text-[11px] px-2.5 py-1 rounded-full font-medium shrink-0 transition-opacity hover:opacity-70"
-                  style={{ backgroundColor: 'rgb(var(--rgb-bad) / 0.08)', color: 'var(--color-bad-text)', border: '0.5px solid rgb(var(--rgb-bad) / 0.2)' }}>
-                  Disconnect
-                </button>
-              ) : (
-                <button onClick={() => setShowGarminForm(v => !v)}
-                  className="text-[11px] px-2.5 py-1 rounded-full font-medium shrink-0 transition-colors"
-                  style={{ backgroundColor: 'rgb(var(--rgb-blue) / 0.10)', color: 'var(--color-blue-text)', border: '0.5px solid rgb(var(--rgb-blue) / 0.25)' }}>
-                  {showGarminForm ? 'Cancel' : 'Connect'}
-                </button>
-              )}
             </div>
-
-            {showGarminForm && !garminStatus.connected && (
-              <form onSubmit={doConnect} className="mt-3 space-y-2.5 pt-3"
-                style={{ borderTop: 'var(--border)' }}>
-                <input type="email" required autoComplete="username"
-                  className="w-full rounded-xl px-3 py-2 text-sm outline-none"
-                  style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.03)' }}
-                  placeholder="Garmin email"
-                  value={garminUser}
-                  onChange={e => setGarminUser(e.target.value)} />
-                <input type="password" required autoComplete="current-password"
-                  className="w-full rounded-xl px-3 py-2 text-sm outline-none"
-                  style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.03)' }}
-                  placeholder="Password"
-                  value={garminPass}
-                  onChange={e => setGarminPass(e.target.value)} />
-                {garminError && (
-                  <p className="text-xs rounded-xl px-3 py-2"
-                    style={{ backgroundColor: 'rgb(var(--rgb-bad) / 0.08)', color: 'var(--color-bad-text)' }}>
-                    {garminError}
-                  </p>
-                )}
-                <button type="submit"
-                  disabled={connecting || !garminUser || !garminPass}
-                  className="btn-primary w-full justify-center"
-                  style={{ opacity: connecting || !garminUser || !garminPass ? 0.5 : 1 }}>
-                  {connecting ? 'Connecting…' : 'Connect Garmin'}
-                </button>
-              </form>
-            )}
           </div>
 
           {/* Oura Ring */}
