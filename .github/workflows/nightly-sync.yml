@@ -1,0 +1,38 @@
+# CIQ-14: pull new Strava rides and Whoop recovery into Supabase every morning.
+# Secrets (repo Settings → Secrets and variables → Actions): SUPABASE_URL, SUPABASE_SECRET_KEY,
+# WHOOP_CLIENT_ID, WHOOP_CLIENT_SECRET, STRAVA_CLIENT_ID, STRAVA_CLIENT_SECRET.
+# A failed run turns red and GitHub emails the repo owner. Logs are public: the job prints
+# providers and outcomes only.
+name: Nightly sync
+
+on:
+  schedule:
+    - cron: '23 12 * * *'   # 12:23 UTC daily (7:23 am US Eastern standard time)
+  workflow_dispatch:         # "Run workflow" button for a sync on demand
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --omit=dev --ignore-scripts
+      - run: node api/jobs/sync.cjs
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          WHOOP_CLIENT_ID: ${{ secrets.WHOOP_CLIENT_ID }}
+          WHOOP_CLIENT_SECRET: ${{ secrets.WHOOP_CLIENT_SECRET }}
+          STRAVA_CLIENT_ID: ${{ secrets.STRAVA_CLIENT_ID }}
+          STRAVA_CLIENT_SECRET: ${{ secrets.STRAVA_CLIENT_SECRET }}

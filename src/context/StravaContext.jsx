@@ -61,6 +61,10 @@ export function StravaProvider({ children }) {
       .catch(() => { setStatus(null); readSummary() })
   }, [userId, runSync])
 
+  function connect() {
+    return connectStrava().catch(err => setSync(s => ({ ...s, state: 'error', message: err.message })))
+  }
+
   async function disconnect() {
     await disconnectStrava()
     setStatus(st => ({ ...st, connected: false, name: null }))
@@ -68,7 +72,7 @@ export function StravaProvider({ children }) {
   }
 
   return (
-    <StravaContext.Provider value={{ status, sync, connect: connectStrava, disconnect, runSync, canSave: Boolean(userId) }}>
+    <StravaContext.Provider value={{ status, sync, connect, disconnect, runSync, canSave: Boolean(userId) }}>
       {children}
     </StravaContext.Provider>
   )

@@ -320,7 +320,7 @@ export default function AthleteSection() {
           whoopLive={whoopLive}
           whoopLoadFailed={whoopLoadFailed}
           onRetryWhoop={fetchWhoopRecovery}
-          onConnectWhoop={connectWhoop}
+          onConnectWhoop={() => connectWhoop().catch(err => setWhoopError(err.message))}
           onDisconnectWhoop={handleDisconnectWhoop}
         />
       )}

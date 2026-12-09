@@ -4,11 +4,11 @@
 // this is the POC bridge to every ride without the unofficial Garmin login (CIQ-12).
 // Needs a free Strava API app (strava.com/settings/api): STRAVA_CLIENT_ID / _SECRET in .env.
 
-const crypto = require('crypto')
 const fetch  = require('node-fetch')
-const fs     = require('fs')
 const path   = require('path')
 const { fmtTime, metersToMiles, metersToFeet, loadTss, debugLog, upstreamError } = require('./utils.cjs')
+const { defaultStore, dbStore, freshAccessToken } = require('./tokenStore.cjs')
+const { getAdmin } = require('./supabaseAdmin.cjs')
 
 const API_BASE  = 'https://www.strava.com/api/v3'
 const AUTH_URL  = 'https://www.strava.com/oauth/authorize'
@@ -18,28 +18,27 @@ const SCOPE     = 'read,activity:read_all'   // read_all includes rides marked p
 const PER_PAGE  = 200                         // Strava's maximum
 const MAX_PAGES = 30                          // 6,000 activities: a safety stop, not a real limit
 
-// Tokens survive server restarts; gitignored like the Whoop and Garmin sessions.
+// Tokens live in the integration_tokens row when the server has the Supabase service key,
+// else in .strava-session.json (see tokenStore.cjs). The sync job switches rider with useStore().
 const SESSION_FILE = path.join(__dirname, '..', '.strava-session.json')
+const DB_CACHE_MS  = 60 * 1000
 
-let session = null // { accessToken, refreshToken, expiresAt (ms), athlete: { firstname, lastname } }
+let store = defaultStore('strava', SESSION_FILE)
+let session          // undefined = not read yet, null = not connected
+let sessionReadAt = 0
 
-try {
-  if (fs.existsSync(SESSION_FILE)) {
-    session = JSON.parse(fs.readFileSync(SESSION_FILE, 'utf8'))
-    console.log('[Strava] Session restored')
+function useStore(next) {
+  store = next
+  session = undefined
+  activityCache.clear()
+}
+
+async function getSession() {
+  if (session === undefined || (store.kind === 'db' && Date.now() - sessionReadAt > DB_CACHE_MS)) {
+    session = await store.load()
+    sessionReadAt = Date.now()
   }
-} catch (e) {
-  console.warn('[Strava] Could not restore session:', e.message)
-}
-
-function persistSession() {
-  try { fs.writeFileSync(SESSION_FILE, JSON.stringify(session), { mode: 0o600 }) }
-  catch (e) { console.warn('[Strava] Could not persist session:', e.message) }
-}
-
-function clearPersistedSession() {
-  try { if (fs.existsSync(SESSION_FILE)) fs.unlinkSync(SESSION_FILE) }
-  catch { /* nothing to remove */ }
+  return session
 }
 
 // ─── OAuth ─────────────────────────────────────────────────────────────────────
@@ -48,15 +47,9 @@ function getClientId()     { return process.env.STRAVA_CLIENT_ID }
 function getClientSecret() { return process.env.STRAVA_CLIENT_SECRET }
 function getRedirectUri()  { return process.env.STRAVA_REDIRECT_URI || 'http://localhost:3001/auth/strava/callback' }
 
-// One-time states for the login round trip, so a callback we didn't start is refused.
-const pendingStates = new Map() // state → expires at (ms)
-
-function getAuthUrl() {
+// state comes from oauthState.cjs; the server checks it on the way back.
+function getAuthUrl(state) {
   if (!getClientId() || !getClientSecret()) throw new Error('STRAVA_CLIENT_ID / STRAVA_CLIENT_SECRET not set')
-  const state = crypto.randomBytes(16).toString('hex')
-  const now = Date.now()
-  for (const [s, exp] of pendingStates) if (exp < now) pendingStates.delete(s)
-  pendingStates.set(state, now + 10 * 60 * 1000)
   const params = new URLSearchParams({
     client_id:       getClientId(),
     redirect_uri:    getRedirectUri(),
@@ -78,56 +71,63 @@ async function tokenRequest(body) {
   return res.json()
 }
 
-function storeTokens(data) {
-  session = {
-    ...session,
-    accessToken:  data.access_token,
-    refreshToken: data.refresh_token || session?.refreshToken,
-    expiresAt:    data.expires_at * 1000 - 60 * 1000,
-  }
-}
+const tokensFrom = (data, previousRefresh) => ({
+  accessToken:  data.access_token,
+  refreshToken: data.refresh_token || previousRefresh,
+  expiresAt:    data.expires_at * 1000 - 60 * 1000,
+})
 
-// state and scope come from the callback's query. Strava lets the athlete untick
-// "View data about your activities", so check it was granted.
-async function connectStrava(code, state, scope) {
-  const exp = pendingStates.get(state)
-  pendingStates.delete(state)
-  if (!exp || exp < Date.now()) throw new Error('Strava login expired or was not started here. Try again')
+// scope comes from the callback's query. Strava lets the athlete untick "View data about
+// your activities", so check it was granted. userId: the signed-in rider who started it.
+async function connectStrava(code, scope, userId) {
   if (!String(scope || '').split(',').some(s => s.startsWith('activity:read'))) {
     throw new Error('Strava activity access was not granted. Connect again and leave "View data about your activities" ticked')
   }
+  if (store.kind === 'db') {
+    if (!userId) throw new Error('Sign in to CadenceIQ before connecting Strava')
+    store = dbStore(getAdmin(), 'strava', userId)
+  }
   const data = await tokenRequest({ grant_type: 'authorization_code', code })
-  session = null
-  storeTokens(data)
-  session.athlete = data.athlete ? { firstname: data.athlete.firstname, lastname: data.athlete.lastname } : null
-  session.connectedAt = new Date().toISOString()
-  persistSession()
+  session = {
+    ...tokensFrom(data),
+    profile:     data.athlete ? { first_name: data.athlete.firstname, last_name: data.athlete.lastname } : null,
+    connectedAt: new Date().toISOString(),
+  }
+  sessionReadAt = Date.now()
+  activityCache.clear()
+  await store.save(session)
 }
 
+// Parallel requests share one refresh.
+let refreshing = null
 async function getAccessToken() {
-  if (!session) throw new Error('Not connected to Strava')
-  if (Date.now() >= session.expiresAt) {
-    storeTokens(await tokenRequest({ grant_type: 'refresh_token', refresh_token: session.refreshToken }))
-    persistSession()
-  }
+  const current = await getSession()
+  if (!current) throw new Error('Not connected to Strava')
+  if (Date.now() < current.expiresAt) return current.accessToken
+  refreshing ??= freshAccessToken(store, current, async refreshToken =>
+    tokensFrom(await tokenRequest({ grant_type: 'refresh_token', refresh_token: refreshToken }), refreshToken))
+    .finally(() => { refreshing = null })
+  session = await refreshing
   return session.accessToken
 }
 
-function getStravaStatus() {
-  if (!session) return { connected: false, configured: Boolean(getClientId() && getClientSecret()) }
-  const a = session.athlete
+async function getStravaStatus() {
+  const s = await getSession()
+  if (!s) return { connected: false, configured: Boolean(getClientId() && getClientSecret()) }
+  // Sessions saved before CIQ-14 kept the name as athlete.{firstname,lastname}.
+  const p = s.profile ?? (s.athlete && { first_name: s.athlete.firstname, last_name: s.athlete.lastname })
   return {
     connected:   true,
-    name:        a ? [a.firstname, a.lastname].filter(Boolean).join(' ') : 'Strava athlete',
-    connectedAt: session.connectedAt ?? null,
+    name:        p ? [p.first_name, p.last_name].filter(Boolean).join(' ') : 'Strava athlete',
+    connectedAt: s.connectedAt ?? null,
   }
 }
 
 // Revokes the app's access at Strava too, so disconnecting really disconnects.
 async function disconnectStrava() {
-  const token = session?.accessToken
+  const token = (await getSession())?.accessToken
+  await store.clear()
   session = null
-  clearPersistedSession()
   activityCache.clear()
   if (!token) return
   try {
@@ -216,7 +216,7 @@ const activityCache = new Map() // `${start}|${end}|${ftp}` → { ts, activities
 const CACHE_TTL = 15 * 60 * 1000
 
 async function getStravaActivities(start, end, ftp) {
-  if (!session) return { activities: [], connected: false }
+  if (!(await getSession())) return { activities: [], connected: false }
   const key = `${start}|${end}|${ftp}`
   const hit = activityCache.get(key)
   if (hit && Date.now() - hit.ts < CACHE_TTL) return { activities: hit.activities, connected: true }
@@ -233,7 +233,7 @@ async function getStravaActivities(start, end, ftp) {
 
 // For the history import: everything since a local date, mapped and scored.
 async function getStravaHistory(since, ftp) {
-  if (!session) throw new Error('Not connected to Strava')
+  if (!(await getSession())) throw new Error('Not connected to Strava')
   const { rideLoad } = await loadTss()
   return (await fetchActivities(epochOf(since) - 86400)).map(a => mapActivity(a, ftp, rideLoad))
 }
@@ -246,4 +246,5 @@ module.exports = {
   getStravaActivities,
   getStravaHistory,
   mapActivity,
+  useStore,
 }

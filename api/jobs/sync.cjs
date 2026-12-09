@@ -1,0 +1,112 @@
+'use strict'
+
+// Nightly sync (CIQ-14): for every rider with Whoop or Strava tokens in integration_tokens,
+// fetch what's new since the last successful run and save it (Strava → activities,
+// Whoop → recovery_days). Each provider run is logged to sync_runs. Exits non-zero if any
+// run failed, so the GitHub Actions run turns red and GitHub emails the owner.
+//
+//   node api/jobs/sync.cjs
+// Needs SUPABASE_URL, SUPABASE_SECRET_KEY and the Whoop / Strava client id + secret.
+//
+// The repo is public and so are Actions logs: log providers and outcomes only, never
+// user ids, names, counts of personal data, tokens or upstream bodies.
+
+require('dotenv').config({ quiet: true })
+const strava = require('../strava.cjs')
+const whoop  = require('../whoop.cjs')
+const { getAdmin } = require('../supabaseAdmin.cjs')
+const { dbStore } = require('../tokenStore.cjs')
+
+const OVERLAP_DAYS = 3                       // re-fetch a few days: late uploads, edits, today's strain
+const BACKFILL     = { strava: 730, whoop: 180 } // days, when nothing has been synced yet
+const CHUNK        = 500
+
+const DAY_MS = 86400000
+const isoDay = ms => new Date(ms).toISOString().slice(0, 10)
+
+// First date to fetch: a few days before the last successful run, else before the newest
+// saved row, else the backfill window.
+async function sinceFor(db, userId, provider) {
+  const { data: runs, error } = await db.from('sync_runs').select('started_at')
+    .eq('user_id', userId).eq('provider', provider).eq('status', 'ok')
+    .order('started_at', { ascending: false }).limit(1)
+  if (error) throw new Error('Could not read sync_runs')
+  let from = runs[0] ? new Date(runs[0].started_at).getTime() : null
+
+  if (from == null) {
+    const newest = provider === 'strava'
+      ? await db.from('activities').select('start_time').eq('user_id', userId).eq('source', 'strava').order('start_time', { ascending: false }).limit(1)
+      : await db.from('recovery_days').select('date').eq('user_id', userId).eq('source', 'whoop').order('date', { ascending: false }).limit(1)
+    if (newest.error) throw new Error('Could not read saved data')
+    const row = newest.data[0]
+    if (row) from = new Date(row.start_time ?? `${row.date}T12:00:00Z`).getTime()
+  }
+  return from == null
+    ? isoDay(Date.now() - BACKFILL[provider] * DAY_MS)
+    : isoDay(from - OVERLAP_DAYS * DAY_MS)
+}
+
+async function upsertChunks(db, table, rows, onConflict) {
+  for (let i = 0; i < rows.length; i += CHUNK) {
+    const { error } = await db.from(table).upsert(rows.slice(i, i + CHUNK), { onConflict })
+    if (error) throw new Error(`Could not save to ${table}`)
+  }
+}
+
+async function syncStrava(db, userId, since) {
+  strava.useStore(dbStore(db, 'strava', userId))
+  const { data: profile } = await db.from('profiles').select('ftp').eq('id', userId).maybeSingle()
+  const { stravaActivityRow } = await import('../../src/lib/activityRows.js')
+  const rows = (await strava.getStravaHistory(since, profile?.ftp ?? null)).map(a => stravaActivityRow(userId, a))
+  await upsertChunks(db, 'activities', rows, 'user_id,source,external_id')
+  return rows.length
+}
+
+async function syncWhoop(db, userId, since) {
+  whoop.useStore(dbStore(db, 'whoop', userId))
+  const rows = (await whoop.getWhoopDays(since)).map(d => ({ ...d, user_id: userId, source: 'whoop' }))
+  await upsertChunks(db, 'recovery_days', rows, 'user_id,date,source')
+  return rows.length
+}
+
+const SYNC = { strava: syncStrava, whoop: syncWhoop }
+
+async function main() {
+  const db = getAdmin()
+  if (!db) throw new Error('SUPABASE_URL and SUPABASE_SECRET_KEY are required')
+
+  const { data: connections, error } = await db.from('integration_tokens').select('user_id, provider')
+  if (error) throw new Error('Could not read integration_tokens')
+  if (!connections.length) {
+    console.log('No Whoop or Strava connections to sync.')
+    return 0
+  }
+
+  let failures = 0
+  for (const { user_id: userId, provider } of connections) {
+    const run = { user_id: userId, provider, started_at: new Date().toISOString() }
+    try {
+      run.since = await sinceFor(db, userId, provider)
+      run.saved = await SYNC[provider](db, userId, run.since)
+      run.status = 'ok'
+      console.log(`${provider}: ok`)
+    } catch (err) {
+      failures++
+      run.status = 'error'
+      run.error = String(err.message).slice(0, 200)
+      console.error(`${provider}: failed: ${run.error}`)
+    }
+    run.finished_at = new Date().toISOString()
+    const { error: logError } = await db.from('sync_runs').insert(run)
+    if (logError) { failures++; console.error(`${provider}: could not write sync_runs`) }
+  }
+  return failures
+}
+
+if (require.main === module) {
+  main()
+    .then(failures => { process.exitCode = failures ? 1 : 0 })
+    .catch(err => { console.error(`Sync failed: ${err.message}`); process.exitCode = 1 })
+}
+
+module.exports = { main, sinceFor }
