@@ -1,7 +1,8 @@
-import { toDec, toLabel, gapsFromBlocks } from './dayTime'
+import { toDec, toLabel } from './dayTime'
 import MiniTimeline from './MiniTimeline'
 import ModifierRow from './ModifierRow'
-import { scoreColor, readinessLabel, STRESS_PENALTY, INJURY_PENALTY, trainingRec, internalHealth } from './readiness'
+import { useEffect } from 'react'
+import { scoreColor, readinessLabel, dayScores, readinessSnapshot, internalHealth } from './readiness'
 import TimeInput from './TimeInput'
 import ScheduleBlocks from './ScheduleBlocks'
 
@@ -23,31 +24,24 @@ export default function DailyReadiness({ day, readOnly, onSave, planEvents = [],
   const effectiveBed = bed ?? '22:00' // fallback for timeline calculations until user sets bedtime
   const save = patch => onSave({ wake: whoop.wakeTime ?? day.wake, ...patch })
 
-  // Computed values
-  const windows    = gapsFromBlocks(wake, effectiveBed, blocks)
+  // Computed values (readiness.js dayScores: the same math the journal uses)
+  const scores = dayScores({ wake, bed: effectiveBed, blocks, stress, injury, recovery: whoop.recovery, loggedAt: day.loggedAt })
+  const { windows, freeHours: totalFreeHours, modPenalty, externalScore, readiness, partial: readinessPartial, rec } = scores
   const bestWindow = windows[0] ?? { duration: 0 }
-  const availHours = bestWindow.duration
-
-  // External load score: how much quality training time does the day allow?
-  // Base = free hours scored against a 7h reference (a full Cat 1 training day).
-  // Commitments already reduce free hours — no separate penalty needed.
-  // Modifiers (illness/alcohol/injury) subtract because body state caps what time allows.
-  const totalFreeHours = windows.reduce((s, w) => s + w.duration, 0)
-  const FREE_HOURS_REF = 7
-  const baseScore  = Math.min(100, Math.round((totalFreeHours / FREE_HOURS_REF) * 100))
-  const modPenalty = STRESS_PENALTY[stress] + INJURY_PENALTY[injury]
-  const externalScore = Math.max(0, Math.min(100, baseScore - modPenalty))
   const extScoreColor = scoreColor(externalScore)
-
-  // Training readiness: average of Whoop internal score + external score
-  // Only revealed once the user explicitly logs their day
-  // Without a Whoop recovery score, readiness is the external score alone and is labeled that way.
-  const readiness = !hasCheckedIn ? null : hasRecovery ? Math.round((whoop.recovery + externalScore) / 2) : externalScore
-  const readinessPartial = readiness !== null && !hasRecovery
   const c = readiness !== null
     ? scoreColor(readiness)
     : { fill: 'rgb(var(--rgb-white) / 0.18)', text: 'rgb(var(--rgb-white) / 0.18)', bg: 'rgb(var(--rgb-white) / 0.05)' }
-  const rec = trainingRec(availHours, hasRecovery ? (readiness ?? whoop.recovery) : null)
+
+  // A logged today saves what it shows (score + advice) for the readiness journal (CIQ-19),
+  // again whenever it changes (e.g. Whoop's recovery arrives after the day was logged).
+  // Not while Whoop is still loading, so it doesn't save a score about to change.
+  const snapshot = readOnly || whoopState === 'loading' ? null : readinessSnapshot(scores, whoop.recovery)
+  const snapshotKey = JSON.stringify(snapshot)
+  useEffect(() => {
+    if (readOnly || !snapshot || snapshotKey === JSON.stringify(day.readiness ?? null)) return
+    save({ readiness: snapshot })
+  }, [snapshotKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
 
   return (

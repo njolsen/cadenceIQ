@@ -16,9 +16,10 @@ import {
   CartesianGrid,
 } from 'recharts'
 import TrainingAdaptation from './TrainingAdaptation'
+import ReadinessJournal from './ReadinessJournal'
 import { tint } from '../../lib/colors'
 
-const TABS   = ['Load', 'Performance', 'Health']
+const TABS   = ['Load', 'Performance', 'Health', 'Journal']
 const RANGES = [
   { label: '4W',  days: 28  },
   { label: '12W', days: 84  },
@@ -481,7 +482,7 @@ export default function AnalyticsSection({ embedded = false }) {
             </button>
           ))}
         </div>
-        <RangeSelector range={range} onRange={setRange} />
+        {activeTab !== 'Journal' && <RangeSelector range={range} onRange={setRange} />}
       </div>
 
       {(ridesStatus === 'loading' || ridesStatus === 'error') && !(activeTab === 'Load' && pmc) && activeTab !== 'Health' ? (
@@ -496,6 +497,7 @@ export default function AnalyticsSection({ embedded = false }) {
           {activeTab === 'Load'        && <LoadTab        pmc={pmc ?? []} range={range} />}
           {activeTab === 'Performance' && <PerformanceTab activities={activities} range={range} profile={profile} />}
           {activeTab === 'Health'      && <HealthTab      whoopHistory={whoopHistory} range={range} />}
+          {activeTab === 'Journal'     && <ReadinessJournal userId={userId} activities={activities} today={today} />}
         </>
       )}
     </div>

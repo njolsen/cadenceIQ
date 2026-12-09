@@ -1,0 +1,103 @@
+// The readiness journal (CIQ-19): each day's readiness and recommendation next to what the
+// rider actually did, and whether following the advice pays off. Pure functions: the
+// screen (ReadinessJournal.jsx) loads the saved days, Whoop days and rides and passes them in.
+
+import { isHardRide } from '../../lib/tss'
+import { addDays } from '../../lib/pmc'
+import { dayScores } from '../athlete/overview/readiness'
+
+export const JOURNAL_DAYS = 90
+
+// How much training each kind of day is, so a ride can be compared with the advice.
+export const KIND_LEVEL = { rest: 0, easy: 1, endurance: 2, hard: 3, long: 3 }
+export const KIND_LABEL = { rest: 'Rest', easy: 'Easy', endurance: 'Endurance', hard: 'Hard', long: 'Long' }
+
+const MIN_TRAINING_S = 20 * 60   // less than this in a day counts as rest
+const LONG_DAY_S     = 2.5 * 3600
+const EASY_IF        = 0.65      // below this a ride is easy; without power, under an hour is
+const EASY_NO_POWER_S = 3600
+
+// What a day's activities add up to: { kind, seconds, tss, tssEstimated, names }.
+export function actualDay(rides = []) {
+  const seconds = rides.reduce((s, r) => s + (r.moving_time_s || 0), 0)
+  const tss = rides.reduce((s, r) => s + (r.est_tss || 0), 0)
+  const summary = { seconds, tss, tssEstimated: rides.some(r => r.tss_estimated), names: rides.map(r => r.name).filter(Boolean) }
+  if (seconds < MIN_TRAINING_S) return { ...summary, kind: 'rest' }
+  if (rides.some(isHardRide)) return { ...summary, kind: 'hard' }
+  if (seconds >= LONG_DAY_S) return { ...summary, kind: 'long' }
+  const measured = rides.filter(r => !r.tss_estimated && r.intensity_factor != null)
+  const easy = measured.length
+    ? measured.every(r => r.intensity_factor < EASY_IF)
+    : seconds < EASY_NO_POWER_S
+  return { ...summary, kind: easy ? 'easy' : 'endurance' }
+}
+
+// 'followed' | 'easier' | 'harder', comparing what was done with what was advised.
+export function adherence(recKind, actualKind) {
+  const diff = KIND_LEVEL[actualKind] - KIND_LEVEL[recKind]
+  return diff === 0 ? 'followed' : diff < 0 ? 'easier' : 'harder'
+}
+
+// The day's readiness as the Overview showed it: the snapshot saved when it was logged, or,
+// for days logged before snapshots existed, recomputed from the saved inputs.
+function readinessFor(day, recovery) {
+  if (!day?.loggedAt) return null
+  if (day.readiness) return { ...day.readiness, source: 'saved' }
+  const scores = dayScores({
+    wake: day.wake ?? recovery?.wakeTime ?? '06:00', bed: day.bed ?? '22:00',
+    blocks: day.blocks, stress: day.stress, injury: day.injury,
+    recovery: recovery?.recovery ?? null, loggedAt: day.loggedAt,
+  })
+  return {
+    score: scores.readiness, partial: scores.partial, recovery: recovery?.recovery ?? null,
+    external: scores.externalScore, availHours: scores.availHours,
+    rec: { kind: scores.rec.kind, label: scores.rec.label }, source: 'recomputed',
+  }
+}
+
+// One row per day from end back to start that has anything to show (a logged day, a ride or
+// a Whoop recovery), newest first:
+//   { date, readiness | null, recovery | null, actual, adherence | null, nextRecovery | null }
+// nextRecovery is the following morning's Whoop recovery, the outcome of the day's choice.
+// days: saved schedule days; recoveries: { date: Whoop day }; rides: activities (merged).
+export function buildJournal({ days = [], recoveries = {}, rides = [], start, end }) {
+  const dayBy = Object.fromEntries(days.map(d => [d.date, d]))
+  const ridesBy = {}
+  for (const r of rides) if (r.date >= start && r.date <= end) (ridesBy[r.date] ??= []).push(r)
+  const rows = []
+  for (let date = end; date >= start; date = addDays(date, -1)) {
+    const recovery = recoveries[date] ?? null
+    const readiness = readinessFor(dayBy[date], recovery)
+    const actual = actualDay(ridesBy[date])
+    if (!readiness && !recovery && !ridesBy[date]) continue
+    rows.push({
+      date, readiness, recovery: recovery?.recovery ?? null, actual,
+      adherence: readiness ? adherence(readiness.rec.kind, actual.kind) : null,
+      nextRecovery: recoveries[addDays(date, 1)]?.recovery ?? null,
+    })
+  }
+  return rows
+}
+
+const mean = xs => (xs.length ? Math.round(xs.reduce((s, x) => s + x, 0) / xs.length) : null)
+
+// Adherence and outcome over the journal's logged days. Today is left out of the counts:
+// the day isn't over, so what was done is still changing.
+//   { logged, followed, easier, harder, followedPct, avgReadiness,
+//     nextRecovery: { followed, easier, harder } (mean next-morning recovery, null if none),
+//     outcomeDays: days with a next-morning recovery }
+export function journalStats(rows, today) {
+  const logged = rows.filter(r => r.adherence && r.date !== today)
+  const by = k => logged.filter(r => r.adherence === k)
+  const next = k => mean(by(k).map(r => r.nextRecovery).filter(v => v != null))
+  return {
+    logged: logged.length,
+    followed: by('followed').length,
+    easier: by('easier').length,
+    harder: by('harder').length,
+    followedPct: logged.length ? Math.round((by('followed').length / logged.length) * 100) : null,
+    avgReadiness: mean(logged.map(r => r.readiness.score)),
+    nextRecovery: { followed: next('followed'), easier: next('easier'), harder: next('harder') },
+    outcomeDays: logged.filter(r => r.nextRecovery != null).length,
+  }
+}

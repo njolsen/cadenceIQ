@@ -6,14 +6,15 @@ import { supabase } from './supabase'
 // as saved, so a day's external load score can be recomputed later.
 //
 // App day shape: { date, wake: 'HH:MM' | null, bed: 'HH:MM' | null,
-//   blocks: [{ id, type, label, start, end }], stress, injury, loggedAt: ISO time | null }
+//   blocks: [{ id, type, label, start, end }], stress, injury, loggedAt: ISO time | null,
+//   readiness: what the Overview showed once logged (readiness.js readinessSnapshot) | null }
 
 const LOCAL_KEY = 'ciq_schedule'
-const COLUMNS = 'date, wake_time, bed_time, blocks, modifiers, logged_at'
+const COLUMNS = 'date, wake_time, bed_time, blocks, modifiers, logged_at, readiness'
 
 const inDb = userId => Boolean(supabase && userId)
 
-export const emptyDay = date => ({ date, wake: null, bed: null, blocks: [], stress: 'none', injury: 'none', loggedAt: null })
+export const emptyDay = date => ({ date, wake: null, bed: null, blocks: [], stress: 'none', injury: 'none', loggedAt: null, readiness: null })
 
 const hhmm = t => (t ? t.slice(0, 5) : null) // Postgres returns 'HH:MM:SS'
 
@@ -26,6 +27,7 @@ function fromRow(r) {
     stress: r.modifiers?.stress ?? 'none',
     injury: r.modifiers?.injury ?? 'none',
     loggedAt: r.logged_at ?? null,
+    readiness: r.readiness ?? null,
   }
 }
 
@@ -37,6 +39,7 @@ function toRow(day) {
     blocks: day.blocks,
     modifiers: { stress: day.stress, injury: day.injury },
     logged_at: day.loggedAt,
+    readiness: day.loggedAt ? day.readiness ?? null : null, // un-logging clears it
   }
 }
 
@@ -49,6 +52,18 @@ export async function loadDay(userId, date) {
   const { data, error } = await supabase.from('schedule_days').select(COLUMNS).eq('date', date).maybeSingle()
   if (error) throw new Error("Couldn't load this day's schedule.")
   return data ? fromRow(data) : emptyDay(date)
+}
+
+// Every saved day from start to end (inclusive), oldest first, for the readiness journal.
+export async function loadDays(userId, start, end) {
+  if (!inDb(userId)) {
+    return Object.values(readLocal()).filter(d => d.date >= start && d.date <= end)
+      .map(d => ({ ...emptyDay(d.date), ...d })).sort((a, b) => a.date.localeCompare(b.date))
+  }
+  const { data, error } = await supabase.from('schedule_days').select(COLUMNS)
+    .gte('date', start).lte('date', end).order('date')
+  if (error) throw new Error("Couldn't load your saved days.")
+  return data.map(fromRow)
 }
 
 // Saves the whole day (one row per date). Returns the day as stored.
