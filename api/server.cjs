@@ -9,7 +9,6 @@ const cors      = require('cors')
 const fetch     = require('node-fetch')
 const { getZwiftActivities, getZwiftStatus }                                        = require('./zwift.cjs')
 const { saveUpload, getUploadedActivities }                                        = require('./uploads.cjs')
-const { connectGarmin, getGarminStatus, disconnectGarmin, getGarminActivities }    = require('./garmin.cjs')
 const { getAuthUrl, connectWhoop, getWhoopStatus, disconnectWhoop,
         getLatestRecovery, getLatestSleep, getWhoopActivities,
         getWhoopHistory, getWhoopDays }                                              = require('./whoop.cjs')
@@ -20,6 +19,18 @@ const { getAdmin, userFromRequest }                                             
 const { debugLog }                                                                  = require('./utils.cjs')
 
 const app  = express()
+
+// CIQ-16 retired the unofficial Garmin login (Garmin rides now come through Strava). Its saved
+// session held Garmin tokens, so delete it if an older version left one behind.
+const OLD_GARMIN_SESSION = path.join(__dirname, '..', '.garmin-session.json')
+try {
+  if (fs.existsSync(OLD_GARMIN_SESSION)) {
+    fs.unlinkSync(OLD_GARMIN_SESSION)
+    console.log('Removed the old Garmin session file (.garmin-session.json)')
+  }
+} catch (err) {
+  console.warn('Could not remove .garmin-session.json; delete it by hand:', err.code)
+}
 const PORT = 3001
 const FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN || 'http://localhost:5173'
 
@@ -40,7 +51,7 @@ function indexByDate(activities) {
   return byDate
 }
 
-// ─── Activities (Zwift + Garmin + Whoop + uploads + Strava) ──────────────────────────────────────
+// ─── Activities (Zwift + Whoop + uploads + Strava) ──────────────────────────────────────
 // Parsing 500+ FIT files is slow on a cold start. We deduplicate concurrent
 // requests so only one parse runs at a time, and cache the result for 5 min.
 
@@ -55,19 +66,18 @@ async function fetchSources(start, end, ftp, { strava = true } = {}) {
     console.error(`/api/activities ${name} error:`, err.message)
     return { activities: [], connected: true, error: err.message }
   }
-  const [zwift, garmin, whoop, uploads, stravaResult] = await Promise.all([
+  const [zwift, whoop, uploads, stravaResult] = await Promise.all([
     getZwiftActivities(start, end, ftp),
-    getGarminActivities(start, end, ftp),
     getWhoopActivities(start ?? '2020-01-01', end ?? new Date().toISOString().substring(0, 10)).catch(soft('whoop')),
     getUploadedActivities(start, end, ftp),
     strava ? getStravaActivities(start, end, ftp).catch(soft('strava')) : { activities: [], connected: false },
   ])
-  return { zwift, garmin, whoop, uploads, strava: stravaResult }
+  return { zwift, whoop, uploads, strava: stravaResult }
 }
 
 async function buildActivities(start, end, ftp) {
   const r = await fetchSources(start, end, ftp)
-  const all = [...r.zwift.activities, ...r.garmin.activities, ...r.whoop.activities, ...r.uploads.activities, ...r.strava.activities]
+  const all = [...r.zwift.activities, ...r.whoop.activities, ...r.uploads.activities, ...r.strava.activities]
   const { mergeActivities } = await import('../src/lib/mergeActivities.js')
   const merged = mergeActivities(all)  // one ride recorded by several sources counts once
   return {
@@ -75,7 +85,6 @@ async function buildActivities(start, end, ftp) {
     meta: {
       merged: all.length - merged.length,
       zwift:  { count: r.zwift.activities.length, dir: r.zwift.dir, error: r.zwift.error },
-      garmin: { connected: r.garmin.connected, count: r.garmin.activities.length },
       whoop:  { connected: r.whoop.connected,  count: r.whoop.activities.length, error: r.whoop.error },
       uploads: { count: r.uploads.activities.length },
       strava: { connected: r.strava.connected, count: r.strava.activities.length, error: r.strava.error },
@@ -108,7 +117,7 @@ app.get('/api/activities', async (req, res) => {
   }
 })
 
-// The sources only this computer can read (Zwift files, Garmin, Whoop workouts, uploaded
+// The sources only this computer can read (Zwift files, Whoop workouts, uploaded
 // .fit files), unmerged, for the app to save to the activities table (CIQ-66). Each has
 // `source` and `external_id` (its id in that source). Strava is saved by its own import.
 app.get('/api/activities/local', async (req, res) => {
@@ -116,7 +125,7 @@ app.get('/api/activities/local', async (req, res) => {
   const ftp = parseInt(ftpStr, 10) || null
   try {
     const r = await fetchSources(start, end, ftp, { strava: false })
-    const activities = [...r.zwift.activities, ...r.garmin.activities, ...r.whoop.activities, ...r.uploads.activities]
+    const activities = [...r.zwift.activities, ...r.whoop.activities, ...r.uploads.activities]
       .map(a => ({ ...a, external_id: String(a.id).slice(a.source.length + 1) })) // 'zwift_<file>' → '<file>'
     res.json({ activities })
   } catch (err) {
@@ -140,31 +149,6 @@ app.post('/api/activities/upload', express.raw({ type: '*/*', limit: '25mb' }), 
 
 app.get('/api/zwift/status', (_req, res) => {
   res.json(getZwiftStatus())
-})
-
-// ─── Garmin ────────────────────────────────────────────────────────────────────
-
-app.post('/api/garmin/connect', async (req, res) => {
-  const { username, password } = req.body || {}
-  if (!username || !password) {
-    return res.status(400).json({ error: 'username and password required' })
-  }
-  try {
-    res.json(await connectGarmin(username, password))
-  } catch (err) {
-    console.error('/api/garmin/connect error:', err.message)
-    res.status(401).json({ error: err.message || 'Login failed' })
-  }
-})
-
-app.get('/api/garmin/status', async (_req, res) => {
-  try { res.json(await getGarminStatus()) }
-  catch (err) { res.status(500).json({ error: err.message }) }
-})
-
-app.post('/api/garmin/disconnect', (_req, res) => {
-  disconnectGarmin()
-  res.json({ success: true })
 })
 
 // ─── Strava ────────────────────────────────────────────────────────────────────

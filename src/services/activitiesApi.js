@@ -10,28 +10,6 @@ export async function fetchActivities(startDate, endDate, ftp) {
   return r.json()
 }
 
-export async function connectGarmin(username, password) {
-  const r = await fetch('/api/garmin/connect', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username, password }),
-  })
-  const data = await r.json()
-  if (!r.ok) throw new Error(data.error || 'Login failed')
-  return data
-}
-
-export async function getGarminStatus() {
-  const r = await fetch('/api/garmin/status')
-  if (!r.ok) return { connected: false }
-  return r.json()
-}
-
-export async function disconnectGarmin() {
-  const r = await fetch('/api/garmin/disconnect', { method: 'POST' })
-  return r.json()
-}
-
 // Sends one .fit file as the raw body. → { activity, duplicate }; throws with a message to show.
 export async function uploadFitFile(file, ftp) {
   const r = await fetch(`/api/activities/upload?${new URLSearchParams(ftp ? { ftp } : {})}`, {

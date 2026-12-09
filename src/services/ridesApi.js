@@ -7,7 +7,7 @@ import { fetchActivities } from './activitiesApi'
 // Completed rides for the calendar, the Today strip and Analytics.
 //
 // Signed in: rides are read from the `activities` table. Strava fills it through
-// services/stravaApi.js and the nightly job; Zwift, Garmin, Whoop and uploaded .fit rides
+// services/stravaApi.js and the nightly job (Garmin rides arrive through Strava); Zwift, Whoop and uploaded .fit rides
 // only exist on the machine running the API, so syncLocalRides() saves them first
 // (upsert on (user_id, source, external_id), so repeats are safe). Every ride is scored
 // at the current FTP when read, and one ride recorded by several sources is merged
@@ -16,7 +16,7 @@ import { fetchActivities } from './activitiesApi'
 // Local-only (no Supabase): rides come straight from GET /api/activities, as before.
 
 const HISTORY_YEARS = 2
-const OVERLAP_DAYS  = 3    // re-read a few days before the last sync: late Garmin uploads, Whoop scores
+const OVERLAP_DAYS  = 3    // re-read a few days before the last sync: late Whoop scores, files added late
 const CHUNK         = 500
 const PAGE          = 1000 // Supabase returns at most 1000 rows per request
 const syncKey = userId => `ciq_rides_synced_${userId}`
@@ -37,7 +37,7 @@ export async function saveRides(userId, activities) {
   await saveRows(activities.map(a => activityRow(userId, a)))
 }
 
-// Saves the API machine's Zwift, Garmin, Whoop and uploaded rides since the last sync
+// Saves the API machine's Zwift, Whoop and uploaded rides since the last sync
 // from this browser (the last 2 years the first time). Concurrent calls share one sync.
 // Throws when the server can't be reached or the save fails.
 let syncing = null
@@ -86,7 +86,7 @@ function byDate(activities) {
 
 // → { byDate: { 'YYYY-MM-DD': [activity] }, ftp, status }
 //   status 'ready': everything is in; 'saved': signed in but the API machine couldn't be
-//   reached, so only rides already saved are shown (new Zwift / Garmin rides are missing).
+//   reached, so only rides already saved are shown (new Zwift / Whoop rides are missing).
 // Throws when nothing can be loaded.
 export async function loadRides(userId, start, end, ftp) {
   if (!inDb(userId)) {

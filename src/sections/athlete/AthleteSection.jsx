@@ -21,7 +21,7 @@ import SeasonViewModal from './season/SeasonViewModal'
 const TABS = ['Overview', 'Training & Racing Calendar', 'Analytics']
 
 export default function AthleteSection() {
-  const { profile, garminStatus } = useProfile()
+  const { profile } = useProfile()
   const { user } = useAuth()
   const userId = user?.id ?? null
   const [activeTab, setActiveTab]       = useState('Overview')
@@ -91,11 +91,10 @@ export default function AthleteSection() {
     disconnectWhoop().catch(err => setWhoopError(err.message))
   }
 
-  // Re-pull activities whenever the Garmin connection flips (connect/disconnect).
   // TSS is scored with the athlete's FTP, so a new FTP means rescoring every ride.
   useEffect(() => {
     refreshActivities()
-  }, [garminStatus.connected, profile.ftp]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [profile.ftp]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Strava rides are read from the database, so reload once a Strava import finishes.
   const stravaState = useStrava().sync.state

@@ -3,7 +3,7 @@ import { rideLoad } from './tss.js'
 // Activities between the API shape and `activities` rows. Pure: used by the app
 // (services/ridesApi.js, services/stravaApi.js) and the sync job (api/jobs/sync.cjs).
 //
-// API shape (api/fit.cjs, garmin.cjs, whoop.cjs, strava.cjs): { id, source, external_id, name,
+// API shape (api/fit.cjs, whoop.cjs, strava.cjs): { id, source, external_id, name,
 //   sport, sport_type, date, start_time, moving_time_s, distance_mi | distance_m,
 //   elevation_ft | elevation_m, heart_rate, max_hr, cadence, calories, avg_power,
 //   normalized_power, est_tss, tss_estimated, intensity_factor, strain, gear_id, ... }
@@ -23,7 +23,7 @@ export function activityRow(userId, a) {
     name:             a.name ?? null,
     sport:            a.sport || 'cycling',
     sport_type:       a.sport_type ?? null,
-    // start_time is required; the few Garmin activities without one get noon UTC that day.
+    // start_time is required; an activity without one gets noon UTC that day.
     start_time:       a.start_time ?? `${a.date}T12:00:00Z`,
     date:             a.date,
     moving_time_s:    a.moving_time_s ?? null,

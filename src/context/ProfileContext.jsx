@@ -1,5 +1,4 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react'
-import { getGarminStatus, connectGarmin as connectGarminApi, disconnectGarmin as disconnectGarminApi } from '../services/activitiesApi'
 import { loadProfile, saveProfile } from '../services/profileApi'
 import { computeZones } from '../lib/powerZones'
 import { useAuth } from './AuthContext'
@@ -13,7 +12,6 @@ export function ProfileProvider({ children }) {
   const userId = user?.id ?? null
   const [profile, setProfile] = useState(null)
   const [loadError, setLoadError] = useState(null)
-  const [garminStatus, setGarminStatus] = useState({ connected: false })
 
   const load = useCallback(() => {
     setLoadError(null)
@@ -23,27 +21,12 @@ export function ProfileProvider({ children }) {
 
   useEffect(() => { load() }, [load])
 
-  useEffect(() => {
-    getGarminStatus().then(setGarminStatus).catch(() => {})
-  }, [])
-
   // Saves first, then shows the change; throws (and changes nothing) if the save fails.
   async function updateProfile(patch) {
     const next = { ...profile, ...patch }
     if (patch.ftp !== undefined && patch.zones === undefined) next.zones = computeZones(patch.ftp)
     await saveProfile(userId, next)
     setProfile(next)
-  }
-
-  async function handleGarminConnect(username, password) {
-    const result = await connectGarminApi(username, password)
-    setGarminStatus({ connected: true, name: result.name, connectedAt: result.connectedAt })
-    return result
-  }
-
-  async function handleGarminDisconnect() {
-    await disconnectGarminApi().catch(() => {})
-    setGarminStatus({ connected: false })
   }
 
   if (loadError) {
@@ -57,10 +40,7 @@ export function ProfileProvider({ children }) {
   if (!profile) return <div className="h-screen" style={{ backgroundColor: 'var(--color-navy)' }} />
 
   return (
-    <ProfileContext.Provider value={{
-      profile, updateProfile,
-      garminStatus, handleGarminConnect, handleGarminDisconnect,
-    }}>
+    <ProfileContext.Provider value={{ profile, updateProfile }}>
       {children}
     </ProfileContext.Provider>
   )
