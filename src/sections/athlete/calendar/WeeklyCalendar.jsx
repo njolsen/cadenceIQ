@@ -9,8 +9,8 @@ export default function WeeklyCalendar({
   seasonData,
   activityByDate = {},
   athleteFtp,
-  readinessScore,
-  wakeTime,
+  today,
+  whoopLive,
   onAddRace,
   onUpdateRace,
   onRemoveRace,
@@ -170,13 +170,11 @@ export default function WeeklyCalendar({
         {/* Yesterday → Today recommendation */}
         <div className="px-4 py-2.5" style={{ borderBottom: 'var(--border)' }}>
           <TodayRecommendation
-            readinessScore={readinessScore}
-            wakeTime={wakeTime}
+            today={today}
+            whoopLive={whoopLive}
             activityByDate={activityByDate}
             userWorkouts={items}
-            athleteFtp={athleteFtp}
             seasonData={seasonData}
-            scheduleBlocks={scheduleBlocks}
           />
         </div>
 

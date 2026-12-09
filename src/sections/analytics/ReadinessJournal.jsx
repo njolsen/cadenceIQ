@@ -4,6 +4,7 @@ import { loadRecoveryDays } from '../../services/recoveryApi'
 import { addDays } from '../../lib/pmc'
 import { formatTss } from '../../lib/tss'
 import { scoreColor } from '../athlete/overview/readiness'
+import { ROLE_LABEL } from '../athlete/overview/todayOptions'
 import { buildJournal, journalStats, JOURNAL_DAYS, KIND_LABEL, ADHERENCE_STYLE as ADHERENCE } from './journal'
 
 const MIN_OUTCOME_DAYS = 5 // fewer next-morning readings than this and the averages say little
@@ -107,7 +108,7 @@ export default function ReadinessJournal({ userId, activities, today }) {
         <div className="card overflow-hidden">
           <div className="hidden sm:grid grid-cols-[7rem_4rem_4rem_1fr_1fr_5.5rem_4rem] gap-3 px-4 py-2 section-title"
             style={{ borderBottom: 'var(--border)' }}>
-            <span>Day</span><span>Ready</span><span>Recov.</span><span>Advised</span><span>Did</span><span>Result</span><span title="Whoop recovery the next morning">Next</span>
+            <span>Day</span><span>Ready</span><span>Recov.</span><span>Advised / picked</span><span>Did</span><span>Result</span><span title="Whoop recovery the next morning">Next</span>
           </div>
           {rows.map(r => {
             const a = r.adherence && ADHERENCE[r.adherence]
@@ -124,7 +125,10 @@ export default function ReadinessJournal({ userId, activities, today }) {
                 <span className="hidden sm:inline"><Score value={r.recovery} /></span>
                 <span className="col-span-2 sm:col-span-1 order-2 sm:order-none truncate" style={{ color: r.readiness ? 'var(--color-text)' : 'var(--color-faint)' }}>
                   <span className="sm:hidden text-[11px] mr-1" style={{ color: 'var(--color-text-muted)' }}>Advised</span>
-                  {r.readiness ? r.readiness.rec.label : 'Not logged'}
+                  {r.target ? r.target.label : 'Not logged'}
+                  {r.target?.option && (
+                    <span className="text-[10px] ml-1.5" style={{ color: 'var(--color-text-muted)' }}>picked · {ROLE_LABEL[r.target.option].toLowerCase()}</span>
+                  )}
                 </span>
                 <span className="col-span-2 sm:col-span-1 order-3 sm:order-none truncate" title={r.actual.names.join(', ')}>
                   <span className="sm:hidden text-[11px] mr-1" style={{ color: 'var(--color-text-muted)' }}>Did</span>

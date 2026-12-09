@@ -4,6 +4,7 @@ import { loadRecoveryDays } from '../../../services/recoveryApi'
 import { formatTss } from '../../../lib/tss'
 import { KIND_LABEL, ADHERENCE_STYLE } from '../../analytics/journal'
 import { scoreColor } from './readiness'
+import { ROLE_LABEL } from './todayOptions'
 import { recap, recapRange, hoursText } from './recap'
 
 const dayName = iso => new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
@@ -89,7 +90,7 @@ export default function RecapCard({ userId, day, isToday, rides, ridesStatus, on
         )}
         <div className="grid grid-cols-3 gap-4">
           <div>
-            <p className="section-title mb-1">Advice</p>
+            <p className="section-title mb-1">{y.picked ? `Picked: ${ROLE_LABEL[y.picked]}` : 'Advice'}</p>
             {y.advice ? (
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-[13px] font-medium">{y.advice}</span>

@@ -62,10 +62,19 @@ function readinessFor(day, recovery) {
   }
 }
 
+// What a logged day is judged against: the option picked on the Overview (CIQ-79), or the
+// advice (the balanced option) when nothing was picked. → { kind, label, option } | null
+export function dayTarget(readiness, choice) {
+  if (!readiness) return null
+  if (choice?.kind) return { kind: choice.kind, label: choice.label, option: choice.option }
+  return { kind: readiness.rec.kind, label: readiness.rec.label, option: null }
+}
+
 // One row per day from end back to start that has anything to show (a logged day, a ride or
 // a Whoop recovery), newest first:
-//   { date, readiness | null, recovery | null, actual, adherence | null, nextRecovery | null }
-// nextRecovery is the following morning's Whoop recovery, the outcome of the day's choice.
+//   { date, readiness | null, target | null, recovery | null, actual, adherence | null, nextRecovery | null }
+// target: dayTarget(), what adherence compares with. nextRecovery is the following morning's
+// Whoop recovery, the outcome of the day's choice.
 // days: saved schedule days; recoveries: { date: Whoop day }; rides: activities (merged).
 export function buildJournal({ days = [], recoveries = {}, rides = [], start, end }) {
   const dayBy = Object.fromEntries(days.map(d => [d.date, d]))
@@ -77,9 +86,10 @@ export function buildJournal({ days = [], recoveries = {}, rides = [], start, en
     const readiness = readinessFor(dayBy[date], recovery)
     const actual = actualDay(ridesBy[date])
     if (!readiness && !recovery && !ridesBy[date]) continue
+    const target = dayTarget(readiness, dayBy[date]?.choice)
     rows.push({
-      date, readiness, recovery: recovery?.recovery ?? null, actual,
-      adherence: readiness ? adherence(readiness.rec.kind, actual.kind) : null,
+      date, readiness, target, recovery: recovery?.recovery ?? null, actual,
+      adherence: target ? adherence(target.kind, actual.kind) : null,
       nextRecovery: recoveries[addDays(date, 1)]?.recovery ?? null,
     })
   }

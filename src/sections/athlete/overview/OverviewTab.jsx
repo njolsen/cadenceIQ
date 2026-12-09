@@ -5,6 +5,7 @@ import { loadRecoveryDay } from '../../../services/recoveryApi'
 import { toIsoDate } from '../../../lib/dates'
 import DayOverview from './DayOverview'
 import RecapCard from './RecapCard'
+import { loadContext } from './todayOptions'
 
 const shiftDate = (iso, days) => {
   const d = new Date(iso + 'T12:00:00')
@@ -13,7 +14,7 @@ const shiftDate = (iso, days) => {
 }
 
 // Today is editable; earlier days are shown as they were saved and can't be changed.
-export default function OverviewTab({ todayDate, today, todayStatus, onRetryToday, onSaveToday, workouts, activityByDate, races, onOpenCalendar, ridesStatus, onRetryRides, whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop, onConnectWhoop, onDisconnectWhoop }) {
+export default function OverviewTab({ todayDate, today, todayStatus, onRetryToday, onSaveToday, workouts, activityByDate, races, onOpenCalendar, onAddWorkout, onRemoveWorkout, ridesStatus, onRetryRides, whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop, onConnectWhoop, onDisconnectWhoop }) {
   const { user } = useAuth()
   const userId = user?.id ?? null
   const [viewDate, setViewDate] = useState(todayDate)
@@ -41,6 +42,8 @@ export default function OverviewTab({ todayDate, today, todayStatus, onRetryToda
   const planEvents = (workouts[viewDate] ?? []).filter(w => w.type === 'plan')
 
   const rides = useMemo(() => Object.values(activityByDate).flat(), [activityByDate])
+  // Fitness / fatigue going into today and the last 7 days' load, for today's options.
+  const load = useMemo(() => (isToday ? loadContext(rides, todayDate) : null), [isToday, rides, todayDate])
   // Today's live Whoop values fill in until the day is saved; early in the morning Whoop may
   // still be showing yesterday's recovery, which isn't today's.
   const liveRecovery = isToday && whoopLive && (!whoopLive.recoveryDate || whoopLive.recoveryDate === todayDate) ? whoopLive : null
@@ -77,7 +80,10 @@ export default function OverviewTab({ todayDate, today, todayStatus, onRetryToda
           planEvents={planEvents}
           dayItems={workouts[viewDate] ?? []}
           races={races}
+          load={load}
           onOpenCalendar={onOpenCalendar}
+          onAddWorkout={onAddWorkout}
+          onRemoveWorkout={onRemoveWorkout}
           whoopStatus={whoopStatus}
           whoopLive={isToday ? whoopLive : past.recovery}
           whoopLoadFailed={whoopLoadFailed}

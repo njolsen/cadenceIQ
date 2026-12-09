@@ -43,6 +43,12 @@ describe('recap: yesterday', () => {
     expect(r.yesterday.adherence).toBe('harder')
     expect(r.yesterday.line).toBe('1h 00m and 60 TSS, hard, harder than advised (Rest day).')
   })
+  it('compares with the option picked yesterday when there was one', () => {
+    const day = { ...logged('2026-12-08', 'endurance', 'Endurance · 2h'), choice: { option: 'conservative', kind: 'easy', label: 'Easy spin' } }
+    const r = recap({ day: DAY, rides: [ride('2026-12-08', 120)], days: [day] })
+    expect(r.yesterday).toMatchObject({ advice: 'Easy spin', picked: 'conservative', adherence: 'harder' })
+    expect(r.yesterday.line).toBe('2h 00m and 120 TSS, endurance, harder than your pick (Easy spin).')
+  })
   it('a day without rides is a rest day; unlogged means no advice to compare', () => {
     const r = recap({ day: DAY, rides: [] })
     expect(r.yesterday).toMatchObject({ rides: [], advice: null, adherence: null, recovery: null })

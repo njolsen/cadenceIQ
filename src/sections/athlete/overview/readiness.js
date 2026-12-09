@@ -17,7 +17,7 @@ export function internalHealth(live) {
 }
 
 // With no recovery reading, recommendations take the moderate branch and say so.
-export const UNKNOWN_READINESS = 60
+const UNKNOWN_READINESS = 60
 export const NO_RECOVERY_NOTE = 'No recovery data, so this assumes moderate readiness.'
 
 // Color bands for every 0–100 score (Whoop recovery, readiness, external load), matching
@@ -89,8 +89,22 @@ export function dayScores({ wake, bed, blocks = [], stress = 'none', injury = 'n
   const externalScore = Math.max(0, Math.min(100, baseScore - modPenalty))
   const hasRecovery = recovery != null
   const readiness = !loggedAt ? null : hasRecovery ? Math.round((recovery + externalScore) / 2) : externalScore
-  const rec = trainingRec(availHours, hasRecovery ? (readiness ?? recovery) : null)
-  return { windows, availHours, freeHours, modPenalty, externalScore, readiness, partial: readiness !== null && !hasRecovery, rec }
+  // The readiness the advice is based on: the day's score once logged, otherwise the morning's
+  // recovery; null = unknown (the advice then assumes moderate readiness).
+  const adviceReadiness = hasRecovery ? (readiness ?? recovery) : null
+  const rec = trainingRec(availHours, adviceReadiness)
+  return { windows, availHours, freeHours, modPenalty, externalScore, readiness, adviceReadiness, partial: readiness !== null && !hasRecovery, rec }
+}
+
+// A saved day + Whoop (internalHealth) → { wake, bed, scores }, with the defaults the Overview
+// uses: wake from Whoop when it has one (a past day keeps the wake saved with it), 06:00 /
+// 22:00 only for the timeline math until the rider sets them. The Overview and the calendar's
+// Today strip both score today with this, so they give the same advice.
+export function scoreDay(day, whoop, readOnly = false) {
+  const wake = (readOnly ? day.wake : null) ?? whoop.wakeTime ?? day.wake ?? '06:00'
+  const bed = day.bed ?? '22:00'
+  const scores = dayScores({ wake, bed, blocks: day.blocks, stress: day.stress, injury: day.injury, recovery: whoop.recovery, loggedAt: day.loggedAt })
+  return { wake, bed, scores }
 }
 
 // What the Overview showed for a logged day, saved with it (schedule_days.readiness) so the
