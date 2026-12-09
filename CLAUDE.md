@@ -13,10 +13,11 @@ node api/jobs/sync.cjs  # the nightly sync, by hand (GitHub Actions runs it dail
 # Supabase keys: copy .env.example → .env.local and fill VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY
 npm run dev:all   # both
 npm run lint      # ESLint, zero warnings allowed — must pass
+npm test          # Vitest, the core math (TSS, zones, PMC, merging, readiness, free time, wear) — must pass
 npm run build     # production build — must pass
 ```
 
-**Before calling a change done:** `npm run lint && npm run build`. There is no test suite; for UI changes, run the app and look at the affected screen. Without the API running, the app still renders (fetches fail quietly; Analytics shows empty charts).
+**Before calling a change done:** `npm run lint && npm test && npm run build` (GitHub Actions runs the same three on every pull request: `.github/workflows/ci.yml`). Tests live next to the module they cover (`tss.js` → `tss.test.js`); a change to any number the app computes needs a test. For UI changes, also run the app and look at the affected screen. Without the API running, the app still renders (fetches fail quietly; Analytics shows empty charts).
 
 ## Backlog & how we work
 
@@ -151,6 +152,8 @@ src/
     social/SocialSection.jsx        sample activity feed
 api/                          Express server (see Architecture); api/jobs/sync.cjs is the nightly sync
 .github/workflows/nightly-sync.yml  runs the sync daily; needs the repo secrets listed at its top
+.github/workflows/ci.yml            lint, tests and build on every pull request and push to main (no secrets)
+*.test.js                     Vitest tests, next to the module they cover (src/lib, overview/readiness + dayTime, equipment/garageData)
 supabase/migrations/          database schema as SQL migrations (see Database)
 ```
 
@@ -221,7 +224,7 @@ supabase/migrations/          database schema as SQL migrations (see Database)
 - `TRAINING_PLAN` in `calendarData.js` is empty; planned sessions only come from user-added workouts.
 - `/analytics` redirects to `/athlete`; Analytics is rendered as a tab inside the Athlete page.
 - Largest remaining files, candidates for the next split: `SocialSection.jsx` (~530), `AnalyticsSection.jsx` (~510), `TopNav.jsx` (~500), `WorkoutBuilder.jsx` (~500).
-- Vite 4 / Tailwind 3 were originally pinned for Node 16. The project builds on Node 22; upgrade deliberately, not incidentally.
+- Vite 4 / Tailwind 3 were originally pinned for Node 16. The project builds on Node 22; upgrade deliberately, not incidentally. Vitest is held at 0.34 because later versions need Vite 5; upgrade it together with Vite.
 - Supabase schema v1 and sign-in are live. Profile, season, races, planned workouts, daily schedules, the garage and rides from every source are stored there.
 - Zwift, Whoop and uploaded rides reach `activities` only while the API runs on the athlete's machine and the app is open; an old Zwift file added later than 3 days after the last sync isn't picked up (clear `ciq_rides_synced_<userId>` to re-sync 2 years). Strava allows 100 requests / 15 min and 1,000 a day; a 2-year import is a few requests (200 activities each).
 - Analytics' Health charts still read Whoop live (`/api/whoop/history`), not `recovery_days`.
