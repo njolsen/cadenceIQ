@@ -1,9 +1,12 @@
 import { useRef, useState } from 'react'
 import { uploadFitFile } from '../../../services/activitiesApi'
+import { saveRides } from '../../../services/ridesApi'
+import { useAuth } from '../../../context/AuthContext'
 import { formatTss } from '../../../lib/tss'
 
 // "Upload .fit" button for rides from any device. Reports each file's result in one line.
 export default function FitUpload({ ftp, onUploaded }) {
+  const { user } = useAuth()
   const inputRef = useRef(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState(null) // { text, ok }
@@ -17,6 +20,8 @@ export default function FitUpload({ ftp, onUploaded }) {
     for (const file of files) {
       try {
         const { activity, duplicate } = await uploadFitFile(file, ftp)
+        // Saved straight away: the next ride sync only looks back a few days, and this ride may be older.
+        await saveRides(user?.id, [activity])
         const day = new Date(activity.date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
         results.push({ ok: true, added: !duplicate,
           text: duplicate ? `${day} ride was already uploaded`

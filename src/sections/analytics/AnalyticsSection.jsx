@@ -1,7 +1,8 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useProfile } from '../../context/ProfileContext'
 import RidesStatus from '../../components/RidesStatus'
-import { fetchActivities } from '../../services/activitiesApi'
+import { loadRides } from '../../services/ridesApi'
+import { useAuth } from '../../context/AuthContext'
 import { toIsoDate } from '../../lib/dates'
 import {
   ResponsiveContainer,
@@ -449,11 +450,13 @@ function HealthTab({ whoopHistory, range }) {
 
 export default function AnalyticsSection({ embedded = false }) {
   const { profile } = useProfile()
+  const { user } = useAuth()
+  const userId = user?.id ?? null
   const [activeTab, setActiveTab]     = useState('Load')
   const [range, setRange]             = useState(RANGES[1]) // default 12W
   const [activities, setActivities]   = useState([])
   const [whoopHistory, setWhoopHistory] = useState(undefined) // undefined = loading, null = none
-  const [ridesStatus, setRidesStatus] = useState('loading') // 'loading' | 'ready' | 'error'
+  const [ridesStatus, setRidesStatus] = useState('loading') // 'loading' | 'ready' | 'saved' | 'error'
   const [reloadKey, setReloadKey]     = useState(0)
 
   useEffect(() => {
@@ -465,15 +468,15 @@ export default function AnalyticsSection({ embedded = false }) {
 
     let current = true
     setRidesStatus('loading')
-    fetchActivities(start, end, profile.ftp)
-      .then(data => { if (current) { setActivities(Object.values(data.byDate || {}).flat()); setRidesStatus('ready') } })
+    loadRides(userId, start, end, profile.ftp)
+      .then(data => { if (current) { setActivities(Object.values(data.byDate).flat()); setRidesStatus(data.status) } })
       .catch(() => { if (current) setRidesStatus('error') })
     fetch('/api/whoop/history?days=180')
       .then(r => r.ok ? r.json() : null)
       .then(h => { if (current) setWhoopHistory(h ? { recovery: h.recovery ?? [], sleep: h.sleep ?? [], cycles: h.cycles ?? [] } : null) })
       .catch(() => { if (current) setWhoopHistory(null) })
     return () => { current = false }
-  }, [profile.ftp, reloadKey])
+  }, [userId, profile.ftp, reloadKey])
 
   return (
     <div className={embedded ? 'pb-6' : 'max-w-4xl mx-auto px-6 py-6'}>
@@ -502,12 +505,15 @@ export default function AnalyticsSection({ embedded = false }) {
         <RangeSelector range={range} onRange={setRange} />
       </div>
 
-      {ridesStatus !== 'ready' && activeTab !== 'Health' ? (
+      {(ridesStatus === 'loading' || ridesStatus === 'error') && activeTab !== 'Health' ? (
         <div className="h-56 flex items-center justify-center">
           <div className="w-full max-w-xl"><RidesStatus status={ridesStatus} onRetry={() => setReloadKey(k => k + 1)} /></div>
         </div>
       ) : (
         <>
+          {ridesStatus === 'saved' && activeTab !== 'Health' && (
+            <div className="mb-4"><RidesStatus status={ridesStatus} onRetry={() => setReloadKey(k => k + 1)} /></div>
+          )}
           {activeTab === 'Load'        && <LoadTab        activities={activities} range={range} />}
           {activeTab === 'Performance' && <PerformanceTab activities={activities} range={range} profile={profile} />}
           {activeTab === 'Health'      && <HealthTab      whoopHistory={whoopHistory} range={range} />}

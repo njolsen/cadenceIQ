@@ -15,7 +15,6 @@ const { getAuthUrl, connectWhoop, getWhoopStatus, disconnectWhoop,
         getWhoopHistory, getWhoopDays }                                              = require('./whoop.cjs')
 const { getAuthUrl: getStravaAuthUrl, connectStrava, getStravaStatus, disconnectStrava,
         getStravaActivities, getStravaHistory }                                      = require('./strava.cjs')
-const { mergeActivities }                                                           = require('./merge.cjs')
 const { createState, takeState }                                                    = require('./oauthState.cjs')
 const { getAdmin, userFromRequest }                                                 = require('./supabaseAdmin.cjs')
 const { debugLog }                                                                  = require('./utils.cjs')
@@ -49,33 +48,37 @@ const ACTIVITY_CACHE_TTL = 30 * 60 * 1000
 let activityCache = null   // { key, data, ts } — key is range + FTP, since TSS depends on FTP
 const activityInFlight = new Map()  // key → shared Promise while a parse is running
 
-async function buildActivities(start, end, ftp) {
-  const [zwiftResult, garminResult, whoopResult, uploadResult, stravaResult] = await Promise.all([
+// Every source's activities for a date range, unmerged. A failing Whoop or Strava leaves the
+// other sources showing. Strava is optional: the app imports it on its own (CIQ-12).
+async function fetchSources(start, end, ftp, { strava = true } = {}) {
+  const soft = name => err => {
+    console.error(`/api/activities ${name} error:`, err.message)
+    return { activities: [], connected: true, error: err.message }
+  }
+  const [zwift, garmin, whoop, uploads, stravaResult] = await Promise.all([
     getZwiftActivities(start, end, ftp),
     getGarminActivities(start, end, ftp),
-    getWhoopActivities(start ?? '2020-01-01', end ?? new Date().toISOString().substring(0, 10)).catch(err => {
-      console.error('/api/activities whoop error:', err.message)
-      return { activities: [], connected: true, error: err.message }
-    }),
+    getWhoopActivities(start ?? '2020-01-01', end ?? new Date().toISOString().substring(0, 10)).catch(soft('whoop')),
     getUploadedActivities(start, end, ftp),
-    // A Strava failure (rate limit, revoked access) leaves the other sources showing.
-    getStravaActivities(start, end, ftp).catch(err => {
-      console.error('/api/activities strava error:', err.message)
-      return { activities: [], connected: true, error: err.message }
-    }),
+    strava ? getStravaActivities(start, end, ftp).catch(soft('strava')) : { activities: [], connected: false },
   ])
-  const all    = [...zwiftResult.activities, ...garminResult.activities, ...whoopResult.activities,
-                  ...uploadResult.activities, ...stravaResult.activities]
+  return { zwift, garmin, whoop, uploads, strava: stravaResult }
+}
+
+async function buildActivities(start, end, ftp) {
+  const r = await fetchSources(start, end, ftp)
+  const all = [...r.zwift.activities, ...r.garmin.activities, ...r.whoop.activities, ...r.uploads.activities, ...r.strava.activities]
+  const { mergeActivities } = await import('../src/lib/mergeActivities.js')
   const merged = mergeActivities(all)  // one ride recorded by several sources counts once
   return {
     byDate: indexByDate(merged),
     meta: {
       merged: all.length - merged.length,
-      zwift:  { count: zwiftResult.activities.length, dir: zwiftResult.dir, error: zwiftResult.error },
-      garmin: { connected: garminResult.connected, count: garminResult.activities.length },
-      whoop:  { connected: whoopResult.connected,  count: whoopResult.activities.length, error: whoopResult.error },
-      uploads: { count: uploadResult.activities.length },
-      strava: { connected: stravaResult.connected, count: stravaResult.activities.length, error: stravaResult.error },
+      zwift:  { count: r.zwift.activities.length, dir: r.zwift.dir, error: r.zwift.error },
+      garmin: { connected: r.garmin.connected, count: r.garmin.activities.length },
+      whoop:  { connected: r.whoop.connected,  count: r.whoop.activities.length, error: r.whoop.error },
+      uploads: { count: r.uploads.activities.length },
+      strava: { connected: r.strava.connected, count: r.strava.activities.length, error: r.strava.error },
       ftp,
     },
   }
@@ -101,6 +104,23 @@ app.get('/api/activities', async (req, res) => {
     res.json(await activityInFlight.get(key))
   } catch (err) {
     console.error('/api/activities error:', err.message)
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// The sources only this computer can read (Zwift files, Garmin, Whoop workouts, uploaded
+// .fit files), unmerged, for the app to save to the activities table (CIQ-66). Each has
+// `source` and `external_id` (its id in that source). Strava is saved by its own import.
+app.get('/api/activities/local', async (req, res) => {
+  const { start, end, ftp: ftpStr } = req.query
+  const ftp = parseInt(ftpStr, 10) || null
+  try {
+    const r = await fetchSources(start, end, ftp, { strava: false })
+    const activities = [...r.zwift.activities, ...r.garmin.activities, ...r.whoop.activities, ...r.uploads.activities]
+      .map(a => ({ ...a, external_id: String(a.id).slice(a.source.length + 1) })) // 'zwift_<file>' → '<file>'
+    res.json({ activities })
+  } catch (err) {
+    console.error('/api/activities/local error:', err.message)
     res.status(500).json({ error: err.message })
   }
 })

@@ -1,0 +1,100 @@
+import { supabase } from './supabase'
+import { toIsoDate } from '../lib/dates'
+import { activityRow, rowToActivity, ACTIVITY_COLUMNS } from '../lib/activityRows'
+import { mergeActivities } from '../lib/mergeActivities'
+import { fetchActivities } from './activitiesApi'
+
+// Completed rides for the calendar, the Today strip and Analytics.
+//
+// Signed in: rides are read from the `activities` table. Strava fills it through
+// services/stravaApi.js and the nightly job; Zwift, Garmin, Whoop and uploaded .fit rides
+// only exist on the machine running the API, so syncLocalRides() saves them first
+// (upsert on (user_id, source, external_id), so repeats are safe). Every ride is scored
+// at the current FTP when read, and one ride recorded by several sources is merged
+// into one with the same rules as the API (lib/mergeActivities.js).
+//
+// Local-only (no Supabase): rides come straight from GET /api/activities, as before.
+
+const HISTORY_YEARS = 2
+const OVERLAP_DAYS  = 3    // re-read a few days before the last sync: late Garmin uploads, Whoop scores
+const CHUNK         = 500
+const PAGE          = 1000 // Supabase returns at most 1000 rows per request
+const syncKey = userId => `ciq_rides_synced_${userId}`
+
+const inDb = userId => Boolean(supabase && userId)
+
+async function saveRows(rows) {
+  for (let i = 0; i < rows.length; i += CHUNK) {
+    const { error } = await supabase.from('activities')
+      .upsert(rows.slice(i, i + CHUNK), { onConflict: 'user_id,source,external_id' })
+    if (error) throw new Error("Couldn't save rides")
+  }
+}
+
+// Saves activities in the API shape (e.g. a just-uploaded .fit ride). No-op when local-only.
+export async function saveRides(userId, activities) {
+  if (!inDb(userId) || !activities.length) return
+  await saveRows(activities.map(a => activityRow(userId, a)))
+}
+
+// Saves the API machine's Zwift, Garmin, Whoop and uploaded rides since the last sync
+// from this browser (the last 2 years the first time). Concurrent calls share one sync.
+// Throws when the server can't be reached or the save fails.
+let syncing = null
+export function syncLocalRides(userId, ftp) {
+  if (!syncing) {
+    syncing = doSync(userId, ftp).finally(() => { syncing = null })
+  }
+  return syncing
+}
+
+async function doSync(userId, ftp) {
+  const last = localStorage.getItem(syncKey(userId))
+  const since = new Date(last ? `${last}T12:00:00` : Date.now())
+  if (last) since.setDate(since.getDate() - OVERLAP_DAYS)
+  else since.setFullYear(since.getFullYear() - HISTORY_YEARS)
+
+  const today  = toIsoDate(new Date())
+  const params = new URLSearchParams({ start: toIsoDate(since), end: today })
+  if (ftp) params.set('ftp', ftp)
+  const r = await fetch(`/api/activities/local?${params}`)
+  if (!r.ok) throw new Error("Can't reach the CadenceIQ server")
+  const { activities = [] } = await r.json()
+  await saveRows(activities.map(a => activityRow(userId, a)))
+  localStorage.setItem(syncKey(userId), today)
+}
+
+async function readRows(start, end) {
+  const rows = []
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase.from('activities').select(ACTIVITY_COLUMNS)
+      .gte('date', start).lte('date', end)
+      .order('start_time').order('id')
+      .range(from, from + PAGE - 1)
+    if (error) throw new Error("Couldn't load saved rides")
+    rows.push(...data)
+    if (data.length < PAGE) return rows
+  }
+}
+
+function byDate(activities) {
+  const out = {}
+  for (const a of activities) (out[a.date] ??= []).push(a)
+  for (const list of Object.values(out)) list.sort((a, b) => b.moving_time_s - a.moving_time_s)
+  return out
+}
+
+// → { byDate: { 'YYYY-MM-DD': [activity] }, ftp, status }
+//   status 'ready': everything is in; 'saved': signed in but the API machine couldn't be
+//   reached, so only rides already saved are shown (new Zwift / Garmin rides are missing).
+// Throws when nothing can be loaded.
+export async function loadRides(userId, start, end, ftp) {
+  if (!inDb(userId)) {
+    const data = await fetchActivities(start, end, ftp)
+    return { byDate: data.byDate || {}, ftp: data.meta?.ftp ?? null, status: 'ready' }
+  }
+  const synced = await syncLocalRides(userId, ftp).then(() => true, () => false)
+  const rows = await readRows(start, end)
+  const rides = mergeActivities(rows.map(r => rowToActivity(r, ftp)))
+  return { byDate: byDate(rides), ftp: ftp ?? null, status: synced ? 'ready' : 'saved' }
+}
