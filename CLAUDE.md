@@ -150,6 +150,8 @@ src/
 api/                          Express server (see Architecture); api/jobs/sync.cjs is the nightly sync
 .github/workflows/nightly-sync.yml  runs the sync daily; needs the repo secrets listed at its top
 supabase/migrations/          database schema as SQL migrations (see Database)
+PRIVACY.md                    privacy policy (public URL used in provider applications); update it when data collection, storage or processors change
+docs/garmin-application.md    Garmin Connect Developer Program application draft (CIQ-27)
 ```
 
 ## Where to change things
