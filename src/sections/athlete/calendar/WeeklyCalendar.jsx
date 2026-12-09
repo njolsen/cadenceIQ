@@ -180,9 +180,9 @@ export default function WeeklyCalendar({
           />
         </div>
 
-        {/* Month nav — centered; .fit upload on the right */}
-        <div className="relative flex items-center justify-center gap-2 py-1.5" style={{ borderBottom: 'var(--border)' }}>
-          <div className="absolute right-3 top-1/2 -translate-y-1/2 flex justify-end" style={{ maxWidth: 'calc(50% - 120px)' }}>
+        {/* Month nav — centered; .fit upload on the right (its own row on a phone) */}
+        <div className="relative flex flex-wrap items-center justify-center gap-2 py-1.5" style={{ borderBottom: 'var(--border)' }}>
+          <div className="order-last w-full flex justify-center sm:order-none sm:w-auto sm:absolute sm:right-3 sm:top-1/2 sm:-translate-y-1/2 sm:justify-end sm:max-w-[calc(50%-120px)]">
             <FitUpload ftp={athleteFtp} onUploaded={onActivitiesChanged} />
           </div>
           <button onClick={() => jumpMonth(-1)}
@@ -202,7 +202,7 @@ export default function WeeklyCalendar({
                 style={{ color: 'var(--color-text-muted)', borderRight: '1px solid rgb(var(--rgb-ink) / 0.20)' }}>{d}</div>
             ))}
           </div>
-          <div className="text-center text-xs font-semibold uppercase tracking-wide py-2 flex items-center justify-center"
+          <div className="text-center text-xs font-semibold uppercase tracking-wide py-2 hidden sm:flex items-center justify-center"
             style={{ width: 112, color: 'var(--color-text-muted)', backgroundColor: 'rgb(var(--rgb-ink) / 0.09)' }}>
             Total
           </div>

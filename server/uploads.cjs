@@ -31,14 +31,17 @@ async function readUpload(file, ftp, rideLoad) {
   return activity
 }
 
-// → { activity, duplicate } or throws an Error whose message is safe to show the rider
-async function saveUpload(buf, ftp) {
+// → { activity, duplicate } or throws an Error whose message is safe to show the rider.
+// keep: false only reads the ride (the hosted server has no disk; the app saves the
+// activity to the database either way).
+async function saveUpload(buf, ftp, { keep = true } = {}) {
   if (!isFitFile(buf)) throw new Error("That isn't a .fit file. Export the original recording from your device or app.")
   const { rideLoad } = await loadTss()
   const ride = await rideFromFit(buf, { ftp, rideLoad })
   if (!ride) throw new Error("Couldn't read a ride from that file (it may be shorter than 5 minutes or have no recording).")
 
   const file = `${ride.start_time.getTime()}.fit`
+  if (!keep) return { activity: toActivity(ride, file), duplicate: false }
   const target = path.join(UPLOAD_DIR, file)
   const duplicate = fs.existsSync(target)
   if (!duplicate) {

@@ -1,10 +1,11 @@
-// BikeReg race search. Requests go through the Vite proxy → Express (api/server.cjs) on :3001.
+import { apiFetch } from './apiFetch'
+// BikeReg race search. Requests go through the Vite proxy → Express (server/server.cjs) on :3001.
 
 export const BIKEREG_REGIONS = ['Northeast', 'New England', 'Mid Atlantic', 'Southeast', 'South Central', 'Midwest', 'Rocky Mountain', 'Northwest', 'Southwest']
 
 /** Events for one BikeReg region: [{ id, name, date, location, eventType, ... }] */
 export async function searchBikeRegRegion(region) {
-  const res = await fetch(`/api/bikereg/search?region=${encodeURIComponent(region)}`)
+  const res = await apiFetch(`/api/bikereg/search?region=${encodeURIComponent(region)}`)
   if (!res.ok) throw (await res.json().catch(() => ({}))).error || 'Failed'
   const data = await res.json()
   return data.events ?? []

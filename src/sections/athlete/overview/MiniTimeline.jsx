@@ -55,7 +55,7 @@ export default function MiniTimeline({ wake, bed, blocks, windows, dark = false 
   const timeLabelColor = dark ? 'rgb(var(--rgb-white) / 0.30)' : 'rgb(var(--rgb-ink) / 0.30)'
 
   return (
-    <div className="flex-1 flex flex-col gap-1">
+    <div className="flex-1 min-w-0 flex flex-col gap-1">
       {/* Outer wrapper: relative but NO overflow-hidden so tooltip can escape upward */}
       <div className="relative" style={{ height: 36 }}>
 

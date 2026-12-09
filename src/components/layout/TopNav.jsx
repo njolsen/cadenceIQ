@@ -319,6 +319,7 @@ function SettingsModal({ onClose }) {
                 <p className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
                   {zwift === undefined ? 'Checking…'
                     : zwift === null ? "Can't reach the CadenceIQ server"
+                    : zwift.hosted ? 'Zwift rides arrive through Strava'
                     : zwift.found ? `Reading ${zwift.count} ride file${zwift.count === 1 ? '' : 's'} from Documents/Zwift/Activities`
                     : 'No Zwift folder on the computer running CadenceIQ'}
                 </p>
@@ -332,8 +333,10 @@ function SettingsModal({ onClose }) {
               )}
             </div>
             <p className="text-[11px] mt-2.5 leading-snug" style={{ color: 'var(--color-text-muted)' }}>
-              Zwift has no public API, so CadenceIQ reads the ride files Zwift saves on this computer.
-              Rides from anywhere else: use <span className="font-medium">↑ Upload .fit</span> on the calendar.
+              {zwift?.hosted
+                ? 'Zwift has no public API. Connect Zwift to Strava (Zwift settings → Connections) and your rides come in with the Strava sync.'
+                : 'Zwift has no public API, so CadenceIQ reads the ride files Zwift saves on this computer.'}
+              {' '}Rides from anywhere else: use <span className="font-medium">↑ Upload .fit</span> on the calendar.
             </p>
           </div>
         </div>
@@ -366,11 +369,11 @@ export default function TopNav() {
 
   return (
     <header
-      className="h-14 px-6 flex items-center justify-between shrink-0"
+      className="h-14 px-3 sm:px-6 gap-2 flex items-center justify-between shrink-0"
       style={{ backgroundColor: 'var(--color-navy)', borderBottom: '0.5px solid rgb(var(--rgb-white) / 0.08)' }}
     >
       {/* Wordmark */}
-      <Logo />
+      <Logo textClass="text-base hidden sm:inline" />
 
       {/* Primary nav */}
       <nav className="flex items-center gap-1">
@@ -379,7 +382,7 @@ export default function TopNav() {
             key={to}
             to={to}
             className={({ isActive }) =>
-              `px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${
+              `px-3 sm:px-4 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition-colors ${
                 isActive ? '' : 'text-white hover:bg-white/10'
               }`
             }
@@ -393,7 +396,7 @@ export default function TopNav() {
       </nav>
 
       {/* Avatar + dropdown */}
-      <div ref={dropRef} className="relative flex items-center">
+      <div ref={dropRef} className="relative flex items-center shrink-0">
         <button
           onClick={() => setDropOpen(o => !o)}
           className="rounded-full transition-all"

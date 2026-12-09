@@ -2,6 +2,7 @@ import { supabase } from './supabase'
 import { toIsoDate } from '../lib/dates'
 import { startConnect } from './oauthConnect'
 import { stravaActivityRow } from '../lib/activityRows'
+import { apiFetch } from './apiFetch'
 
 // Strava connect (OAuth runs on the Express server, which keeps the tokens) and the
 // history import into the `activities` table. The server fetches and scores the rides;
@@ -13,7 +14,7 @@ const OVERLAP_DAYS  = 2   // re-fetch a little before the newest saved ride, to 
 const CHUNK         = 500
 
 export async function getStravaStatus() {
-  const r = await fetch('/api/strava/status')
+  const r = await apiFetch('/api/strava/status')
   if (!r.ok) throw new Error("Can't reach the CadenceIQ server")
   return r.json()
 }
@@ -24,7 +25,7 @@ export function connectStrava() {
 }
 
 export async function disconnectStrava() {
-  const r = await fetch('/api/strava/disconnect', { method: 'POST' })
+  const r = await apiFetch('/api/strava/disconnect', { method: 'POST' })
   if (!r.ok) throw new Error('Could not disconnect Strava')
 }
 
@@ -56,7 +57,7 @@ export async function importStravaHistory(userId, ftp) {
 
   const params = new URLSearchParams({ since: toIsoDate(since) })
   if (ftp) params.set('ftp', ftp)
-  const r = await fetch(`/api/strava/history?${params}`)
+  const r = await apiFetch(`/api/strava/history?${params}`)
   const body = await r.json().catch(() => ({}))
   if (!r.ok) throw new Error(body.error || "Can't reach the CadenceIQ server")
 
