@@ -12,6 +12,13 @@ export const JOURNAL_DAYS = 90
 export const KIND_LEVEL = { rest: 0, easy: 1, endurance: 2, hard: 3, long: 3 }
 export const KIND_LABEL = { rest: 'Rest', easy: 'Easy', endurance: 'Endurance', hard: 'Hard', long: 'Long' }
 
+// How each adherence result is shown (journal rows, Overview recap).
+export const ADHERENCE_STYLE = {
+  followed: { label: 'Followed', color: 'var(--color-good-text)',   bg: 'rgb(var(--rgb-good) / 0.12)' },
+  easier:   { label: 'Easier',   color: 'var(--color-medium-text)', bg: 'rgb(var(--rgb-medium) / 0.14)' },
+  harder:   { label: 'Harder',   color: 'var(--color-bad-text)',    bg: 'rgb(var(--rgb-bad) / 0.10)' },
+}
+
 const MIN_TRAINING_S = 20 * 60   // less than this in a day counts as rest
 const LONG_DAY_S     = 2.5 * 3600
 const EASY_IF        = 0.65      // below this a ride is easy; without power, under an hour is

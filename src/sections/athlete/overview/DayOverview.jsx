@@ -5,10 +5,11 @@ import ReadinessHero from './ReadinessHero'
 import TodayAdvice from './TodayAdvice'
 import PlanMyDay from './PlanMyDay'
 
-// One day on the Overview: the saved day (see services/scheduleApi.js) plus Whoop, shown as a
-// story (headline, then what to ride); the inputs live in Plan my day. Every change goes
-// through onSave(patch); readOnly (a past day) shows the day as saved, with no editing.
-export default function DayOverview({ day, readOnly, onSave, planEvents = [], whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop, onConnectWhoop, onDisconnectWhoop }) {
+// One day on the Overview as a story: the readiness headline, the cards passed as children
+// (recap…), then what to ride; the inputs live in Plan my day. The day is the saved day (see
+// services/scheduleApi.js) plus Whoop. Every change goes through onSave(patch); readOnly (a
+// past day) shows the day as saved, with no editing.
+export default function DayOverview({ children, day, readOnly, onSave, planEvents = [], whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop, onConnectWhoop, onDisconnectWhoop }) {
   const [planOpen, setPlanOpen] = useState(false)
   const closePlan = useCallback(() => setPlanOpen(false), [])
   const whoop = internalHealth(whoopLive)
@@ -44,6 +45,7 @@ export default function DayOverview({ day, readOnly, onSave, planEvents = [], wh
         onConnectWhoop={onConnectWhoop} onDisconnectWhoop={onDisconnectWhoop} onRetryWhoop={onRetryWhoop}
         onOpenPlan={() => setPlanOpen(true)}
       />
+      {children}
       <TodayAdvice rec={scores.rec} saved={day.readiness} readOnly={readOnly} logged={Boolean(day.loggedAt)} />
       {/* Rendered on <body> so the page's spacing and stacking don't apply to the overlay */}
       {planOpen && createPortal(

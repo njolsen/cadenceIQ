@@ -331,6 +331,9 @@ export default function AthleteSection() {
           onRetryToday={() => setTodayReload(n => n + 1)}
           onSaveToday={handleSaveToday}
           workouts={workouts}
+          activityByDate={activityByDate}
+          ridesStatus={ridesStatus}
+          onRetryRides={refreshActivities}
           whoopStatus={whoopStatus}
           whoopLive={whoopLive}
           whoopLoadFailed={whoopLoadFailed}

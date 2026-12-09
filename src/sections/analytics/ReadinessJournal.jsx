@@ -4,13 +4,8 @@ import { loadRecoveryDays } from '../../services/recoveryApi'
 import { addDays } from '../../lib/pmc'
 import { formatTss } from '../../lib/tss'
 import { scoreColor } from '../athlete/overview/readiness'
-import { buildJournal, journalStats, JOURNAL_DAYS, KIND_LABEL } from './journal'
+import { buildJournal, journalStats, JOURNAL_DAYS, KIND_LABEL, ADHERENCE_STYLE as ADHERENCE } from './journal'
 
-const ADHERENCE = {
-  followed: { label: 'Followed', color: 'var(--color-good-text)',   bg: 'rgb(var(--rgb-good) / 0.12)' },
-  easier:   { label: 'Easier',   color: 'var(--color-medium-text)', bg: 'rgb(var(--rgb-medium) / 0.14)' },
-  harder:   { label: 'Harder',   color: 'var(--color-bad-text)',    bg: 'rgb(var(--rgb-bad) / 0.10)' },
-}
 const MIN_OUTCOME_DAYS = 5 // fewer next-morning readings than this and the averages say little
 
 const dayLabel = iso => new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
