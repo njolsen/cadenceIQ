@@ -3,7 +3,7 @@ import { useAuth } from '../../../context/AuthContext'
 import { loadDay } from '../../../services/scheduleApi'
 import { loadRecoveryDay } from '../../../services/recoveryApi'
 import { toIsoDate } from '../../../lib/dates'
-import DailyReadiness from './DailyReadiness'
+import DayOverview from './DayOverview'
 
 const shiftDate = (iso, days) => {
   const d = new Date(iso + 'T12:00:00')
@@ -63,7 +63,7 @@ export default function OverviewTab({ todayDate, today, todayStatus, onRetryToda
       </div>
 
       {status === 'ready' && day ? (
-        <DailyReadiness
+        <DayOverview
           key={viewDate}
           day={day}
           readOnly={!isToday}
