@@ -199,8 +199,8 @@ export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDay
                       })}
                       </div>
 
-                      {/* Week total */}
-                      <div className="flex flex-col justify-center gap-3" style={{ width: 112, paddingLeft: 12, backgroundColor: 'rgb(var(--rgb-ink) / 0.09)' }}>
+                      {/* Week total (hidden on a phone, where the seven days need the width) */}
+                      <div className="hidden sm:flex flex-col justify-center gap-3" style={{ width: 112, paddingLeft: 12, backgroundColor: 'rgb(var(--rgb-ink) / 0.09)' }}>
                         {(planTSS > 0 || actTSS > 0 || userBikeMins > 0) && (
                           <>
                             <div>

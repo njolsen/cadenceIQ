@@ -3,7 +3,7 @@ import { mergeActivities } from './mergeActivities.js'
 
 // Fitness (CTL), fatigue (ATL) and form (TSB): the standard Performance Management Chart.
 // CTL = 42-day and ATL = 7-day exponentially weighted averages of daily TSS; TSB = CTL - ATL.
-// Pure: the Analytics screen and the nightly job (api/jobs/sync.cjs) both use this, so the
+// Pure: the Analytics screen and the nightly job (server/jobs/sync.cjs) both use this, so the
 // stored `daily_metrics` rows and the screen always agree.
 //
 // A series starts at 0 on the first ride in the window (HISTORY_DAYS before `end`) and runs

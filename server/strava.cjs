@@ -7,8 +7,8 @@
 const fetch  = require('node-fetch')
 const path   = require('path')
 const { fmtTime, metersToMiles, metersToFeet, loadTss, debugLog, upstreamError } = require('./utils.cjs')
-const { defaultStore, dbStore, freshAccessToken } = require('./tokenStore.cjs')
-const { getAdmin } = require('./supabaseAdmin.cjs')
+const { freshAccessToken } = require('./tokenStore.cjs')
+const { riderStates } = require('./riderState.cjs')
 
 const API_BASE  = 'https://www.strava.com/api/v3'
 const AUTH_URL  = 'https://www.strava.com/oauth/authorize'
@@ -19,26 +19,20 @@ const PER_PAGE  = 200                         // Strava's maximum
 const MAX_PAGES = 30                          // 6,000 activities: a safety stop, not a real limit
 
 // Tokens live in the integration_tokens row when the server has the Supabase service key,
-// else in .strava-session.json (see tokenStore.cjs). The sync job switches rider with useStore().
+// else in .strava-session.json (see tokenStore.cjs). Each rider has their own session,
+// refresh and activity cache (riderState.cjs): run calls with asRider(userId, fn) from there.
 const SESSION_FILE = path.join(__dirname, '..', '.strava-session.json')
 const DB_CACHE_MS  = 60 * 1000
 
-let store = defaultStore('strava', SESSION_FILE)
-let session          // undefined = not read yet, null = not connected
-let sessionReadAt = 0
-
-function useStore(next) {
-  store = next
-  session = undefined
-  activityCache.clear()
-}
+const riders = riderStates('strava', SESSION_FILE, () => ({ activityCache: new Map() }))
 
 async function getSession() {
-  if (session === undefined || (store.kind === 'db' && Date.now() - sessionReadAt > DB_CACHE_MS)) {
-    session = await store.load()
-    sessionReadAt = Date.now()
+  const st = riders.current()
+  if (st.session === undefined || (st.store.kind === 'db' && Date.now() - st.readAt > DB_CACHE_MS)) {
+    st.session = await st.store.load()
+    st.readAt = Date.now()
   }
-  return session
+  return st.session
 }
 
 // ─── OAuth ─────────────────────────────────────────────────────────────────────
@@ -78,37 +72,35 @@ const tokensFrom = (data, previousRefresh) => ({
 })
 
 // scope comes from the callback's query. Strava lets the athlete untick "View data about
-// your activities", so check it was granted. userId: the signed-in rider who started it.
-async function connectStrava(code, scope, userId) {
+// your activities", so check it was granted. Run as the rider who started it (asRider).
+async function connectStrava(code, scope) {
   if (!String(scope || '').split(',').some(s => s.startsWith('activity:read'))) {
     throw new Error('Strava activity access was not granted. Connect again and leave "View data about your activities" ticked')
   }
-  if (store.kind === 'db') {
-    if (!userId) throw new Error('Sign in to CadenceIQ before connecting Strava')
-    store = dbStore(getAdmin(), 'strava', userId)
-  }
+  const st = riders.current()
+  if (st.store.kind === 'db' && !st.store.userId) throw new Error('Sign in to CadenceIQ before connecting Strava')
   const data = await tokenRequest({ grant_type: 'authorization_code', code })
-  session = {
+  st.session = {
     ...tokensFrom(data),
     profile:     data.athlete ? { first_name: data.athlete.firstname, last_name: data.athlete.lastname } : null,
     connectedAt: new Date().toISOString(),
   }
-  sessionReadAt = Date.now()
-  activityCache.clear()
-  await store.save(session)
+  st.readAt = Date.now()
+  st.activityCache.clear()
+  await st.store.save(st.session)
 }
 
-// Parallel requests share one refresh.
-let refreshing = null
+// Parallel requests share one refresh per rider.
 async function getAccessToken() {
   const current = await getSession()
   if (!current) throw new Error('Not connected to Strava')
   if (Date.now() < current.expiresAt) return current.accessToken
-  refreshing ??= freshAccessToken(store, current, async refreshToken =>
+  const st = riders.current()
+  st.refreshing ??= freshAccessToken(st.store, current, async refreshToken =>
     tokensFrom(await tokenRequest({ grant_type: 'refresh_token', refresh_token: refreshToken }), refreshToken))
-    .finally(() => { refreshing = null })
-  session = await refreshing
-  return session.accessToken
+    .finally(() => { st.refreshing = null })
+  st.session = await st.refreshing
+  return st.session.accessToken
 }
 
 async function getStravaStatus() {
@@ -126,9 +118,10 @@ async function getStravaStatus() {
 // Revokes the app's access at Strava too, so disconnecting really disconnects.
 async function disconnectStrava() {
   const token = (await getSession())?.accessToken
-  await store.clear()
-  session = null
-  activityCache.clear()
+  const st = riders.current()
+  await st.store.clear()
+  st.session = null
+  st.activityCache.clear()
   if (!token) return
   try {
     await fetch(DEAUTH_URL, { method: 'POST', headers: { Authorization: `Bearer ${token}` } })
@@ -212,12 +205,13 @@ function epochOf(dateStr) {
 
 // For /api/activities. A day of margin each side because the range is in local dates
 // and Strava filters by UTC; the calendar keys by each ride's own local date anyway.
-const activityCache = new Map() // `${start}|${end}|${ftp}` → { ts, activities }
+// Per rider: riders.current().activityCache, `${start}|${end}|${ftp}` → { ts, activities }
 const CACHE_TTL = 15 * 60 * 1000
 
 async function getStravaActivities(start, end, ftp) {
   if (!(await getSession())) return { activities: [], connected: false }
   const key = `${start}|${end}|${ftp}`
+  const { activityCache } = riders.current()
   const hit = activityCache.get(key)
   if (hit && Date.now() - hit.ts < CACHE_TTL) return { activities: hit.activities, connected: true }
   const { rideLoad } = await loadTss()
@@ -246,5 +240,4 @@ module.exports = {
   getStravaActivities,
   getStravaHistory,
   mapActivity,
-  useStore,
 }

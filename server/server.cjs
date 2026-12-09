@@ -1,6 +1,6 @@
 'use strict'
 
-require('dotenv').config()
+require('dotenv').config({ quiet: true })
 
 const fs        = require('fs')
 const path      = require('path')
@@ -16,14 +16,20 @@ const { getAuthUrl: getStravaAuthUrl, connectStrava, getStravaStatus, disconnect
         getStravaActivities, getStravaHistory }                                      = require('./strava.cjs')
 const { createState, takeState }                                                    = require('./oauthState.cjs')
 const { getAdmin, userFromRequest }                                                 = require('./supabaseAdmin.cjs')
+const { asRider }                                                                   = require('./riderState.cjs')
 const { debugLog }                                                                  = require('./utils.cjs')
 
 const app  = express()
 
+// Hosted (Vercel, CIQ-17): every /api request needs a signed-in rider and runs as that rider;
+// there is no disk and no Zwift folder. Locally the server reads this computer's files, and
+// runs as the rider whose session a request carries, or the single local rider without one.
+const HOSTED = Boolean(process.env.VERCEL || process.env.HOSTED)
+
 // CIQ-16 retired the unofficial Garmin login (Garmin rides now come through Strava). Its saved
 // session held Garmin tokens, so delete it if an older version left one behind.
 const OLD_GARMIN_SESSION = path.join(__dirname, '..', '.garmin-session.json')
-try {
+if (!HOSTED) try {
   if (fs.existsSync(OLD_GARMIN_SESSION)) {
     fs.unlinkSync(OLD_GARMIN_SESSION)
     console.log('Removed the old Garmin session file (.garmin-session.json)')
@@ -36,6 +42,21 @@ const FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN || 'http://localhost:5173'
 
 app.use(cors({ origin: FRONTEND_ORIGIN }))
 app.use(express.json())
+
+// Who is asking: the rider behind "Authorization: Bearer <Supabase session>", as req.userId.
+// Hosted, every /api route needs one (BikeReg too, so it isn't an open proxy); the OAuth
+// callbacks under /auth are protected by their signed state instead.
+app.use('/api', async (req, res, next) => {
+  try {
+    req.userId = await userFromRequest(req)
+  } catch (err) {
+    console.error('Session check failed:', err.message)
+    return res.status(503).json({ error: "Couldn't check your sign-in. Try again" })
+  }
+  if (HOSTED && !req.userId) return res.status(401).json({ error: 'Sign in to CadenceIQ first' })
+  asRider(req.userId, next) // Whoop / Strava calls below use this rider's tokens
+})
+
 
 // ─── Merge helpers ─────────────────────────────────────────────────────────────
 
@@ -56,20 +77,22 @@ function indexByDate(activities) {
 // requests so only one parse runs at a time, and cache the result for 5 min.
 
 const ACTIVITY_CACHE_TTL = 30 * 60 * 1000
-let activityCache = null   // { key, data, ts } — key is range + FTP, since TSS depends on FTP
+let activityCache = null   // { key, data, ts } — key is rider + range + FTP, since TSS depends on FTP
 const activityInFlight = new Map()  // key → shared Promise while a parse is running
 
 // Every source's activities for a date range, unmerged. A failing Whoop or Strava leaves the
-// other sources showing. Strava is optional: the app imports it on its own (CIQ-12).
+// other sources showing. Strava is optional: the app imports it on its own (CIQ-12). The
+// hosted server has no Zwift folder or uploads (Zwift rides come through Strava there).
+const NO_FILES = { activities: [] }
 async function fetchSources(start, end, ftp, { strava = true } = {}) {
   const soft = name => err => {
     console.error(`/api/activities ${name} error:`, err.message)
     return { activities: [], connected: true, error: err.message }
   }
   const [zwift, whoop, uploads, stravaResult] = await Promise.all([
-    getZwiftActivities(start, end, ftp),
+    HOSTED ? NO_FILES : getZwiftActivities(start, end, ftp),
     getWhoopActivities(start ?? '2020-01-01', end ?? new Date().toISOString().substring(0, 10)).catch(soft('whoop')),
-    getUploadedActivities(start, end, ftp),
+    HOSTED ? NO_FILES : getUploadedActivities(start, end, ftp),
     strava ? getStravaActivities(start, end, ftp).catch(soft('strava')) : { activities: [], connected: false },
   ])
   return { zwift, whoop, uploads, strava: stravaResult }
@@ -97,7 +120,7 @@ app.get('/api/activities', async (req, res) => {
   const { start, end, ftp: ftpStr } = req.query
   const ftp = parseInt(ftpStr, 10) || null  // no FTP → duration estimates
 
-  const key = `${start}|${end}|${ftp}`
+  const key = `${req.userId}|${start}|${end}|${ftp}`
 
   if (activityCache?.key === key && Date.now() - activityCache.ts < ACTIVITY_CACHE_TTL) {
     return res.json(activityCache.data)
@@ -134,12 +157,13 @@ app.get('/api/activities/local', async (req, res) => {
   }
 })
 
-// A .fit file sent as the raw request body. Saved to data/uploads/ and scored with the
-// shared formula; the activity cache is cleared so the next load includes it.
+// A .fit file sent as the raw request body, scored with the shared formula. Locally it's
+// kept in data/uploads/ and the activity cache is cleared so the next load includes it;
+// hosted it's only read (Vercel takes request bodies up to about 4.5 MB).
 app.post('/api/activities/upload', express.raw({ type: '*/*', limit: '25mb' }), async (req, res) => {
   const ftp = parseInt(req.query.ftp, 10) || null
   try {
-    const result = await saveUpload(req.body, ftp)
+    const result = await saveUpload(req.body, ftp, { keep: !HOSTED })
     if (!result.duplicate) activityCache = null
     res.json(result)
   } catch (err) {
@@ -148,36 +172,50 @@ app.post('/api/activities/upload', express.raw({ type: '*/*', limit: '25mb' }), 
 })
 
 app.get('/api/zwift/status', (_req, res) => {
-  res.json(getZwiftStatus())
+  res.json(HOSTED ? { found: false, count: 0, hosted: true } : getZwiftStatus())
 })
 
 // ─── Strava ────────────────────────────────────────────────────────────────────
 
 // The app asks for the login link with the rider's Supabase session (Authorization: Bearer),
 // so the tokens can be saved for that rider. Required when tokens go to the database.
-async function startOAuth(provider, authUrlFor, req, res) {
+// The state's nonce goes in a cookie only this browser sends back to the callback.
+const nonceCookie = provider => `ciq_oauth_${provider}`
+
+function startOAuth(provider, authUrlFor, req, res) {
   try {
-    const userId = await userFromRequest(req)
-    if (getAdmin() && !userId) return res.status(401).json({ error: 'Sign in to CadenceIQ first' })
-    res.json({ url: authUrlFor(createState(provider, userId)) })
+    if (getAdmin() && !req.userId) return res.status(401).json({ error: 'Sign in to CadenceIQ first' })
+    const { state, nonce } = createState(provider, req.userId)
+    res.cookie(nonceCookie(provider), nonce, {
+      httpOnly: true, sameSite: 'lax', secure: HOSTED, maxAge: 10 * 60 * 1000, path: `/auth/${provider}`,
+    })
+    res.json({ url: authUrlFor(state) })
   } catch (err) {
     res.status(500).json({ error: err.message })
   }
+}
+
+// → { userId } when the callback's state is ours and this browser started the login.
+function finishOAuth(provider, req, res) {
+  const nonce = (req.get('cookie') || '').split(';').map(c => c.trim().split('='))
+    .find(([k]) => k === nonceCookie(provider))?.[1]
+  res.clearCookie(nonceCookie(provider), { path: `/auth/${provider}` })
+  return takeState(provider, req.query.state, nonce)
 }
 
 app.post('/api/strava/connect', (req, res) => startOAuth('strava', getStravaAuthUrl, req, res))
 
 // Strava redirects back with ?code, ?state and the granted ?scope (or ?error=access_denied).
 app.get('/auth/strava/callback', async (req, res) => {
-  const { code, state, scope, error } = req.query
+  const { code, scope, error } = req.query
   debugLog('[Strava callback] code received:', Boolean(code), 'error:', error || 'none')
   if (error || !code) {
     return res.redirect(`${FRONTEND_ORIGIN}/athlete?strava_error=${encodeURIComponent(error === 'access_denied' ? 'Strava access was declined' : 'Strava login failed')}`)
   }
-  const started = takeState('strava', state)
+  const started = finishOAuth('strava', req, res)
   if (!started) return res.redirect(`${FRONTEND_ORIGIN}/athlete?strava_error=${encodeURIComponent('Strava login expired or was not started here. Try again')}`)
   try {
-    await connectStrava(code, scope, started.userId)
+    await asRider(started.userId, () => connectStrava(code, scope))
     activityCache = null
     res.redirect(`${FRONTEND_ORIGIN}/athlete?strava=connected`)
   } catch (err) {
@@ -223,15 +261,15 @@ app.post('/api/whoop/connect', (req, res) => startOAuth('whoop', getAuthUrl, req
 
 // Whoop redirects back here with ?code and ?state (or ?error).
 app.get('/auth/whoop/callback', async (req, res) => {
-  const { code, state, error } = req.query
+  const { code, error } = req.query
   debugLog('[Whoop callback] code received:', Boolean(code), 'error:', error || 'none')
   if (error || !code) {
     return res.redirect(`${FRONTEND_ORIGIN}/athlete?whoop_error=${encodeURIComponent(error === 'access_denied' ? 'Whoop access was declined' : 'Whoop login failed')}`)
   }
-  const started = takeState('whoop', state)
+  const started = finishOAuth('whoop', req, res)
   if (!started) return res.redirect(`${FRONTEND_ORIGIN}/athlete?whoop_error=${encodeURIComponent('Whoop login expired or was not started here. Try again')}`)
   try {
-    await connectWhoop(code, started.userId)
+    await asRider(started.userId, () => connectWhoop(code))
     debugLog('[Whoop callback] session stored')
     activityCache = null
     res.redirect(`${FRONTEND_ORIGIN}/athlete?whoop=connected`)
@@ -309,7 +347,7 @@ const LEGACY_WORKOUTS_FILE   = path.join(__dirname, '..', 'data', 'user-workouts
 const LEGACY_WORKOUTS_DONE   = path.join(__dirname, '..', 'data', 'user-workouts.imported.json')
 
 app.get('/api/legacy/user-workouts', (_req, res) => {
-  if (!fs.existsSync(LEGACY_WORKOUTS_FILE)) return res.json({})
+  if (HOSTED || !fs.existsSync(LEGACY_WORKOUTS_FILE)) return res.json({})
   try {
     res.json(JSON.parse(fs.readFileSync(LEGACY_WORKOUTS_FILE, 'utf8')))
   } catch {
@@ -319,7 +357,7 @@ app.get('/api/legacy/user-workouts', (_req, res) => {
 
 app.post('/api/legacy/user-workouts/imported', (_req, res) => {
   try {
-    if (fs.existsSync(LEGACY_WORKOUTS_FILE)) fs.renameSync(LEGACY_WORKOUTS_FILE, LEGACY_WORKOUTS_DONE)
+    if (!HOSTED && fs.existsSync(LEGACY_WORKOUTS_FILE)) fs.renameSync(LEGACY_WORKOUTS_FILE, LEGACY_WORKOUTS_DONE)
     res.json({ ok: true })
   } catch {
     res.status(500).json({ error: 'Could not mark data/user-workouts.json as imported' })
@@ -415,7 +453,9 @@ app.get('/api/bikereg/search', async (req, res) => {
 
 // ─── Start ─────────────────────────────────────────────────────────────────────
 
-app.listen(PORT, () => {
+module.exports = app // Vercel runs the app as a function (api/index.js)
+
+if (require.main === module) app.listen(PORT, () => {
   console.log(`CadenceIQ API  →  http://localhost:${PORT}`)
   console.log(getAdmin()
     ? '  Whoop / Strava tokens: database (integration_tokens), shared with the nightly sync'

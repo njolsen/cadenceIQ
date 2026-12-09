@@ -57,10 +57,10 @@ export default function DailyReadiness({ day, readOnly, onSave, planEvents = [],
       {/* ── Dark hero header ── */}
       <div style={{ backgroundColor: 'var(--color-navy)' }}>
         <div className="px-5 pt-4 pb-4">
-          <div className="flex items-stretch">
+          <div className="flex flex-col sm:flex-row items-stretch">
 
             {/* ── Left — Training Readiness ring ── */}
-            <div className="flex flex-col items-center justify-center pr-6 py-1">
+            <div className="flex flex-col items-center justify-center sm:pr-6 py-1">
               <p className="text-[9px] uppercase tracking-widest font-semibold mb-3"
                 style={{ color: 'var(--color-white)' }}>{readOnly ? 'Training Readiness' : "Today's Training Readiness"}</p>
               <div className="relative" style={{ width: 148, height: 148 }}>
@@ -102,14 +102,15 @@ export default function DailyReadiness({ day, readOnly, onSave, planEvents = [],
               </div>
             </div>
 
-            {/* Vertical divider */}
-            <div style={{ width: '1px', backgroundColor: 'rgb(var(--rgb-white) / 0.12)', flexShrink: 0, alignSelf: 'stretch' }} />
+            {/* Divider: vertical beside the ring, horizontal under it on a phone */}
+            <div className="hidden sm:block" style={{ width: '1px', backgroundColor: 'rgb(var(--rgb-white) / 0.12)', flexShrink: 0, alignSelf: 'stretch' }} />
+            <div className="sm:hidden" style={{ height: '1px', backgroundColor: 'rgb(var(--rgb-white) / 0.12)', marginTop: 16, marginBottom: 16 }} />
 
             {/* ── Right column: Internal Health + External Load side by side, My Day below ── */}
-            <div className="flex-1 flex flex-col pl-6">
+            <div className="flex-1 min-w-0 flex flex-col sm:pl-6">
 
               {/* Top row: Internal Health | divider | External Load */}
-              <div className="flex items-start gap-0 flex-1">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-start gap-0 flex-1">
 
                 {/* Internal Health */}
                 <div className="flex flex-col gap-2 flex-1">
@@ -168,7 +169,7 @@ export default function DailyReadiness({ day, readOnly, onSave, planEvents = [],
                           </span>
                         )}
                       </div>
-                      <div className="flex items-start gap-5">
+                      <div className="flex flex-wrap items-start gap-x-5 gap-y-3">
                         {[
                           { label: 'HRV',   val: whoop.hrv,   unit: 'ms',  trend: whoop.hrvTrend,   lowerIsBetter: false },
                           { label: 'Sleep', val: whoop.sleep, unit: 'h',   trend: whoop.sleepTrend, lowerIsBetter: false },
@@ -195,7 +196,8 @@ export default function DailyReadiness({ day, readOnly, onSave, planEvents = [],
                 </div>
 
                 {/* Inner vertical divider */}
-                <div style={{ width: '1px', alignSelf: 'stretch', backgroundColor: 'rgb(var(--rgb-white) / 0.10)', flexShrink: 0, marginLeft: 20, marginRight: 20 }} />
+                <div className="hidden sm:block" style={{ width: '1px', alignSelf: 'stretch', backgroundColor: 'rgb(var(--rgb-white) / 0.10)', flexShrink: 0, marginLeft: 20, marginRight: 20 }} />
+                <div className="sm:hidden" style={{ height: '1px', backgroundColor: 'rgb(var(--rgb-white) / 0.10)', marginTop: 16, marginBottom: 16 }} />
 
                 {/* External Load */}
                 <div className="flex flex-col gap-2 flex-1">
@@ -209,7 +211,7 @@ export default function DailyReadiness({ day, readOnly, onSave, planEvents = [],
                       {hasCheckedIn ? 'Day logged' : 'Log below ↓'}
                     </span>
                   </div>
-                  <div className="flex items-start gap-5">
+                  <div className="flex flex-wrap items-start gap-x-5 gap-y-3">
                     <div>
                       <p className="data-value text-[9px] uppercase tracking-wider mb-1"
                         style={{ color: 'var(--color-white)' }}>Commitments</p>
@@ -276,7 +278,7 @@ export default function DailyReadiness({ day, readOnly, onSave, planEvents = [],
               <p className="section-title">Expected bedtime</p>
             </div>
             <div className="pl-7 space-y-2.5">
-              <div className="flex items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <span className="text-[11px] w-14 shrink-0" style={{ color: 'var(--color-text-muted)' }}>Bedtime</span>
                 {whoop.wakeTime ? (
                   <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg shrink-0" title="From Whoop"

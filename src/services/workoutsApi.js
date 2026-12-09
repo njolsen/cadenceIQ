@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { apiFetch } from './apiFetch'
 
 // Planned calendar items (bike / gym / plan): the `workouts` table for the signed-in user,
 // or localStorage `ciq_user_workouts` when the app runs local-only (no Supabase keys).
@@ -59,12 +60,12 @@ function writeLocal(all) { localStorage.setItem(LOCAL_KEY, JSON.stringify(all)) 
 // API can't be reached (try again next load); {} when there is no file.
 async function readLegacyFile() {
   try {
-    const r = await fetch('/api/legacy/user-workouts')
+    const r = await apiFetch('/api/legacy/user-workouts')
     return r.ok ? await r.json() : null
   } catch { return null }
 }
 function markLegacyFileImported() {
-  return fetch('/api/legacy/user-workouts/imported', { method: 'POST' }).catch(() => {})
+  return apiFetch('/api/legacy/user-workouts/imported', { method: 'POST' }).catch(() => {})
 }
 
 // Splits a { date: [items] } map into workouts to keep and race events (seasonApi's job).

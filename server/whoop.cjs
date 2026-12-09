@@ -3,8 +3,8 @@
 const fetch = require('node-fetch')
 const path  = require('path')
 const { fmtTime, loadTss, debugLog, upstreamError } = require('./utils.cjs')
-const { defaultStore, dbStore, freshAccessToken } = require('./tokenStore.cjs')
-const { getAdmin } = require('./supabaseAdmin.cjs')
+const { freshAccessToken } = require('./tokenStore.cjs')
+const { riderStates } = require('./riderState.cjs')
 
 const WHOOP_BASE    = 'https://api.prod.whoop.com/developer/v2'
 const TOKEN_URL     = 'https://api.prod.whoop.com/oauth/oauth2/token'
@@ -12,25 +12,20 @@ const AUTH_BASE_URL = 'https://api.prod.whoop.com/oauth/oauth2/auth'
 const SCOPES        = 'read:recovery read:sleep read:workout read:profile read:cycles offline'
 
 // Tokens live in the integration_tokens row when the server has the Supabase service key,
-// else in .whoop-session.json (see tokenStore.cjs). The sync job switches rider with useStore().
+// else in .whoop-session.json (see tokenStore.cjs). Each rider has their own session and
+// refresh (riderState.cjs): run calls with asRider(userId, fn) from there.
 const SESSION_FILE = path.join(__dirname, '..', '.whoop-session.json')
 const DB_CACHE_MS  = 60 * 1000 // re-read the row this often, to see refreshes and disconnects made elsewhere
 
-let store = defaultStore('whoop', SESSION_FILE)
-let session          // undefined = not read yet, null = not connected
-let sessionReadAt = 0
-
-function useStore(next) {
-  store = next
-  session = undefined
-}
+const riders = riderStates('whoop', SESSION_FILE)
 
 async function getSession() {
-  if (session === undefined || (store.kind === 'db' && Date.now() - sessionReadAt > DB_CACHE_MS)) {
-    session = await store.load()
-    sessionReadAt = Date.now()
+  const st = riders.current()
+  if (st.session === undefined || (st.store.kind === 'db' && Date.now() - st.readAt > DB_CACHE_MS)) {
+    st.session = await st.store.load()
+    st.readAt = Date.now()
   }
-  return session
+  return st.session
 }
 
 // ─── OAuth helpers ─────────────────────────────────────────────────────────────
@@ -83,16 +78,16 @@ async function refreshTokens(refreshToken) {
   }
 }
 
-// Parallel requests share one refresh: Whoop rotates the refresh token, so a second
-// refresh with the same token would be rejected.
-let refreshing = null
+// Parallel requests share one refresh per rider: Whoop rotates the refresh token, so a
+// second refresh with the same token would be rejected.
 async function getAccessToken() {
   const current = await getSession()
   if (!current) throw new Error('Not connected to Whoop')
   if (Date.now() < current.expiresAt) return current.accessToken
-  refreshing ??= freshAccessToken(store, current, refreshTokens).finally(() => { refreshing = null })
-  session = await refreshing
-  return session.accessToken
+  const st = riders.current()
+  st.refreshing ??= freshAccessToken(st.store, current, refreshTokens).finally(() => { st.refreshing = null })
+  st.session = await st.refreshing
+  return st.session.accessToken
 }
 
 // ─── API fetch helper ──────────────────────────────────────────────────────────
@@ -218,26 +213,25 @@ function getAuthUrl(state) {
   return buildAuthUrl(state)
 }
 
-// userId: the signed-in rider who started the login (needed when tokens go to the database).
-async function connectWhoop(code, userId) {
-  if (store.kind === 'db') {
-    if (!userId) throw new Error('Sign in to CadenceIQ before connecting Whoop')
-    store = dbStore(getAdmin(), 'whoop', userId)
-  }
+// Run as the rider who started the login (riderState.cjs asRider); with tokens in the database that
+// rider must be known.
+async function connectWhoop(code) {
+  const st = riders.current()
+  if (st.store.kind === 'db' && !st.store.userId) throw new Error('Sign in to CadenceIQ before connecting Whoop')
   const data = await exchangeCode(code)
-  session = {
+  const session = st.session = {
     accessToken:  data.access_token,
     refreshToken: data.refresh_token,
     expiresAt:    Date.now() + (data.expires_in - 60) * 1000,
     connectedAt:  new Date().toISOString(),
     profile:      null,
   }
-  sessionReadAt = Date.now()
+  st.readAt = Date.now()
   try {
     const p = await whoopFetch('/user/profile/basic')
     session.profile = { first_name: p.first_name, last_name: p.last_name } // names only, not the email
   } catch { /* the name is optional */ }
-  await store.save(session)
+  await st.store.save(session)
 }
 
 async function getWhoopStatus() {
@@ -253,8 +247,9 @@ async function getWhoopStatus() {
 
 async function disconnectWhoop() {
   await getSession()
-  await store.clear()
-  session = null
+  const st = riders.current()
+  await st.store.clear()
+  st.session = null
 }
 
 async function getLatestRecovery() {
@@ -421,5 +416,4 @@ module.exports = {
   getWhoopActivities,
   getWhoopHistory,
   getWhoopDays,
-  useStore,
 }

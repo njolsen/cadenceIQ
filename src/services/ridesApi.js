@@ -3,6 +3,7 @@ import { toIsoDate } from '../lib/dates'
 import { activityRow, rowToActivity, ACTIVITY_COLUMNS } from '../lib/activityRows'
 import { mergeActivities } from '../lib/mergeActivities'
 import { fetchActivities } from './activitiesApi'
+import { apiFetch } from './apiFetch'
 
 // Completed rides for the calendar, the Today strip and Analytics.
 //
@@ -57,7 +58,7 @@ async function doSync(userId, ftp) {
   const today  = toIsoDate(new Date())
   const params = new URLSearchParams({ start: toIsoDate(since), end: today })
   if (ftp) params.set('ftp', ftp)
-  const r = await fetch(`/api/activities/local?${params}`)
+  const r = await apiFetch(`/api/activities/local?${params}`)
   if (!r.ok) throw new Error("Can't reach the CadenceIQ server")
   const { activities = [] } = await r.json()
   await saveRows(activities.map(a => activityRow(userId, a)))

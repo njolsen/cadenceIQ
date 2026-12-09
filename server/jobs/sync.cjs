@@ -7,7 +7,7 @@
 // with the same code the app uses (src/lib/pmc.js). Exits non-zero if anything failed, so
 // the GitHub Actions run turns red and GitHub emails the owner.
 //
-//   node api/jobs/sync.cjs
+//   node server/jobs/sync.cjs
 // Needs SUPABASE_URL, SUPABASE_SECRET_KEY and the Whoop / Strava client id + secret.
 //
 // The repo is public and so are Actions logs: log providers and outcomes only, never
@@ -17,7 +17,7 @@ require('dotenv').config({ quiet: true })
 const strava = require('../strava.cjs')
 const whoop  = require('../whoop.cjs')
 const { getAdmin } = require('../supabaseAdmin.cjs')
-const { dbStore } = require('../tokenStore.cjs')
+const { asRider } = require('../riderState.cjs')
 
 const OVERLAP_DAYS = 3                       // re-fetch a few days: late uploads, edits, today's strain
 const BACKFILL     = { strava: 730, whoop: 180 } // days, when nothing has been synced yet
@@ -56,17 +56,15 @@ async function upsertChunks(db, table, rows, onConflict) {
 }
 
 async function syncStrava(db, userId, since) {
-  strava.useStore(dbStore(db, 'strava', userId))
   const { data: profile } = await db.from('profiles').select('ftp').eq('id', userId).maybeSingle()
   const { stravaActivityRow } = await import('../../src/lib/activityRows.js')
-  const rows = (await strava.getStravaHistory(since, profile?.ftp ?? null)).map(a => stravaActivityRow(userId, a))
+  const rows = (await asRider(userId, () => strava.getStravaHistory(since, profile?.ftp ?? null))).map(a => stravaActivityRow(userId, a))
   await upsertChunks(db, 'activities', rows, 'user_id,source,external_id')
   return rows.length
 }
 
 async function syncWhoop(db, userId, since) {
-  whoop.useStore(dbStore(db, 'whoop', userId))
-  const rows = (await whoop.getWhoopDays(since)).map(d => ({ ...d, user_id: userId, source: 'whoop' }))
+  const rows = (await asRider(userId, () => whoop.getWhoopDays(since))).map(d => ({ ...d, user_id: userId, source: 'whoop' }))
   await upsertChunks(db, 'recovery_days', rows, 'user_id,date,source')
   return rows.length
 }

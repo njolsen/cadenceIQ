@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
 import { toIsoDate } from '../lib/dates'
+import { apiFetch } from './apiFetch'
 
 // Whoop recovery, HRV, resting HR, sleep and strain saved per day: `recovery_days`
 // (one row per user, date and source), or localStorage when the app runs local-only.
@@ -82,7 +83,7 @@ async function runSync(userId) {
   const newest = await newestSavedDate(userId)
   const since = newest ? shift(newest, -OVERLAP_DAYS) : shift(toIsoDate(), -BACKFILL_DAYS)
 
-  const r = await fetch(`/api/whoop/days?${new URLSearchParams({ since })}`)
+  const r = await apiFetch(`/api/whoop/days?${new URLSearchParams({ since })}`)
   const body = await r.json().catch(() => ({}))
   if (!r.ok) throw new Error(body.error || "Can't reach the CadenceIQ server")
   const days = body.days ?? []

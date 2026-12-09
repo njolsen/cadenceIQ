@@ -1,5 +1,5 @@
 // The one place CadenceIQ scores training load. Used by the app and, through a dynamic
-// import, by the API (api/*.cjs), so every screen scores the same ride the same way.
+// import, by the API (server/*.cjs), so every screen scores the same ride the same way.
 //
 //   TSS = hours × IF² × 100,  IF (intensity factor) = normalized power / FTP
 //

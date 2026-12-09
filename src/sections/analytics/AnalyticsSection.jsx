@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useRef } from 'react'
 import { useProfile } from '../../context/ProfileContext'
 import RidesStatus from '../../components/RidesStatus'
 import { loadRides } from '../../services/ridesApi'
+import { getWhoopHistory } from '../../services/whoopApi'
 import { useAuth } from '../../context/AuthContext'
 import { toIsoDate, todayIso } from '../../lib/dates'
 import { pmcSeries, extendTo, historyStart, addDays } from '../../lib/pmc'
@@ -440,10 +441,7 @@ export default function AnalyticsSection({ embedded = false }) {
     loadRides(userId, start, end, profile.ftp)
       .then(data => { if (current) { setActivities(Object.values(data.byDate).flat()); setRidesStatus(data.status) } })
       .catch(() => { if (current) setRidesStatus('error') })
-    fetch('/api/whoop/history?days=180')
-      .then(r => r.ok ? r.json() : null)
-      .then(h => { if (current) setWhoopHistory(h ? { recovery: h.recovery ?? [], sleep: h.sleep ?? [], cycles: h.cycles ?? [] } : null) })
-      .catch(() => { if (current) setWhoopHistory(null) })
+    getWhoopHistory(180).then(h => { if (current) setWhoopHistory(h) })
     return () => { current = false }
   }, [userId, profile.ftp, reloadKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
