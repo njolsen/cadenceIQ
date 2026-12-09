@@ -357,6 +357,52 @@ async function getWhoopHistory(days = 180) {
   return { recovery, sleep, cycles }
 }
 
+// One row per day for the recovery_days table: the morning's recovery, the sleep it was
+// scored from, and the strain of the cycle (Whoop's day) that began with that sleep.
+// The date is the wake date in the athlete's local time. Unscored recoveries are skipped.
+async function getWhoopDays(since) {
+  if (!session) throw new Error('Not connected to Whoop')
+  const start = new Date(new Date(`${since}T00:00:00Z`).getTime() - 2 * 86400000).toISOString()
+  const end   = new Date().toISOString()
+  const [recoveryRecs, sleepRecs, cycleRecs] = await Promise.all([
+    fetchAll('/recovery',       { start, end }),
+    fetchAll('/activity/sleep', { start, end }),
+    fetchAll('/cycle',          { start, end }),
+  ])
+  const sleeps = new Map(sleepRecs.map(s => [s.id, s]))
+  const cycles = new Map(cycleRecs.map(c => [c.id, c]))
+
+  const byDate = new Map()
+  for (const r of recoveryRecs) {
+    if (r.score_state !== 'SCORED' || r.score?.recovery_score == null) continue
+    const sleepRec = sleeps.get(r.sleep_id) ?? null
+    const cycle    = cycles.get(r.cycle_id) ?? null
+    const sleep    = sleepRec ? mapSleep(sleepRec) : null
+    const offset   = sleepRec?.timezone_offset ?? cycle?.timezone_offset
+    const date     = localParts(sleepRec?.end ?? r.created_at, offset).date
+    if (date < since) continue
+    // Two cycles can end on one date (a long evening sleep starts a new one); the day keeps
+    // its morning recovery, the one the athlete woke up to.
+    const prev = byDate.get(date)
+    if (prev && prev.createdAt < r.created_at) continue
+    byDate.set(date, {
+      createdAt:         r.created_at,
+      date,
+      recovery_score:    r.score.recovery_score,
+      hrv_ms:            r.score.hrv_rmssd_milli != null ? Math.round(r.score.hrv_rmssd_milli) : null,
+      resting_hr:        r.score.resting_heart_rate != null ? Math.round(r.score.resting_heart_rate) : null,
+      sleep_hours:       sleep?.state === 'SCORED' ? sleep.hoursOfSleep : null,
+      sleep_efficiency:  sleep?.state === 'SCORED' && sleep.efficiency != null ? Math.round(sleep.efficiency) : null,
+      sleep_performance: sleep?.state === 'SCORED' && sleep.performance != null ? Math.round(sleep.performance) : null,
+      strain:            cycle?.score?.strain != null ? +cycle.score.strain.toFixed(1) : null,
+      wake_time:         sleepRec?.end ?? null,
+    })
+  }
+  return [...byDate.values()]
+    .map(({ createdAt: _createdAt, ...day }) => day)
+    .sort((a, b) => a.date.localeCompare(b.date))
+}
+
 module.exports = {
   getAuthUrl,
   connectWhoop,
@@ -366,4 +412,5 @@ module.exports = {
   getLatestSleep,
   getWhoopActivities,
   getWhoopHistory,
+  getWhoopDays,
 }

@@ -9,6 +9,7 @@ import { loadDay, saveDay } from '../../services/scheduleApi'
 import { fetchActivities } from '../../services/activitiesApi'
 import { toIsoDate, todayIso } from '../../lib/dates'
 import { getWhoopStatus, getWhoopRecovery, connectWhoop, disconnectWhoop } from '../../services/whoopApi'
+import { syncWhoopDays } from '../../services/recoveryApi'
 import AnalyticsSection from '../analytics/AnalyticsSection'
 import ActivityDetailModal from './ActivityDetailModal'
 import WeeklyCalendar from './calendar/WeeklyCalendar'
@@ -59,9 +60,13 @@ export default function AthleteSection() {
     }
     getWhoopStatus().then(status => {
       setWhoopStatus(status)
-      if (status.connected) fetchWhoopRecovery()
+      if (!status.connected) return
+      fetchWhoopRecovery()
+      // Save recent days to recovery_days (180 days the first time) so past days keep their
+      // recovery. Background work: a failure only means past days stay as last saved.
+      syncWhoopDays(userId).catch(err => console.warn('Whoop days not saved:', err.message))
     })
-  }, [])
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   function fetchWhoopRecovery() {
     setWhoopLoadFailed(false)
