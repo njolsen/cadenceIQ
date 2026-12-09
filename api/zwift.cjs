@@ -3,10 +3,18 @@
 const fs = require('fs')
 const path = require('path')
 const os = require('os')
-const { loadTss } = require('./utils.cjs')
+const { loadTss, debugLog } = require('./utils.cjs')
 const { rideFromFit } = require('./fit.cjs')
 
 const ZWIFT_DIR = path.join(os.homedir(), 'Documents', 'Zwift', 'Activities')
+// What responses say instead of ZWIFT_DIR: the absolute path holds the account's home folder.
+const ZWIFT_DIR_LABEL = 'Documents/Zwift/Activities'
+
+// A generic message for responses and logs; the detail (with the path) goes to debugLog only.
+function readDirError(e) {
+  debugLog('Zwift folder read failed:', e.message)
+  return e.code === 'ENOENT' ? 'No Zwift Activities folder found' : "Couldn't read the Zwift Activities folder"
+}
 
 // In-memory cache: file + FTP → parsed activity (TSS depends on FTP)
 const cache = new Map()
@@ -35,7 +43,8 @@ function getZwiftStatus() {
   try {
     const count = fs.readdirSync(ZWIFT_DIR).filter(f => f.endsWith('.fit')).length
     return { found: true, count }
-  } catch {
+  } catch (e) {
+    readDirError(e)
     return { found: false, count: 0 }
   }
 }
@@ -45,7 +54,7 @@ async function getZwiftActivities(startDate, endDate, ftp) {
   try {
     files = fs.readdirSync(ZWIFT_DIR)
   } catch (e) {
-    return { activities: [], error: `Cannot read Zwift directory: ${e.message}` }
+    return { activities: [], error: readDirError(e) }
   }
 
   // Filter .fit files within the date range using filename date
@@ -61,7 +70,7 @@ async function getZwiftActivities(startDate, endDate, ftp) {
   const results = await Promise.all(fitFiles.map(fp => parseFitFile(fp, ftp, rideLoad)))
   const activities = results.filter(Boolean)
 
-  return { activities, count: activities.length, dir: ZWIFT_DIR }
+  return { activities, count: activities.length, dir: ZWIFT_DIR_LABEL }
 }
 
 module.exports = { getZwiftActivities, getZwiftStatus }
