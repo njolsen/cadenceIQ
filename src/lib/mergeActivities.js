@@ -1,3 +1,5 @@
+// Pure, no imports: used by the browser (rides read from the database) and the API.
+//
 // One ride recorded by several sources (Zwift + a Garmin head unit + a Whoop strap)
 // becomes one activity, so its training load is counted once everywhere.
 //
@@ -22,7 +24,7 @@ function interval(act) {
   return { start, end: start + (act.moving_time_s || 0) * 1000 }
 }
 
-function sameRide(a, b) {
+export function sameRide(a, b) {
   const ia = interval(a), ib = interval(b)
   if (!ia || !ib) return false
   if (Math.abs(ia.start - ib.start) > START_WINDOW_MS) return false
@@ -69,7 +71,7 @@ function combine(group) {
 // Returns a new list in which each ride appears once. Every activity carries
 // `sources` (its own source alone when nothing was merged into it). The kept
 // activity's id, source and TSS are the primary's, so load is never added twice.
-function mergeActivities(activities) {
+export function mergeActivities(activities) {
   const timed   = activities.filter(a => interval(a)).sort((a, b) => interval(a).start - interval(b).start)
   const untimed = activities.filter(a => !interval(a))
 
@@ -86,4 +88,3 @@ function mergeActivities(activities) {
   ]
 }
 
-module.exports = { mergeActivities, sameRide }

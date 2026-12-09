@@ -1,22 +1,35 @@
-// An activity from the API (api/strava.cjs mapActivity) → an `activities` row.
-// Pure, no imports: used by the app (services/stravaApi.js) and the sync job (api/jobs/sync.cjs).
+import { rideLoad } from './tss.js'
 
+// Activities between the API shape and `activities` rows. Pure: used by the app
+// (services/ridesApi.js, services/stravaApi.js) and the sync job (api/jobs/sync.cjs).
+//
+// API shape (api/fit.cjs, garmin.cjs, whoop.cjs, strava.cjs): { id, source, external_id, name,
+//   sport, sport_type, date, start_time, moving_time_s, distance_mi | distance_m,
+//   elevation_ft | elevation_m, heart_rate, max_hr, cadence, calories, avg_power,
+//   normalized_power, est_tss, tss_estimated, intensity_factor, strain, gear_id, ... }
+
+const M_PER_MI = 1609.344
+const FT_PER_M = 3.28084
 const nullIfZero = v => (v ? v : null)
+const round1 = v => Math.round(v * 10) / 10
 
-export function stravaActivityRow(userId, a) {
+export function activityRow(userId, a) {
+  const distanceM  = a.distance_m ?? (a.distance_mi ? a.distance_mi * M_PER_MI : 0)
+  const elevationM = a.elevation_m ?? (a.elevation_ft ? a.elevation_ft / FT_PER_M : 0)
   return {
     user_id:          userId,
-    source:           'strava',
-    external_id:      a.external_id,
-    name:             a.name,
-    sport:            a.sport,
-    sport_type:       a.sport_type,
-    start_time:       a.start_time,
+    source:           a.source,
+    external_id:      a.external_id ?? String(a.id).slice(a.source.length + 1), // 'upload_<ms>' → '<ms>'
+    name:             a.name ?? null,
+    sport:            a.sport || 'cycling',
+    sport_type:       a.sport_type ?? null,
+    // start_time is required; the few Garmin activities without one get noon UTC that day.
+    start_time:       a.start_time ?? `${a.date}T12:00:00Z`,
     date:             a.date,
-    moving_time_s:    a.moving_time_s,
-    elapsed_time_s:   a.elapsed_time_s,
-    distance_m:       a.distance_m ? Math.round(a.distance_m * 10) / 10 : null,
-    elevation_gain_m: a.elevation_m ? Math.round(a.elevation_m * 10) / 10 : null,
+    moving_time_s:    a.moving_time_s ?? null,
+    elapsed_time_s:   a.elapsed_time_s ?? null,
+    distance_m:       distanceM ? round1(distanceM) : null,
+    elevation_gain_m: elevationM ? round1(elevationM) : null,
     calories:         nullIfZero(a.calories),
     avg_cadence:      nullIfZero(a.cadence),
     avg_hr:           nullIfZero(a.heart_rate),
@@ -25,7 +38,50 @@ export function stravaActivityRow(userId, a) {
     normalized_power: nullIfZero(a.normalized_power),
     intensity_factor: a.intensity_factor ?? null,
     tss:              a.est_tss ?? null,
-    tss_estimated:    a.tss_estimated,
-    gear_external_id: a.gear_id,
+    tss_estimated:    a.tss_estimated ?? true,
+    gear_external_id: a.gear_id ?? null,
+    strain:           a.strain ?? null,
+  }
+}
+
+export const stravaActivityRow = (userId, a) => activityRow(userId, { ...a, source: 'strava' })
+
+// Columns rowToActivity needs.
+export const ACTIVITY_COLUMNS = 'id, source, external_id, name, sport, sport_type, start_time, date, moving_time_s, ' +
+  'distance_m, elevation_gain_m, calories, avg_cadence, avg_hr, max_hr, avg_power, normalized_power, strain'
+
+function fmtTime(s) {
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  return h ? `${h}h ${m}m` : `${m}m`
+}
+
+// A saved row → the API shape the screens use, scored at the athlete's current FTP (so an
+// FTP change rescores every ride, exactly as the API would: same rideLoad()).
+export function rowToActivity(r, ftp) {
+  const seconds = r.moving_time_s || 0
+  const load = rideLoad({ seconds, normalizedPower: r.normalized_power, avgPower: r.avg_power, ftp })
+  return {
+    id:               `${r.source}_${r.external_id}`,
+    source:           r.source,
+    name:             r.name,
+    sport:            r.sport,
+    sport_type:       r.sport_type,
+    date:             r.date,
+    start_time:       r.start_time,
+    moving_time_s:    seconds,
+    duration:         fmtTime(seconds),
+    distance_mi:      r.distance_m ? +(r.distance_m / M_PER_MI).toFixed(1) : 0,
+    elevation_ft:     r.elevation_gain_m ? Math.round(r.elevation_gain_m * FT_PER_M) : 0,
+    calories:         r.calories ?? 0,
+    cadence:          r.avg_cadence ?? 0,
+    heart_rate:       r.avg_hr ?? 0,
+    max_hr:           r.max_hr ?? 0,
+    avg_power:        r.avg_power ?? 0,
+    normalized_power: r.normalized_power ?? 0,
+    strain:           r.strain != null ? Number(r.strain) : null,
+    est_tss:          load.tss,
+    tss_estimated:    load.tssEstimated,
+    intensity_factor: load.intensityFactor,
   }
 }

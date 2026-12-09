@@ -3,10 +3,11 @@ import Avatar from '../../components/Avatar'
 import RidesStatus from '../../components/RidesStatus'
 import { useProfile } from '../../context/ProfileContext'
 import { useAuth } from '../../context/AuthContext'
+import { useStrava } from '../../context/StravaContext'
 import { loadSeason, saveSeasonDates, addRace, updateRace, removeRace } from '../../services/seasonApi'
 import { loadWorkouts, addWorkout, updateWorkout, removeWorkout } from '../../services/workoutsApi'
 import { loadDay, saveDay } from '../../services/scheduleApi'
-import { fetchActivities } from '../../services/activitiesApi'
+import { loadRides } from '../../services/ridesApi'
 import { toIsoDate, todayIso } from '../../lib/dates'
 import { getWhoopStatus, getWhoopRecovery, connectWhoop, disconnectWhoop } from '../../services/whoopApi'
 import { syncWhoopDays } from '../../services/recoveryApi'
@@ -28,7 +29,7 @@ export default function AthleteSection() {
   const [dataError, setDataError]   = useState(null)
   const [showSeasonDateModal, setShowSeasonDateModal] = useState(false)
   const [activityByDate, setActivityByDate] = useState({})
-  const [ridesStatus, setRidesStatus]   = useState('loading') // 'loading' | 'ready' | 'error'
+  const [ridesStatus, setRidesStatus]   = useState('loading') // 'loading' | 'ready' | 'saved' | 'error'
   const [ridesFtp, setRidesFtp]         = useState(null)      // the FTP the loaded rides were scored with
   const ridesRequest = useRef(0)
   const [todayDate]                     = useState(todayIso) // fixed for the session (see Known gaps)
@@ -89,6 +90,14 @@ export default function AthleteSection() {
     refreshActivities()
   }, [garminStatus.connected, profile.ftp]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Strava rides are read from the database, so reload once a Strava import finishes.
+  const stravaState = useStrava().sync.state
+  const lastStravaState = useRef(stravaState)
+  useEffect(() => {
+    if (lastStravaState.current === 'syncing' && stravaState === 'idle') refreshActivities()
+    lastStravaState.current = stravaState
+  }, [stravaState]) // eslint-disable-line react-hooks/exhaustive-deps
+
   function refreshActivities() {
     const today = new Date()
     const twoYearsAgo = new Date(today)
@@ -98,12 +107,12 @@ export default function AthleteSection() {
     // A newer request (e.g. after an FTP change) wins over a slower older one.
     const request = ++ridesRequest.current
     setRidesStatus('loading')
-    fetchActivities(start, end, profile.ftp)
+    loadRides(userId, start, end, profile.ftp)
       .then(data => {
         if (request !== ridesRequest.current) return
-        setActivityByDate(data.byDate || {})
-        setRidesFtp(data.meta?.ftp ?? null)
-        setRidesStatus('ready')
+        setActivityByDate(data.byDate)
+        setRidesFtp(data.ftp)
+        setRidesStatus(data.status)
       })
       .catch(() => { if (request === ridesRequest.current) setRidesStatus('error') })
   }
