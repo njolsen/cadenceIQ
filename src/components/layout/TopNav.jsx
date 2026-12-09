@@ -4,6 +4,7 @@ import { useProfile } from '../../context/ProfileContext'
 import { computeZones } from '../../lib/powerZones'
 import Avatar from '../Avatar'
 import Logo from '../Logo'
+import StravaCard from './StravaCard'
 import { useAuth } from '../../context/AuthContext'
 import { getZwiftStatus } from '../../services/activitiesApi'
 
@@ -391,6 +392,8 @@ function SettingsModal({ onClose }) {
           </div>
 
           <p className="section-title pt-1">Training Platforms</p>
+
+          <StravaCard />
 
           {/* Zwift */}
           <div className="rounded-2xl p-4"

@@ -10,7 +10,7 @@ const START_WINDOW_MS = 15 * 60 * 1000
 const MIN_OVERLAP     = 0.6   // share of the longer activity's duration
 
 // Ties between equally good sources: a file with every second beats a summary.
-const SOURCE_ORDER = ['zwift', 'upload', 'garmin', 'whoop']
+const SOURCE_ORDER = ['zwift', 'upload', 'garmin', 'strava', 'whoop']
 
 // Fields the primary takes from another source when it has no value of its own.
 const FILL_FIELDS = ['heart_rate', 'max_hr', 'distance_mi', 'elevation_ft', 'cadence', 'calories', 'strain']

@@ -13,6 +13,8 @@ const { connectGarmin, getGarminStatus, disconnectGarmin, getGarminActivities } 
 const { getAuthUrl, connectWhoop, getWhoopStatus, disconnectWhoop,
         getLatestRecovery, getLatestSleep, getWhoopActivities,
         getWhoopHistory }                                                            = require('./whoop.cjs')
+const { getAuthUrl: getStravaAuthUrl, connectStrava, getStravaStatus, disconnectStrava,
+        getStravaActivities, getStravaHistory }                                      = require('./strava.cjs')
 const { mergeActivities }                                                           = require('./merge.cjs')
 const { debugLog }                                                                  = require('./utils.cjs')
 
@@ -37,7 +39,7 @@ function indexByDate(activities) {
   return byDate
 }
 
-// ─── Activities (Zwift + Garmin + Whoop + uploads) ──────────────────────────────────────
+// ─── Activities (Zwift + Garmin + Whoop + uploads + Strava) ──────────────────────────────────────
 // Parsing 500+ FIT files is slow on a cold start. We deduplicate concurrent
 // requests so only one parse runs at a time, and cache the result for 5 min.
 
@@ -46,13 +48,19 @@ let activityCache = null   // { key, data, ts } — key is range + FTP, since TS
 const activityInFlight = new Map()  // key → shared Promise while a parse is running
 
 async function buildActivities(start, end, ftp) {
-  const [zwiftResult, garminResult, whoopResult, uploadResult] = await Promise.all([
+  const [zwiftResult, garminResult, whoopResult, uploadResult, stravaResult] = await Promise.all([
     getZwiftActivities(start, end, ftp),
     getGarminActivities(start, end, ftp),
     getWhoopActivities(start ?? '2020-01-01', end ?? new Date().toISOString().substring(0, 10)),
     getUploadedActivities(start, end, ftp),
+    // A Strava failure (rate limit, revoked access) leaves the other sources showing.
+    getStravaActivities(start, end, ftp).catch(err => {
+      console.error('/api/activities strava error:', err.message)
+      return { activities: [], connected: true, error: err.message }
+    }),
   ])
-  const all    = [...zwiftResult.activities, ...garminResult.activities, ...whoopResult.activities, ...uploadResult.activities]
+  const all    = [...zwiftResult.activities, ...garminResult.activities, ...whoopResult.activities,
+                  ...uploadResult.activities, ...stravaResult.activities]
   const merged = mergeActivities(all)  // one ride recorded by several sources counts once
   return {
     byDate: indexByDate(merged),
@@ -62,6 +70,7 @@ async function buildActivities(start, end, ftp) {
       garmin: { connected: garminResult.connected, count: garminResult.activities.length },
       whoop:  { connected: whoopResult.connected,  count: whoopResult.activities.length },
       uploads: { count: uploadResult.activities.length },
+      strava: { connected: stravaResult.connected, count: stravaResult.activities.length, error: stravaResult.error },
       ftp,
     },
   }
@@ -131,6 +140,56 @@ app.get('/api/garmin/status', async (_req, res) => {
 app.post('/api/garmin/disconnect', (_req, res) => {
   disconnectGarmin()
   res.json({ success: true })
+})
+
+// ─── Strava ────────────────────────────────────────────────────────────────────
+
+app.get('/auth/strava/login', (_req, res) => {
+  try {
+    res.redirect(getStravaAuthUrl())
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// Strava redirects back with ?code, ?state and the granted ?scope (or ?error=access_denied).
+app.get('/auth/strava/callback', async (req, res) => {
+  const { code, state, scope, error } = req.query
+  debugLog('[Strava callback] code received:', Boolean(code), 'error:', error || 'none')
+  if (error || !code) {
+    return res.redirect(`${FRONTEND_ORIGIN}/athlete?strava_error=${encodeURIComponent(error === 'access_denied' ? 'Strava access was declined' : 'Strava login failed')}`)
+  }
+  try {
+    await connectStrava(code, state, scope)
+    activityCache = null
+    res.redirect(`${FRONTEND_ORIGIN}/athlete?strava=connected`)
+  } catch (err) {
+    console.error('/auth/strava/callback error:', err.message)
+    res.redirect(`${FRONTEND_ORIGIN}/athlete?strava_error=${encodeURIComponent(err.message)}`)
+  }
+})
+
+app.get('/api/strava/status', (_req, res) => {
+  res.json(getStravaStatus())
+})
+
+app.post('/api/strava/disconnect', async (_req, res) => {
+  await disconnectStrava()
+  activityCache = null
+  res.json({ success: true })
+})
+
+// Every activity since ?since=YYYY-MM-DD, scored with ?ftp=, for the app to save to the database.
+app.get('/api/strava/history', async (req, res) => {
+  const since = /^\d{4}-\d{2}-\d{2}$/.test(req.query.since || '') ? req.query.since : null
+  if (!since) return res.status(400).json({ error: 'since=YYYY-MM-DD required' })
+  const ftp = parseInt(req.query.ftp, 10) || null
+  try {
+    res.json({ activities: await getStravaHistory(since, ftp) })
+  } catch (err) {
+    console.error('/api/strava/history error:', err.message)
+    res.status(502).json({ error: err.message })
+  }
 })
 
 // ─── Whoop OAuth ───────────────────────────────────────────────────────────────
