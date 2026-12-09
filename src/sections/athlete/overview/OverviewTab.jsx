@@ -1,9 +1,10 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useAuth } from '../../../context/AuthContext'
 import { loadDay } from '../../../services/scheduleApi'
 import { loadRecoveryDay } from '../../../services/recoveryApi'
 import { toIsoDate } from '../../../lib/dates'
 import DayOverview from './DayOverview'
+import RecapCard from './RecapCard'
 
 const shiftDate = (iso, days) => {
   const d = new Date(iso + 'T12:00:00')
@@ -12,7 +13,7 @@ const shiftDate = (iso, days) => {
 }
 
 // Today is editable; earlier days are shown as they were saved and can't be changed.
-export default function OverviewTab({ todayDate, today, todayStatus, onRetryToday, onSaveToday, workouts, whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop, onConnectWhoop, onDisconnectWhoop }) {
+export default function OverviewTab({ todayDate, today, todayStatus, onRetryToday, onSaveToday, workouts, activityByDate, ridesStatus, onRetryRides, whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop, onConnectWhoop, onDisconnectWhoop }) {
   const { user } = useAuth()
   const userId = user?.id ?? null
   const [viewDate, setViewDate] = useState(todayDate)
@@ -38,6 +39,11 @@ export default function OverviewTab({ todayDate, today, todayStatus, onRetryToda
   const retry = isToday ? onRetryToday : () => setPastReload(n => n + 1)
   // The day's non-training commitments (travel, vacation…) from the calendar.
   const planEvents = (workouts[viewDate] ?? []).filter(w => w.type === 'plan')
+
+  const rides = useMemo(() => Object.values(activityByDate).flat(), [activityByDate])
+  // Today's live Whoop values fill in until the day is saved; early in the morning Whoop may
+  // still be showing yesterday's recovery, which isn't today's.
+  const liveRecovery = isToday && whoopLive && (!whoopLive.recoveryDate || whoopLive.recoveryDate === todayDate) ? whoopLive : null
 
   const dateObj = new Date(viewDate + 'T12:00:00')
   const navBtn = { color: 'var(--color-text-muted)', border: 'var(--border)', backgroundColor: 'var(--color-white)' }
@@ -75,7 +81,12 @@ export default function OverviewTab({ todayDate, today, todayStatus, onRetryToda
           onRetryWhoop={onRetryWhoop}
           onConnectWhoop={onConnectWhoop}
           onDisconnectWhoop={onDisconnectWhoop}
-        />
+        >
+          <RecapCard
+            userId={userId} day={viewDate} isToday={isToday} rides={rides} ridesStatus={ridesStatus} onRetryRides={onRetryRides}
+            liveRecovery={liveRecovery} whoopConnected={Boolean(whoopStatus?.connected)}
+          />
+        </DayOverview>
       ) : (
         <div className="card px-5 py-8 text-center text-sm" style={{ color: 'var(--color-text-muted)' }}>
           {status === 'error' ? (
