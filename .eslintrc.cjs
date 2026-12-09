@@ -21,7 +21,7 @@ module.exports = {
     'no-constant-condition': ['error', { checkLoops: false }],
     'react-refresh/only-export-components': [
       'warn',
-      { allowConstantExport: true, allowExportNames: ['useProfile', 'useAuth'] },
+      { allowConstantExport: true, allowExportNames: ['useProfile', 'useAuth', 'useStrava'] },
     ],
   },
   overrides: [

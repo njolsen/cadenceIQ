@@ -6,6 +6,7 @@
 # OAuth / session caches — contain live tokens, never commit
 .whoop-session.json
 .garmin-session.json
+.strava-session.json
 
 # Logs
 logs

@@ -6,6 +6,7 @@ import EquipmentSection from './sections/equipment/EquipmentSection'
 import SocialSection from './sections/social/SocialSection'
 import { AuthProvider } from './context/AuthContext'
 import { ProfileProvider } from './context/ProfileContext'
+import { StravaProvider } from './context/StravaContext'
 import './styles/global.css'
 
 export default function App() {
@@ -13,17 +14,19 @@ export default function App() {
     <AuthProvider>
       <AuthGate>
         <ProfileProvider>
-          <BrowserRouter>
-            <Routes>
-              <Route path="/" element={<AppShell />}>
-                <Route index element={<Navigate to="/athlete" replace />} />
-                <Route path="athlete"   element={<AthleteSection />} />
-                <Route path="equipment" element={<EquipmentSection />} />
-                <Route path="social"    element={<SocialSection />} />
-                <Route path="analytics" element={<Navigate to="/athlete" replace />} />
-              </Route>
-            </Routes>
-          </BrowserRouter>
+          <StravaProvider>
+            <BrowserRouter>
+              <Routes>
+                <Route path="/" element={<AppShell />}>
+                  <Route index element={<Navigate to="/athlete" replace />} />
+                  <Route path="athlete"   element={<AthleteSection />} />
+                  <Route path="equipment" element={<EquipmentSection />} />
+                  <Route path="social"    element={<SocialSection />} />
+                  <Route path="analytics" element={<Navigate to="/athlete" replace />} />
+                </Route>
+              </Routes>
+            </BrowserRouter>
+          </StravaProvider>
         </ProfileProvider>
       </AuthGate>
     </AuthProvider>
