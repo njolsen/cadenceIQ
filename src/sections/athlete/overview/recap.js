@@ -46,9 +46,10 @@ function yesterdayLine(y, isToday) {
   const parts = []
   if (!y.rides.length) parts.push(y.actual.kind === 'rest' ? 'Rest day' : 'No rides')
   else parts.push(`${durationText(y.actual.seconds)} and ${y.actual.tss} TSS, ${KIND_LABEL[y.actual.kind].toLowerCase()}`)
-  if (y.adherence === 'followed') parts[0] += ', as advised'
-  else if (y.adherence === 'harder') parts[0] += `, harder than advised (${y.advice})`
-  else if (y.adherence === 'easier') parts[0] += `, easier than advised (${y.advice})`
+  const what = y.picked ? 'your pick' : 'advised'
+  if (y.adherence === 'followed') parts[0] += y.picked ? ', as picked' : ', as advised'
+  else if (y.adherence === 'harder') parts[0] += `, harder than ${what} (${y.advice})`
+  else if (y.adherence === 'easier') parts[0] += `, easier than ${what} (${y.advice})`
   if (y.recovery != null) parts.push(`recovery ${y.recovery}% ${isToday ? 'this morning' : 'the next morning'}`)
   return `${parts.join('; ')}.`
 }
@@ -67,7 +68,7 @@ function weekLine(w) {
 
 // recap({ rides, days, recoveries, day, liveRecovery }) →
 //   { yesterday: { date, rides: [{ name, seconds, tss, tssEstimated, kind }], actual, advice,
-//                  adherence, recovery, sleep, line },
+//                  picked (the option picked, CIQ-79) | null, adherence, recovery, sleep, line },
 //     week: { start, daysIn, now: totals, last: totals (the same weekdays last week),
 //             tssChangePct, logged, followed, ctl, ctlChange, tsb, tsbChange,
 //             recovery: { now, last }, line } }
@@ -91,7 +92,8 @@ export function recap({ rides = [], days = [], recoveries = {}, day, liveRecover
     date: yDate,
     rides: yRides.map(r => ({ name: r.name, seconds: r.moving_time_s || 0, tss: Math.round(r.est_tss || 0), tssEstimated: Boolean(r.tss_estimated), kind: actualDay([r]).kind })),
     actual: actualDay(yRides),
-    advice: yRow?.readiness?.rec.label ?? null,
+    advice: yRow?.target?.label ?? null,     // the option picked, else the advice
+    picked: yRow?.target?.option ?? null,
     adherence: yRow?.adherence ?? null,
     recovery: recov[day]?.recovery ?? null,
     sleep: recov[day]?.sleep ?? null,

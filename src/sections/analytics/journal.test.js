@@ -76,9 +76,19 @@ describe('buildJournal', () => {
     expect(row.readiness.rec.kind).toBe('endurance')
     expect(row.adherence).toBe('easier')
   })
+  it('judges a day against the option picked (CIQ-79), or the advice when none was picked', () => {
+    const choice = { option: 'ambitious', kind: 'hard', label: 'Threshold 5×8 at 100%' }
+    const days = [logged('2026-12-02', snap('endurance'), { choice }), logged('2026-12-03', snap('endurance'))]
+    const rides = [ride('2026-12-02', 90), ride('2026-12-03', 90)]
+    const [dec3, dec2] = buildJournal({ days, rides, start, end: '2026-12-03' })
+    expect(dec2.target).toEqual({ kind: 'hard', label: 'Threshold 5×8 at 100%', option: 'ambitious' })
+    expect(dec2.adherence).toBe('easier') // endurance done, hard picked
+    expect(dec3.target).toEqual({ kind: 'endurance', label: 'endurance', option: null })
+    expect(dec3.adherence).toBe('followed')
+  })
   it('an unlogged day has no readiness or adherence', () => {
     const [row] = buildJournal({ days: [], rides: [ride('2026-12-02', 60)], start, end: '2026-12-02' })
-    expect(row).toMatchObject({ readiness: null, adherence: null })
+    expect(row).toMatchObject({ readiness: null, target: null, adherence: null })
   })
 })
 

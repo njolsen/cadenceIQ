@@ -186,9 +186,11 @@ export default function AthleteSection() {
     setSeasonData(prev => ({ ...prev, races: prev.races.filter(r => r.id !== id) }))
   })
 
+  // Resolve to the saved item / true, or undefined when the save failed (the banner shows why).
   const handleAddWorkout = (date, item) => saveData(async () => {
     const saved = await addWorkout(userId, date, item)
     setWorkouts(prev => ({ ...prev, [date]: [...(prev[date] ?? []), saved] }))
+    return saved
   })
   const handleUpdateWorkout = (date, item) => saveData(async () => {
     const saved = await updateWorkout(userId, date, item)
@@ -201,6 +203,7 @@ export default function AthleteSection() {
   const handleRemoveWorkout = (date, id) => saveData(async () => {
     await removeWorkout(userId, id)
     setWorkouts(prev => ({ ...prev, [date]: (prev[date] ?? []).filter(w => w.id !== id) }))
+    return true
   })
 
   const pageHeader = (
@@ -277,8 +280,8 @@ export default function AthleteSection() {
             seasonData={seasonData}
             activityByDate={activityByDate}
             athleteFtp={profile.ftp}
-            readinessScore={whoopLive?.recovery ?? null}
-            wakeTime={whoopLive?.wakeTime ?? null}
+            today={today}
+            whoopLive={whoopLive}
             onAddRace={handleAddRace}
             onUpdateRace={handleUpdateRace}
             onRemoveRace={handleRemoveRace}
@@ -334,6 +337,8 @@ export default function AthleteSection() {
           activityByDate={activityByDate}
           races={seasonData.races ?? []}
           onOpenCalendar={() => setActiveTab('Training & Racing Calendar')}
+          onAddWorkout={handleAddWorkout}
+          onRemoveWorkout={handleRemoveWorkout}
           ridesStatus={ridesStatus}
           onRetryRides={refreshActivities}
           whoopStatus={whoopStatus}

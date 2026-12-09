@@ -15,6 +15,15 @@ export const HISTORY_DAYS = 730
 
 const round2 = v => Math.round(v * 100) / 100
 
+// One day of the formula: yesterday's { ctl, atl } plus the day's TSS → that day's values
+// (unrounded). pmcSeries and extendTo run on it, and the Overview's options use it to show
+// what a planned day would do to tomorrow's form.
+export function stepLoad({ ctl, atl }, tss) {
+  const c = ctl + K_CTL * (tss - ctl)
+  const a = atl + K_ATL * (tss - atl)
+  return { ctl: c, atl: a, tsb: c - a }
+}
+
 // 'YYYY-MM-DD' ± n days, by calendar date (no time zone involved).
 export function addDays(iso, n) {
   const [y, m, d] = iso.split('-').map(Number)
@@ -43,8 +52,8 @@ export function pmcSeries(activities, end) {
   let ctl = 0, atl = 0
   for (let date = first; date <= end; date = addDays(date, 1)) {
     const tss = tssByDate[date] || 0
-    ctl += K_CTL * (tss - ctl)
-    atl += K_ATL * (tss - atl)
+    const next = stepLoad({ ctl, atl }, tss)
+    ctl = next.ctl; atl = next.atl
     out.push({ date, tss: Math.round(tss * 10) / 10, ctl: round2(ctl), atl: round2(atl), tsb: round2(ctl - atl) })
   }
   return out
@@ -63,8 +72,8 @@ export function extendTo(series, end) {
   const out = [...series]
   let { ctl, atl } = out[out.length - 1]
   for (let date = addDays(out[out.length - 1].date, 1); date <= end; date = addDays(date, 1)) {
-    ctl -= K_CTL * ctl
-    atl -= K_ATL * atl
+    const next = stepLoad({ ctl, atl }, 0)
+    ctl = next.ctl; atl = next.atl
     out.push({ date, tss: 0, ctl: round2(ctl), atl: round2(atl), tsb: round2(ctl - atl) })
   }
   return out

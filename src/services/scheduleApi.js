@@ -7,14 +7,15 @@ import { supabase } from './supabase'
 //
 // App day shape: { date, wake: 'HH:MM' | null, bed: 'HH:MM' | null,
 //   blocks: [{ id, type, label, start, end }], stress, injury, loggedAt: ISO time | null,
-//   readiness: what the Overview showed once logged (readiness.js readinessSnapshot) | null }
+//   readiness: what the Overview showed once logged (readiness.js readinessSnapshot) | null,
+//   choice: the option picked on the Overview (CIQ-79, see TodayOptions.jsx) | null }
 
 const LOCAL_KEY = 'ciq_schedule'
-const COLUMNS = 'date, wake_time, bed_time, blocks, modifiers, logged_at, readiness'
+const COLUMNS = 'date, wake_time, bed_time, blocks, modifiers, logged_at, readiness, choice'
 
 const inDb = userId => Boolean(supabase && userId)
 
-export const emptyDay = date => ({ date, wake: null, bed: null, blocks: [], stress: 'none', injury: 'none', loggedAt: null, readiness: null })
+export const emptyDay = date => ({ date, wake: null, bed: null, blocks: [], stress: 'none', injury: 'none', loggedAt: null, readiness: null, choice: null })
 
 const hhmm = t => (t ? t.slice(0, 5) : null) // Postgres returns 'HH:MM:SS'
 
@@ -28,6 +29,7 @@ function fromRow(r) {
     injury: r.modifiers?.injury ?? 'none',
     loggedAt: r.logged_at ?? null,
     readiness: r.readiness ?? null,
+    choice: r.choice ?? null,
   }
 }
 
@@ -40,6 +42,7 @@ function toRow(day) {
     modifiers: { stress: day.stress, injury: day.injury },
     logged_at: day.loggedAt,
     readiness: day.loggedAt ? day.readiness ?? null : null, // un-logging clears it
+    choice: day.choice ?? null,
   }
 }
 
