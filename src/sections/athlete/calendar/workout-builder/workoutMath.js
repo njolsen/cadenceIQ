@@ -21,6 +21,61 @@ export function zoneColor(v) {
   return 'var(--zone-5)'
 }
 
+// A builder block's segments: [{ dur (minutes), v (fraction of FTP) }], from its interval settings.
+export function blockShape(b) {
+  const s = b.sets ?? 4, st = b.steps ?? 4
+  switch (b.type) {
+    case 'hard_easy':
+      return Array.from({ length: s }, () => [
+        { dur: b.workMin ?? 4, v: (b.workFtpPct ?? 95) / 100 },
+        { dur: b.restMin ?? 2, v: (b.restFtpPct ?? 55) / 100 },
+      ]).flat()
+    case 'hard_harder_easy':
+      return Array.from({ length: s }, () => [
+        { dur: b.hardMin ?? 3,   v: (b.hardFtpPct ?? 85) / 100 },
+        { dur: b.harderMin ?? 2, v: (b.harderFtpPct ?? 100) / 100 },
+        { dur: b.easyMin ?? 2,   v: (b.easyFtpPct ?? 50) / 100 },
+      ]).flat()
+    case 'ramp_up': {
+      const lo = (b.ftpLow ?? 35) / 100, hi = (b.ftpHigh ?? 88) / 100
+      return Array.from({ length: st }, (_, i) => ({
+        dur: b.stepMin ?? 5, v: lo + (i / Math.max(st - 1, 1)) * (hi - lo),
+      }))
+    }
+    case 'ramp_down': {
+      const hi = (b.ftpHigh ?? 88) / 100, lo = (b.ftpLow ?? 35) / 100
+      return Array.from({ length: st }, (_, i) => ({
+        dur: b.stepMin ?? 5, v: hi - (i / Math.max(st - 1, 1)) * (hi - lo),
+      }))
+    }
+    default:
+      return [{ dur: b.durationMin ?? 15, v: (b.ftpPct ?? 60) / 100 }]
+  }
+}
+
+// A builder block's total minutes.
+export function blockMinutes(b) {
+  switch (b.type) {
+    case 'hard_easy':        return (b.sets ?? 4) * ((b.workMin ?? 4) + (b.restMin ?? 2))
+    case 'hard_harder_easy': return (b.sets ?? 3) * ((b.hardMin ?? 3) + (b.harderMin ?? 2) + (b.easyMin ?? 2))
+    case 'ramp_up':
+    case 'ramp_down':        return (b.steps ?? 4) * (b.stepMin ?? 5)
+    default:                 return b.durationMin ?? 15
+  }
+}
+
+// Every segment of a workout's blocks, in order.
+export const workoutSegments = blocks => (blocks ?? []).flatMap(blockShape)
+
+// Builder zone group for a fraction of FTP (same cut-offs as zoneColor).
+export function zoneName(v) {
+  if (v < 0.56) return 'Z1'
+  if (v < 0.76) return 'Z2'
+  if (v < 0.88) return 'Z3'
+  if (v < 1.06) return 'Z4'
+  return 'Z5+'
+}
+
 export function fmtDurShort(min) {
   const totalSec = Math.round(min * 60)
   const m = Math.floor(totalSec / 60), s = totalSec % 60

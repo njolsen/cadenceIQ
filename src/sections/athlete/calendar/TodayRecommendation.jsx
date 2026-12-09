@@ -3,6 +3,7 @@ import { toIsoDate } from '../../../lib/dates'
 import { isHardRide } from '../../../lib/tss'
 import { UNKNOWN_READINESS, NO_RECOVERY_NOTE, scoreColor } from '../overview/readiness'
 import { tint } from '../../../lib/colors'
+import { nextRace } from '../../../lib/races'
 
 export default function TodayRecommendation({ readinessScore, wakeTime, activityByDate, userWorkouts, athleteFtp, seasonData, scheduleBlocks = [] }) {
   const d = new Date(TODAY + 'T12:00:00')
@@ -29,14 +30,10 @@ export default function TodayRecommendation({ readinessScore, wakeTime, activity
     yesterdayLabel = [name, durStr && `· ${durStr}`, yesterdayTSS && `· ${yesterdayTSS} TSS`].filter(Boolean).join(' ')
   }
 
-  const today = new Date(TODAY + 'T12:00:00')
-  const nextRace = (seasonData?.races ?? [])
-    .map(r => ({ ...r, days: Math.ceil((new Date(r.date + 'T12:00:00') - today) / 86400000) }))
-    .filter(r => r.days >= 0)
-    .sort((a, b) => a.days - b.days)[0] ?? null
+  const upcoming = nextRace(seasonData?.races, TODAY)
 
   const W = (lo, hi) => athleteFtp ? { lo: Math.round(athleteFtp * lo), hi: Math.round(athleteFtp * hi) } : null
-  const daysToRace = nextRace?.days ?? null
+  const daysToRace = upcoming?.days ?? null
 
   const todayPlanEvent = (userWorkouts[TODAY] ?? []).find(w => w.type === 'plan')
 
@@ -52,15 +49,15 @@ export default function TodayRecommendation({ readinessScore, wakeTime, activity
       color: 'var(--color-faint)' }
   } else if (daysToRace === 0) {
     rec = { type: 'Race day', duration: null, zone: null, watts: null,
-      rationale: `Today is ${nextRace.name}. Rest until your start — do a short warm-up only, keep legs fresh.`,
+      rationale: `Today is ${upcoming.name}. Rest until your start — do a short warm-up only, keep legs fresh.`,
       color: 'var(--color-pink)' }
   } else if (daysToRace !== null && daysToRace <= 2) {
     rec = { type: 'Race openers', duration: '45 min', zone: 'Z2 + Z4–5', watts: W(0.55, 1.20),
-      rationale: `Race in ${daysToRace} day${daysToRace === 1 ? '' : 's'} — ${nextRace.name}. Short activation with a few 30-sec efforts to keep legs snappy without adding fatigue.`,
+      rationale: `Race in ${daysToRace} day${daysToRace === 1 ? '' : 's'} — ${upcoming.name}. Short activation with a few 30-sec efforts to keep legs snappy without adding fatigue.`,
       color: 'var(--color-pink)' }
   } else if (daysToRace !== null && daysToRace <= 6) {
     rec = { type: 'Easy endurance', duration: '1h', zone: 'Z2', watts: W(0.55, 0.75),
-      rationale: `Race in ${daysToRace} days. Accumulate easy aerobic work — no intensity this close to ${nextRace.name}.`,
+      rationale: `Race in ${daysToRace} days. Accumulate easy aerobic work — no intensity this close to ${upcoming.name}.`,
       color: 'var(--zone-2)' }
   } else if (readiness < 50) {
     rec = { type: 'Rest day', duration: null, zone: null, watts: null,

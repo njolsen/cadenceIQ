@@ -3,13 +3,15 @@ import { createPortal } from 'react-dom'
 import { dayScores, readinessSnapshot, internalHealth } from './readiness'
 import ReadinessHero from './ReadinessHero'
 import TodayAdvice from './TodayAdvice'
+import TodayPlanCard from './TodayPlanCard'
+import { todayPlan } from './todayPlan'
 import PlanMyDay from './PlanMyDay'
 
 // One day on the Overview as a story: the readiness headline, the cards passed as children
-// (recap…), then what to ride; the inputs live in Plan my day. The day is the saved day (see
+// (recap…), the day's calendar plan, then what to ride; the inputs live in Plan my day. The day is the saved day (see
 // services/scheduleApi.js) plus Whoop. Every change goes through onSave(patch); readOnly (a
 // past day) shows the day as saved, with no editing.
-export default function DayOverview({ children, day, readOnly, onSave, planEvents = [], whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop, onConnectWhoop, onDisconnectWhoop }) {
+export default function DayOverview({ children, day, readOnly, onSave, planEvents = [], dayItems = [], races = [], onOpenCalendar, whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop, onConnectWhoop, onDisconnectWhoop }) {
   const [planOpen, setPlanOpen] = useState(false)
   const closePlan = useCallback(() => setPlanOpen(false), [])
   const whoop = internalHealth(whoopLive)
@@ -37,6 +39,9 @@ export default function DayOverview({ children, day, readOnly, onSave, planEvent
     save({ readiness: snapshot })
   }, [snapshotKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Today's calendar items, checked against the free time and (once logged) readiness.
+  const plan = todayPlan({ items: dayItems, races, day: day.date, check: readOnly ? null : { windows: scores.windows, readiness: scores.readiness, rec: scores.rec } })
+
   return (
     <>
       <ReadinessHero
@@ -46,6 +51,7 @@ export default function DayOverview({ children, day, readOnly, onSave, planEvent
         onOpenPlan={() => setPlanOpen(true)}
       />
       {children}
+      <TodayPlanCard plan={plan} readOnly={readOnly} logged={Boolean(day.loggedAt)} onOpenCalendar={onOpenCalendar} />
       <TodayAdvice rec={scores.rec} saved={day.readiness} readOnly={readOnly} logged={Boolean(day.loggedAt)} />
       {/* Rendered on <body> so the page's spacing and stacking don't apply to the overlay */}
       {planOpen && createPortal(
