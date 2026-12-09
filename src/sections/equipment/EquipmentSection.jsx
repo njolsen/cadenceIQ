@@ -53,7 +53,7 @@ export default function EquipmentSection() {
   const setComps = (bikeId, fn) => setGarage(g => ({ ...g, components: { ...g.components, [bikeId]: fn(g.components[bikeId] ?? []) } }))
 
   const handleAddBike = bike => save(async () => {
-    const saved = await addBike(userId, bike, defaultComponents(bike.type).map(c => ({ ...c, miles: 0, lastReplaced: todayIso() })))
+    const saved = await addBike(userId, bike, defaultComponents(bike.type).map(c => ({ ...c, miles: 0, installedWithBike: true })))
     addSaved(saved)
     setOpenBike(saved.bike.id)
   })

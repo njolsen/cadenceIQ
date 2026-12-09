@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { todayIso } from '../../lib/dates'
 import { BIKE_TYPES, EQUIPMENT_TYPES, TYPE_COLORS, TYPE_PLACEHOLDERS, TYPE_DESCS } from './garageData'
 
 // Pick a type, name and starting mileage for a new bike or piece of equipment.
@@ -7,9 +8,10 @@ export default function AddBikeModal({ group, onAdd, onClose }) {
   const [type,  setType]  = useState(types[0])
   const [name,  setName]  = useState('')
   const [miles, setMiles] = useState('')
+  const [purchasedOn, setPurchasedOn] = useState('')
 
   function handleAdd() {
-    onAdd({ name: name.trim(), type, miles: Number(miles) || 0 })
+    onAdd({ name: name.trim(), type, miles: Number(miles) || 0, purchasedOn })
     onClose()
   }
 
@@ -71,16 +73,27 @@ export default function AddBikeModal({ group, onAdd, onClose }) {
           />
         </div>
 
-        {/* Starting mileage */}
-        <div className="mb-6">
-          <p className="section-title mb-2">Starting mileage <span className="normal-case font-normal tracking-normal">(optional)</span></p>
-          <input type="number" min="0"
-            className="w-full rounded-xl px-3 py-2.5 text-sm outline-none data-value"
-            style={{ border: '0.5px solid rgb(var(--rgb-ink) / 0.12)', backgroundColor: 'rgb(var(--rgb-ink) / 0.03)', color: 'var(--color-text)' }}
-            placeholder="0"
-            value={miles}
-            onChange={e => setMiles(e.target.value)}
-          />
+        {/* Starting mileage + purchase date: together they let component wear be estimated */}
+        <div className="mb-6 grid grid-cols-2 gap-3">
+          <label className="block">
+            <span className="section-title mb-2 block">Odometer (mi) <span className="normal-case font-normal tracking-normal">(optional)</span></span>
+            <input type="number" min="0"
+              className="w-full rounded-xl px-3 py-2.5 text-sm outline-none data-value"
+              style={{ border: '0.5px solid rgb(var(--rgb-ink) / 0.12)', backgroundColor: 'rgb(var(--rgb-ink) / 0.03)', color: 'var(--color-text)' }}
+              placeholder="0"
+              value={miles}
+              onChange={e => setMiles(e.target.value)}
+            />
+          </label>
+          <label className="block">
+            <span className="section-title mb-2 block">Date purchased <span className="normal-case font-normal tracking-normal">(optional)</span></span>
+            <input type="date" max={todayIso()}
+              className="w-full rounded-xl px-3 py-2.5 text-sm outline-none data-value"
+              style={{ border: '0.5px solid rgb(var(--rgb-ink) / 0.12)', backgroundColor: 'rgb(var(--rgb-ink) / 0.03)', color: 'var(--color-text)' }}
+              value={purchasedOn}
+              onChange={e => setPurchasedOn(e.target.value)}
+            />
+          </label>
         </div>
 
         <button onClick={handleAdd} disabled={!name.trim()}

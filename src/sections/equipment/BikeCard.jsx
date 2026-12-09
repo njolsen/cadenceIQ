@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { todayIso } from '../../lib/dates'
-import { BIKE_TYPES, GROUPSET_BRANDS, GROUPSET_GROUPS, GROUPSET_ACTUATION, isAgeBased, deriveStatus, deriveAgeStatus, computeOwned } from './garageData'
+import { BIKE_TYPES, GROUPSET_BRANDS, GROUPSET_GROUPS, GROUPSET_ACTUATION, isAgeBased, deriveStatus, deriveAgeStatus, computeOwned, componentWear } from './garageData'
 import ComponentRow from './ComponentRow'
 import BikeFitPanel from './BikeFitPanel'
 
@@ -26,7 +26,7 @@ export default function BikeCard({ bike, components, fits, weightKg, open, onTog
   const [newComp, setNewComp] = useState(null) // { name, limit } while adding
   const isBike = BIKE_TYPES.includes(bike.type)
   const ageBased = isAgeBased(bike)
-  const statuses = components.map(c => (ageBased ? deriveAgeStatus(bike.purchasedOn) : deriveStatus(c.miles, c.limit)))
+  const statuses = components.map(c => (ageBased ? deriveAgeStatus(bike.purchasedOn) : deriveStatus(componentWear(c, bike).miles, c.limit)))
   const hasUrgent = statuses.some(s => s === 'overdue' || s === 'now')
   const issueCount = statuses.filter(s => s !== 'good').length
   const healthColor = hasUrgent ? 'var(--color-bad)' : statuses.includes('soon') ? 'var(--color-medium)' : 'var(--color-good)'
@@ -150,7 +150,7 @@ export default function BikeCard({ bike, components, fits, weightKg, open, onTog
           <p className="section-title">Component Wear</p>
         </div>
         {components.map(c => (
-          <ComponentRow key={c.id} comp={c} ageBased={ageBased} purchasedOn={bike.purchasedOn}
+          <ComponentRow key={c.id} comp={c} bike={bike} ageBased={ageBased}
             open={openComp === c.id} onToggle={() => setOpenComp(prev => (prev === c.id ? null : c.id))}
             onUpdate={patch => onUpdateComponent(c.id, patch)} onRetire={() => onRetireComponent(c.id)} />
         ))}

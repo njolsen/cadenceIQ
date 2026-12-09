@@ -1,25 +1,42 @@
 import { useState } from 'react'
 import { todayIso } from '../../lib/dates'
-import { STATUS, deriveStatus, deriveAgeStatus, computeOwned } from './garageData'
+import { STATUS, deriveStatus, deriveAgeStatus, computeOwned, componentWear } from './garageData'
 
 const inputStyle = { backgroundColor: 'var(--color-white)', border: '0.5px solid rgb(var(--rgb-ink) / 0.12)', color: 'var(--color-text)' }
 
-// One component's wear row. Clicking opens an edit panel; changes are saved with
-// onUpdate(patch), "Mark as replaced today" resets its miles, and Retire takes it off the bike.
-export default function ComponentRow({ comp, ageBased, purchasedOn, open, onToggle, onUpdate, onRetire }) {
+const fmtDate = iso => new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+const pctOf = (miles, limit) => (limit ? Math.min(Math.round((miles / limit) * 100), 100) : 0)
+
+// How the wear number was reached, or what's missing to count ridden miles.
+function wearExplainer(w) {
+  if (w.missing) return `Set the ${w.missing === 'odometer' ? "bike's odometer" : w.missing === 'purchase date' ? "bike's purchase date" : 'install date'} to count miles ridden since it went on.`
+  return `${w.base.toLocaleString()} at install + ${w.estimated ? '~' : ''}${w.ridden.toLocaleString()} ridden since ${fmtDate(w.installedOn)} = ${w.miles.toLocaleString()} mi`
+    + (w.estimated ? " · estimated from the bike's odometer until rides are linked to bikes" : '')
+}
+
+// One component's wear row: miles at install plus miles ridden on the bike since it was
+// installed (see componentWear). Clicking opens an edit panel; changes are saved with
+// onUpdate(patch), "Mark as replaced today" starts it again from 0, Retire takes it off the bike.
+export default function ComponentRow({ comp, bike, ageBased, open, onToggle, onUpdate, onRetire }) {
   const [draft, setDraft] = useState(null)
   const [confirmRetire, setConfirmRetire] = useState(false)
-  const status = ageBased ? deriveAgeStatus(purchasedOn) : deriveStatus(comp.miles, comp.limit)
+  const purchasedOn = bike.purchasedOn
+  const wear = componentWear(comp, bike)
+  const status = ageBased ? deriveAgeStatus(purchasedOn) : deriveStatus(wear.miles, comp.limit)
   const s = STATUS[status]
   const ageYears = ageBased && purchasedOn ? (Date.now() - new Date(purchasedOn)) / (365.25 * 86400000) : null
   const pct = ageBased
     ? (ageYears != null ? Math.min(Math.round(ageYears / 7 * 100), 100) : 0)
-    : comp.limit ? Math.min(Math.round((comp.miles / comp.limit) * 100), 100) : 0
+    : pctOf(wear.miles, comp.limit)
 
-  const d = draft ?? { miles: String(comp.miles), limit: comp.limit == null ? '' : String(comp.limit), lastReplaced: comp.lastReplaced ?? '' }
-  const dMiles = Number(d.miles) || 0, dLimit = Number(d.limit) || 0
-  const dPct = dLimit ? Math.min(Math.round((dMiles / dLimit) * 100), 100) : 0
-  const dStatus = STATUS[deriveStatus(dMiles, dLimit)]
+  const d = draft ?? {
+    miles: String(comp.miles), limit: comp.limit == null ? '' : String(comp.limit),
+    lastReplaced: comp.lastReplaced ?? '', installedWithBike: comp.installedWithBike,
+  }
+  const dLimit = Number(d.limit) || 0
+  const dWear = componentWear({ ...d, miles: Number(d.miles) || 0 }, bike)
+  const dPct = pctOf(dWear.miles, dLimit)
+  const dStatus = STATUS[deriveStatus(dWear.miles, dLimit)]
 
   function toggle() { setDraft(null); setConfirmRetire(false); onToggle() }
   // onUpdate resolves true once saved; on failure the panel stays open with the edits.
@@ -43,10 +60,10 @@ export default function ComponentRow({ comp, ageBased, purchasedOn, open, onTogg
           style={{ backgroundColor: s.badge.bg, color: s.badge.text, minWidth: 72, textAlign: 'center' }}>
           {s.label}
         </span>
-        <span className="data-value text-[10px] shrink-0 text-right" style={{ width: 100, color: 'var(--color-text-muted)' }}>
+        <span className="data-value text-[10px] shrink-0 text-right whitespace-nowrap" style={{ width: 120, color: 'var(--color-text-muted)' }}>
           {ageBased
             ? (ageYears != null ? computeOwned(purchasedOn) : 'Set purchase date')
-            : `${comp.miles.toLocaleString()} / ${comp.limit != null ? comp.limit.toLocaleString() : '—'} mi`}
+            : `${wear.estimated ? '~' : ''}${wear.miles.toLocaleString()} / ${comp.limit != null ? comp.limit.toLocaleString() : '—'} mi`}
         </span>
       </button>
 
@@ -57,30 +74,45 @@ export default function ComponentRow({ comp, ageBased, purchasedOn, open, onTogg
           {!ageBased && (
             <>
               <div className="grid grid-cols-3 gap-3 mb-3">
-                {[['Miles used', 'miles', 'number'], ['Mile limit', 'limit', 'number'], ['Last replaced', 'lastReplaced', 'date']].map(([label, field, type]) => (
+                {[['Miles at install', 'miles'], ['Mile limit', 'limit']].map(([label, field]) => (
                   <label key={field} className="block">
                     <span className="section-title mb-1.5 block">{label}</span>
-                    <input type={type} min={type === 'number' ? 0 : undefined} max={type === 'date' ? todayIso() : undefined}
+                    <input type="number" min={0}
                       className="w-full rounded-xl px-3 py-2 text-sm outline-none data-value" style={inputStyle}
                       value={d[field]} onChange={ev => setDraft({ ...d, [field]: ev.target.value })} />
                   </label>
                 ))}
+                <div>
+                  <label className="block">
+                    <span className="section-title mb-1.5 block">Installed</span>
+                    <input type="date" max={todayIso()} disabled={d.installedWithBike}
+                      className="w-full rounded-xl px-3 py-2 text-sm outline-none data-value disabled:opacity-50" style={inputStyle}
+                      value={d.installedWithBike ? purchasedOn : d.lastReplaced}
+                      onChange={ev => setDraft({ ...d, lastReplaced: ev.target.value })} />
+                  </label>
+                  <label className="flex items-center gap-1.5 mt-1.5 text-[11px] cursor-pointer" style={{ color: 'var(--color-text-muted)' }}>
+                    <input type="checkbox" checked={d.installedWithBike}
+                      onChange={ev => setDraft({ ...d, installedWithBike: ev.target.checked })} />
+                    Installed upon purchase
+                  </label>
+                </div>
               </div>
-              <div className="h-1.5 rounded-full mb-3" style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.08)' }}>
+              <div className="h-1.5 rounded-full mb-1.5" style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.08)' }}>
                 <div className="h-1.5 rounded-full transition-all" style={{ width: `${dPct}%`, backgroundColor: dStatus.bar }} />
               </div>
+              <p className="data-value text-[10px] mb-3" style={{ color: 'var(--color-text-muted)' }}>{wearExplainer(dWear)}</p>
             </>
           )}
 
           <div className="flex gap-2">
             {!ageBased && (
               <>
-                <button onClick={() => save({ miles: 0, lastReplaced: todayIso() })}
+                <button onClick={() => save({ miles: 0, lastReplaced: todayIso(), installedWithBike: false })}
                   className="flex-1 rounded-xl py-2 text-sm font-medium"
                   style={{ backgroundColor: 'rgb(var(--rgb-blue) / 0.10)', color: 'var(--color-blue-text)', border: '0.5px solid rgb(var(--rgb-blue) / 0.25)' }}>
                   Mark as replaced today
                 </button>
-                <button onClick={() => save({ miles: dMiles, limit: d.limit === '' ? null : dLimit, lastReplaced: d.lastReplaced })}
+                <button onClick={() => save({ miles: Number(d.miles) || 0, limit: d.limit === '' ? null : dLimit, lastReplaced: d.lastReplaced, installedWithBike: d.installedWithBike })}
                   className="flex-1 rounded-xl py-2 text-sm font-medium"
                   style={{ backgroundColor: 'var(--color-navy)', color: 'var(--color-white)' }}>
                   Save changes

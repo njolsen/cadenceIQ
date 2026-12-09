@@ -6,7 +6,8 @@ import { supabase } from './supabase'
 //
 // App shapes:
 //   bike:      { id, name, type, purchasedOn, miles, groupset, wheelset, retiredOn }
-//   component: { id, bikeId, name, miles, limit (miles | null), lastReplaced, note }
+//   component: { id, bikeId, name, miles (wear already on it when installed), limit (miles | null),
+//                lastReplaced (install date), installedWithBike, note }
 //   fit:       { id, bikeId, fitDate, fitter, email, phone, weightKg, measurements: [{ label, value }] }
 // loadGarage → { bikes, components: { bikeId: [...] }, fits: { bikeId: [newest first] } }
 // Retired components are left out; retired bikes are kept, with retiredOn set.
@@ -14,7 +15,7 @@ import { supabase } from './supabase'
 const LOCAL_KEY = 'ciq_garage'
 const M_PER_MI = 1609.344
 const BIKE_COLUMNS = 'id, name, category, purchased_on, base_distance_m, groupset, wheelset, retired_on'
-const COMP_COLUMNS = 'id, bike_id, name, installed_on, base_distance_m, limit_m, note'
+const COMP_COLUMNS = 'id, bike_id, name, installed_on, installed_with_bike, base_distance_m, limit_m, note'
 const FIT_COLUMNS = 'id, bike_id, fit_date, fitter, fitter_email, fitter_phone, weight_kg, measurements'
 
 const inDb = userId => Boolean(supabase && userId)
@@ -40,7 +41,8 @@ function bikeToRow(b) {
 
 const compFromRow = r => ({
   id: r.id, bikeId: r.bike_id, name: r.name, miles: toMi(r.base_distance_m),
-  limit: r.limit_m == null ? null : toMi(r.limit_m), lastReplaced: r.installed_on ?? '', note: r.note ?? '',
+  limit: r.limit_m == null ? null : toMi(r.limit_m), lastReplaced: r.installed_on ?? '',
+  installedWithBike: Boolean(r.installed_with_bike), note: r.note ?? '',
 })
 function compToRow(c) {
   const row = {}
@@ -48,6 +50,7 @@ function compToRow(c) {
   if ('miles' in c)        row.base_distance_m = toM(c.miles)
   if ('limit' in c)        row.limit_m = c.limit == null || c.limit === '' ? null : toM(c.limit)
   if ('lastReplaced' in c) row.installed_on = c.lastReplaced || null
+  if ('installedWithBike' in c) row.installed_with_bike = Boolean(c.installedWithBike)
   if ('note' in c)         row.note = c.note || null
   return row
 }

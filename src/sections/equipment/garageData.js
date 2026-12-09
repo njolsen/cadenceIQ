@@ -2,6 +2,8 @@
 // garage (offered to an empty garage; never shown unless the athlete adds it).
 // Distances here are miles, like the screen; services/garageApi.js stores metres.
 
+import { todayIso } from '../../lib/dates'
+
 export const GROUPSET_BRANDS = ['Shimano', 'SRAM', 'Campagnolo']
 export const GROUPSET_GROUPS = {
   Shimano:    ['Dura-Ace', 'Ultegra', '105', 'GRX', 'Tiagra', 'Sora'],
@@ -107,6 +109,29 @@ export const STATUS = {
   overdue: { bar: 'var(--color-bad-text)', label: 'Overdue',       badge: { bg: 'rgb(var(--rgb-bad) / 0.14)', text: 'var(--color-bad-deep)' } },
 }
 
+const DAY_MS = 86400000
+const dayOf = iso => new Date(iso + 'T12:00:00').getTime()
+
+// When a component went on: the bike's purchase date if it came with the bike, else its own date.
+export const installDate = (comp, bike) => (comp.installedWithBike ? bike.purchasedOn : comp.lastReplaced) || ''
+
+// Wear in miles = miles already on it when installed + miles ridden on the bike since.
+// Until rides are linked to bikes (CIQ-22), "ridden since" is estimated from the bike's
+// odometer, spread evenly over the days since purchase.
+// → { miles, base, ridden, estimated, installedOn, missing } where missing names what's
+//   needed to count ridden miles ('install date' | 'purchase date' | 'odometer'), or null.
+export function componentWear(comp, bike, today = todayIso()) {
+  const base = Number(comp.miles) || 0
+  const installedOn = installDate(comp, bike)
+  const result = (ridden, missing) => ({ miles: base + ridden, base, ridden, estimated: ridden > 0, installedOn, missing })
+  if (!installedOn) return result(0, comp.installedWithBike ? 'purchase date' : 'install date')
+  if (!bike.purchasedOn) return result(0, 'purchase date')
+  if (!bike.miles) return result(0, 'odometer')
+  const owned = Math.max(1, (dayOf(today) - dayOf(bike.purchasedOn)) / DAY_MS)
+  const since = Math.max(0, Math.min(owned, (dayOf(today) - Math.max(dayOf(installedOn), dayOf(bike.purchasedOn))) / DAY_MS))
+  return result(Math.round(bike.miles * since / owned), null)
+}
+
 export function deriveStatus(miles, limit) {
   if (!limit) return 'good'
   const pct = miles / limit
@@ -126,12 +151,16 @@ export function deriveAgeStatus(purchasedOn) {
 
 export function computeOwned(dateStr) {
   if (!dateStr) return null
-  const purchased = new Date(dateStr)
+  const purchased = new Date(dateStr + 'T12:00:00')
   const now = new Date()
   if (isNaN(purchased) || purchased > now) return null
-  const totalDays = Math.floor((now - purchased) / 86400000)
-  if (totalDays < 30) return `${totalDays} day${totalDays !== 1 ? 's' : ''}`
-  const months = Math.floor(totalDays / 30.44)
+  // Whole calendar months, so a purchase exactly 4 years ago reads "4 years"
+  let months = (now.getFullYear() - purchased.getFullYear()) * 12 + now.getMonth() - purchased.getMonth()
+  if (now.getDate() < purchased.getDate()) months--
+  if (months < 1) {
+    const totalDays = Math.floor((now - purchased) / 86400000)
+    return `${totalDays} day${totalDays !== 1 ? 's' : ''}`
+  }
   if (months < 12) return `${months} month${months !== 1 ? 's' : ''}`
   const years = Math.floor(months / 12)
   const remMonths = months % 12
