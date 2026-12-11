@@ -1,11 +1,11 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import Avatar from '../../components/Avatar'
 import RaceCategoryBadges from '../../components/RaceCategoryBadges'
 import RidesStatus from '../../components/RidesStatus'
 import { useProfile } from '../../context/ProfileContext'
 import { useAuth } from '../../context/AuthContext'
 import { useStrava } from '../../context/StravaContext'
-import { loadSeason, saveSeasonDates, addRace, updateRace, removeRace } from '../../services/seasonApi'
+import { loadSeason, saveSeasonDates, saveSeasonPlan, addRace, updateRace, removeRace } from '../../services/seasonApi'
 import { loadWorkouts, addWorkout, updateWorkout, removeWorkout } from '../../services/workoutsApi'
 import { createPlan, loadActivePlan, removePlan } from '../../services/plansApi'
 import PlanBar from './calendar/PlanBar'
@@ -24,6 +24,8 @@ import GettingStarted from './GettingStarted'
 import { useGoogleCalendar } from './useGoogleCalendar'
 import SeasonArc from './season/SeasonArc'
 import SeasonViewModal from './season/SeasonViewModal'
+import SeasonPlanStrip from './season/SeasonPlanStrip'
+import { seasonPlan, usualWeek } from './season/seasonPlan'
 
 const TABS = ['Overview', 'Training & Racing Calendar', 'Analytics']
 
@@ -35,7 +37,7 @@ export default function AthleteSection() {
   const [analyticsTab, setAnalyticsTab] = useState('Load')     // the Analytics tab to open on
   const [seasonData, setSeasonData]     = useState({ season: null, races: [] }) // season: { id, start, end } | null
   const [dataError, setDataError]   = useState(null)
-  const [showSeasonDateModal, setShowSeasonDateModal] = useState(false)
+  const [showSeasonDateModal, setShowSeasonDateModal] = useState(false) // false | the tab to open on
   const [activityByDate, setActivityByDate] = useState({})
   const [ridesStatus, setRidesStatus]   = useState('loading') // 'loading' | 'ready' | 'saved' | 'error'
   const [ridesFtp, setRidesFtp]         = useState(null)      // the FTP the loaded rides were scored with
@@ -188,6 +190,15 @@ export default function AthleteSection() {
     const season = await saveSeasonDates(userId, seasonData.season, dates)
     setSeasonData(prev => ({ ...prev, season }))
   })
+  const plan = useMemo(() => seasonPlan(seasonData), [seasonData])
+  const usual = useMemo(() => usualWeek(Object.entries(activityByDate).flatMap(([date, rides]) => rides.map(r => ({ date, est_tss: r.est_tss }))), todayDate), [activityByDate, todayDate])
+  // The season plan (CIQ-36) is computed from the season and races, so it re-plans whenever
+  // they change; only its settings and week edits are saved. → true when saved.
+  const handleSaveSeasonPlan = plan => saveData(async () => {
+    const season = await saveSeasonPlan(userId, seasonData.season, plan)
+    setSeasonData(prev => ({ ...prev, season }))
+    return true
+  }).then(ok => ok === true)
   const handleAddRace = race => saveData(async () => {
     const saved = await addRace(userId, race)
     setSeasonData(prev => ({ ...prev, races: [...prev.races, saved] }))
@@ -324,7 +335,9 @@ export default function AthleteSection() {
             <div className="mb-4"><RidesStatus status={ridesStatus} onRetry={refreshActivities} /></div>
           )}
           <div className="card mb-4 px-6 py-3">
-            <SeasonArc seasonData={seasonData} onEditDates={() => setShowSeasonDateModal(true)} onSetupSeason={() => setShowSeasonDateModal(true)} />
+            <SeasonArc seasonData={seasonData} onEditDates={() => setShowSeasonDateModal('my_races')} onSetupSeason={() => setShowSeasonDateModal('my_races')} />
+            <SeasonPlanStrip plan={plan} activityByDate={activityByDate} today={todayDate}
+              onEdit={() => setShowSeasonDateModal('plan')} onOpenRaces={() => setShowSeasonDateModal('my_races')} />
           </div>
           {trainingPlan && (
             <PlanBar plan={trainingPlan} workouts={workouts} activityByDate={activityByDate} races={seasonData.races ?? []} today={todayDate} onRemove={handleRemovePlan} />
@@ -344,6 +357,7 @@ export default function AthleteSection() {
         <div className="flex-1 overflow-hidden px-4 pb-4">
           <WeeklyCalendar
             seasonData={seasonData}
+            seasonWeeks={plan.weeks}
             activityByDate={activityByDate}
             athleteFtp={profile.ftp}
             today={today}
@@ -364,6 +378,10 @@ export default function AthleteSection() {
           <SeasonViewModal
             season={seasonData.season}
             races={seasonData.races ?? []}
+            initialTab={showSeasonDateModal}
+            usual={usual}
+            today={todayDate}
+            onSavePlan={handleSaveSeasonPlan}
             onClose={() => setShowSeasonDateModal(false)}
             onSaveDates={handleSaveSeasonDates}
             onAddRace={handleAddRace}
@@ -408,7 +426,7 @@ export default function AthleteSection() {
           season={seasonData.season}
           races={seasonData.races ?? []}
           onConnectWhoop={() => connectWhoop().catch(err => setWhoopError(err.message))}
-          onSetUpSeason={() => { setActiveTab('Training & Racing Calendar'); setShowSeasonDateModal(true) }}
+          onSetUpSeason={() => { setActiveTab('Training & Racing Calendar'); setShowSeasonDateModal('my_races') }}
         />
       )}
       {activeTab === 'Overview' && (

@@ -1,0 +1,84 @@
+import { useMemo } from 'react'
+import { PHASE_COLORS, planWeek, nextARace } from './seasonPlan'
+
+const muted = { color: 'var(--color-text-muted)' }
+const shortDate = iso => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+
+// The season plan under the season arc (CIQ-36): this week's block, done vs target TSS, the
+// next A race, and every block as a strip (weeks coloured by phase, this week outlined).
+// plan: seasonPlan() result; onEdit opens the season's Plan tab, onOpenRaces its race list.
+export default function SeasonPlanStrip({ plan, activityByDate, today, onEdit, onOpenRaces }) {
+  const week = planWeek(plan, today)
+  const doneTss = useMemo(() => {
+    if (!week) return 0
+    return Math.round(Object.entries(activityByDate)
+      .filter(([d]) => d >= week.start && d <= today)
+      .reduce((s, [, rides]) => s + rides.reduce((t, r) => t + (r.est_tss || 0), 0), 0))
+  }, [activityByDate, week, today])
+
+  if (plan.status === 'no-season') return null
+  if (plan.status === 'no-a-race') {
+    return (
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] mt-2.5 pt-2.5" style={{ borderTop: 'var(--border)' }}>
+        <span className="section-title">Season plan</span>
+        <span style={muted}>Mark a race as an A race and your base, build, peak and taper blocks are laid out back from it.</span>
+        <button onClick={onOpenRaces} className="sm:ml-auto text-[12px] font-semibold" style={{ color: 'var(--color-blue-text)' }}>Open my races</button>
+      </div>
+    )
+  }
+
+  const next = nextARace(plan, today)
+  return (
+    <div className="mt-2.5 pt-2.5" style={{ borderTop: 'var(--border)' }}>
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-[12px] mb-2">
+        <span className="section-title">Season plan</span>
+        {week ? (
+          <span>
+            <span className="font-semibold">{week.label}</span>
+            <span style={muted}> · week {week.blockWeek} of {week.blockWeeks}{week.easeOff ? ', easier week' : ''} · {week.focus}</span>
+          </span>
+        ) : (
+          <span style={muted}>{today < plan.weeks[0].start ? `Starts ${shortDate(plan.weeks[0].start)}` : 'Season over'}</span>
+        )}
+        {week && (week.tss != null ? (
+          <span style={muted} title="Training stress this week so far, against the plan's target">
+            <span className="data-value font-semibold" style={{ color: 'var(--color-text)' }}>{doneTss}</span>
+            {' / '}<span className="data-value">{week.tss}</span> TSS this week
+          </span>
+        ) : (
+          <button onClick={onEdit} className="text-[12px] font-semibold" style={{ color: 'var(--color-blue-text)' }}>Set your usual week for weekly targets</button>
+        ))}
+        {next && (
+          <span style={muted}>
+            → <span className="font-semibold" style={{ color: 'var(--color-pink-text)' }}>{next.name}</span>{' '}
+            {next.days === 0 ? 'today' : next.days === 1 ? 'tomorrow' : `in ${next.days} days`}
+          </span>
+        )}
+        <button onClick={onEdit} className="ml-auto text-[12px] font-semibold" style={{ color: 'var(--color-blue-text)' }}>Edit plan</button>
+      </div>
+      <div className="flex gap-[3px]" role="img" aria-label={plan.blocks.map(b => `${b.label} ${b.weeks} week${b.weeks === 1 ? '' : 's'}`).join(', ')}>
+        {plan.blocks.map(b => (
+          <div key={b.start} className="min-w-0" style={{ flexGrow: b.weeks, flexBasis: 0 }}>
+            <div className="flex gap-px">
+              {plan.weeks.filter(w => w.start >= b.start && w.end <= b.end).map(w => {
+                const current = w.start === week?.start
+                return (
+                  <span key={w.start} className="flex-1 h-2 rounded-sm"
+                    title={`${w.label} ${w.blockWeek} · ${shortDate(w.start)}${w.tss != null ? ` · ${w.tss} TSS` : ''}`}
+                    style={{
+                      backgroundColor: PHASE_COLORS[w.phase],
+                      opacity: w.easeOff ? 0.55 : 1,
+                      outline: current ? '2px solid var(--color-navy)' : 'none', outlineOffset: 1,
+                    }} />
+                )
+              })}
+            </div>
+            {b.weeks >= 3 && (
+              <p className="text-[9px] mt-0.5 truncate" style={muted}>{b.label}</p>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}

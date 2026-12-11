@@ -34,7 +34,7 @@ export const PRIVACY = [
       'Your rides: time, duration, distance, climbing, power, heart rate, cadence, calories and which bike, from Strava (which also brings in Garmin rides), Zwift, Whoop and .fit files you upload. We do not keep GPS tracks or maps.',
       'Health data, if you connect Whoop: daily recovery, heart-rate variability (HRV), resting heart rate, sleep and strain.',
       'Your days: wake and bed times, the commitments you add (and, if you connect Google Calendar, the times and titles of that day’s events), how stressed or injured you said you felt, and the readiness and advice the app showed you.',
-      'Your plans and calendar: races, season dates, workouts and training plans.',
+      'Your plans and calendar: races, season dates and season plan, workouts and training plans.',
       'Your garage: bikes, parts, wear, bike fits, and any bike photos or fit reports you upload.',
       'Feedback you send, with a picture of the screen if you leave that ticked.',
       'The keys that let us read Strava, Whoop and Google Calendar for you (never your passwords for those apps). These are stored encrypted.',

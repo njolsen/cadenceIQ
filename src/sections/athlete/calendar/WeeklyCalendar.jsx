@@ -7,6 +7,7 @@ import TodayRecommendation from './TodayRecommendation'
 
 export default function WeeklyCalendar({
   seasonData,
+  seasonWeeks = [],
   activityByDate = {},
   athleteFtp,
   today,
@@ -194,6 +195,7 @@ export default function WeeklyCalendar({
 
         {/* Day-of-week headers */}
         <div className="flex items-stretch" style={{ borderBottom: '1px solid rgb(var(--rgb-ink) / 0.20)' }}>
+          <div className="shrink-0" style={{ width: 3 }} />
           <div className="grid flex-1" style={{ gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' }}>
             {DAY_NAMES.map(d => (
               <div key={d} className="text-center text-xs font-semibold uppercase tracking-wide py-2"
@@ -230,6 +232,7 @@ export default function WeeklyCalendar({
           userWorkouts={items}
           sessionOverrides={sessionOverrides}
           scheduleBlocks={scheduleBlocks}
+          seasonWeeks={seasonWeeks}
           onActivitySelect={onActivitySelect}
         />
       </div>
