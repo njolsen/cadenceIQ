@@ -21,6 +21,7 @@ const { getAdmin, userFromRequest }                                             
 const { accountRouter }                                                             = require('./account.cjs')
 const { asRider }                                                                   = require('./riderState.cjs')
 const { adminRouter }                                                               = require('./admin.cjs')
+const { signupRouter }                                                              = require('./signup.cjs')
 const { debugLog }                                                                  = require('./utils.cjs')
 
 const app  = express()
@@ -46,6 +47,9 @@ const FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN || 'http://localhost:5173'
 
 app.use(cors({ origin: FRONTEND_ORIGIN }))
 app.use(express.json())
+
+// Sign up from the landing page (CIQ-95): public, so it comes before the sign-in check below.
+app.use('/api/signup', signupRouter({ frontendOrigin: FRONTEND_ORIGIN }))
 
 // Who is asking: the rider behind "Authorization: Bearer <Supabase session>", as req.userId.
 // Hosted, every /api route needs one (BikeReg too, so it isn't an open proxy); the OAuth

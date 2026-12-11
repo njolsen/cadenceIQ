@@ -2,8 +2,9 @@
 
 // Invite-only testers (CIQ-28). The owner (a row in app_admins) invites riders by email or by
 // a link they send themselves, sees who has joined, and removes or restores a tester. Needs
-// the service key (Supabase's auth admin API). Public sign-up stays off: an invite is the only
-// way in. Removing a tester blocks sign-in (a ban, so it can be undone), signs out their
+// the service key (Supabase's auth admin API). Supabase's own public sign-up stays off: riders
+// come in by invite or, when the owner switches it on here, by signing up on the landing page
+// (signup.cjs, CIQ-95); either way up to the same limit, max_riders in app_settings. Removing a tester blocks sign-in (a ban, so it can be undone), signs out their
 // sessions within the hour, and drops their Whoop / Strava / Google tokens so the nightly job
 // stops syncing them; their data is kept.
 //
@@ -11,8 +12,8 @@
 
 const express = require('express')
 const { getAdmin, forgetUser } = require('./supabaseAdmin.cjs')
+const { MODES, allUsers, isRemoved, adminIds, activeRiders, loadSignupSettings, saveSignupSettings } = require('./riders.cjs')
 
-const MAX_TESTERS = Number(process.env.MAX_TESTERS) || 10
 const FOREVER = '876000h' // Supabase bans for a duration: 100 years
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -23,15 +24,6 @@ async function isAdmin(db, userId) {
   if (error) throw new Error(`Couldn't check admin rights (${error.message})`)
   return Boolean(data)
 }
-
-// Every account (a beta has a handful), with its admin flag.
-async function allUsers(db) {
-  const { data, error } = await db.auth.admin.listUsers({ page: 1, perPage: 1000 })
-  if (error) throw new Error(`Couldn't list accounts (${error.message})`)
-  return data.users
-}
-
-const isRemoved = u => Boolean(u.banned_until && new Date(u.banned_until) > new Date())
 
 // auth user + profile → what the Testers card shows.
 function tester(u, profile, admins) {
@@ -48,8 +40,9 @@ function tester(u, profile, admins) {
   }
 }
 
-// getDb: the service-key client (tests pass a fake).
-function adminRouter({ frontendOrigin, getDb = getAdmin }) {
+// getDb: the service-key client (tests pass a fake). captcha: whether the server has the
+// Turnstile secret that sign-up needs (without it, capped / open still take waitlist emails only).
+function adminRouter({ frontendOrigin, getDb = getAdmin, captcha = Boolean(process.env.TURNSTILE_SECRET_KEY) }) {
   const router = express.Router()
 
   // Only an admin, signed in, with the service key on the server.
@@ -69,16 +62,16 @@ function adminRouter({ frontendOrigin, getDb = getAdmin }) {
   router.get('/testers', async (req, res) => {
     try {
       const users = await allUsers(req.db)
-      const [{ data: profiles, error }, { data: adminRows, error: adminError }] = await Promise.all([
+      const [{ data: profiles, error }, admins, settings] = await Promise.all([
         req.db.from('profiles').select('id, first_name, last_name').in('id', users.map(u => u.id)),
-        req.db.from('app_admins').select('user_id'),
+        adminIds(req.db),
+        loadSignupSettings(req.db),
       ])
-      if (error || adminError) throw new Error((error ?? adminError).message)
-      const admins = new Set(adminRows.map(r => r.user_id))
+      if (error) throw new Error(error.message)
       const byId = new Map(profiles.map(p => [p.id, p]))
       const list = users.map(u => tester(u, byId.get(u.id), admins))
         .sort((a, b) => Number(b.admin) - Number(a.admin) || (a.invitedAt ?? a.joinedAt ?? '').localeCompare(b.invitedAt ?? b.joinedAt ?? ''))
-      res.json({ testers: list, max: MAX_TESTERS })
+      res.json({ testers: list, max: settings.maxRiders })
     } catch (err) {
       fail(res, 502, err.message)
     }
@@ -89,14 +82,11 @@ function adminRouter({ frontendOrigin, getDb = getAdmin }) {
     const email = String(req.body?.email ?? '').trim().toLowerCase()
     if (!EMAIL.test(email)) return fail(res, 400, 'Enter an email address')
     try {
-      const users = await allUsers(req.db)
-      const { data: adminRows } = await req.db.from('app_admins').select('user_id')
-      const admins = new Set((adminRows ?? []).map(r => r.user_id))
+      const [users, admins, { maxRiders }] = await Promise.all([allUsers(req.db), adminIds(req.db), loadSignupSettings(req.db)])
       const existing = users.find(u => u.email?.toLowerCase() === email)
       if (existing && isRemoved(existing)) return fail(res, 409, 'That rider was removed: restore them instead')
       if (existing && (existing.email_confirmed_at || existing.last_sign_in_at)) return fail(res, 409, 'That rider already has an account')
-      const active = users.filter(u => !admins.has(u.id) && !isRemoved(u) && u.id !== existing?.id).length
-      if (active >= MAX_TESTERS) return fail(res, 409, `The beta is full (${MAX_TESTERS} testers). Remove one first`)
+      if (activeRiders(users, admins, existing?.id) >= maxRiders) return fail(res, 409, `The beta is full (${maxRiders} riders). Remove one or raise the limit first`)
 
       const redirectTo = `${frontendOrigin}/athlete`
       if (req.body?.send) {
@@ -113,6 +103,29 @@ function adminRouter({ frontendOrigin, getDb = getAdmin }) {
     } catch (err) {
       console.error('Supabase invite failed:', err.message)
       fail(res, 502, `Couldn't invite: ${err.message}`)
+    }
+  })
+
+  // The sign-up switch (CIQ-95): { mode, maxRiders, riders, captcha }.
+  router.get('/signup', async (req, res) => {
+    try {
+      const [settings, users, admins] = await Promise.all([loadSignupSettings(req.db), allUsers(req.db), adminIds(req.db)])
+      res.json({ ...settings, riders: activeRiders(users, admins), captcha })
+    } catch (err) {
+      fail(res, 502, err.message)
+    }
+  })
+
+  router.post('/signup', async (req, res) => {
+    const mode = req.body?.mode
+    const maxRiders = Number(req.body?.maxRiders)
+    if (!MODES.includes(mode)) return fail(res, 400, 'Choose waitlist, capped or open')
+    if (!Number.isInteger(maxRiders) || maxRiders < 1 || maxRiders > 10000) return fail(res, 400, 'The limit is a whole number from 1 to 10,000')
+    try {
+      await saveSignupSettings(req.db, { mode, maxRiders })
+      res.json({ mode, maxRiders, captcha })
+    } catch (err) {
+      fail(res, 502, err.message)
     }
   })
 

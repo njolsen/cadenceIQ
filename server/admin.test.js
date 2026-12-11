@@ -11,9 +11,16 @@ const FUTURE = '2126-01-01T00:00:00Z'
 // A fake service-key client: auth admin API + the three tables the router reads or writes.
 function fakeDb(users) {
   const calls = []
+  let settings = null
+  const settingsTable = {
+    select: () => settingsTable,
+    maybeSingle: () => Promise.resolve({ data: settings, error: null }),
+    upsert: row => { settings = row; calls.push(`settings ${row.signup_mode} ${row.max_riders}`); return Promise.resolve({ error: null }) },
+  }
   const admins = [{ user_id: OWNER }]
   const table = name => {
     const q = { filters: [], op: 'select' }
+    if (name === 'app_settings') return settingsTable
     const rows = () => (name === 'app_admins' ? admins : name === 'profiles' ? users.map(u => ({ id: u.id, first_name: u.first ?? null, last_name: null })) : [])
     const run = () => {
       let r = rows()
@@ -107,7 +114,20 @@ describe('admin routes (CIQ-28)', () => {
     for (let i = 0; i < 8; i++) users.push({ id: `x${i}`, email: `x${i}@example.com`, invited_at: '2026-12-11T00:00:00Z' })
     const r = await post('/invite', { email: 'eleven@example.com', send: true })
     expect(r.status).toBe(409)
-    expect((await r.json()).error).toMatch(/full \(10 testers\)/)
+    expect((await r.json()).error).toMatch(/full \(10 riders\)/)
+  })
+
+  it('reads and saves the sign-up switch, and invites stop at its limit (CIQ-95)', async () => {
+    expect(await (await fetch(`${base}/signup`)).json()).toEqual({ mode: 'waitlist', maxRiders: 10, riders: 2, captcha: false })
+    expect((await post('/signup', { mode: 'everyone', maxRiders: 5 })).status).toBe(400)
+    expect((await post('/signup', { mode: 'capped', maxRiders: 0 })).status).toBe(400)
+    expect(await (await post('/signup', { mode: 'capped', maxRiders: 2 })).json()).toEqual({ mode: 'capped', maxRiders: 2, captcha: false })
+    expect(db.calls).toEqual(['settings capped 2'])
+    expect((await (await fetch(`${base}/testers`)).json()).max).toBe(2)
+    expect((await post('/invite', { email: 'd@example.com', send: true })).status).toBe(409)
+    expect((await post('/invite', { email: 'b@example.com', send: true })).status).toBe(200) // already counted
+    asUser = 't1'
+    expect((await post('/signup', { mode: 'open', maxRiders: 99 })).status).toBe(403)
   })
 
   it('removes a tester (ban + their app connections) and restores them; never the owner', async () => {
