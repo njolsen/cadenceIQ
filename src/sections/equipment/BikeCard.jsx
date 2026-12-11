@@ -44,7 +44,7 @@ export default function BikeCard({ bike, components, fits, weightKg, photo, open
   }
 
   return (
-    <div className="group rounded-2xl overflow-hidden"
+    <div id={`bike-${bike.id}`} className="group rounded-2xl overflow-hidden scroll-mt-4"
       style={{ border: '0.5px solid rgb(var(--rgb-ink) / 0.12)', boxShadow: '0 1px 6px rgb(var(--rgb-ink) / 0.07)' }}>
 
       {/* ── Header ── */}

@@ -5,6 +5,7 @@ import { loadRecoveryDay, loadRecoveryDays } from '../../../services/recoveryApi
 import { toIsoDate } from '../../../lib/dates'
 import DayOverview from './DayOverview'
 import WeekStrip from './WeekStrip'
+import GarageReminders from './GarageReminders'
 import RidesStatus from '../../../components/RidesStatus'
 import DayNav from './DayNav'
 import useRecap from './useRecap'
@@ -104,6 +105,7 @@ export default function OverviewTab({ todayDate, today, todayStatus, onRetryToda
         >
           <WeekStrip strip={strip} onOpenCalendar={onOpenCalendar} onUploadPlan={onUploadPlan} />
           {ridesStatus !== 'ready' && <RidesStatus status={ridesStatus} onRetry={onRetryRides} />}
+          {isToday && <GarageReminders />}
           {/* The detail that used to live on the Overview (Recap, Internal Health, External Load) */}
           <p className="text-[12px] px-1" style={{ color: 'var(--color-text-muted)' }}>
             More detail:{' '}
