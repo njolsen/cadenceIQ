@@ -127,9 +127,25 @@ function SettingsModal({ onClose }) {
               {' '}Rides from anywhere else: use <span className="font-medium">↑ Upload .fit</span> on the calendar.
             </p>
           </div>
+
+          <LegalLinks />
         </div>
       </div>
     </div>
+  )
+}
+
+// Privacy policy and terms (CIQ-34), and when this rider agreed to them.
+function LegalLinks() {
+  const { profile } = useProfile()
+  const link = { color: 'var(--color-blue-text)' }
+  return (
+    <p className="text-[11px] text-center pt-1" style={{ color: 'var(--color-text-muted)' }}>
+      <a href="/privacy" target="_blank" rel="noreferrer" className="underline" style={link}>Privacy policy</a>
+      {' · '}
+      <a href="/terms" target="_blank" rel="noreferrer" className="underline" style={link}>Terms of use</a>
+      {profile.consentAt && ` · You agreed on ${new Date(profile.consentAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`}
+    </p>
   )
 }
 
