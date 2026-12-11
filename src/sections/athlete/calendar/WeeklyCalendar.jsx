@@ -218,7 +218,13 @@ export default function WeeklyCalendar({
           onRemoveItem={handleRemoveWorkout}
           onCopyItem={item => setCopiedItem(item)}
           onSkipSession={dateStr => handleUpdateSession(dateStr, { skipped: true })}
-          onPasteToDay={dateStr => { if (copiedItem) { const { id, ...rest } = copiedItem; handleSaveWorkout(dateStr, rest); setCopiedItem(null) } }}
+          onPasteToDay={dateStr => {
+            if (!copiedItem) return
+            // A pasted copy is the rider's own workout, not a plan session.
+            const { id, planId, keySession, ...rest } = copiedItem
+            handleSaveWorkout(dateStr, rest)
+            setCopiedItem(null)
+          }}
           copiedItem={copiedItem}
           getDaySummary={getDaySummary}
           userWorkouts={items}

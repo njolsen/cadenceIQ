@@ -29,16 +29,20 @@ export function weekStrip({ workouts = {}, rides = [], races = [], day, choice =
   const skipId = choice?.workoutId ?? null
   const ridesOn = date => rides.filter(r => r.date === date)
 
+  // Key sessions: the ones a training plan flags (CIQ-85), else the biggest planned session.
   let keyDate = null, keyTss = 0, plannedTss = 0, planned = false
+  const flagged = new Set()
   for (let i = 0; i < 7; i++) {
     const date = addDays(start, i)
     for (const item of bikeItems(workouts, date, skipId)) {
       const tss = itemTss(item)
       planned = true
       plannedTss += tss ?? 0
+      if (item.keySession) flagged.add(date)
       if ((tss ?? 0) > keyTss) { keyTss = tss; keyDate = date }
     }
   }
+  const isKey = date => (flagged.size ? flagged.has(date) : date === keyDate)
 
   let doneTss = 0
   const days = DOW.map((dow, i) => {
@@ -72,7 +76,7 @@ export function weekStrip({ workouts = {}, rides = [], races = [], day, choice =
     return {
       date, dow, label, sub, kind, today, past, race: Boolean(race),
       planned: bikes.length > 0, done, missed: past && bikes.length > 0 && !done,
-      key: date === keyDate,
+      key: isKey(date),
     }
   })
 

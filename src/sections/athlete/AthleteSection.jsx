@@ -6,6 +6,8 @@ import { useAuth } from '../../context/AuthContext'
 import { useStrava } from '../../context/StravaContext'
 import { loadSeason, saveSeasonDates, addRace, updateRace, removeRace } from '../../services/seasonApi'
 import { loadWorkouts, addWorkout, updateWorkout, removeWorkout } from '../../services/workoutsApi'
+import { loadActivePlan, removePlan } from '../../services/plansApi'
+import PlanBar from './calendar/PlanBar'
 import { loadDay, saveDay } from '../../services/scheduleApi'
 import { loadRides } from '../../services/ridesApi'
 import { toIsoDate, todayIso } from '../../lib/dates'
@@ -41,6 +43,7 @@ export default function AthleteSection() {
   const todayRef  = useRef(null)
   const daySaves  = useRef(Promise.resolve())
   const [workouts, setWorkouts]         = useState({}) // planned bike / gym / plan items by date
+  const [trainingPlan, setTrainingPlan] = useState(null) // the active training plan (CIQ-85) | null
   const [seasonLoaded, setSeasonLoaded] = useState(false)
   const [legacyEvents, setLegacyEvents] = useState([]) // races found in the old workouts file
   const [activityModal, setActivityModal] = useState(null) // { all: [...], primary: {...}, ... }
@@ -131,6 +134,9 @@ export default function AthleteSection() {
     loadWorkouts(userId)
       .then(data => { if (current) { setWorkouts(data.workouts); setLegacyEvents(data.legacyEvents) } })
       .catch(err => { if (current) setDataError(err.message) })
+    loadActivePlan(userId)
+      .then(plan => { if (current) setTrainingPlan(plan) })
+      .catch(err => { if (current) setDataError(err.message) })
     return () => { current = false }
   }, [userId])
 
@@ -208,6 +214,14 @@ export default function AthleteSection() {
     setWorkouts(prev => ({ ...prev, [date]: (prev[date] ?? []).filter(w => w.id !== id) }))
     return true
   })
+  // Remove plan (CIQ-85): its sessions from today on go, earlier ones stay. → true | undefined
+  const handleRemovePlan = () => saveData(async () => {
+    const planId = trainingPlan.id
+    await removePlan(userId, planId, todayDate)
+    setWorkouts(prev => Object.fromEntries(Object.entries(prev).map(([d, items]) => [d, d < todayDate ? items : items.filter(w => w.planId !== planId)])))
+    setTrainingPlan(null)
+    return true
+  })
 
   const pageHeader = (
     <div className="flex items-end justify-between mb-6">
@@ -276,6 +290,9 @@ export default function AthleteSection() {
           <div className="card mb-4 px-6 py-3">
             <SeasonArc seasonData={seasonData} onEditDates={() => setShowSeasonDateModal(true)} onSetupSeason={() => setShowSeasonDateModal(true)} />
           </div>
+          {trainingPlan && (
+            <PlanBar plan={trainingPlan} workouts={workouts} activityByDate={activityByDate} races={seasonData.races ?? []} today={todayDate} onRemove={handleRemovePlan} />
+          )}
         </div>
         {/* Calendar fills all remaining height, stretches full width */}
         <div className="flex-1 overflow-hidden px-4 pb-4">

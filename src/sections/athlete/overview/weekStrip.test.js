@@ -51,4 +51,10 @@ describe('weekStrip', () => {
     expect(w).toMatchObject({ planned: false, plannedTss: null, nextWeek: 'Nothing planned for next week yet.' })
     expect(w.race).toMatchObject({ name: 'Tour of the Catskills', days: 1 })
   })
+
+  it("a plan's key sessions are the week's key sessions", () => {
+    const withKeys = { ...workouts, '2026-12-09': [{ ...bike('b', 'Endurance', 90, 65), planId: 'p1', keySession: true }], [DAY]: [{ ...bike('c', '3×12 threshold', 75, 85), planId: 'p1', keySession: true }] }
+    const w = weekStrip({ workouts: withKeys, rides, day: DAY })
+    expect(w.days.filter(d => d.key).map(d => d.dow)).toEqual(['Wed', 'Fri'])
+  })
 })
