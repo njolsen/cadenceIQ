@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { actualDay, adherence, buildJournal, journalStats } from './journal'
+import { actualDay, adherence, buildJournal, journalStats, dayTarget } from './journal'
 
 const ride = (date, min, extra = {}) => ({ date, name: `Ride ${date}`, moving_time_s: min * 60, est_tss: min, tss_estimated: false, intensity_factor: 0.7, ...extra })
 const logged = (date, readiness = null, extra = {}) => ({
@@ -108,5 +108,15 @@ describe('journalStats', () => {
   })
   it('no logged days → nulls, not zeros', () => {
     expect(journalStats([], '2026-12-05')).toMatchObject({ logged: 0, followedPct: null, avgReadiness: null })
+  })
+})
+
+describe('dayTarget', () => {
+  it("judges a day against the pick, new keys and pre-CIQ-83 ones alike, else the advice", () => {
+    const readiness = snap('hard')
+    expect(dayTarget(readiness, { option: 'coach', kind: 'hard', label: '2×12 threshold' })).toEqual({ kind: 'hard', label: '2×12 threshold', option: 'coach' })
+    expect(dayTarget(readiness, { option: 'conservative', kind: 'endurance', label: 'Endurance ride' })).toMatchObject({ kind: 'endurance', option: 'conservative' })
+    expect(dayTarget(readiness, null)).toEqual({ kind: 'hard', label: 'hard', option: null })
+    expect(dayTarget(null, { option: 'push', kind: 'hard' })).toBeNull()
   })
 })

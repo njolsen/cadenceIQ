@@ -72,7 +72,7 @@ export default function RecapCard({ recapState, ridesStatus, onRetryRides, whoop
         )}
         <div className="grid grid-cols-3 gap-4">
           <div>
-            <p className="section-title mb-1">{y.picked ? `Picked: ${ROLE_LABEL[y.picked]}` : 'Advice'}</p>
+            <p className="section-title mb-1">{y.picked ? `Picked: ${ROLE_LABEL[y.picked] ?? y.picked}` : 'Advice'}</p>
             {y.advice ? (
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-[13px] font-medium">{y.advice}</span>
