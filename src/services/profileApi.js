@@ -1,14 +1,18 @@
 import { supabase } from './supabase'
 import { computeZones } from '../lib/powerZones'
+import { browserTimezone } from '../lib/units'
 
 // The athlete profile: the `profiles` row of the signed-in user, or localStorage when the
 // app runs local-only (no Supabase keys). Weight is kg, as the database stores it.
+// setupDone: the first-sign-in setup (CIQ-61) was finished or skipped (setupDoneAt), or the
+// profile already had details in it before that step existed.
 
 const LOCAL_KEY = 'ciq_profile'
-const COLUMNS = 'first_name, last_name, location, ftp, weight_kg, zones, avatar_url'
+const COLUMNS = 'first_name, last_name, location, ftp, weight_kg, zones, avatar_url, units, timezone, setup_done_at'
 
 export const EMPTY_PROFILE = {
   firstName: '', lastName: '', location: '', ftp: null, weight: null, zones: null, avatarUrl: null,
+  units: 'imperial', timezone: 'UTC', setupDoneAt: null, setupDone: false,
 }
 
 // Stored zones keep only the boundaries; names, labels and colors come from computeZones().
@@ -21,6 +25,10 @@ function zonesFromStored(stored, ftp) {
   })
 }
 
+function hasDetails(row) {
+  return Boolean(row?.first_name || row?.last_name || row?.ftp || row?.weight_kg)
+}
+
 function fromRow(row) {
   const ftp = row?.ftp ?? null
   return {
@@ -31,6 +39,10 @@ function fromRow(row) {
     weight:    row?.weight_kg != null ? Number(row.weight_kg) : null,
     zones:     zonesFromStored(row?.zones, ftp),
     avatarUrl: row?.avatar_url ?? null,
+    units:     row?.units === 'metric' ? 'metric' : 'imperial',
+    timezone:  row?.timezone || browserTimezone(),
+    setupDoneAt: row?.setup_done_at ?? null,
+    setupDone: Boolean(row?.setup_done_at) || hasDetails(row),
   }
 }
 
@@ -43,6 +55,9 @@ function toRow(p) {
     weight_kg:  p.weight,
     zones:      p.zones ? p.zones.map(({ id, low, high }) => ({ id, low, high })) : null,
     avatar_url: p.avatarUrl,
+    units:      p.units === 'metric' ? 'metric' : 'imperial',
+    timezone:   p.timezone || 'UTC',
+    setup_done_at: p.setupDoneAt ?? null,
   }
 }
 
