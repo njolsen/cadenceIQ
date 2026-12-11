@@ -47,6 +47,8 @@ Supabase key with that prefix is the publishable one.
 | `MAX_TESTERS` | optional, default `10` | API: the rider limit before the sign-up switch is first saved (CIQ-28; after that, Settings → Beta testers) |
 | `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile widget's **secret key** (see "Sign-up from the landing page") | API only: checks the robot test; without it sign-up stays closed |
 | `VITE_TURNSTILE_SITE_KEY` | the same widget's **site key** | browser (build time): shows the robot test |
+| `ANTHROPIC_API_KEY` | leave unset until the owner approves AI spending (CIQ-75; see "The AI coach") | API only, **Sensitive**: the coach's key to Claude. Never a `VITE_` variable |
+| `COACH_MODEL` | optional, default `claude-opus-5-5` (also `claude-sonnet-5-5`, `claude-haiku-5-5`) | API: the coach's model; one the server has no price for keeps the coach off |
 
 Set them for **Production**. Preview deployments get their own URLs, so Whoop / Strava login
 only works on production unless you add the preview's callback URL too. Changing a `VITE_`
@@ -214,6 +216,48 @@ consent, the profile and the apps, as for an invited tester.
    SMTP (Supabase → Authentication → Emails → SMTP; a sender such as Resend or Postmark, also
    needed for CIQ-91). When the limit is hit, the page tells the rider to try again later.
 3. Payment isn't part of sign-up yet (CIQ-42).
+
+## The AI coach (CIQ-70, switched on in CIQ-75)
+
+The server has an AI coach (`server/coach.cjs`): `POST /api/coach/ask` sends a rider's question to
+Claude, which reads that rider's own data through read-only lookups (rides, fitness / fatigue /
+form, Whoop recovery, the readiness journal, upcoming races, the profile) and answers. **It is off
+and costs nothing** until both of these are true:
+
+1. `ANTHROPIC_API_KEY` is set on the server, and
+2. `app_settings.coach_enabled` is true.
+
+Until then every coach route answers "Coach is off" and the server never contacts Anthropic.
+
+**Strava's data never goes to Claude:** its terms forbid sending it to AI models. The lookups leave
+out every ride whose source is Strava (Garmin and Zwift rides that arrive only through Strava
+included) and compute fitness from the other rides only, so the coach sees less than the app for
+a rider who uses only Strava. A test (`server/coach.test.js`) checks this.
+
+**Spending guards**, checked before every question (Supabase → Table Editor → `app_settings`, or
+`GET` / `POST /api/admin/coach` as an admin):
+
+| Column | Default | Meaning |
+|---|---|---|
+| `coach_enabled` | `false` | the switch |
+| `coach_daily_cap` | `20` | questions per rider per day (UTC) |
+| `coach_monthly_limit_usd` | `0` | what all riders' questions may cost per calendar month; `0` = nothing, so the coach stays shut even when switched on |
+
+Each question is logged in `coach_usage` (tokens, cost in US$ from the model's price, lookup names;
+never the question or answer). A question that fails half-way still counts what it used.
+
+**Switching it on (CIQ-75, only once the owner approves the spend):**
+
+1. Create a key at console.anthropic.com (an organization with billing; set a monthly spend limit
+   there too, as a second guard).
+2. Vercel → Environment Variables → `ANTHROPIC_API_KEY`, marked **Sensitive**, Production only;
+   redeploy. Never a `VITE_` variable, never in the repo or `.env.example` values.
+3. In `app_settings` set `coach_monthly_limit_usd` (for example 5), `coach_daily_cap`, then
+   `coach_enabled = true`.
+4. Before riders use it: update the privacy policy (Anthropic becomes a service that receives
+   riders' training and health data) and bump `POLICY_VERSION`, so everyone agrees again.
+
+To switch it off, set `coach_enabled = false` (immediate) or remove the key.
 
 ## Free-tier limits to watch
 Hobby includes about 1 million function invocations a month and up to 300 s per request.

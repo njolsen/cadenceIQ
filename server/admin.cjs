@@ -13,6 +13,7 @@
 const express = require('express')
 const { getAdmin, forgetUser } = require('./supabaseAdmin.cjs')
 const { MODES, allUsers, isRemoved, adminIds, activeRiders, loadSignupSettings, saveSignupSettings } = require('./riders.cjs')
+const { DEFAULT_MODEL, loadCoachSettings, saveCoachSettings, periodStarts } = require('./coachLimits.cjs')
 
 const FOREVER = '876000h' // Supabase bans for a duration: 100 years
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -42,7 +43,10 @@ function tester(u, profile, admins) {
 
 // getDb: the service-key client (tests pass a fake). captcha: whether the server has the
 // Turnstile secret that sign-up needs (without it, capped / open still take waitlist emails only).
-function adminRouter({ frontendOrigin, getDb = getAdmin, captcha = Boolean(process.env.TURNSTILE_SECRET_KEY) }) {
+function adminRouter({
+  frontendOrigin, getDb = getAdmin, captcha = Boolean(process.env.TURNSTILE_SECRET_KEY),
+  coachKey = process.env.ANTHROPIC_API_KEY, coachModel = process.env.COACH_MODEL || DEFAULT_MODEL,
+}) {
   const router = express.Router()
 
   // Only an admin, signed in, with the service key on the server.
@@ -124,6 +128,36 @@ function adminRouter({ frontendOrigin, getDb = getAdmin, captcha = Boolean(proce
     try {
       await saveSignupSettings(req.db, { mode, maxRiders })
       res.json({ mode, maxRiders, captcha })
+    } catch (err) {
+      fail(res, 502, err.message)
+    }
+  })
+
+  // The AI coach's switch and spending guards (CIQ-70): { enabled, dailyCap, monthlyLimitUsd,
+  // keySet, model, spentUsd } (spentUsd = this month so far). Off and $0 until the owner
+  // changes them (CIQ-75).
+  router.get('/coach', async (req, res) => {
+    try {
+      const settings = await loadCoachSettings(req.db)
+      const { data, error } = await req.db.from('coach_usage').select('cost_usd').gte('created_at', periodStarts().month)
+      if (error) throw new Error(`Couldn't read coach usage (${error.message})`)
+      const spentUsd = Math.round(data.reduce((s, r) => s + Number(r.cost_usd), 0) * 100) / 100
+      res.json({ ...settings, keySet: Boolean(coachKey), model: coachModel, spentUsd })
+    } catch (err) {
+      fail(res, 502, err.message)
+    }
+  })
+
+  router.post('/coach', async (req, res) => {
+    const enabled = req.body?.enabled
+    const dailyCap = Number(req.body?.dailyCap)
+    const monthlyLimitUsd = Number(req.body?.monthlyLimitUsd)
+    if (typeof enabled !== 'boolean') return fail(res, 400, 'Say whether the coach is on')
+    if (!Number.isInteger(dailyCap) || dailyCap < 0 || dailyCap > 200) return fail(res, 400, 'The daily cap is a whole number from 0 to 200')
+    if (!Number.isFinite(monthlyLimitUsd) || monthlyLimitUsd < 0 || monthlyLimitUsd > 1000) return fail(res, 400, 'The monthly limit is from $0 to $1,000')
+    try {
+      await saveCoachSettings(req.db, { enabled, dailyCap, monthlyLimitUsd })
+      res.json({ enabled, dailyCap, monthlyLimitUsd })
     } catch (err) {
       fail(res, 502, err.message)
     }

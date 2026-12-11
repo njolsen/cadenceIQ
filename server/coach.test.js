@@ -1,0 +1,278 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { createRequire } from 'module'
+
+const require = createRequire(import.meta.url)
+const express = require('express')
+const { coachRouter } = require('./coach.cjs')
+const { costUsd, periodStarts } = require('./coachLimits.cjs')
+const { runLookup, COACH_TOOLS, dateRange } = require('./coachData.cjs')
+
+const ME = 'rider-1'
+const OTHER = 'rider-2'
+
+// An in-memory service-key client: tables of rows, the filters the coach uses, insert / upsert.
+// ignoreNeq: a database that ignores `neq`, to prove the code drops Strava rows on its own too.
+function fakeDb(tables, { ignoreNeq = false } = {}) {
+  const reads = []
+  const from = name => {
+    const filters = []
+    let opts = {}
+    let limit = Infinity
+    let range = null
+    const rows = () => {
+      let out = (tables[name] ?? []).filter(r => filters.every(f => f(r)))
+      if (range) out = out.slice(range[0], range[1] + 1)
+      return out.slice(0, limit)
+    }
+    const b = {
+      select: (_cols, o = {}) => { opts = o; reads.push(name); return b },
+      eq: (k, v) => { filters.push(r => r[k] === v); return b },
+      neq: (k, v) => { if (!ignoreNeq) filters.push(r => r[k] !== v); return b },
+      gte: (k, v) => { filters.push(r => r[k] >= v); return b },
+      lte: (k, v) => { filters.push(r => r[k] <= v); return b },
+      order: () => b,
+      limit: n => { limit = n; return b },
+      range: (a, z) => { range = [a, z]; return b },
+      maybeSingle: () => Promise.resolve({ data: rows()[0] ?? null, error: null }),
+      insert: row => { (tables[name] ??= []).push({ created_at: new Date().toISOString(), ...row }); return Promise.resolve({ error: null }) },
+      upsert: row => { tables[name] = [{ ...(tables[name]?.[0] ?? {}), ...row }]; return Promise.resolve({ error: null }) },
+      then: (ok, bad) => Promise.resolve(opts.head ? { count: rows().length, data: null, error: null } : { data: rows(), error: null }).then(ok, bad),
+    }
+    return b
+  }
+  return { from, reads, tables }
+}
+
+const ride = (userId, source, date, np, extra = {}) => ({
+  user_id: userId, source, external_id: `${source}-${date}`, date, start_time: `${date}T${source === 'strava' ? '07' : '12'}:00:00Z`,
+  sport: 'Ride', sport_type: 'Ride', moving_time_s: 3600, distance_m: 30000, elevation_gain_m: 300,
+  avg_hr: 140, max_hr: 170, avg_power: np - 10, normalized_power: np, strain: null, trainer: false, name: 'Morning ride', ...extra,
+})
+
+function data() {
+  const today = new Date().toISOString().slice(0, 10)
+  const d = n => { const x = new Date(); x.setUTCDate(x.getUTCDate() - n); return x.toISOString().slice(0, 10) }
+  return {
+    today, d,
+    tables: {
+      app_settings: [{ id: true, coach_enabled: true, coach_daily_cap: 3, coach_monthly_limit_usd: 5 }],
+      profiles: [{ id: ME, ftp: 250, weight_kg: '70.00', zones: null, units: 'metric', timezone: 'UTC', race_categories: {}, first_name: 'Secret' }],
+      activities: [
+        ride(ME, 'zwift', d(3), 200),
+        ride(ME, 'strava', d(2), 400, { name: 'From Strava' }), // Strava only
+        ride(ME, 'strava', d(3), 200),                            // Strava's copy of the Zwift ride
+        ride(ME, 'upload', d(1), 220),
+        ride(OTHER, 'zwift', d(1), 300),
+      ],
+      recovery_days: [{ user_id: ME, date: d(1), source: 'whoop', recovery_score: 70, hrv_ms: 80, resting_hr: 50, sleep_hours: '7.50', sleep_performance: 90, strain: '12.1' }],
+      schedule_days: [
+        { user_id: ME, date: d(1), stress: 'low', injury: 'none', logged_at: 'x', readiness: { score: 72 }, choice: { option: 'plan', kind: 'endurance', label: 'Endurance', minutes: 60, tss: 50 }, blocks: [{ label: 'Doctor appointment' }] },
+        { user_id: ME, date: d(2), stress: 'none', injury: 'none', logged_at: null, readiness: null, choice: null },
+      ],
+      races: [{ user_id: ME, name: 'Spring Crit', date: '2999-04-01', priority: 'A', event_type: 'Crit', distance: '40 km' }],
+      coach_usage: [],
+    },
+  }
+}
+
+// A fake Claude: replies are handed out in order; every request is kept.
+function fakeClient(replies) {
+  const requests = []
+  return {
+    requests,
+    messages: { create: async req => { requests.push(structuredClone(req)); const r = replies.shift(); if (r instanceof Error) throw r; return r } },
+  }
+}
+const usage = (i, o) => ({ input_tokens: i, output_tokens: o, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 })
+const toolUse = (name, input = {}) => ({ stop_reason: 'tool_use', usage: usage(1000, 100), content: [{ type: 'tool_use', id: `t-${name}`, name, input }] })
+const answer = text => ({ stop_reason: 'end_turn', usage: usage(2000, 300), content: [{ type: 'text', text }] })
+
+let server, base, db, client, made, apiKey, userId
+async function start() {
+  const app = express()
+  app.use(express.json())
+  app.use((req, _res, next) => { req.userId = userId; next() })
+  app.use('/api/coach', coachRouter({ getDb: () => db, apiKey, model: 'claude-opus-5-5', makeClient: () => { made++; return client } }))
+  await new Promise(r => { server = app.listen(0, r) })
+  base = `http://127.0.0.1:${server.address().port}/api/coach`
+}
+const ask = question => fetch(`${base}/ask`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question }) })
+
+let fixture
+beforeEach(async () => {
+  fixture = data()
+  db = fakeDb(fixture.tables)
+  client = fakeClient([])
+  made = 0
+  apiKey = 'test-key'
+  userId = ME
+  await start()
+})
+afterEach(() => new Promise(r => server.close(r)))
+
+describe('the coach is off by default (CIQ-70)', () => {
+  it('answers "Coach is off" without a key, and makes no outside call', async () => {
+    apiKey = undefined
+    server.close(); await start()
+    expect(await (await fetch(`${base}/status`)).json()).toEqual({ on: false, reason: 'off', message: 'Coach is off' })
+    const r = await ask('How am I doing?')
+    expect(r.status).toBe(503)
+    expect(await r.json()).toMatchObject({ error: 'Coach is off', off: true })
+    expect(made).toBe(0)
+    expect(db.reads).toEqual([]) // not even the settings are read
+  })
+
+  it('answers "Coach is off" with a key while the owner\'s switch is off', async () => {
+    fixture.tables.app_settings = [{ id: true, coach_enabled: false, coach_daily_cap: 20, coach_monthly_limit_usd: 0 }]
+    expect(await (await fetch(`${base}/status`)).json()).toMatchObject({ on: false, message: 'Coach is off' })
+    expect((await ask('How am I doing?')).status).toBe(503)
+    fixture.tables.app_settings = []
+    expect((await ask('How am I doing?')).status).toBe(503) // no settings row = off
+    expect(made).toBe(0)
+    expect(client.requests).toEqual([])
+  })
+
+  it('stays off with a model it has no price for', async () => {
+    server.close()
+    const app = express()
+    app.use(express.json())
+    app.use((req, _res, next) => { req.userId = ME; next() })
+    app.use('/api/coach', coachRouter({ getDb: () => db, apiKey, model: 'claude-unknown', makeClient: () => { made++; return client } }))
+    await new Promise(r => { server = app.listen(0, r) })
+    base = `http://127.0.0.1:${server.address().port}/api/coach`
+    expect(await (await fetch(`${base}/status`)).json()).toMatchObject({ on: false, reason: 'model' })
+    expect(made).toBe(0)
+  })
+
+  it('needs a signed-in rider', async () => {
+    userId = null
+    expect((await ask('Hi')).status).toBe(401)
+    expect(await (await fetch(`${base}/status`)).json()).toMatchObject({ on: false })
+  })
+})
+
+describe('spending guards', () => {
+  it('stops a rider at the daily cap before calling Claude', async () => {
+    const now = new Date().toISOString()
+    fixture.tables.coach_usage = [1, 2, 3].map(() => ({ user_id: ME, created_at: now, cost_usd: 0.01 }))
+    fixture.tables.coach_usage.push({ user_id: OTHER, created_at: now, cost_usd: 0.01 })
+    const r = await ask('How am I doing?')
+    expect(r.status).toBe(429)
+    expect(await r.json()).toMatchObject({ reason: 'daily' })
+    expect(made).toBe(0)
+
+    userId = OTHER // another rider's questions don't count against this one
+    client = fakeClient([answer('Fine.')])
+    expect((await ask('How am I doing?')).status).toBe(200)
+  })
+
+  it('stops everyone at the monthly limit, and a $0 limit means no spending', async () => {
+    fixture.tables.coach_usage = [{ user_id: OTHER, created_at: new Date().toISOString(), cost_usd: '5.000000' }]
+    expect(await (await ask('How am I doing?')).json()).toMatchObject({ reason: 'monthly' })
+    fixture.tables.coach_usage = [{ user_id: OTHER, created_at: '2000-01-01T00:00:00Z', cost_usd: 100 }] // an earlier month
+    fixture.tables.app_settings[0].coach_monthly_limit_usd = 0
+    expect(await (await ask('How am I doing?')).json()).toMatchObject({ reason: 'monthly' })
+    expect(made).toBe(0)
+  })
+
+  it('counts cost from the token prices', () => {
+    expect(costUsd('claude-opus-5-5', { input_tokens: 1e6, output_tokens: 1e5, cache_read_input_tokens: 1e6, cache_creation_input_tokens: 1e5 })).toBe(4 + 2 + 0.2 + 0.5)
+    expect(costUsd('claude-haiku-5-5', usage(1e6, 1e6))).toBe(0.6)
+    expect(() => costUsd('claude-unknown', usage(1, 1))).toThrow()
+  })
+
+  it('periods start at UTC midnight and the 1st of the month', () => {
+    expect(periodStarts(new Date('2026-12-11T15:30:00Z'))).toEqual({ day: '2026-12-11T00:00:00.000Z', month: '2026-12-01T00:00:00.000Z' })
+  })
+})
+
+describe('asking the coach', () => {
+  it('runs the lookups Claude asks for, answers, and records the tokens and cost', async () => {
+    client = fakeClient([toolUse('get_rides', { start: fixture.d(7), end: fixture.today }), answer('Ride easy today.')])
+    const r = await ask('  Should I ride hard today?  ')
+    expect(await r.json()).toEqual({ answer: 'Ride easy today.', lookups: ['get_rides'], stopped: 'end_turn' })
+
+    const [first, second] = client.requests
+    expect(first.model).toBe('claude-opus-5-5')
+    expect(first.thinking).toEqual({ type: 'adaptive' })
+    expect(first.system.at(-1).cache_control).toEqual({ type: 'ephemeral' })
+    expect(first.tools.map(t => t.name)).toEqual(COACH_TOOLS.map(t => t.name))
+    expect(first.messages[0].content).toContain('Should I ride hard today?')
+    expect(second.messages[1]).toEqual({ role: 'assistant', content: toolUse('get_rides').content.map(b => ({ ...b, input: { start: fixture.d(7), end: fixture.today } })) })
+    const result = second.messages[2].content[0]
+    expect(result).toMatchObject({ type: 'tool_result', tool_use_id: 't-get_rides' })
+    expect(JSON.parse(result.content).rides.map(x => x.source)).toEqual(['zwift', 'upload'])
+
+    expect(fixture.tables.coach_usage).toHaveLength(1)
+    expect(fixture.tables.coach_usage[0]).toMatchObject({
+      user_id: ME, model: 'claude-opus-5-5', input_tokens: 3000, output_tokens: 400, lookups: ['get_rides'], cost_usd: costUsd('claude-opus-5-5', usage(3000, 400)),
+    })
+  })
+
+  it('handles a refusal and a failed call, and still counts what was spent', async () => {
+    client = fakeClient([{ stop_reason: 'refusal', usage: usage(500, 0), content: [] }])
+    expect(await (await ask('Something odd')).json()).toMatchObject({ stopped: 'refusal', answer: expect.stringMatching(/can't help/) })
+    client = fakeClient([toolUse('get_profile'), Object.assign(new Error('overloaded'), { status: 529 })])
+    server.close(); await start() // a fresh router, so it picks up the new fake client
+    expect((await ask('How am I doing?')).status).toBe(502)
+    expect(fixture.tables.coach_usage.map(u => u.input_tokens)).toEqual([500, 1000])
+  })
+
+  it('stops after too many lookups', async () => {
+    client = fakeClient(Array.from({ length: 6 }, () => toolUse('get_profile')))
+    expect(await (await ask('Loop')).json()).toMatchObject({ stopped: 'turns', lookups: Array(6).fill('get_profile') })
+    expect(client.requests).toHaveLength(6)
+  })
+
+  it('refuses an empty or very long question', async () => {
+    expect((await ask(' ')).status).toBe(400)
+    expect((await ask('x'.repeat(2001))).status).toBe(400)
+    expect(made).toBe(0)
+  })
+})
+
+describe('the lookups', () => {
+  const ctx = () => ({ db, userId: ME, today: fixture.today })
+  const run = async (name, input) => JSON.parse((await runLookup(ctx(), name, input)).content)
+
+  it('never pass on anything from Strava, even if the database returned it', async () => {
+    db = fakeDb(fixture.tables, { ignoreNeq: true })
+    const range = { start: fixture.d(30), end: fixture.today }
+    for (const { name } of COACH_TOOLS) {
+      const text = (await runLookup(ctx(), name, range)).content
+      expect(text).not.toMatch(/strava/i)
+      expect(text).not.toContain('From Strava')
+    }
+    // Fitness counts the Zwift and upload rides only: no load on the Strava-only day.
+    const fitness = await run('get_fitness', range)
+    const byDate = Object.fromEntries(fitness.days.map(x => [x.date, x.tss]))
+    expect(byDate[fixture.d(2)]).toBe(0)
+    expect(byDate[fixture.d(3)]).toBe(64) // the Zwift ride at FTP 250: 1 h at IF 0.8
+    expect(byDate[fixture.d(1)]).toBeGreaterThan(0)
+  })
+
+  it('read only the rider\'s own rows, and leave out personal details', async () => {
+    const rides = await run('get_rides', { start: fixture.d(30), end: fixture.today })
+    expect(rides.rides).toHaveLength(2)
+    expect(rides.rides[0]).toMatchObject({ source: 'zwift', moving_min: 60, distance_km: 30, tss: 64, intensity_factor: 0.8 })
+    expect(JSON.stringify(rides)).not.toContain('Morning ride')
+
+    const profile = await run('get_profile')
+    expect(profile).toEqual({ ftp: 250, weight_kg: 70, zones: null, units: 'metric', timezone: 'UTC', race_categories: {} })
+
+    const journal = await run('get_readiness_journal', { start: fixture.d(30) })
+    expect(journal.days).toEqual([{ date: fixture.d(1), stress: 'low', injury: 'none', readiness: { score: 72 }, picked: { option: 'plan', kind: 'endurance', label: 'Endurance', minutes: 60, tss: 50 } }])
+    expect(JSON.stringify(journal)).not.toContain('Doctor')
+
+    expect((await run('get_recovery', { start: fixture.d(30) })).days[0]).toMatchObject({ recovery_score: 70, sleep_hours: 7.5, strain: 12.1 })
+    expect((await run('get_upcoming_races')).races).toEqual([{ name: 'Spring Crit', date: '2999-04-01', priority: 'A', event_type: 'Crit', distance: '40 km' }])
+  })
+
+  it('send a bad date range back to Claude as an error', async () => {
+    expect(await runLookup(ctx(), 'get_rides', { start: 'last week' })).toEqual({ content: 'Dates must be YYYY-MM-DD', isError: true })
+    expect((await runLookup(ctx(), 'get_rides', { start: '2026-03-01', end: '2026-01-01' })).isError).toBe(true)
+    expect((await runLookup(ctx(), 'nope', {})).isError).toBe(true)
+    expect(() => dateRange({ start: '2024-01-01', end: '2026-01-01' }, '2026-01-01')).toThrow(/366/)
+    expect(dateRange({}, '2026-12-11')).toEqual({ start: '2026-11-14', end: '2026-12-11' })
+  })
+})

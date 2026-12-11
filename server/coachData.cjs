@@ -1,0 +1,182 @@
+'use strict'
+
+// The AI coach's read-only lookups (CIQ-70): what Claude may ask about one rider. Each runs
+// with the service key, so every query is filtered on the rider's own id here.
+//
+// The Strava rule: Strava's terms don't allow its data to be sent to AI models, so nothing
+// that came only from Strava reaches Claude. Rides are read without source = 'strava' (twice:
+// in the query and again in code, see withoutStrava), fitness / fatigue / form is recomputed
+// from those rides only (daily_metrics includes Strava rides, so it isn't used), and rides
+// aren't merged with their Strava copies, so no field is borrowed from one. Garmin and Zwift
+// rides that reach us only through Strava are Strava's too and are left out.
+//
+// Also left out on purpose: names, emails, locations, ride titles and the day's schedule blocks
+// (Google Calendar event titles are personal).
+
+const MAX_DAYS = 366
+const PAGE = 1000
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
+
+const RIDE_COLUMNS = 'source, sport, sport_type, start_time, date, moving_time_s, distance_m, elevation_gain_m, ' +
+  'avg_cadence, avg_hr, max_hr, avg_power, normalized_power, strain, trainer'
+
+// Rows a lookup may pass on: never one from Strava, whatever the query returned.
+const withoutStrava = rows => rows.filter(r => r.source !== 'strava')
+
+function addDays(iso, n) {
+  const d = new Date(`${iso}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + n)
+  return d.toISOString().slice(0, 10)
+}
+
+// { start, end } from Claude's input, checked: real dates, start ≤ end, at most MAX_DAYS.
+function dateRange(input, today) {
+  const end = input?.end ?? today
+  const start = input?.start ?? addDays(end, -27)
+  if (!ISO_DATE.test(start) || !ISO_DATE.test(end) || Number.isNaN(Date.parse(start)) || Number.isNaN(Date.parse(end))) {
+    throw new LookupError('Dates must be YYYY-MM-DD')
+  }
+  if (start > end) throw new LookupError('start must be on or before end')
+  if (addDays(start, MAX_DAYS) < end) throw new LookupError(`At most ${MAX_DAYS} days at a time`)
+  return { start, end }
+}
+
+// A problem with Claude's input: sent back to Claude as an error result, not a failure.
+class LookupError extends Error {}
+
+async function readAll(query) {
+  const rows = []
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await query().range(from, from + PAGE - 1)
+    if (error) throw new Error('Could not read saved data')
+    rows.push(...data)
+    if (data.length < PAGE) return rows
+  }
+}
+
+async function profile(db, userId) {
+  const { data, error } = await db.from('profiles').select('ftp, weight_kg, zones, units, timezone, race_categories').eq('id', userId).maybeSingle()
+  if (error) throw new Error('Could not read the profile')
+  return data ?? {}
+}
+
+async function ridesBetween(db, userId, start, end, columns = RIDE_COLUMNS) {
+  return withoutStrava(await readAll(() => db.from('activities').select(columns)
+    .eq('user_id', userId).neq('source', 'strava').gte('date', start).lte('date', end).order('start_time')))
+}
+
+// Each lookup: (ctx, input) → a JSON-able result. ctx = { db, userId, today }.
+const LOOKUPS = {
+  get_profile: {
+    description: "The rider's FTP (watts), weight (kg), power zones, units, timezone and racing categories. FTP and weight are null until the rider enters them.",
+    input_schema: { type: 'object', properties: {}, additionalProperties: false },
+    run: async ({ db, userId }) => {
+      const p = await profile(db, userId)
+      return { ftp: p.ftp ?? null, weight_kg: p.weight_kg != null ? Number(p.weight_kg) : null, zones: p.zones ?? null,
+        units: p.units ?? 'imperial', timezone: p.timezone ?? 'UTC', race_categories: p.race_categories ?? {} }
+    },
+  },
+
+  get_rides: {
+    description: 'Completed rides between two dates (inclusive, at most a year), oldest first, scored at the current FTP: duration, distance, climbing, heart rate, power, TSS and intensity factor. Only rides recorded by Zwift, Whoop, Garmin or a .fit upload; rides that came only through Strava are not available.',
+    input_schema: dateSchema(),
+    run: async ({ db, userId, today }, input) => {
+      const { start, end } = dateRange(input, today)
+      const [{ rowToActivity }, p] = await Promise.all([import('../src/lib/activityRows.js'), profile(db, userId)])
+      const rows = await ridesBetween(db, userId, start, end)
+      return { start, end, rides: rows.map(r => {
+        const a = rowToActivity({ ...r, external_id: '' }, p.ftp ?? null)
+        return {
+          date: r.date, source: r.source, sport: r.sport_type || r.sport, indoor: r.trainer === true,
+          moving_min: Math.round((r.moving_time_s ?? 0) / 60), distance_km: r.distance_m ? +(r.distance_m / 1000).toFixed(1) : null,
+          climbing_m: r.elevation_gain_m ?? null, avg_hr: r.avg_hr ?? null, max_hr: r.max_hr ?? null,
+          avg_power: r.avg_power ?? null, normalized_power: r.normalized_power ?? null,
+          tss: a.est_tss, tss_estimated: a.tss_estimated, intensity_factor: a.intensity_factor, whoop_strain: a.strain,
+        }
+      }) }
+    },
+  },
+
+  get_fitness: {
+    description: 'Daily fitness (CTL, 42-day), fatigue (ATL, 7-day) and form (TSB = CTL - ATL) between two dates, from the same rides get_rides returns (so it leaves out rides that came only through Strava and can read lower than the app).',
+    input_schema: dateSchema(),
+    run: async ({ db, userId, today }, input) => {
+      const { start, end } = dateRange(input, today)
+      const [{ ACTIVITY_COLUMNS }, { pmcFromRows, historyStart }, p] = await Promise.all([
+        import('../src/lib/activityRows.js'), import('../src/lib/pmc.js'), profile(db, userId)])
+      const rows = await ridesBetween(db, userId, historyStart(end), end, ACTIVITY_COLUMNS)
+      const series = pmcFromRows(rows, p.ftp ?? null, end).filter(d => d.date >= start)
+      return { start, end, ftp: p.ftp ?? null, days: series.map(({ date, tss, ctl, atl, tsb }) => ({ date, tss, ctl, atl, tsb })) }
+    },
+  },
+
+  get_recovery: {
+    description: 'Morning recovery per day between two dates: recovery score (0-100), HRV (ms), resting heart rate, hours slept, sleep performance and the day strain, from Whoop.',
+    input_schema: dateSchema(),
+    run: async ({ db, userId, today }, input) => {
+      const { start, end } = dateRange(input, today)
+      const { data, error } = await db.from('recovery_days')
+        .select('date, source, recovery_score, hrv_ms, resting_hr, sleep_hours, sleep_performance, strain')
+        .eq('user_id', userId).gte('date', start).lte('date', end).order('date')
+      if (error) throw new Error('Could not read recovery')
+      return { start, end, days: data.map(d => ({
+        date: d.date, source: d.source, recovery_score: d.recovery_score, hrv_ms: d.hrv_ms, resting_hr: d.resting_hr,
+        sleep_hours: d.sleep_hours != null ? Number(d.sleep_hours) : null, sleep_performance: d.sleep_performance,
+        strain: d.strain != null ? Number(d.strain) : null,
+      })) }
+    },
+  },
+
+  get_readiness_journal: {
+    description: "The rider's logged days between two dates: the readiness the app showed (score 0-100, recovery part, schedule part, longest free window in hours, advice), the stress and injury they logged, and the option they picked (easier / plan / pick / push / coach) with its workout name, minutes and planned TSS.",
+    input_schema: dateSchema(),
+    run: async ({ db, userId, today }, input) => {
+      const { start, end } = dateRange(input, today)
+      const { data, error } = await db.from('schedule_days').select('date, stress, injury, logged_at, readiness, choice')
+        .eq('user_id', userId).gte('date', start).lte('date', end).order('date')
+      if (error) throw new Error('Could not read the journal')
+      return { start, end, days: data.filter(d => d.logged_at).map(d => ({
+        date: d.date, stress: d.stress, injury: d.injury, readiness: d.readiness ?? null, picked: d.choice ? { option: d.choice.option, kind: d.choice.kind, label: d.choice.label, minutes: d.choice.minutes, tss: d.choice.tss } : null,
+      })) }
+    },
+  },
+
+  get_upcoming_races: {
+    description: 'Races from today on, soonest first: name, date, priority (A = main goal, B, C), type and distance.',
+    input_schema: { type: 'object', properties: {}, additionalProperties: false },
+    run: async ({ db, userId, today }) => {
+      const { data, error } = await db.from('races').select('name, date, priority, event_type, distance')
+        .eq('user_id', userId).gte('date', today).order('date').limit(50)
+      if (error) throw new Error('Could not read races')
+      return { today, races: data.map(r => ({ name: r.name, date: r.date, priority: r.priority, event_type: r.event_type, distance: r.distance })) }
+    },
+  },
+}
+
+function dateSchema() {
+  return {
+    type: 'object',
+    properties: {
+      start: { type: 'string', description: 'First day, YYYY-MM-DD. Default: 27 days before end.' },
+      end: { type: 'string', description: 'Last day, YYYY-MM-DD. Default: today.' },
+    },
+    additionalProperties: false,
+  }
+}
+
+// The tool list for Claude.
+const COACH_TOOLS = Object.entries(LOOKUPS).map(([name, { description, input_schema }]) => ({ name, description, input_schema }))
+
+// Runs one lookup → { content, isError }. content is the JSON text for the tool_result.
+async function runLookup(ctx, name, input) {
+  const lookup = LOOKUPS[name]
+  if (!lookup) return { content: `Unknown lookup ${name}`, isError: true }
+  try {
+    return { content: JSON.stringify(await lookup.run(ctx, input ?? {})), isError: false }
+  } catch (err) {
+    if (err instanceof LookupError) return { content: err.message, isError: true }
+    throw err
+  }
+}
+
+module.exports = { COACH_TOOLS, LOOKUPS, runLookup, dateRange, withoutStrava, LookupError }
