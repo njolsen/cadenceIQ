@@ -178,7 +178,7 @@ The function sets `VERCEL`, which turns on hosted mode in `server/server.cjs`:
 - **OAuth state is signed, not stored** (`server/oauthState.cjs`), so the callback can land on
   any function instance; a cookie set when the login starts ties it to the same browser.
 - **No Zwift folder.** Connect Zwift to Strava (Zwift → Settings → Connections) and Zwift rides
-  arrive with the Strava sync. The Settings card says so.
+  arrive with the Strava sync. Settings → Connections says so.
 - **Uploaded .fit files are read, not kept on disk**; the app saves the ride to the database as
   before. Vercel accepts request bodies up to 4.5 MB, so larger files fail there.
 - The one-time import of the old Mac workouts file only runs locally.

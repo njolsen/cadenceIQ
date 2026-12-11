@@ -8,6 +8,7 @@ import LegalPage from './sections/legal/LegalPage'
 import { AuthProvider } from './context/AuthContext'
 import { ProfileProvider } from './context/ProfileContext'
 import { StravaProvider } from './context/StravaContext'
+import ConnectAppsGate from './components/profile/ConnectAppsGate'
 import './styles/global.css'
 
 // /privacy and /terms are public (CIQ-34); everything else is behind sign-in.
@@ -29,15 +30,17 @@ function SignedInApp() {
       <AuthGate>
         <ProfileProvider>
           <StravaProvider>
-            <Routes>
-              <Route path="/" element={<AppShell />}>
-                <Route index element={<Navigate to="/athlete" replace />} />
-                <Route path="athlete"   element={<AthleteSection />} />
-                <Route path="equipment" element={<EquipmentSection />} />
-                <Route path="social"    element={<SocialSection />} />
-                <Route path="analytics" element={<Navigate to="/athlete" replace />} />
-              </Route>
-            </Routes>
+            <ConnectAppsGate>
+              <Routes>
+                <Route path="/" element={<AppShell />}>
+                  <Route index element={<Navigate to="/athlete" replace />} />
+                  <Route path="athlete"   element={<AthleteSection />} />
+                  <Route path="equipment" element={<EquipmentSection />} />
+                  <Route path="social"    element={<SocialSection />} />
+                  <Route path="analytics" element={<Navigate to="/athlete" replace />} />
+                </Route>
+              </Routes>
+            </ConnectAppsGate>
           </StravaProvider>
         </ProfileProvider>
       </AuthGate>
