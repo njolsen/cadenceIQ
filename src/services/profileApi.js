@@ -2,6 +2,7 @@ import { supabase } from './supabase'
 import { computeZones } from '../lib/powerZones'
 import { browserTimezone } from '../lib/units'
 import { cleanCategories, cleanLicense } from '../lib/raceCategories'
+import { cleanIntake } from '../lib/planIntake'
 
 // The athlete profile: the `profiles` row of the signed-in user, or localStorage when the
 // app runs local-only (no Supabase keys). Weight is kg, as the database stores it.
@@ -9,15 +10,16 @@ import { cleanCategories, cleanLicense } from '../lib/raceCategories'
 // profile already had details in it before that step existed. onboarding: the Getting started
 // checklist's state (CIQ-30): { skipped: [step keys], hiddenAt: iso | null }. consentVersion /
 // consentAt: the policy version agreed to, with health-data consent, and when (CIQ-34).
+// coachIntake: Build my plan's saved answers (CIQ-92), or null before the first save.
 
 const LOCAL_KEY = 'ciq_profile'
-const COLUMNS = 'first_name, last_name, location, ftp, weight_kg, zones, avatar_url, units, timezone, setup_done_at, race_categories, usac_license, onboarding, consent_version, consent_at'
+const COLUMNS = 'first_name, last_name, location, ftp, weight_kg, zones, avatar_url, units, timezone, setup_done_at, race_categories, usac_license, onboarding, consent_version, consent_at, coach_intake'
 
 export const EMPTY_PROFILE = {
   firstName: '', lastName: '', location: '', ftp: null, weight: null, zones: null, avatarUrl: null,
   units: 'imperial', timezone: 'UTC', setupDoneAt: null, setupDone: false,
   raceCategories: {}, usacLicense: null, onboarding: { skipped: [], hiddenAt: null },
-  consentVersion: null, consentAt: null,
+  consentVersion: null, consentAt: null, coachIntake: null,
 }
 
 // Stored zones keep only the boundaries; names, labels and colors come from computeZones().
@@ -58,6 +60,7 @@ function fromRow(row) {
     onboarding:     cleanOnboarding(row?.onboarding),
     consentVersion: row?.consent_version ?? null,
     consentAt:      row?.consent_at ?? null,
+    coachIntake:    row?.coach_intake ? cleanIntake(row.coach_intake) : null,
   }
 }
 
@@ -78,6 +81,7 @@ function toRow(p) {
     onboarding:      cleanOnboarding(p.onboarding),
     consent_version: p.consentVersion ?? null,
     consent_at:      p.consentAt ?? null,
+    coach_intake:    p.coachIntake ? cleanIntake(p.coachIntake) : null,
   }
 }
 

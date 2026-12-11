@@ -58,11 +58,14 @@ export const EXAMPLE_ROWS = [
 
 export const PLAN_FILE_TYPES = 'a spreadsheet (.xlsx or .csv), a Word table (.docx) or a PDF with a table'
 
-// Pasted into any AI chat together with the original plan. Plain text, no app data in it.
-export const AI_PROMPT = `Turn the training plan I'm sharing into a table that a training app can read exactly.
+const HEADER = PLAN_COLUMNS.map(c => c.label).join(',')
+const ZONE_TEXT = 'Coggan: Z1 under 55% FTP, Z2 56-75%, Z3 76-90%, Z4 91-105%, Z5 106-120%, Z6 121-150%, Z7 over 150%'
 
-Output a CSV file with these columns, in this order, and nothing else:
-${PLAN_COLUMNS.map(c => c.label).join(',')}
+// The file format as prompt text, shared by the conversion prompt below and Build my plan's
+// prompt (lib/planIntake.js). tssRule: what to do with the tss column.
+export function formatInstructions({ tssRule, extraRules = [] }) {
+  return `Output a CSV file with these columns, in this order, and nothing else:
+${HEADER}
 
 Rows:
 - One row per workout session (leave type blank). Use week (1 = the first week) and day (Mon, Tue, Wed, Thu, Fri, Sat, Sun). If the plan uses calendar dates instead, fill date as YYYY-MM-DD and leave week and day blank.
@@ -75,19 +78,26 @@ Session columns:
 - title: the session's name, short (e.g. "Sweet spot 3x10").
 - sport: "bike" for any ride, "gym" for strength or other training.
 - duration: total time as h:mm (1:30 = 90 minutes).
-- structure: the ride's steps separated by semicolons. Each step is a time (h, m or s: 1h30m, 10m, 30s) and a target, either a power zone Z1 to Z7 (Coggan: Z1 under 55% FTP, Z2 56-75%, Z3 76-90%, Z4 91-105%, Z5 106-120%, Z6 121-150%, Z7 over 150%) or a percentage of FTP like 95% or 88-94%. Repeats are written sets x (steps), e.g. 4x(8m 100%; 4m Z1). You may start a step with warm-up, cool-down or ramp (ramp 10m 50-75% climbs from 50% to 75%). Convert heart-rate or effort (RPE) targets to the matching power zone. Leave structure blank for gym sessions and for rides with no set structure, and say what to do in notes.
+- structure: the ride's steps separated by semicolons. Each step is a time (h, m or s: 1h30m, 10m, 30s) and a target, either a power zone Z1 to Z7 (${ZONE_TEXT}) or a percentage of FTP like 95% or 88-94%. Repeats are written sets x (steps), e.g. 4x(8m 100%; 4m Z1). You may start a step with warm-up, cool-down or ramp (ramp 10m 50-75% climbs from 50% to 75%). Convert heart-rate or effort (RPE) targets to the matching power zone. Leave structure blank for gym sessions and for rides with no set structure, and say what to do in notes.
 - key: "yes" for the week's key sessions (the ones the plan says matter most, such as the main interval session and the long ride), otherwise blank.
-- tss: the session's TSS if the plan states it, otherwise blank. Don't estimate it.
+- tss: ${tssRule}
 - notes: anything else from the plan for that session (cadence, terrain, fuelling, alternatives).
 
 Rules:
-- Keep every session in the plan and don't add, merge or change any.
-- Put any text that contains a comma in double quotes.
-- Reply with the CSV as a downloadable file named plan.csv. If you can't make files, reply with only the CSV in one code block.
+${[...extraRules, 'Put any text that contains a comma in double quotes.', 'Reply with the CSV as a downloadable file named plan.csv. If you can\'t make files, reply with only the CSV in one code block.'].map(r => `- ${r}`).join('\n')}
 
 Example rows:
-${PLAN_COLUMNS.map(c => c.label).join(',')}
+${HEADER}
 ${EXAMPLE_ROWS.map(csvRow).join('\n')}`
+}
+
+// Pasted into any AI chat together with the original plan. Plain text, no app data in it.
+export const AI_PROMPT = `Turn the training plan I'm sharing into a table that a training app can read exactly.
+
+${formatInstructions({
+  tssRule: 'the session\'s TSS if the plan states it, otherwise blank. Don\'t estimate it.',
+  extraRules: ['Keep every session in the plan and don\'t add, merge or change any.'],
+})}`
 
 // A row as one CSV line in PLAN_COLUMNS order, quoting values that need it.
 export function csvRow(row) {

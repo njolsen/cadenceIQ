@@ -1,0 +1,135 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useProfile } from '../../../../context/ProfileContext'
+import { weightUnit } from '../../../../lib/units'
+import { INTAKE_SECTIONS, cleanIntake, intakeHints, intakeMissing, intakePrefill, intakePrompt } from '../../../../lib/planIntake'
+import IntakeField from './IntakeField'
+
+const muted = { color: 'var(--color-text-muted)' }
+const link = { color: 'var(--color-blue-text)' }
+
+// Build my plan (CIQ-92): the questions a coach would ask, answered once and saved to the
+// profile (profiles.coach_intake), then a prompt for any AI chat that writes the plan in the
+// CadenceIQ format; the reply goes in through Upload my plan (CIQ-87). No AI call from the app.
+// races: the season's; activityByDate: the loaded rides, for hints only; onUpload: opens the upload.
+export default function BuildMyPlan({ races, activityByDate, today, onClose, onUpload }) {
+  const { profile, updateProfile } = useProfile()
+  const [answers, setAnswers] = useState(() => profile.coachIntake ?? intakePrefill({ profile, races, today }))
+  const [dirty, setDirty] = useState(!profile.coachIntake)
+  const [saveState, setSaveState] = useState(null) // null | 'saving' | 'saved' | 'failed'
+  const [copied, setCopied] = useState(null) // null | 'ok' | 'failed'
+  const [showPrompt, setShowPrompt] = useState(false)
+
+  const rides = useMemo(() => Object.entries(activityByDate ?? {}).flatMap(([date, list]) => list.map(r => ({ date, est_tss: r.est_tss, moving_time_s: r.moving_time_s }))), [activityByDate])
+  const hints = useMemo(() => intakeHints(rides, today), [rides, today])
+  const missing = intakeMissing(answers)
+  const prompt = useMemo(() => intakePrompt(answers, { units: profile.units }), [answers, profile.units])
+  const unit = weightUnit(profile.units)
+
+  const save = useCallback(async () => {
+    setSaveState('saving')
+    try {
+      await updateProfile({ coachIntake: cleanIntake(answers) })
+      setDirty(false); setSaveState('saved')
+      return true
+    } catch {
+      setSaveState('failed')
+      return false
+    }
+  }, [answers, updateProfile])
+
+  // Closing keeps what was typed: unsaved answers are saved on the way out.
+  const close = useCallback(() => { if (dirty) save(); onClose() }, [dirty, save, onClose])
+
+  useEffect(() => {
+    const onKey = e => { if (e.key === 'Escape') close() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [close])
+
+  function set(key, value) {
+    setAnswers(a => ({ ...a, [key]: value }))
+    setDirty(true); setSaveState(null); setCopied(null)
+  }
+
+  async function copy() {
+    if (dirty) save()
+    try {
+      await navigator.clipboard.writeText(prompt)
+      setCopied('ok')
+    } catch {
+      setCopied('failed')
+      setShowPrompt(true)
+    }
+  }
+
+  const step = copied === 'ok' ? 3 : missing.length ? 1 : 2
+  return (
+    <div className="fixed inset-0 z-50 overflow-y-auto" style={{ backgroundColor: 'var(--color-bg)' }} role="dialog" aria-label="Build my plan">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-8 flex flex-col gap-5">
+        <div className="rounded-2xl px-5 sm:px-7 py-5 flex flex-wrap items-center justify-between gap-4" style={{ backgroundColor: 'var(--color-navy)', color: 'var(--color-white)' }}>
+          <div className="min-w-0">
+            <h1 className="text-[22px] font-semibold">Build my plan</h1>
+            <p className="text-[14px]" style={{ color: 'rgb(var(--rgb-white) / 0.72)' }}>Answer what a coach would ask. Any AI chat turns your answers into a plan you upload here.</p>
+          </div>
+          <div className="flex items-center gap-2 text-[13px]">
+            {['Answer', 'Copy', 'Upload'].map((s, i) => (
+              <span key={s} className="rounded-full px-3 py-1.5" style={i + 1 === step ? { backgroundColor: 'var(--color-blue)', fontWeight: 700 } : { backgroundColor: 'rgb(var(--rgb-white) / 0.1)' }}>{i + 1} {s}</span>
+            ))}
+            <button onClick={close} aria-label="Close" className="ml-2 text-[24px] leading-none px-1" style={{ color: 'rgb(var(--rgb-white) / 0.8)' }}>×</button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+          <div className="lg:col-span-2 flex flex-col gap-4 min-w-0">
+            {INTAKE_SECTIONS.map(s => (
+              <section key={s.key} className="card p-5 flex flex-col gap-4" aria-label={s.title}>
+                <h2 className="section-title">{s.title}</h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {s.fields.map(f => (
+                    <div key={f.key} className={f.type === 'textarea' || f.type === 'days' || (f.type === 'choice' && f.options.length <= 4) ? 'sm:col-span-2' : ''}>
+                      <IntakeField field={f} value={answers[f.key]} onChange={v => set(f.key, v)} hint={hints[f.hint]} weightUnit={unit} />
+                    </div>
+                  ))}
+                </div>
+              </section>
+            ))}
+          </div>
+
+          <aside className="card p-5 flex flex-col gap-3.5 lg:sticky lg:top-6">
+            <h2 className="font-semibold">Your plan prompt</h2>
+            {missing.length > 0 ? (
+              <p className="text-[13px]" style={muted}>Still needed: {missing.join(', ')}. The rest helps the plan fit you; skip what you like.</p>
+            ) : (
+              <p className="text-[13px]" style={muted}>Ready. It holds your answers, how to build the plan around them, and the file format CadenceIQ reads.</p>
+            )}
+            <p className="text-[12px] rounded-lg px-3 py-2.5" style={{ backgroundColor: 'rgb(var(--rgb-blue) / 0.06)', color: 'var(--color-text)' }}>
+              The prompt holds only what you typed above. It goes to whichever AI chat you paste it into, under that service&apos;s
+              terms; CadenceIQ sends it nowhere. Leave out anything you&apos;d rather not share.
+            </p>
+            <button onClick={copy} disabled={missing.length > 0} className="btn-primary min-h-[44px] disabled:opacity-50">Copy prompt</button>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px]">
+              <button onClick={() => setShowPrompt(v => !v)} className="font-semibold" style={link}>{showPrompt ? 'Hide prompt' : 'Show prompt'}</button>
+              <button onClick={save} disabled={!dirty || saveState === 'saving'} className="font-semibold disabled:opacity-50" style={link}>Save answers</button>
+              {copied === 'ok' && <span className="font-semibold" style={{ color: 'var(--color-good-text)' }}>Copied</span>}
+              {saveState === 'saved' && <span style={muted}>Answers saved</span>}
+              {saveState === 'failed' && <span style={{ color: 'var(--color-bad-text)' }}>Couldn&apos;t save your answers. Try again.</span>}
+            </div>
+            {copied === 'failed' && <p className="text-[12px]">Couldn&apos;t copy: select the text below and copy it.</p>}
+            {showPrompt && (
+              <textarea readOnly value={prompt} onFocus={e => e.target.select()} rows={12} aria-label="Plan prompt"
+                className="w-full rounded-lg p-2.5 text-[12px] font-mono" style={{ border: 'var(--border)', color: 'var(--color-text)' }} />
+            )}
+            <ol className="text-[13px] flex flex-col gap-2 pt-3" style={{ borderTop: 'var(--border)' }}>
+              <li><span className="font-semibold">Then</span> paste it into an AI chat. It replies with a plan.csv file; read it through, and ask for changes if something doesn&apos;t suit you.</li>
+              <li>Save the file, then upload it. You check every session before anything is added.</li>
+            </ol>
+            <button onClick={() => { if (dirty) save(); onUpload() }} className="min-h-[44px] rounded-full text-[13px] font-semibold"
+              style={{ color: 'var(--color-blue-text)', border: '1px solid rgb(var(--rgb-blue) / 0.5)' }}>
+              Upload the plan it gives you
+            </button>
+          </aside>
+        </div>
+      </div>
+    </div>
+  )
+}

@@ -26,7 +26,7 @@ function Card({ n, title, active, children }) {
 // goal race; 2 check what was read (and fix guesses); 3 add it to the calendar. The file is
 // read in the browser (planFiles → planRead); nothing is saved before Add, and the file itself
 // is never uploaded or kept. onSave(plan, sessions) resolves to an error message or null.
-export default function PlanUpload({ races, workouts, today, onSave, onClose, onOpenGuide }) {
+export default function PlanUpload({ races, workouts, today, onSave, onClose, onOpenGuide, onBuildPlan }) {
   const [file, setFile] = useState(null) // { name }
   const [status, setStatus] = useState('idle') // idle | reading | ready | error
   const [error, setError] = useState(null)
@@ -119,6 +119,9 @@ export default function PlanUpload({ races, workouts, today, onSave, onClose, on
             )}
             {status !== 'error' && (
               <button onClick={onOpenGuide} className="text-[12px] font-semibold self-start" style={{ color: 'var(--color-blue-text)' }}>How to make a plan file →</button>
+            )}
+            {!draft && (
+              <p className="text-[12px]" style={muted}>No plan yet? <button onClick={onBuildPlan} className="font-semibold" style={{ color: 'var(--color-blue-text)' }}>Build my plan</button>: answer a coach&apos;s questions and get one written for you.</p>
             )}
             <label className="flex flex-col gap-1.5 text-[13px]" style={{ color: 'var(--color-icon)' }}>Plan starts on
               <input type="date" value={draft?.allDated ? draft.datedStart : startDate} disabled={draft?.allDated}
