@@ -36,7 +36,7 @@ export default function SignInScreen() {
   return (
     <div className="h-screen flex flex-col items-center justify-center gap-4 px-4" style={{ backgroundColor: 'var(--color-navy)' }}>
       <div className="w-full max-w-sm rounded-2xl p-7" style={{ backgroundColor: 'var(--color-surface)', boxShadow: '0 12px 40px rgb(var(--rgb-black) / 0.35)' }}>
-        <Logo size={30} textClass="text-lg" />
+        <Logo height={30} />
         {deleted && (
           <p className="mt-5 text-[13px] rounded-xl px-3 py-2.5" style={{ backgroundColor: 'rgb(var(--rgb-good) / 0.1)', color: 'var(--color-good-text)' }}>
             Your account and everything in it were deleted.

@@ -23,7 +23,7 @@ export default function ConnectApps({ onDone }) {
     <div className="min-h-screen flex items-start sm:items-center justify-center px-4 py-8" style={{ backgroundColor: 'var(--color-navy)' }}>
       <div className="w-full max-w-lg rounded-2xl p-6 sm:p-7 flex flex-col gap-5"
         style={{ backgroundColor: 'var(--color-surface)', boxShadow: '0 12px 40px rgb(var(--rgb-black) / 0.35)' }}>
-        <Logo size={30} textClass="text-lg" />
+        <Logo height={30} />
         <div>
           <h1 className="font-semibold text-base">Connect your apps</h1>
           <p className="text-sm mt-0.5" style={{ color: 'var(--color-text-muted)' }}>
