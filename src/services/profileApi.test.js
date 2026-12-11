@@ -39,4 +39,12 @@ describe('profile setup state (CIQ-61)', () => {
     expect(again.timezone).toBe('America/Denver')
     expect(again.weight).toBe(70.31)
   })
+
+  it('keeps racing categories and the license, cleaned', async () => {
+    const p = await loadProfile(null)
+    await saveProfile(null, { ...p, raceCategories: { road: '1', cx: '', bmx: '2' }, usacLicense: '12-345' })
+    const again = await loadProfile(null)
+    expect(again.raceCategories).toEqual({ road: '1' })
+    expect(again.usacLicense).toBe('12345')
+  })
 })

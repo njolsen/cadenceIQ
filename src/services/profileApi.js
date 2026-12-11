@@ -1,6 +1,7 @@
 import { supabase } from './supabase'
 import { computeZones } from '../lib/powerZones'
 import { browserTimezone } from '../lib/units'
+import { cleanCategories, cleanLicense } from '../lib/raceCategories'
 
 // The athlete profile: the `profiles` row of the signed-in user, or localStorage when the
 // app runs local-only (no Supabase keys). Weight is kg, as the database stores it.
@@ -8,11 +9,12 @@ import { browserTimezone } from '../lib/units'
 // profile already had details in it before that step existed.
 
 const LOCAL_KEY = 'ciq_profile'
-const COLUMNS = 'first_name, last_name, location, ftp, weight_kg, zones, avatar_url, units, timezone, setup_done_at'
+const COLUMNS = 'first_name, last_name, location, ftp, weight_kg, zones, avatar_url, units, timezone, setup_done_at, race_categories, usac_license'
 
 export const EMPTY_PROFILE = {
   firstName: '', lastName: '', location: '', ftp: null, weight: null, zones: null, avatarUrl: null,
   units: 'imperial', timezone: 'UTC', setupDoneAt: null, setupDone: false,
+  raceCategories: {}, usacLicense: null,
 }
 
 // Stored zones keep only the boundaries; names, labels and colors come from computeZones().
@@ -43,6 +45,8 @@ function fromRow(row) {
     timezone:  row?.timezone || browserTimezone(),
     setupDoneAt: row?.setup_done_at ?? null,
     setupDone: Boolean(row?.setup_done_at) || hasDetails(row),
+    raceCategories: cleanCategories(row?.race_categories),
+    usacLicense:    row?.usac_license ?? null,
   }
 }
 
@@ -58,6 +62,8 @@ function toRow(p) {
     units:      p.units === 'metric' ? 'metric' : 'imperial',
     timezone:   p.timezone || 'UTC',
     setup_done_at: p.setupDoneAt ?? null,
+    race_categories: cleanCategories(p.raceCategories),
+    usac_license:    cleanLicense(p.usacLicense),
   }
 }
 
