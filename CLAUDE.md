@@ -177,7 +177,7 @@ src/
         FitUpload.jsx         "↑ Upload .fit" button on the month header
         DayAddModal.jsx       add/edit items on a day; routes to the forms below
         forms/GymForm.jsx, forms/PlanForm.jsx, forms/EventForm.jsx (manual or BikeReg)
-        workout-builder/WorkoutBuilder.jsx  interval-block workout editor; DurInput.jsx; workoutMath.js (blockShape / blockMinutes / workoutSegments / zoneName, shared with todayPlan.js); WorkoutExport.jsx + zwo.js: Ride it in Zwift (.zwo download, CIQ-24)
+        workout-builder/WorkoutBuilder.jsx  interval-block workout editor; DurInput.jsx; workoutMath.js (blockShape / blockMinutes / workoutSegments / zoneName, shared with todayPlan.js); WorkoutExport.jsx + zwo.js / fitWorkout.js: Ride it in Zwift (.zwo download, CIQ-24) or on a Garmin (.fit workout, CIQ-25: % FTP ±5, repeats as FIT repeat steps; copied to the Edge's Garmin/NewFiles until the Garmin API, CIQ-27)
         SportIcon.jsx
         calendarData.js       TODAY, TRAINING_PLAN, MONTHS_RANGE (±12 months of today), month/day names, item colors
       season/
@@ -210,7 +210,7 @@ public/cadenceiq-plan-template.csv  the downloadable plan template (= planFormat
 docs/deploy.md                   hosting on Vercel: env vars, callback URLs, Supabase Auth URLs, hosted limits
 .github/workflows/nightly-sync.yml  runs the sync daily; needs the repo secrets listed at its top
 .github/workflows/ci.yml            lint, tests and build on every pull request and push to main (no secrets)
-*.test.js                     Vitest tests, next to the module they cover (src/lib incl. planFormat, overview/readiness + dayTime + recap + todayPlan + todayOptions + coachTake + weekStrip + adviceWhy + calendarBlocks + story, analytics/journal, calendar/planProgress + workout-builder/zwo + upload/planRead + planFiles (reads docs/plan-examples in every format), equipment/garageData + partsData + bikeDiagram + serviceReminders, services/profileApi + partsApi)
+*.test.js                     Vitest tests, next to the module they cover (src/lib incl. planFormat, overview/readiness + dayTime + recap + todayPlan + todayOptions + coachTake + weekStrip + adviceWhy + calendarBlocks + story, analytics/journal, calendar/planProgress + workout-builder/zwo + fitWorkout + upload/planRead + planFiles (reads docs/plan-examples in every format), equipment/garageData + partsData + bikeDiagram + serviceReminders, services/profileApi + partsApi)
 supabase/migrations/          database schema as SQL migrations (see Database)
 ```
 
@@ -236,7 +236,7 @@ supabase/migrations/          database schema as SQL migrations (see Database)
 | Calendar grid rendering | `calendar/MonthView.jsx` |
 | What happens when you add something to a day | `calendar/DayAddModal.jsx` → `calendar/forms/*` |
 | Structured workout editor | `calendar/workout-builder/` |
-| Workout export (Zwift .zwo) | `workout-builder/zwo.js`, `WorkoutExport.jsx` |
+| Workout export (Zwift .zwo, Garmin .fit) | `workout-builder/zwo.js`, `workout-builder/fitWorkout.js`, `WorkoutExport.jsx` |
 | Workout persistence | `services/workoutsApi.js`, workout handlers in `AthleteSection.jsx` |
 | The plan file format, guide and AI prompt | `lib/planFormat.js` (then regenerate `public/cadenceiq-plan-template.csv`), `docs/plan-format.md`, `calendar/PlanFileGuide.jsx` |
 | Uploading a plan (reading files, structure → blocks, guesses, clashes) | `calendar/upload/planRead.js`, `planFiles.js`, `planPdf.js`, `PlanUpload.jsx` |
