@@ -15,8 +15,9 @@ function getAdmin() {
   return admin
 }
 
-// The signed-in user behind a request's "Authorization: Bearer <access token>", or null.
-// Results are cached briefly so a burst of requests checks the token once.
+// The signed-in user behind a request's "Authorization: Bearer <access token>", or null (also
+// for a tester the owner removed, CIQ-28). Results are cached briefly so a burst of requests
+// checks the token once.
 const verified = new Map() // token → { userId, until }
 async function userFromRequest(req) {
   const m = /^Bearer (.+)$/.exec(req.get('authorization') || '')
@@ -27,9 +28,15 @@ async function userFromRequest(req) {
   if (hit && hit.until > Date.now()) return hit.userId
   const { data, error } = await db.auth.getUser(token)
   if (error || !data?.user) return null
+  if (data.user.banned_until && new Date(data.user.banned_until) > new Date()) return null
   if (verified.size > 100) verified.clear()
   verified.set(token, { userId: data.user.id, until: Date.now() + 5 * 60 * 1000 })
   return data.user.id
 }
 
-module.exports = { getAdmin, userFromRequest }
+// Drops a rider's cached sessions, so removing a tester takes effect at once.
+function forgetUser(userId) {
+  for (const [token, hit] of verified) if (hit.userId === userId) verified.delete(token)
+}
+
+module.exports = { getAdmin, userFromRequest, forgetUser }

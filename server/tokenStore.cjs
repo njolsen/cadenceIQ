@@ -4,7 +4,9 @@
 // token on every refresh, so two copies would break each other.
 //
 // - Database (SUPABASE_URL + SUPABASE_SECRET_KEY set): the integration_tokens row, shared by
-//   the local server and the nightly sync job. Only the service key can read it.
+//   the local server and the nightly sync job. Only the service key can read it. With
+//   TOKEN_ENCRYPTION_KEY set, the tokens in it are encrypted (CIQ-29, tokenCrypto.cjs); a row
+//   saved before that is read as is and encrypted on the spot.
 // - File (no service key): .whoop-session.json / .strava-session.json, as before CIQ-14.
 //
 // A session is { accessToken, refreshToken, expiresAt (ms), profile, connectedAt }.
@@ -14,6 +16,7 @@
 
 const fs = require('fs')
 const { getAdmin } = require('./supabaseAdmin.cjs')
+const { tokenKey, isEncrypted, encryptToken, decryptToken } = require('./tokenCrypto.cjs')
 
 function fileStore(file) {
   return {
@@ -33,16 +36,21 @@ function fileStore(file) {
   }
 }
 
-const fromRow = r => ({
-  accessToken:  r.access_token,
-  refreshToken: r.refresh_token,
+const fromRow = (r, key) => ({
+  accessToken:  decryptToken(r.access_token, key),
+  refreshToken: decryptToken(r.refresh_token, key),
   expiresAt:    new Date(r.expires_at).getTime(),
   profile:      r.profile ?? null,
   connectedAt:  r.connected_at,
 })
 
 // userId null = the one user with a row for this provider (the local server, single-rider poc).
-function dbStore(db, provider, userId = null) {
+// key: the encryption key (tests pass one); by default TOKEN_ENCRYPTION_KEY, read when used.
+// Saves compare against the refresh token as stored (ciphertext differs from the plain token),
+// so the store remembers which stored value each refresh token it handed out came from.
+function dbStore(db, provider, userId = null, { key: fixedKey } = {}) {
+  const key = () => (fixedKey !== undefined ? fixedKey : tokenKey())
+  const stored = new Map() // plain refresh token → its value in the row
   const store = {
     kind: 'db',
     userId,
@@ -53,22 +61,27 @@ function dbStore(db, provider, userId = null) {
       if (error) throw new Error(`Could not read ${provider} tokens`)
       if (!data.length) return null
       if (data.length > 1) throw new Error(`More than one rider has ${provider} connected; this server serves one`)
-      store.userId = data[0].user_id
-      return fromRow(data[0])
+      const row = data[0]
+      store.userId = row.user_id
+      const session = fromRow(row, key())
+      stored.set(session.refreshToken, row.refresh_token)
+      if (key() && !(isEncrypted(row.access_token) && isEncrypted(row.refresh_token))) await encryptRow(row, session)
+      return session
     },
     async save(session, { previousRefreshToken } = {}) {
       if (!store.userId) throw new Error(`No rider for these ${provider} tokens`)
       const row = {
-        access_token:  session.accessToken,
-        refresh_token: session.refreshToken,
+        access_token:  encryptToken(session.accessToken, key()),
+        refresh_token: encryptToken(session.refreshToken, key()),
         expires_at:    new Date(session.expiresAt).toISOString(),
         updated_at:    new Date().toISOString(),
       }
       if (previousRefreshToken) {
         const { data, error } = await db.from('integration_tokens').update(row)
-          .eq('user_id', store.userId).eq('provider', provider).eq('refresh_token', previousRefreshToken)
+          .eq('user_id', store.userId).eq('provider', provider).eq('refresh_token', stored.get(previousRefreshToken) ?? previousRefreshToken)
           .select('user_id')
         if (error) throw new Error(`Could not save ${provider} tokens`)
+        if (data.length === 1) stored.set(session.refreshToken, row.refresh_token)
         return data.length === 1
       }
       const { error } = await db.from('integration_tokens').upsert({
@@ -76,6 +89,7 @@ function dbStore(db, provider, userId = null) {
         connected_at: session.connectedAt ?? new Date().toISOString(),
       })
       if (error) throw new Error(`Could not save ${provider} tokens`)
+      stored.set(session.refreshToken, row.refresh_token)
       return true
     },
     async clear() {
@@ -84,6 +98,15 @@ function dbStore(db, provider, userId = null) {
       if (error) throw new Error(`Could not remove ${provider} tokens`)
     },
   }
+  // A row saved before encryption was turned on: encrypt it, unless it changed meanwhile.
+  async function encryptRow(row, session) {
+    const update = { access_token: encryptToken(session.accessToken, key()), refresh_token: encryptToken(session.refreshToken, key()) }
+    const { data, error } = await db.from('integration_tokens').update(update)
+      .eq('user_id', row.user_id).eq('provider', provider).eq('refresh_token', row.refresh_token).select('user_id')
+    if (error) return console.warn(`[tokens] Could not encrypt the saved ${provider} tokens yet`)
+    if (data.length === 1) stored.set(session.refreshToken, update.refresh_token)
+  }
+
   return store
 }
 
