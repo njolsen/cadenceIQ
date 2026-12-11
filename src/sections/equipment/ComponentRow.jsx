@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { todayIso } from '../../lib/dates'
-import { STATUS, deriveStatus, deriveAgeStatus, computeOwned, componentWear } from './garageData'
+import { STATUS, deriveStatus, deriveAgeStatus, computeOwned, componentWear, outdoorOnly } from './garageData'
 
 const inputStyle = { backgroundColor: 'var(--color-white)', border: '0.5px solid rgb(var(--rgb-ink) / 0.12)', color: 'var(--color-text)' }
 
@@ -8,10 +8,12 @@ const fmtDate = iso => new Date(iso + 'T12:00:00').toLocaleDateString('en-US', {
 const pctOf = (miles, limit) => (limit ? Math.min(Math.round((miles / limit) * 100), 100) : 0)
 
 // How the wear number was reached, or what's missing to count ridden miles.
-function wearExplainer(w) {
+function wearExplainer(w, comp) {
   if (w.missing) return `Set the ${w.missing === 'odometer' ? "bike's odometer" : w.missing === 'purchase date' ? "bike's purchase date" : 'install date'} to count miles ridden since it went on.`
   return `${w.base.toLocaleString()} at install + ${w.estimated ? '~' : ''}${w.ridden.toLocaleString()} ridden since ${fmtDate(w.installedOn)} = ${w.miles.toLocaleString()} mi`
-    + (w.estimated ? " · estimated from the bike's odometer until rides are linked to bikes" : '')
+    + (w.estimated ? " · estimated from the bike's odometer: link this bike to its Strava rides above for real miles" : '')
+    + (w.linked ? ' · from the rides on this bike' : '')
+    + (w.linked && w.indoor > 0 ? (outdoorOnly(comp) ? ` (${w.indoor.toLocaleString()} indoor mi left out)` : ` (incl. ${w.indoor.toLocaleString()} indoor mi)`) : '')
 }
 
 // One component's wear row: miles at install plus miles ridden on the bike since it was
@@ -34,7 +36,7 @@ export default function ComponentRow({ comp, bike, ageBased, open, onToggle, onU
     lastReplaced: comp.lastReplaced ?? '', installedWithBike: comp.installedWithBike,
   }
   const dLimit = Number(d.limit) || 0
-  const dWear = componentWear({ ...d, miles: Number(d.miles) || 0 }, bike)
+  const dWear = componentWear({ ...d, name: comp.name, miles: Number(d.miles) || 0 }, bike)
   const dPct = pctOf(dWear.miles, dLimit)
   const dStatus = STATUS[deriveStatus(dWear.miles, dLimit)]
 
@@ -100,7 +102,7 @@ export default function ComponentRow({ comp, bike, ageBased, open, onToggle, onU
               <div className="h-1.5 rounded-full mb-1.5" style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.08)' }}>
                 <div className="h-1.5 rounded-full transition-all" style={{ width: `${dPct}%`, backgroundColor: dStatus.bar }} />
               </div>
-              <p className="data-value text-[10px] mb-3" style={{ color: 'var(--color-text-muted)' }}>{wearExplainer(dWear)}</p>
+              <p className="data-value text-[10px] mb-3" style={{ color: 'var(--color-text-muted)' }}>{wearExplainer(dWear, comp)}</p>
             </>
           )}
 
