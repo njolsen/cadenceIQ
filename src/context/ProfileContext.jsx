@@ -3,12 +3,15 @@ import { loadProfile, saveProfile } from '../services/profileApi'
 import { computeZones } from '../lib/powerZones'
 import { useAuth } from './AuthContext'
 import ProfileSetup from '../components/profile/ProfileSetup'
+import ConsentScreen from '../components/profile/ConsentScreen'
+import { POLICY_VERSION, needsConsent } from '../sections/legal/legalText'
 
 const ProfileContext = createContext(null)
 
 // Loads the signed-in athlete's profile before rendering the app, so no screen ever runs
 // on placeholder numbers. ftp, weight and zones are null until the athlete enters them.
 // A profile that was never set up shows the first-sign-in setup (CIQ-61) instead of the app.
+// Signed in, the rider first agrees to the current terms + health-data consent (CIQ-34).
 export function ProfileProvider({ children }) {
   const { user } = useAuth()
   const userId = user?.id ?? null
@@ -41,6 +44,10 @@ export function ProfileProvider({ children }) {
     )
   }
   if (!profile) return <div className="h-screen" style={{ backgroundColor: 'var(--color-navy)' }} />
+  if (needsConsent(profile, userId)) {
+    return <ConsentScreen again={Boolean(profile.consentVersion)}
+      onAgree={() => updateProfile({ consentVersion: POLICY_VERSION, consentAt: new Date().toISOString() })} />
+  }
   if (!profile.setupDone) return <ProfileSetup profile={profile} onSave={updateProfile} />
 
   return (

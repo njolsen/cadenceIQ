@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { loadProfile, saveProfile } from './profileApi'
+import { needsConsent, POLICY_VERSION } from '../sections/legal/legalText'
 
 // Local-only mode (no Supabase keys in tests): the profile lives in localStorage.
 const store = {}
@@ -46,5 +47,24 @@ describe('profile setup state (CIQ-61)', () => {
     const again = await loadProfile(null)
     expect(again.raceCategories).toEqual({ road: '1' })
     expect(again.usacLicense).toBe('12345')
+  })
+})
+
+describe('consent (CIQ-34)', () => {
+  beforeEach(() => { for (const k of Object.keys(store)) delete store[k] })
+
+  it('a signed-in rider is asked until they agree to the current version', async () => {
+    const p = await loadProfile(null)
+    expect(p.consentVersion).toBeNull()
+    expect(needsConsent(p, 'u1')).toBe(true)
+    await saveProfile(null, { ...p, consentVersion: POLICY_VERSION, consentAt: '2026-12-11T15:00:00.000Z' })
+    const again = await loadProfile(null)
+    expect(again.consentAt).toBe('2026-12-11T15:00:00.000Z')
+    expect(needsConsent(again, 'u1')).toBe(false)
+  })
+
+  it('asks again when the policy changes, and never in local-only mode', () => {
+    expect(needsConsent({ consentVersion: '2026-01-01' }, 'u1')).toBe(true)
+    expect(needsConsent({ consentVersion: null }, null)).toBe(false)
   })
 })

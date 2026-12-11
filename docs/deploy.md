@@ -43,6 +43,7 @@ Supabase key with that prefix is the publishable one.
 | `FRONTEND_ORIGIN` | `https://<your-app>.vercel.app` | API: where OAuth callbacks send the rider back |
 | `OAUTH_STATE_SECRET` | 32+ random characters (`openssl rand -hex 32`) | API: signs the OAuth state |
 | `TOKEN_ENCRYPTION_KEY` | 64 hex characters (`openssl rand -hex 32`), **the same** in `.env` and the GitHub Actions secret | API + nightly job: encrypts OAuth tokens in the database (see below) |
+| `VITE_CONTACT_EMAIL` | optional: the address shown on /privacy and /terms for questions and data requests (without it they point to the Feedback button) | frontend |
 | `MAX_TESTERS` | optional, default `10` | API: how many testers the owner can invite (CIQ-28) |
 
 Set them for **Production**. Preview deployments get their own URLs, so Whoop / Strava login
@@ -147,6 +148,15 @@ from feedback where status = 'new' order by created_at;
 ```
 
 Screenshots are in Storage → `feedback`, one folder per rider. Only admins see everyone's.
+
+## Privacy policy and terms (CIQ-34)
+
+`https://<your-app>/privacy` and `/terms` are public, so they can go in the Whoop, Strava and
+Garmin developer applications (each asks for a privacy policy URL). Riders agree to them, and
+give separate consent for health data, the first time they sign in; the date is shown in
+Settings. The text is a plain-language draft in `src/sections/legal/legalText.js`; have it
+reviewed before the public launch. When you change what riders agree to, also change
+`POLICY_VERSION` there, and everyone is asked again on their next visit.
 
 ## What's different when hosted
 

@@ -1,0 +1,143 @@
+// The privacy policy, terms and the health-data consent (CIQ-34), in plain language. One place
+// for the words, so the pages, the consent screen and the version stay in step. Change
+// POLICY_VERSION whenever what riders agree to changes: everyone is asked again on next load.
+// Each section is { heading, text: [paragraphs] } or { heading, list: [items] } (or both).
+
+export const POLICY_VERSION = '2026-12-11'
+export const POLICY_DATE = 'December 11, 2026'
+
+// Shown on the pages when set (VITE_CONTACT_EMAIL); otherwise riders use the Feedback button.
+export const CONTACT_EMAIL = import.meta.env.VITE_CONTACT_EMAIL || ''
+
+// Signed-in riders agree to the current version before using the app; local-only mode has no
+// accounts and keeps everything on the machine, so it doesn't ask.
+export const needsConsent = (profile, signedIn) => Boolean(signedIn) && profile?.consentVersion !== POLICY_VERSION
+
+export const CONSENT_POINTS = [
+  'CadenceIQ keeps your rides, your profile, and — if you connect Whoop — your recovery, heart-rate variability, resting heart rate and sleep, to give you training advice.',
+  'Only you see your data in the app. It is never sold, never used for ads, and never shared with other riders.',
+  'You can disconnect an app at any time, and ask for everything to be deleted.',
+]
+
+export const PRIVACY = [
+  {
+    heading: 'Who we are',
+    text: [
+      'CadenceIQ is a training app for self-coached cyclists, run by one person (“the owner”) as a small, invite-only beta. “We” below means the owner.',
+    ],
+  },
+  {
+    heading: 'What we keep',
+    list: [
+      'Your sign-in email address.',
+      'Your profile: name, location, photo, FTP, weight, power zones, units, time zone, racing categories and USA Cycling license number — whatever you choose to enter.',
+      'Your rides: time, duration, distance, climbing, power, heart rate, cadence, calories and which bike, from Strava (which also brings in Garmin rides), Zwift, Whoop and .fit files you upload. We do not keep GPS tracks or maps.',
+      'Health data, if you connect Whoop: daily recovery, heart-rate variability (HRV), resting heart rate, sleep and strain.',
+      'Your days: wake and bed times, the commitments you add (and, if you connect Google Calendar, the times and titles of that day’s events), how stressed or injured you said you felt, and the readiness and advice the app showed you.',
+      'Your plans and calendar: races, season dates, workouts and training plans.',
+      'Your garage: bikes, parts, wear, bike fits, and any bike photos or fit reports you upload.',
+      'Feedback you send, with a picture of the screen if you leave that ticked.',
+      'The keys that let us read Strava, Whoop and Google Calendar for you (never your passwords for those apps). These are stored encrypted.',
+    ],
+  },
+  {
+    heading: 'Why we keep it',
+    text: [
+      'Only to run the app for you: to score your rides, track your fitness and fatigue, work out your readiness and advice, show your calendar and garage, and fix what’s broken. That’s the whole list.',
+      'We do not sell your data, show ads, use advertising or analytics trackers, or use your data to train AI models.',
+    ],
+  },
+  {
+    heading: 'Your health data',
+    text: [
+      'Heart-rate variability, resting heart rate, sleep and recovery are health data. We keep and use them only with your explicit consent, given in the app before you start, and only to give you training advice. You can withdraw consent at any time by disconnecting Whoop in Settings (nothing new is collected after that) and asking us to delete what was kept.',
+    ],
+  },
+  {
+    heading: 'Who can see it',
+    list: [
+      'You. Every table is locked so that each rider can read and change only their own rows; other riders cannot see your data.',
+      'The owner, who runs the database, can see stored data when that’s needed to fix a problem or answer your feedback, and does not look otherwise.',
+      'The services the app runs on, which store or carry the data for us and may not use it for anything else: Supabase (database, sign-in and file storage, in the United States), Vercel (hosting, United States) and GitHub (runs the nightly sync).',
+      'The apps you connect (Strava, Whoop, Google) receive our requests for your data, as you allowed when you connected them. We send them nothing else.',
+      'Web fonts are loaded from Google Fonts, which sees your browser’s address when a page loads.',
+    ],
+  },
+  {
+    heading: 'How long we keep it',
+    text: [
+      'For as long as you use CadenceIQ. Rides you delete in Strava stay in CadenceIQ until you ask us to delete them. If your beta access ends, your data is kept so that you can come back, unless you ask us to delete it. When you ask, we delete your account, every row and every file within 30 days.',
+    ],
+  },
+  {
+    heading: 'Your choices and rights',
+    list: [
+      'See and correct your data in the app at any time.',
+      'Disconnect Strava, Whoop or Google Calendar in Settings: we stop collecting from them at once and delete the keys.',
+      'Ask for a copy of everything we keep about you, or for all of it to be deleted.',
+    ],
+  },
+  {
+    heading: 'Security',
+    text: [
+      'Data travels over HTTPS, the database requires sign-in and limits every rider to their own rows, files are private and opened through links that expire, and the keys to your connected apps are encrypted. No system is perfect: if something goes wrong that affects your data, we’ll tell you.',
+    ],
+  },
+  {
+    heading: 'Children',
+    text: ['CadenceIQ is not for anyone under 16.'],
+  },
+  {
+    heading: 'Changes',
+    text: [
+      'If this policy changes, the date below changes and the app asks you to agree again before you go on.',
+    ],
+  },
+]
+
+export const TERMS = [
+  {
+    heading: 'The beta',
+    text: [
+      'CadenceIQ is an invite-only beta run by one person. It is free, it will change, and features may come and go. Access is by invitation and can end at any time; your data stays yours (see the privacy policy).',
+    ],
+  },
+  {
+    heading: 'Not medical advice',
+    text: [
+      'Readiness scores, training advice and plans are estimates from your data, not medical advice. Listen to your body, and see a doctor before starting hard training or if you feel unwell, are injured or have a health condition. You ride at your own risk.',
+    ],
+  },
+  {
+    heading: 'Your account',
+    list: [
+      'Keep your sign-in email secure; anyone who can read it can sign in as you.',
+      'Use CadenceIQ only for your own training, and don’t try to reach other riders’ data or disrupt the service.',
+      'Only upload photos, files and plans that you have the right to use.',
+    ],
+  },
+  {
+    heading: 'Your data',
+    text: [
+      'What you put in stays yours. You let us store and process it only to run the app for you, as the privacy policy describes.',
+    ],
+  },
+  {
+    heading: 'Connected apps',
+    text: [
+      'Strava, Whoop, Google and BikeReg are separate services with their own terms. CadenceIQ is not made by or endorsed by them, and it can only show what they provide.',
+    ],
+  },
+  {
+    heading: 'No warranty',
+    text: [
+      'The app is provided as it is, without promises that it will always be available, correct or free of errors. As far as the law allows, the owner is not liable for losses from using it, including injuries from training or lost data.',
+    ],
+  },
+  {
+    heading: 'Changes',
+    text: [
+      'If these terms change, the date below changes and the app asks you to agree again before you go on.',
+    ],
+  },
+]
