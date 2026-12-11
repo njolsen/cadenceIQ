@@ -20,7 +20,7 @@ const shiftDate = (iso, days) => {
 }
 
 // Today is editable; earlier days are shown as they were saved and can't be changed.
-export default function OverviewTab({ todayDate, today, todayStatus, onRetryToday, onSaveToday, calendarSync, workouts, activityByDate, races, onOpenCalendar, onOpenAnalytics, onAddWorkout, onRemoveWorkout, ridesStatus, onRetryRides, whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop, onConnectWhoop }) {
+export default function OverviewTab({ todayDate, today, todayStatus, onRetryToday, onSaveToday, calendarSync, workouts, activityByDate, races, onOpenCalendar, onOpenAnalytics, onAddWorkout, onRemoveWorkout, ridesStatus, onRetryRides, whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop, onConnectWhoop, onUploadPlan }) {
   const { user } = useAuth()
   const userId = user?.id ?? null
   const [viewDate, setViewDate] = useState(todayDate)
@@ -102,7 +102,7 @@ export default function OverviewTab({ todayDate, today, todayStatus, onRetryToda
           onRetryWhoop={onRetryWhoop}
           onConnectWhoop={onConnectWhoop}
         >
-          <WeekStrip strip={strip} onOpenCalendar={onOpenCalendar} />
+          <WeekStrip strip={strip} onOpenCalendar={onOpenCalendar} onUploadPlan={onUploadPlan} />
           {ridesStatus !== 'ready' && <RidesStatus status={ridesStatus} onRetry={onRetryRides} />}
           {/* The detail that used to live on the Overview (Recap, Internal Health, External Load) */}
           <p className="text-[12px] px-1" style={{ color: 'var(--color-text-muted)' }}>

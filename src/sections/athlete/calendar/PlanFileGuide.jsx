@@ -85,7 +85,7 @@ export default function PlanFileGuide({ onClose }) {
               plan.csv, or into a spreadsheet. CadenceIQ accepts {PLAN_FILE_TYPES}, as long as the table has the columns below.
             </Step>
             <Step n={4} title="Upload it">
-              Uploading plans to the calendar is coming next. Keep the file until then.
+              Use <span className="font-semibold">Upload my plan</span> on the calendar or the Overview. You check what was read before anything is added.
             </Step>
           </ol>
 

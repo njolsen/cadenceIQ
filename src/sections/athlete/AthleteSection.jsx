@@ -6,9 +6,10 @@ import { useAuth } from '../../context/AuthContext'
 import { useStrava } from '../../context/StravaContext'
 import { loadSeason, saveSeasonDates, addRace, updateRace, removeRace } from '../../services/seasonApi'
 import { loadWorkouts, addWorkout, updateWorkout, removeWorkout } from '../../services/workoutsApi'
-import { loadActivePlan, removePlan } from '../../services/plansApi'
+import { createPlan, loadActivePlan, removePlan } from '../../services/plansApi'
 import PlanBar from './calendar/PlanBar'
 import PlanFileGuide from './calendar/PlanFileGuide'
+import PlanUpload from './calendar/upload/PlanUpload'
 import { loadDay, saveDay } from '../../services/scheduleApi'
 import { loadRides } from '../../services/ridesApi'
 import { toIsoDate, todayIso } from '../../lib/dates'
@@ -46,6 +47,7 @@ export default function AthleteSection() {
   const [workouts, setWorkouts]         = useState({}) // planned bike / gym / plan items by date
   const [trainingPlan, setTrainingPlan] = useState(undefined) // the active training plan (CIQ-85) | null (none) | undefined (loading)
   const [showPlanGuide, setShowPlanGuide] = useState(false)
+  const [showPlanUpload, setShowPlanUpload] = useState(false)
   const [seasonLoaded, setSeasonLoaded] = useState(false)
   const [legacyEvents, setLegacyEvents] = useState([]) // races found in the old workouts file
   const [activityModal, setActivityModal] = useState(null) // { all: [...], primary: {...}, ... }
@@ -224,6 +226,35 @@ export default function AthleteSection() {
     setTrainingPlan(null)
     return true
   })
+  // Upload my plan (CIQ-87): the plan and its sessions are saved in one step, then shown on the
+  // calendar. → an error message for the upload screen, or null.
+  async function handleCreatePlan(plan, sessions) {
+    try {
+      const saved = await createPlan(userId, plan, sessions)
+      setWorkouts(prev => {
+        const next = { ...prev }
+        for (const [d, items] of Object.entries(saved.sessions)) next[d] = [...(next[d] ?? []), ...items]
+        return next
+      })
+      setTrainingPlan(saved.plan)
+      setShowPlanUpload(false)
+      setActiveTab('Training & Racing Calendar')
+      return null
+    } catch (e) {
+      return e.message
+    }
+  }
+
+  // The plan upload and the plan-file guide (the guide opens on top of the upload).
+  const planOverlays = (
+    <>
+      {showPlanUpload && (
+        <PlanUpload races={seasonData.races ?? []} workouts={workouts} today={todayDate} onSave={handleCreatePlan}
+          onClose={() => setShowPlanUpload(false)} onOpenGuide={() => setShowPlanGuide(true)} />
+      )}
+      {showPlanGuide && <PlanFileGuide onClose={() => setShowPlanGuide(false)} />}
+    </>
+  )
 
   const pageHeader = (
     <div className="flex items-end justify-between mb-6">
@@ -299,7 +330,10 @@ export default function AthleteSection() {
             <div className="card mb-4 px-5 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
               <span className="section-title">Plan</span>
               <span style={{ color: 'var(--color-text-muted)' }}>No training plan yet. Have one from a coach, a book or your notes?</span>
-              <button onClick={() => setShowPlanGuide(true)} className="text-[12px] font-semibold" style={{ color: 'var(--color-blue-text)' }}>How to make a plan file →</button>
+              <span className="flex items-center gap-4 sm:ml-auto">
+                <button onClick={() => setShowPlanGuide(true)} className="text-[12px] font-semibold" style={{ color: 'var(--color-blue-text)' }}>How to make a plan file</button>
+                <button onClick={() => setShowPlanUpload(true)} className="text-[12px] font-semibold px-3 py-1 rounded-full" style={{ color: 'var(--color-blue-text)', border: '1px solid rgb(var(--rgb-blue) / 0.5)' }}>Upload my plan</button>
+              </span>
             </div>
           )}
         </div>
@@ -334,7 +368,7 @@ export default function AthleteSection() {
             onUpdateRace={handleUpdateRace}
           />
         )}
-        {showPlanGuide && <PlanFileGuide onClose={() => setShowPlanGuide(false)} />}
+        {planOverlays}
         {activityModal && (
           <ActivityDetailModal day={activityModal} ftp={ridesFtp} onClose={() => setActivityModal(null)} />
         )}
@@ -387,8 +421,10 @@ export default function AthleteSection() {
           whoopLoadFailed={whoopLoadFailed}
           onRetryWhoop={fetchWhoopRecovery}
           onConnectWhoop={() => connectWhoop().catch(err => setWhoopError(err.message))}
+          onUploadPlan={trainingPlan === null ? () => setShowPlanUpload(true) : null}
         />
       )}
+      {planOverlays}
     </div>
   )
 }
