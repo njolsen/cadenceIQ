@@ -1,0 +1,10 @@
+type,week,day,date,title,sport,duration,structure,key,tss,notes
+plan,,,,"Coach Sam's build, block 2",,,,,,
+phase,1-2,,,Build,,,,,,"VO2 max, then race-specific"
+,,,2027-03-02,VO2 5x4,bike,1:10,warm-up 15m Z2; 5x(4m 110-115%; 4m Z1); cool-down 15m Z1,yes,85,"Seated, 95+ rpm"
+,,,2027-03-04,Endurance,bike,1:30,90m Z2,,60,
+,,,2027-03-06,Group ride,bike,2:30,,yes,,"Ride with the fast group, sit in on the climbs"
+,,,2027-03-07,Recovery,bike,0:40,40m Z1,,20,
+,,,2027-03-09,Over-unders,bike,1:10,warm-up 15m Z2; 4x(2m 95%; 1m 105%; 2m 95%; 1m 105%; 4m Z1); cool-down 15m Z1,yes,80,
+,,,2027-03-11,Sprints,bike,1:00,warm-up 20m Z2; 6x(15s Z7; 4m45s Z1); 10m Z1,,50,Big gear starts
+,,,2027-03-13,Race simulation,bike,2:00,30m Z2; 4x(5m Z4; 5m Z2); 2x(1m Z6; 4m Z2); 40m Z2,yes,120,"Fuel like race day: gel every 30 min"

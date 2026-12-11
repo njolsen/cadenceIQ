@@ -8,6 +8,7 @@ import { loadSeason, saveSeasonDates, addRace, updateRace, removeRace } from '..
 import { loadWorkouts, addWorkout, updateWorkout, removeWorkout } from '../../services/workoutsApi'
 import { loadActivePlan, removePlan } from '../../services/plansApi'
 import PlanBar from './calendar/PlanBar'
+import PlanFileGuide from './calendar/PlanFileGuide'
 import { loadDay, saveDay } from '../../services/scheduleApi'
 import { loadRides } from '../../services/ridesApi'
 import { toIsoDate, todayIso } from '../../lib/dates'
@@ -43,7 +44,8 @@ export default function AthleteSection() {
   const todayRef  = useRef(null)
   const daySaves  = useRef(Promise.resolve())
   const [workouts, setWorkouts]         = useState({}) // planned bike / gym / plan items by date
-  const [trainingPlan, setTrainingPlan] = useState(null) // the active training plan (CIQ-85) | null
+  const [trainingPlan, setTrainingPlan] = useState(undefined) // the active training plan (CIQ-85) | null (none) | undefined (loading)
+  const [showPlanGuide, setShowPlanGuide] = useState(false)
   const [seasonLoaded, setSeasonLoaded] = useState(false)
   const [legacyEvents, setLegacyEvents] = useState([]) // races found in the old workouts file
   const [activityModal, setActivityModal] = useState(null) // { all: [...], primary: {...}, ... }
@@ -293,6 +295,13 @@ export default function AthleteSection() {
           {trainingPlan && (
             <PlanBar plan={trainingPlan} workouts={workouts} activityByDate={activityByDate} races={seasonData.races ?? []} today={todayDate} onRemove={handleRemovePlan} />
           )}
+          {trainingPlan === null && (
+            <div className="card mb-4 px-5 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
+              <span className="section-title">Plan</span>
+              <span style={{ color: 'var(--color-text-muted)' }}>No training plan yet. Have one from a coach, a book or your notes?</span>
+              <button onClick={() => setShowPlanGuide(true)} className="text-[12px] font-semibold" style={{ color: 'var(--color-blue-text)' }}>How to make a plan file →</button>
+            </div>
+          )}
         </div>
         {/* Calendar fills all remaining height, stretches full width */}
         <div className="flex-1 overflow-hidden px-4 pb-4">
@@ -325,6 +334,7 @@ export default function AthleteSection() {
             onUpdateRace={handleUpdateRace}
           />
         )}
+        {showPlanGuide && <PlanFileGuide onClose={() => setShowPlanGuide(false)} />}
         {activityModal && (
           <ActivityDetailModal day={activityModal} ftp={ridesFtp} onClose={() => setActivityModal(null)} />
         )}
