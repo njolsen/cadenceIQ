@@ -7,12 +7,13 @@ import { formatTss } from '../../../lib/tss'
 import { formLabel } from './recap'
 import { toLabel } from './dayTime'
 import { minutesText } from './todayPlan'
+import { coachCall } from './todayOptions'
 
 const LEVEL = { rest: 0, easy: 1, endurance: 2, hard: 3, long: 3 }
 const durationText = s => minutesText(Math.round(s / 60))
 // 'Only 6.2 h…' → 'only 6.2 h…', but 'HRV …' stays.
-const lowerFirst = s => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s)
-const signed = v => (v > 0 ? `+${v}` : `${v}`)
+export const lowerFirst = s => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s)
+export const signed = v => (v > 0 ? `+${v}` : `${v}`)
 
 // ', as advised' / ', harder than your pick (Rest day)' …, from recap's yesterday.
 function versus(y) {
@@ -74,7 +75,7 @@ const VERB = { rest: 'Take a rest day', easy: 'Keep it easy', endurance: 'Ride s
 // tone is 'good' | 'medium' | 'bad' | 'neutral' (only what hurts gets a colour).
 export function todayStory({ scores, options = null, choice = null, planned = null, factors = [], race = null, logged = false, saved = null }) {
   const best = scores.windows?.[0] ?? null
-  const call = options?.options.find(o => o.role === 'balanced') ?? null
+  const call = coachCall(options)
 
   // The call: the pick when there is one, else the advice.
   let headline
@@ -84,6 +85,7 @@ export function todayStory({ scores, options = null, choice = null, planned = nu
     headline = rec.kind === 'rest' ? `${VERB.rest} today` : rec.label
   }
   else if (call.planned) headline = `Ride your plan: ${call.name}`
+  else if (planned && call.role === 'coach' && LEVEL[planned.kind] === LEVEL[call.kind]) headline = `Trim your plan: ${call.name}`
   else if (planned && LEVEL[planned.kind] > LEVEL[call.kind]) headline = `Ease off: ${lowerFirst(call.name)} instead of ${planned.name}`
   else headline = `${VERB[call.kind]}: ${lowerFirst(call.name)}`
   if (!choice && call && call.kind !== 'rest' && logged && best && !headline.startsWith('Ease off')) headline += ` from ${toLabel(best.start)}`
@@ -104,6 +106,7 @@ export function todayStory({ scores, options = null, choice = null, planned = nu
     const what = `${planned.name}${planned.minutes ? ` (${minutesText(planned.minutes)}${planned.tss != null ? `, ~${planned.tss} TSS` : ''})` : ''}`
     if (call?.planned) lines.push(`Your calendar has ${what}, and it fits today.`)
     else if (call && LEVEL[planned.kind] > LEVEL[call.kind]) lines.push(`Your calendar has ${what}; today calls for less.`)
+    else if (call?.role === 'coach') lines.push(`Your calendar has ${what}; today calls for a trimmed version.`)
     else lines.push(`Your calendar has ${what}.`)
   }
   // Time.

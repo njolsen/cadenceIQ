@@ -1,83 +1,91 @@
 import { describe, it, expect } from 'vitest'
-import { todayOptions, loadContext } from './todayOptions'
+import { todayOptions, loadContext, planWeek, coachCall, ROLE_LABEL } from './todayOptions'
 import { trainingRec } from './readiness'
 import { stepLoad } from '../../../lib/pmc'
 import { KIND_LEVEL } from '../../analytics/journal'
 
-const DAY = '2026-12-09'
+const DAY = '2026-12-09' // a Wednesday
 // What dayScores() hands over: the best window (hours), the readiness the advice used, the advice.
 const scores = (hours, readiness) => ({ availHours: hours, adviceReadiness: readiness, rec: trainingRec(hours, readiness) })
 const byRole = r => Object.fromEntries(r.options.map(o => [o.role, o]))
+// A planned threshold session: 15 min warm-up, sets × (work / 4 min), 10 min cool-down.
+const plan = (sets, workMin, extra = {}) => ({
+  id: 'w9', type: 'bike', name: `${sets}×${workMin} threshold`,
+  blocks: [
+    { id: 'a', type: 'warmup', durationMin: 15, ftpPct: 60 },
+    { id: 'b', type: 'hard_easy', sets, workMin, restMin: 4, workFtpPct: 98, restFtpPct: 55 },
+    { id: 'c', type: 'cooldown', durationMin: 10, ftpPct: 50 },
+  ],
+  ...extra,
+})
 
-describe('todayOptions', () => {
-  it('green readiness, 2.5 h window: endurance / threshold / bigger threshold', () => {
-    const { conservative, balanced, ambitious } = byRole(todayOptions({ scores: scores(2.5, 80) }))
-    expect(balanced).toMatchObject({ kind: 'hard', name: 'Threshold 6×8' })
-    expect(conservative.kind).toBe('endurance')
-    expect(ambitious).toMatchObject({ kind: 'hard', capped: null })
-    expect(ambitious.tss).toBeGreaterThan(balanced.tss)
-    expect(balanced.tss).toBeGreaterThan(conservative.tss)
-    expect(balanced.zones).toContain('Z4')
-    expect(balanced.workout).toMatchObject({ type: 'bike', name: 'Threshold 6×8', totalMin: balanced.minutes, tss: balanced.tss })
+describe('todayOptions without a plan', () => {
+  it("green readiness, 2.5 h window: easier / coach's pick / push yourself", () => {
+    const r = todayOptions({ scores: scores(2.5, 80) })
+    const { easier, pick, push } = byRole(r)
+    expect(r.options.map(o => o.role)).toEqual(['easier', 'pick', 'push'])
+    expect(pick).toMatchObject({ kind: 'hard', name: 'Threshold 6×8', planned: false })
+    expect(easier.kind).toBe('endurance')
+    expect(push).toMatchObject({ kind: 'hard', capped: null, blocked: false })
+    expect(push.tss).toBeGreaterThan(pick.tss)
+    expect(pick.tss).toBeGreaterThan(easier.tss)
+    expect(pick.zones).toContain('Z4')
+    expect(pick.workout).toMatchObject({ type: 'bike', name: 'Threshold 6×8', totalMin: pick.minutes, tss: pick.tss })
+    expect(r.coach).toEqual({ matches: 'pick', option: null, change: null })
+    expect(coachCall(r)).toBe(pick)
   })
 
   it('yellow readiness, 1.5 h window: easy spin / endurance / intervals', () => {
-    const { conservative, balanced, ambitious } = byRole(todayOptions({ scores: scores(1.5, 60) }))
-    expect([conservative.kind, balanced.kind, ambitious.kind]).toEqual(['easy', 'endurance', 'hard'])
-    expect(balanced).toMatchObject({ minutes: 90, zones: ['Z1', 'Z2'] }) // warm-up + cool-down in Z1
-    expect(balanced.why).toBe(trainingRec(1.5, 60).desc)
+    const { easier, pick, push } = byRole(todayOptions({ scores: scores(1.5, 60) }))
+    expect([easier.kind, pick.kind, push.kind]).toEqual(['easy', 'endurance', 'hard'])
+    expect(pick).toMatchObject({ minutes: 90, zones: ['Z1', 'Z2'] }) // warm-up + cool-down in Z1
+    expect(pick.why).toBe(trainingRec(1.5, 60).desc)
   })
 
-  it('red readiness: rest, and ambitious stays an easy spin and says why', () => {
-    const { conservative, balanced, ambitious } = byRole(todayOptions({ scores: scores(4, 25) }))
-    expect([conservative.kind, balanced.kind, ambitious.kind]).toEqual(['rest', 'rest', 'easy'])
-    expect(ambitious.capped).toMatch(/red \(25\)/)
-    expect(conservative.workout).toBeNull()
+  it('red readiness: rest, and push yourself stays an easy spin and says why', () => {
+    const { easier, pick, push } = byRole(todayOptions({ scores: scores(4, 25) }))
+    expect([easier.kind, pick.kind, push.kind]).toEqual(['rest', 'rest', 'easy'])
+    expect(push.blocked).toBe(false)
+    expect(push.capped).toMatch(/red \(25\)/)
+    expect(easier.workout).toBeNull()
   })
 
-  it('short windows: a 40 min gap still allows a spin; 20 min allows nothing', () => {
+  it('short windows: a 40 min gap still allows a spin; 20 min blocks push yourself', () => {
     const forty = byRole(todayOptions({ scores: scores(40 / 60, 80) }))
-    expect(forty.balanced.kind).toBe('rest') // trainingRec: no time today
-    expect(forty.ambitious).toMatchObject({ kind: 'easy', minutes: 30 })
+    expect(forty.pick.kind).toBe('rest') // trainingRec: no time today
+    expect(forty.push).toMatchObject({ kind: 'easy', minutes: 30 })
     const twenty = byRole(todayOptions({ scores: scores(20 / 60, 80) }))
-    expect(twenty.ambitious.kind).toBe('rest')
-    expect(twenty.ambitious.capped).toBe('Capped by your longest free window (20 min).')
+    expect(twenty.push).toMatchObject({ blocked: true, workout: null, capped: 'Capped by your longest free window (20 min).' })
   })
 
-  it("the window caps ambitious when one step harder doesn't fit", () => {
-    const { balanced, ambitious } = byRole(todayOptions({ scores: scores(0.9, 70) })) // 54 min
-    expect(balanced.kind).toBe('easy')
-    expect(ambitious.kind).toBe('easy')
-    expect(ambitious.capped).toMatch(/54 min/)
+  it("the window blocks push yourself when one step harder doesn't fit", () => {
+    const { pick, push } = byRole(todayOptions({ scores: scores(0.9, 70) })) // 54 min
+    expect(pick.kind).toBe('easy')
+    expect(push.blocked).toBe(true)
+    expect(push.capped).toMatch(/54 min/)
   })
 
   it('long window, green: endurance / long ride / long ride with tempo', () => {
-    const { conservative, balanced, ambitious } = byRole(todayOptions({ scores: scores(4, 85) }))
-    expect(balanced).toMatchObject({ kind: 'long', name: 'Long ride', minutes: 240 })
-    expect(ambitious).toMatchObject({ kind: 'long', name: 'Long ride with tempo' })
-    expect(ambitious.zones).toContain('Z3')
-    expect(conservative).toMatchObject({ kind: 'endurance', minutes: 135 })
+    const { easier, pick, push } = byRole(todayOptions({ scores: scores(4, 85) }))
+    expect(pick).toMatchObject({ kind: 'long', name: 'Long ride', minutes: 240 })
+    expect(push).toMatchObject({ kind: 'long', name: 'Long ride with tempo' })
+    expect(push.zones).toContain('Z3')
+    expect(easier).toMatchObject({ kind: 'endurance', minutes: 135 })
   })
 
-  it('balanced always matches the advice, and no option is longer than the window or hard in the red', () => {
+  it("the coach's pick always matches the advice, and nothing is longer than the window or hard in the red", () => {
     for (const hours of [0.3, 0.6, 0.9, 1.2, 1.5, 1.9, 2.2, 2.8, 3.2, 5]) {
       for (const readiness of [null, 20, 40, 50, 65, 76, 90]) {
         const { options } = todayOptions({ scores: scores(hours, readiness) })
-        const rec = trainingRec(hours, readiness)
-        expect(options[1].kind, `${hours} h, readiness ${readiness}`).toBe(rec.kind)
-        for (const o of options) expect(o.minutes).toBeLessThanOrEqual(hours * 60)
-        expect(KIND_LEVEL[options[0].kind]).toBeLessThanOrEqual(KIND_LEVEL[options[1].kind])
-        expect(KIND_LEVEL[options[2].kind]).toBeGreaterThanOrEqual(KIND_LEVEL[options[1].kind])
-        if (readiness != null && readiness < 34) expect(options.some(o => o.kind === 'hard' || o.kind === 'long')).toBe(false)
+        const [easier, pick, push] = options
+        const at = `${hours} h, readiness ${readiness}`
+        expect(pick.kind, at).toBe(trainingRec(hours, readiness).kind)
+        for (const o of options) expect(o.minutes, at).toBeLessThanOrEqual(hours * 60)
+        expect(KIND_LEVEL[easier.kind]).toBeLessThanOrEqual(KIND_LEVEL[pick.kind])
+        if (!push.blocked) expect(push.step, at).toBeGreaterThan(pick.step)
+        if (readiness != null && readiness < 34) expect(options.some(o => o.kind === 'hard' || o.kind === 'long'), at).toBe(false)
       }
     }
-  })
-
-  it("uses today's planned workout for the option at its level", () => {
-    const planned = { id: 'w9', type: 'bike', name: '4×8 threshold', totalMin: 60, tss: 75, blocks: [{ type: 'warmup', durationMin: 15, ftpPct: 60 }, { type: 'hard_easy', sets: 4, workMin: 8, restMin: 3, workFtpPct: 100, restFtpPct: 50 }] }
-    const { balanced, conservative } = byRole(todayOptions({ scores: scores(2.5, 80), planned }))
-    expect(balanced).toMatchObject({ planned: true, name: '4×8 threshold', minutes: 60, tss: 75, workout: null })
-    expect(conservative.planned).toBe(false)
   })
 
   it("projects tomorrow's form from fitness and fatigue, today's rides included", () => {
@@ -85,22 +93,96 @@ describe('todayOptions', () => {
     const r = todayOptions({ scores: scores(2.5, 80), load })
     expect(r.form).toBe(-10)
     expect(r.usualWeek).toBe(350)
-    const [c, b, a] = r.options
-    expect(b.tomorrowTsb).toBe(Math.round(stepLoad(load, 20 + b.tss).tsb))
-    expect(c.tomorrowTsb).toBeGreaterThan(b.tomorrowTsb)
-    expect(b.tomorrowTsb).toBeGreaterThan(a.tomorrowTsb)
+    const [e, p, x] = r.options
+    expect(p.tomorrowTsb).toBe(Math.round(stepLoad(load, 20 + p.tss).tsb))
+    expect(e.tomorrowTsb).toBeGreaterThan(p.tomorrowTsb)
+    expect(p.tomorrowTsb).toBeGreaterThan(x.tomorrowTsb)
     expect(todayOptions({ scores: scores(2.5, 80) }).options[1].tomorrowTsb).toBeNull()
   })
 
-  it('caps ambitious at the balanced day: deep form, a race in 2 days, a heavy week', () => {
+  it('blocks push yourself: deep form, a race in 2 days, a heavy week', () => {
     const deep = byRole(todayOptions({ scores: scores(2.5, 80), load: { ctl: 50, atl: 85, last7Tss: 300, doneTss: 0 } }))
-    expect(deep.ambitious.step).toBe(deep.balanced.step)
-    expect(deep.ambitious.capped).toMatch(/Form is already -35/)
+    expect(deep.push.blocked).toBe(true)
+    expect(deep.push.capped).toMatch(/Form is already -35/)
     const race = byRole(todayOptions({ scores: scores(2.5, 80), race: { name: 'Tour of the Catskills', days: 1 } }))
-    expect(race.ambitious.step).toBe(race.balanced.step)
-    expect(race.ambitious.capped).toBe('Tour of the Catskills is in 1 day: nothing harder than the balanced day.')
+    expect(race.push).toMatchObject({ blocked: true, capped: 'Tour of the Catskills is in 1 day: nothing harder than the advice.' })
     const heavy = byRole(todayOptions({ scores: scores(2.5, 80), load: { ctl: 40, atl: 45, last7Tss: 450, doneTss: 0 } }))
-    expect(heavy.ambitious.capped).toMatch(/450 TSS in the last 7 days.*\(280\)/)
+    expect(heavy.push.capped).toMatch(/450 TSS in the last 7 days.*\(280\)/)
+  })
+})
+
+describe('todayOptions with a planned workout', () => {
+  it('plan says = the calendar workout; push yourself adds a set; the coach agrees when the day allows', () => {
+    const planned = plan(4, 8, { totalMin: 73, tss: 75 })
+    const r = todayOptions({ scores: scores(2.5, 80), planned })
+    const { easier, plan: p, push } = byRole(r)
+    expect(r.options.map(o => o.role)).toEqual(['easier', 'plan', 'push'])
+    expect(p).toMatchObject({ planned: true, name: '4×8 threshold', minutes: 73, tss: 75, kind: 'hard', workout: null, note: null })
+    expect(push).toMatchObject({ name: '4×8 threshold + 1 set', kind: 'hard', blocked: false })
+    expect(push.workout.blocks.find(b => b.type === 'hard_easy').sets).toBe(5)
+    expect(push.why).toMatch(/5×8 instead of 4×8/)
+    expect(easier).toMatchObject({ kind: 'endurance', minutes: 60 }) // no longer than the plan
+    expect(easier.tss).toBeLessThan(p.tss)
+    expect(r.coach.matches).toBe('plan')
+    expect(coachCall(r)).toBe(p)
+  })
+
+  it("the coach trims the plan's sets when the advice is below it", () => {
+    const r = todayOptions({ scores: scores(1.5, 60), planned: plan(3, 12) }) // advice: endurance
+    expect(r.coach.matches).toBeNull()
+    expect(r.coach.change).toBe('2×12 instead of 3×12')
+    expect(r.coach.option).toMatchObject({ role: 'coach', name: '2×12 threshold' })
+    expect(r.coach.option.workout.blocks.find(b => b.type === 'hard_easy').sets).toBe(2)
+    expect(r.coach.option.tss).toBeLessThan(byRole(r).plan.tss)
+  })
+
+  it('a plan longer than the window: noted, and the coach cuts it to fit', () => {
+    const r = todayOptions({ scores: scores(1.5, 85), planned: plan(6, 10) }) // 109 min in a 90 min window
+    const p = byRole(r).plan
+    expect(p.note).toBe('Longer than your longest free window (1h 30m).')
+    expect(r.coach.option.minutes).toBeLessThanOrEqual(90)
+    expect(r.coach.change).toMatch(/×10 instead of 6×10/)
+  })
+
+  it('red readiness: the coach drops the plan for rest and push yourself is blocked', () => {
+    const r = todayOptions({ scores: scores(2.5, 25), planned: plan(4, 8) })
+    expect(r.coach.option).toMatchObject({ role: 'coach', kind: 'rest' })
+    expect(byRole(r).push).toMatchObject({ blocked: true })
+    expect(byRole(r).push.capped).toMatch(/red/)
+  })
+
+  it('a plan without blocks still gets a bigger day from the templates', () => {
+    const r = todayOptions({ scores: scores(2.5, 80), planned: { id: 'w1', type: 'bike', name: 'Endurance', totalMin: 90, tss: 70, blocks: [{ type: 'recovery', durationMin: 90, ftpPct: 70 }] } })
+    expect(byRole(r).plan.kind).toBe('endurance')
+    expect(byRole(r).push).toMatchObject({ name: 'Endurance, 30 min longer', minutes: 120 })
+  })
+
+  it("each choice shows where it takes the week's TSS", () => {
+    const week = { start: '2026-12-07', doneTss: 120, plannedTss: 400 }
+    const r = todayOptions({ scores: scores(2.5, 80), planned: plan(4, 8, { tss: 75 }), week })
+    expect(byRole(r).plan.weekTss).toBe(195)
+    expect(r.week).toBe(week)
+  })
+})
+
+describe('ROLE_LABEL', () => {
+  it('reads picks saved before CIQ-83 under the new names', () => {
+    expect([ROLE_LABEL.conservative, ROLE_LABEL.balanced, ROLE_LABEL.ambitious]).toEqual(['Easier', "Coach's pick", 'Push yourself'])
+    expect(ROLE_LABEL.coach).toBe("Coach's version")
+  })
+})
+
+describe('planWeek', () => {
+  it("Monday to today's rides, and the week's planned bike TSS without the pick's own workout", () => {
+    const rides = [{ date: '2026-12-06', est_tss: 99 }, { date: '2026-12-07', est_tss: 80 }, { date: DAY, est_tss: 30 }]
+    const workouts = {
+      '2026-12-08': [{ id: 'a', type: 'bike', tss: 70, totalMin: 60 }, { id: 'g', type: 'gym' }],
+      [DAY]: [{ id: 'b', type: 'bike', tss: 90, totalMin: 75 }, { id: 'pick', type: 'bike', tss: 50, totalMin: 60 }],
+      '2026-12-13': [{ id: 'c', type: 'bike', tss: 150, totalMin: 180 }],
+      '2026-12-14': [{ id: 'd', type: 'bike', tss: 60, totalMin: 60 }],
+    }
+    expect(planWeek({ workouts, rides, day: DAY, skipId: 'pick' })).toEqual({ start: '2026-12-07', doneTss: 110, plannedTss: 310 })
+    expect(planWeek({ workouts: {}, rides, day: DAY }).plannedTss).toBeNull()
   })
 })
 

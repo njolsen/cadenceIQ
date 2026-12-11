@@ -57,7 +57,7 @@ describe('yesterdayStory', () => {
 const window = { start: 16, end: 18.5, duration: 2.5 }
 const scores = (extra = {}) => ({ windows: [window], rec: { kind: 'endurance', label: 'Endurance · 90 min' }, ...extra })
 const option = (role, extra = {}) => ({ role, name: 'Endurance ride', kind: 'endurance', minutes: 90, tss: 62, planned: false, ...extra })
-const options = (balanced = {}, extra = {}) => ({ options: [option('conservative'), option('balanced', balanced), option('ambitious')], form: -8, last7Tss: 300, usualWeek: 320, ...extra })
+const options = (pick = {}, extra = {}) => ({ options: [option('easier'), option('pick', pick), option('push')], coach: { matches: 'pick', option: null, change: null }, form: -8, last7Tss: 300, usualWeek: 320, ...extra })
 
 describe('todayStory', () => {
   it('gives the call with its start time, the reasons, form and the window', () => {
@@ -113,5 +113,14 @@ describe('todayStory', () => {
 
   it('mentions a heavy week', () => {
     expect(todayStory({ scores: scores(), options: options({}, { last7Tss: 500 }) }).lines).toContain('Form is -8, balanced, after a heavier week than usual.')
+  })
+
+  it("says when the coach trims today's planned workout", () => {
+    const coach = { role: 'coach', name: '2×12 threshold', kind: 'hard', minutes: 60, tss: 60, planned: false }
+    const opts = { ...options(), coach: { matches: null, option: coach, change: '2×12 instead of 3×12' } }
+    const planned = { name: '3×12 threshold', minutes: 76, tss: 80, kind: 'hard' }
+    const s = todayStory({ scores: scores(), options: opts, planned })
+    expect(s.headline).toBe('Trim your plan: 2×12 threshold')
+    expect(s.lines).toContain('Your calendar has 3×12 threshold (1h 16m, ~80 TSS); today calls for a trimmed version.')
   })
 })

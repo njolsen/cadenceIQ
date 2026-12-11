@@ -1,20 +1,25 @@
-// The Overview's three options for today (CIQ-79): one step easier than the advice, the
-// advice itself, and one step harder. Pure; TodayOptions.jsx shows them.
+// The Overview's choices for today (CIQ-79, reworked in CIQ-83): Easier, Plan says (today's
+// planned workout, or the coach's pick when nothing is planned) and Push yourself, plus the
+// coach's version of the day. Pure; TodayOptions.jsx shows them, coachTake.js words the coach.
 //
-// Steps: 0 rest, 1 easy spin, 2 endurance, 3 the advice's hard day (threshold intervals, or a
-// long ride when the advice is long), 4 a bigger version of step 3. Balanced is always the
-// step of trainingRec()'s kind, so it never disagrees with the advice. Each option is a real
-// workout (builder blocks), scored with plannedWorkout() exactly as Today's plan scores the
-// calendar, so "Do this" puts on the calendar what the option shows.
+// Steps: 0 rest, 1 easy spin, 2 endurance, 3 a hard day (threshold intervals, or a long ride
+// when the day is long), 4 a bigger version of step 3. The middle choice sets the step: the
+// planned workout's, else the advice's (trainingRec()). Each choice is a real workout (builder
+// blocks), scored with plannedWorkout() exactly as Today's plan scores the calendar, so
+// "Do this" puts on the calendar what the choice shows.
 
-import { plannedTss } from '../../../lib/tss'
 import { stepLoad, pmcSeries, addDays } from '../../../lib/pmc'
-import { workoutSegments } from '../calendar/workout-builder/workoutMath'
 import { plannedWorkout, minutesText } from './todayPlan'
 import { SCORE_MEDIUM } from './readiness'
+import { weekStart } from './recap'
+import { biggerPlan, trimmedPlan, asWorkout } from './planVariants'
 
-export const ROLES = ['conservative', 'balanced', 'ambitious']
-export const ROLE_LABEL = { conservative: 'Conservative', balanced: 'Balanced', ambitious: 'Ambitious' }
+// Choice keys saved in schedule_days.choice.option. 'conservative' / 'balanced' / 'ambitious'
+// are picks saved before CIQ-83; they still read as the closest new name.
+export const ROLE_LABEL = {
+  easier: 'Easier', plan: 'Plan says', pick: "Coach's pick", push: 'Push yourself', coach: "Coach's version",
+  conservative: 'Easier', balanced: "Coach's pick", ambitious: 'Push yourself',
+}
 
 const STEP_OF_KIND = { rest: 0, easy: 1, endurance: 2, hard: 3, long: 3 }
 const DEEP_FORM = -30        // form (TSB) at or below this: nothing harder than the advice
@@ -73,12 +78,12 @@ function template(step, base, avail) {
   return { name: `Threshold ${n}×8 at 100%`, blocks }
 }
 
-const CONSERVATIVE_WHY = {
+const EASIER_WHY = {
   0: 'Take the day off: the surest way to absorb recent training.',
   1: 'An easy spin instead: keeps the legs turning for very little fatigue.',
   2: 'Steady Z2 instead: still builds fitness, costs less recovery.',
 }
-const AMBITIOUS_WHY = {
+const PUSH_WHY = {
   1: 'If you feel better than the numbers say, a short spin is fine.',
   2: 'If the legs feel good, steady Z2 adds aerobic work.',
   hard3: 'If you feel fresh, threshold intervals make the most of the window.',
@@ -102,85 +107,155 @@ export function loadContext(rides, day) {
   return { ctl: last?.ctl ?? null, atl: last?.atl ?? null, last7Tss: Math.round(last7), doneTss: Math.round(done) }
 }
 
-// todayOptions({ scores, load, planned, race }) →
-//   { options: [{ role, step, name, kind, minutes, tss, zones, why, capped, planned,
-//                 tomorrowTsb, workout: { type: 'bike', name, blocks, totalMin, tss } | null }],
-//     form: this morning's TSB | null, last7Tss, usualWeek: CTL × 7 | null }
+// The week so far and what the calendar plans for it (Monday to Sunday), for "how far each
+// choice takes the week". workouts: { date: [items] }; rides: merged activities with date /
+// est_tss; skipId: a workout to leave out (the one an earlier pick added, which replaces the
+// plan rather than adding to it). → { start, doneTss (Monday through today so far),
+// plannedTss (the week's planned bike workouts, or null when none are planned) }
+export function planWeek({ workouts = {}, rides = [], day, skipId = null }) {
+  const start = weekStart(day)
+  const end = addDays(start, 6)
+  let done = 0, planned = 0, any = false
+  for (const r of rides) if (r.date >= start && r.date <= day) done += r.est_tss || 0
+  for (const [date, items] of Object.entries(workouts)) {
+    if (date < start || date > end) continue
+    for (const item of items) {
+      if (item.type !== 'bike' || item.id === skipId) continue
+      const tss = plannedWorkout(item).tss ?? (item.blocks?.length ? asWorkout('', item.blocks).tss : null)
+      if (tss != null) { planned += tss; any = true }
+    }
+  }
+  return { start, doneTss: Math.round(done), plannedTss: any ? Math.round(planned) : null }
+}
+
+// todayOptions({ scores, load, planned, race, week }) →
+//   { options: [easier, plan | pick, push], coach: { matches, option, change },
+//     form: this morning's TSB | null, last7Tss, usualWeek: CTL × 7 | null, week }
+// Each option: { role, step, name, kind, minutes, tss, zones, blocks, why, note, capped,
+//   blocked, planned, tomorrowTsb, weekTss, workout: { type: 'bike', name, blocks, totalMin, tss } | null }.
 // scores: dayScores() (rec, availHours, adviceReadiness); load: loadContext();
 // planned: today's planned bike workout from the calendar (raw item) | null;
-// race: nextRace(races, today) (days 0 = today) | null.
-// An option the calendar already has (planned, same step, fits the window) uses that workout
-// and has no `workout` to add. capped: why ambitious stops short of one step harder.
-export function todayOptions({ scores, load = null, planned = null, race = null }) {
+// race: nextRace(races, today) (days 0 = today) | null; week: planWeek() | null.
+// The middle choice is the planned workout ('plan', already on the calendar, so no `workout`
+// to add) or, with nothing planned, the advice ('pick'). Easier is a step down, Push yourself
+// a step up (the plan made bigger when there is one); Push yourself is `blocked`, with the
+// reason in `capped`, when readiness is red, a race is ≤ 2 days away, form is deep, the week
+// is heavy or the window is too short. coach: what the coach would ride: `matches` names the
+// choice it agrees with ('plan' / 'pick' / 'easier'), else `option` is its own version (the
+// plan trimmed, or the advice's workout) and `change` says what changed.
+export function todayOptions({ scores, load = null, planned = null, race = null, week = null }) {
   const avail = Math.round((scores.availHours ?? 0) * 60)
   const readiness = scores.adviceReadiness
-  const base = scores.rec.kind === 'long' ? 'long' : 'hard'
-  const fits = step => template(step, base, avail) != null
   const hasLoad = load?.ctl != null && load?.atl != null
   const form = hasLoad ? Math.round(load.ctl - load.atl) : null
   const usualWeek = hasLoad && load.ctl >= MIN_CTL_FOR_WEEK ? Math.round(load.ctl * 7) : null
 
-  let bal = STEP_OF_KIND[scores.rec.kind] ?? 0
-  while (bal > 0 && !fits(bal)) bal--
-  let con = Math.max(0, bal - 1)
-  while (con > 0 && !fits(con)) con--
+  // A planned workout saved without a TSS gets one from its blocks.
+  const plannedInfo = planned ? plannedWorkout(planned.tss == null && planned.blocks?.length ? { ...planned, tss: asWorkout('', planned.blocks).tss } : planned) : null
+  const hasPlan = Boolean(plannedInfo?.kind)
+  const base = (hasPlan ? plannedInfo.kind : scores.rec.kind) === 'long' ? 'long' : 'hard'
+  const fits = step => template(step, base, avail) != null
 
-  // Ambitious: one step harder, unless something says not to.
+  // The advice, stepped down until it fits the window.
+  let advice = STEP_OF_KIND[scores.rec.kind] ?? 0
+  while (advice > 0 && template(advice, scores.rec.kind === 'long' ? 'long' : 'hard', avail) == null) advice--
+  const mid = hasPlan ? STEP_OF_KIND[plannedInfo.kind] : advice
+
+  function build(role, { step, name, info, blocks = null, why, note = null, planned: isPlanned = false }) {
+    const tomorrow = hasLoad ? stepLoad(load, (load.doneTss ?? 0) + (info.tss ?? 0)).tsb : null
+    const workout = !isPlanned && blocks?.length ? asWorkout(name, blocks) : null
+    return {
+      role, step, name, kind: info.kind ?? 'rest', minutes: info.minutes ?? 0, tss: info.tss ?? 0, zones: info.zones ?? [],
+      blocks: blocks ?? [], why, note, capped: null, blocked: false, planned: isPlanned,
+      tomorrowTsb: tomorrow == null ? null : Math.round(tomorrow),
+      weekTss: week ? week.doneTss + (info.tss ?? 0) : null,
+      workout,
+    }
+  }
+  const fromBlocks = (name, blocks) => plannedWorkout(asWorkout(name, blocks))
+  function fromTemplate(role, step, b, why, within = avail) {
+    while (step > 0 && template(step, b, within) == null) step--
+    const t = template(step, b, within)
+    if (step === 0 || !t.blocks.length) return build(role, { step: 0, name: t.name, info: { minutes: 0, tss: 0, zones: [], kind: 'rest' }, why })
+    return build(role, { step, name: t.name, info: fromBlocks(t.name, t.blocks), blocks: t.blocks, why })
+  }
+
+  // The middle: the plan, or the coach's pick.
+  let middle
+  if (hasPlan) {
+    const name = planned.name || 'Planned workout'
+    const note = plannedInfo.minutes > avail ? (avail > 0 ? `Longer than your longest free window (${minutesText(avail)}).` : 'No free window today.') : null
+    middle = build('plan', { step: mid, name, info: plannedInfo, blocks: planned.blocks, why: 'On your calendar for today.', note, planned: true })
+  } else {
+    middle = fromTemplate('pick', mid, base, scores.rec.desc)
+  }
+
+  // Easier: a step down that fits.
+  // With a plan, no longer than the plan, so it really is the lighter day.
+  const easierWithin = hasPlan ? Math.min(avail, Math.max(plannedInfo.minutes, 60)) : avail
+  let e = Math.max(0, mid - 1)
+  while (e > 0 && template(e, base, easierWithin) == null) e--
+  const easier = fromTemplate('easier', e, base, e === mid ? 'Nothing easier than a day off.' : EASIER_WHY[e], easierWithin)
+
+  // Push yourself: a step up, unless something says not to.
   let max = 4, capped = null
   if (readiness != null && readiness < SCORE_MEDIUM) {
     max = 1
     capped = `Readiness is in the red (${readiness}), so an easy spin is as far as it's worth going.`
   } else if (race && race.days <= 2) {
-    max = bal
-    capped = race.days === 0 ? `Race day (${race.name}): save it for the race.` : `${race.name} is in ${race.days} day${race.days === 1 ? '' : 's'}: nothing harder than the balanced day.`
+    max = advice
+    capped = race.days === 0 ? `Race day (${race.name}): save it for the race.` : `${race.name} is in ${race.days} day${race.days === 1 ? '' : 's'}: nothing harder than the advice.`
   } else if (form != null && form <= DEEP_FORM) {
-    max = bal
-    capped = `Form is already ${form}: going harder than the balanced day only digs deeper.`
+    max = advice
+    capped = `Form is already ${form}: going harder than the advice only digs deeper.`
   } else if (usualWeek && load.last7Tss > usualWeek * HEAVY_WEEK) {
-    max = bal
-    capped = `${load.last7Tss} TSS in the last 7 days is well above your usual week (${usualWeek}), so this stays at the balanced day.`
+    max = advice
+    capped = `${load.last7Tss} TSS in the last 7 days is well above your usual week (${usualWeek}), so not today.`
   }
-  let amb = Math.min(bal + 1, max)
-  if (amb > 0 && !fits(amb)) {
-    while (amb > 0 && !fits(amb)) amb--
-    if (amb <= bal) capped = avail > 0 ? `Capped by your longest free window (${minutesText(avail)}).` : 'No free window today.'
-  }
-
-  const plannedInfo = planned ? plannedWorkout(planned) : null
-  const plannedStep = plannedInfo?.kind ? STEP_OF_KIND[plannedInfo.kind] : null
-
-  function option(role, step, why) {
-    const t = template(step, base, avail)
-    const usePlanned = step > 0 && plannedStep === step && plannedInfo.minutes != null && plannedInfo.minutes <= avail
-    let name, info, workout = null
-    if (usePlanned) {
-      name = planned.name || 'Planned workout'
-      info = plannedInfo
-    } else if (step === 0) {
-      name = t.name
-      info = { minutes: 0, tss: 0, zones: [], kind: 'rest' }
+  const up = mid + 1
+  let push = null
+  if (up <= max) {
+    const bigger = hasPlan && planned.blocks?.length ? biggerPlan(planned, avail) : null
+    if (bigger) {
+      push = build('push', { step: up, name: bigger.name, info: fromBlocks(bigger.name, bigger.blocks), blocks: bigger.blocks, why: `The plan with more: ${bigger.change}. Only if you feel genuinely fresh.` })
     } else {
-      const segs = workoutSegments(t.blocks)
-      const totalMin = segs.reduce((s, g) => s + g.dur, 0)
-      const tss = plannedTss(segs.map(g => ({ minutes: g.dur, ftpFraction: g.v })))
-      workout = { type: 'bike', name: t.name, blocks: t.blocks, totalMin, tss }
-      name = t.name
-      info = plannedWorkout(workout)
+      let p = up
+      while (p > mid && !fits(p)) p--
+      if (p > mid) push = fromTemplate('push', p, base, p <= 2 ? PUSH_WHY[p] : PUSH_WHY[`${base}${p}`])
+      else capped = avail > 0 ? `Capped by your longest free window (${minutesText(avail)}).` : 'No free window today.'
     }
-    const tomorrow = hasLoad ? stepLoad(load, (load.doneTss ?? 0) + (info.tss ?? 0)).tsb : null
-    return {
-      role, step, name, kind: info.kind ?? 'rest', minutes: info.minutes ?? 0, tss: info.tss ?? 0, zones: info.zones ?? [],
-      why, capped: role === 'ambitious' ? capped : null, planned: usePlanned,
-      tomorrowTsb: tomorrow == null ? null : Math.round(tomorrow), workout,
+  }
+  if (!push) push = { ...build('push', { step: mid, name: 'Not today', info: {}, why: '' }), kind: null, tss: null, tomorrowTsb: null, weekTss: null, blocked: true }
+  push.capped = capped
+
+  // The coach's version: agree with a choice, or trim the plan toward the advice.
+  let coach = { matches: hasPlan ? 'plan' : 'pick', option: null, change: null }
+  if (hasPlan) {
+    const tooLong = plannedInfo.minutes > avail
+    if (advice < mid || tooLong) {
+      const trimmed = planned.blocks?.length && (advice >= 2 || (tooLong && advice >= mid)) ? trimmedPlan(planned, avail, { lighter: advice < mid }) : null
+      if (trimmed) {
+        coach = { matches: null, change: trimmed.change, option: build('coach', { step: Math.min(mid, Math.max(advice, 2)), name: trimmed.name, info: fromBlocks(trimmed.name, trimmed.blocks), blocks: trimmed.blocks, why: `The plan, trimmed: ${trimmed.change}.` }) }
+      } else {
+        const step = Math.min(advice, mid)
+        if (step === easier.step) coach = { matches: 'easier', option: null, change: null }
+        else coach = { matches: null, change: null, option: fromTemplate('coach', step, scores.rec.kind === 'long' ? 'long' : 'hard', scores.rec.desc) }
+      }
     }
   }
 
-  const conWhy = con === bal ? 'Same as the advice: there is nothing easier than a day off.' : CONSERVATIVE_WHY[con]
-  const ambWhy = amb === 1 || amb === 2 ? AMBITIOUS_WHY[amb] : amb === 0 ? 'No ride fits today.' : AMBITIOUS_WHY[`${base}${amb}`]
   return {
-    options: [option('conservative', con, conWhy), option('balanced', bal, scores.rec.desc), option('ambitious', amb, ambWhy)],
+    options: [easier, middle, push],
+    coach,
     form,
     last7Tss: load?.last7Tss ?? null,
     usualWeek,
+    week,
   }
+}
+
+// The option the coach would ride: its own version, or the choice it agrees with.
+export function coachCall(result) {
+  if (!result) return null
+  return result.coach.option ?? result.options.find(o => o.role === result.coach.matches) ?? null
 }

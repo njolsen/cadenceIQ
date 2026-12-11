@@ -7,7 +7,7 @@ import DayOverview from './DayOverview'
 import RecapCard from './RecapCard'
 import DayNav from './DayNav'
 import useRecap from './useRecap'
-import { loadContext } from './todayOptions'
+import { loadContext, planWeek } from './todayOptions'
 import { recoveryBaseline } from './adviceWhy'
 import { addDays } from '../../../lib/pmc'
 
@@ -59,6 +59,9 @@ export default function OverviewTab({ todayDate, today, todayStatus, onRetryToda
   const rides = useMemo(() => Object.values(activityByDate).flat(), [activityByDate])
   // Fitness / fatigue going into today and the last 7 days' load, for today's options.
   const load = useMemo(() => (isToday ? loadContext(rides, todayDate) : null), [isToday, rides, todayDate])
+  // The week so far and its planned TSS, leaving out the workout today's pick added.
+  const pickId = today?.choice?.workoutId ?? null
+  const week = useMemo(() => (isToday ? planWeek({ workouts, rides, day: todayDate, skipId: pickId }) : null), [isToday, workouts, rides, todayDate, pickId])
   // Today's live Whoop values fill in until the day is saved; early in the morning Whoop may
   // still be showing yesterday's recovery, which isn't today's.
   const liveRecovery = isToday && whoopLive && (!whoopLive.recoveryDate || whoopLive.recoveryDate === todayDate) ? whoopLive : null
@@ -87,6 +90,7 @@ export default function OverviewTab({ todayDate, today, todayStatus, onRetryToda
           dayItems={workouts[viewDate] ?? []}
           races={races}
           load={load}
+          week={week}
           baseline={isToday ? baseline : null}
           onOpenCalendar={onOpenCalendar}
           onAddWorkout={onAddWorkout}

@@ -127,7 +127,7 @@ export default function ReadinessJournal({ userId, activities, today }) {
                   <span className="sm:hidden text-[11px] mr-1" style={{ color: 'var(--color-text-muted)' }}>Advised</span>
                   {r.target ? r.target.label : 'Not logged'}
                   {r.target?.option && (
-                    <span className="text-[10px] ml-1.5" style={{ color: 'var(--color-text-muted)' }}>picked · {ROLE_LABEL[r.target.option].toLowerCase()}</span>
+                    <span className="text-[10px] ml-1.5" style={{ color: 'var(--color-text-muted)' }}>picked · {(ROLE_LABEL[r.target.option] ?? r.target.option).toLowerCase()}</span>
                   )}
                 </span>
                 <span className="col-span-2 sm:col-span-1 order-3 sm:order-none truncate" title={r.actual.names.join(', ')}>

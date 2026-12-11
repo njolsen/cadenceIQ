@@ -1,7 +1,7 @@
 import { TODAY } from './calendarData'
 import { toIsoDate } from '../../../lib/dates'
 import { scoreColor, scoreDay, internalHealth } from '../overview/readiness'
-import { todayOptions, loadContext, ROLE_LABEL } from '../overview/todayOptions'
+import { todayOptions, loadContext, coachCall, ROLE_LABEL } from '../overview/todayOptions'
 import { minutesText } from '../overview/todayPlan'
 import { ZONE_LEGEND } from './workout-builder/workoutMath'
 import { tint } from '../../../lib/colors'
@@ -36,21 +36,21 @@ export default function TodayRecommendation({ today, whoopLive, activityByDate, 
     yesterdayLabel = [name, durStr && `· ${durStr}`, yesterdayTSS && `· ${yesterdayTSS} TSS`].filter(Boolean).join(' ')
   }
 
-  // Today: the option picked on the Overview, or the balanced option (the advice), from the
-  // same scores and options as the Overview (readiness.js scoreDay, overview/todayOptions.js).
+  // Today: the choice picked on the Overview, or the coach's call, from the same scores and
+  // choices as the Overview (readiness.js scoreDay, overview/todayOptions.js).
   const whoop = internalHealth(whoopLive)
   const scores = today ? scoreDay(today, whoop).scores : null
   let shown = null
   if (today?.choice) {
-    shown = { name: today.choice.label, minutes: today.choice.minutes, zones: today.choice.zones ?? [], why: `Picked on the Overview (${ROLE_LABEL[today.choice.option].toLowerCase()}).`, kind: today.choice.kind }
+    shown = { name: today.choice.label, minutes: today.choice.minutes, zones: today.choice.zones ?? [], why: `Picked on the Overview (${ROLE_LABEL[today.choice.option] ?? today.choice.option}).`, kind: today.choice.kind }
   } else if (scores) {
     const rides = Object.values(activityByDate).flat()
-    const { options } = todayOptions({
+    const result = todayOptions({
       scores, load: loadContext(rides, TODAY),
-      planned: (userWorkouts[TODAY] ?? []).find(w => w.type === 'bike') ?? null,
+      planned: (userWorkouts[TODAY] ?? []).find(w => w.type === 'bike') ?? null, // no pick, so no picked workout to skip
       race: nextRace(seasonData?.races, TODAY),
     })
-    shown = options[1]
+    shown = coachCall(result)
   }
   const dot = shown ? KIND_COLOR[shown.kind] ?? 'var(--zone-2)' : 'var(--color-faint)'
 

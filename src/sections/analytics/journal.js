@@ -62,8 +62,9 @@ function readinessFor(day, recovery) {
   }
 }
 
-// What a logged day is judged against: the option picked on the Overview (CIQ-79), or the
-// advice (the balanced option) when nothing was picked. → { kind, label, option } | null
+// What a logged day is judged against: the choice picked on the Overview (CIQ-79 / CIQ-83:
+// easier / plan / pick / push / coach, or a pre-CIQ-83 conservative / balanced / ambitious),
+// or the advice when nothing was picked. → { kind, label, option } | null
 export function dayTarget(readiness, choice) {
   if (!readiness) return null
   if (choice?.kind) return { kind: choice.kind, label: choice.label, option: choice.option }
