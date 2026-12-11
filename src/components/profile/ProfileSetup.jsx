@@ -70,7 +70,7 @@ export default function ProfileSetup({ profile, onSave }) {
       <form onSubmit={handleSubmit}
         className="w-full max-w-md rounded-2xl p-7 space-y-5"
         style={{ backgroundColor: 'var(--color-surface)', boxShadow: '0 12px 40px rgb(var(--rgb-black) / 0.35)' }}>
-        <Logo size={30} textClass="text-lg" />
+        <Logo height={30} />
 
         <div>
           <p className="font-semibold text-base">Set up your profile</p>

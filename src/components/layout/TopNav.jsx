@@ -123,8 +123,9 @@ export default function TopNav() {
       className="h-14 px-3 sm:px-6 gap-2 flex items-center justify-between shrink-0"
       style={{ backgroundColor: 'var(--color-navy)', borderBottom: '0.5px solid rgb(var(--rgb-white) / 0.08)' }}
     >
-      {/* Wordmark */}
-      <Logo textClass="text-base hidden sm:inline" />
+      {/* Logo: the mark alone on a phone */}
+      <Logo onDark markOnly height={28} className="sm:hidden" />
+      <Logo onDark height={24} className="hidden sm:block" />
 
       {/* Primary nav */}
       <nav className="flex items-center gap-1">

@@ -14,7 +14,7 @@ export default function LegalPage({ doc }) {
   return (
     <div className="min-h-screen" style={{ backgroundColor: 'var(--color-bg)' }}>
       <header className="px-5 py-4" style={{ backgroundColor: 'var(--color-navy)' }}>
-        <div className="max-w-2xl mx-auto"><Link to="/athlete" aria-label="CadenceIQ"><Logo /></Link></div>
+        <div className="max-w-2xl mx-auto"><Link to="/athlete" aria-label="CadenceIQ"><Logo onDark height={24} /></Link></div>
       </header>
       <main className="max-w-2xl mx-auto px-5 py-8">
         <div className="card p-6 sm:p-8">

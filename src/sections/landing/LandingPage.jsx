@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import LandingHero from './LandingHero'
 import LandingFeatures from './LandingFeatures'
 import ConnectsTo from './ConnectsTo'
+import Logo from '../../components/Logo'
 import JoinForm from './JoinForm'
 import { loadSignupState } from '../../services/signupApi'
 import './landing.css'
@@ -22,7 +23,7 @@ export default function LandingPage() {
     <div className="landing">
       <div style={{ backgroundColor: 'var(--color-navy)', color: 'var(--color-white)' }} className="overflow-hidden">
         <header className="max-w-[1200px] mx-auto px-5 min-[900px]:px-10 py-5 flex items-center justify-between gap-4">
-          <Link to="/" aria-label="CadenceIQ home"><img src="/brand/wordmark-white.png" alt="CadenceIQ" width="160" height="28" className="h-5 min-[900px]:h-7 w-auto" /></Link>
+          <Link to="/" aria-label="CadenceIQ home"><Logo onDark height={28} className="h-5 min-[900px]:h-7 w-auto" /></Link>
           <nav className="flex items-center gap-3 min-[900px]:gap-6 text-[14px] min-[900px]:text-[16px]">
             <Link to="/athlete" className="landing-link-navy whitespace-nowrap">Sign in</Link>
             <a href="#signup" className="landing-btn px-3 min-[900px]:px-4 py-2 rounded-lg font-semibold no-underline whitespace-nowrap">{signup.open ? 'Create account' : 'Join the waitlist'}</a>
@@ -46,12 +47,12 @@ export default function LandingPage() {
             </p>
             <JoinForm id="signup-bottom" signup={signup} onClosed={closed} />
           </div>
-          <img src="/brand/emblem-white.png" alt="" aria-hidden="true" width="193" height="175" className="hidden min-[900px]:block opacity-90" />
+          <div aria-hidden="true" className="hidden min-[900px]:block"><Logo onDark markOnly height={175} /></div>
         </div>
       </section>
 
       <footer className="max-w-[1200px] mx-auto px-5 min-[900px]:px-10 py-8 flex flex-wrap items-center justify-between gap-4 text-[15px]">
-        <img src="/brand/wordmark.png" alt="CadenceIQ" width="137" height="24" className="h-6 w-auto" />
+        <Logo height={24} />
         <nav className="flex gap-5">
           <Link to="/athlete">Sign in</Link>
           <Link to="/privacy">Privacy policy</Link>
