@@ -2,6 +2,7 @@ import { useState } from 'react'
 import DurInput from './DurInput'
 import { plannedTss } from '../../../../lib/tss'
 import { INTERVAL_TYPES, ZONE_LEGEND, zoneColor, fmtDurShort, blockShape, blockMinutes } from './workoutMath'
+import WorkoutExport from './WorkoutExport'
 
 export default function WorkoutBuilder({ dateStr, existing, onClose, onSave, ftp }) {
   const d = new Date(dateStr + 'T00:00:00')
@@ -441,6 +442,7 @@ export default function WorkoutBuilder({ dateStr, existing, onClose, onSave, ftp
             Save workout
           </button>
         </div>
+        <WorkoutExport name={name} blocks={blocks} />
 
       </div>
     </div>

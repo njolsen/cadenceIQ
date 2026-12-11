@@ -115,21 +115,58 @@ const dayOf = iso => new Date(iso + 'T12:00:00').getTime()
 // When a component went on: the bike's purchase date if it came with the bike, else its own date.
 export const installDate = (comp, bike) => (comp.installedWithBike ? bike.purchasedOn : comp.lastReplaced) || ''
 
+// Tyres, brake pads and rims don't wear on an indoor trainer; drivetrain parts and the rest do.
+// A part named for the trainer (e.g. 'Trainer Tyre') counts indoor rides.
+export const outdoorOnly = comp => /tyre|tire|brake|rim/i.test(comp.name) && !/trainer/i.test(comp.name)
+
 // Wear in miles = miles already on it when installed + miles ridden on the bike since.
-// Until rides are linked to bikes (CIQ-22), "ridden since" is estimated from the bike's
-// odometer, spread evenly over the days since purchase.
-// → { miles, base, ridden, estimated, installedOn, missing } where missing names what's
+// A bike linked to a Strava bike (CIQ-22: bike.stravaGearId, bike.rides = [{ date, miles,
+// indoor }]) counts the real distance of its rides since the install date; indoor rides are
+// left out for outdoorOnly() parts. Otherwise "ridden since" is estimated from the bike's
+// odometer, spread evenly over the days since purchase (estimated: true, shown with ~).
+// → { miles, base, ridden, indoor, estimated, linked, installedOn, missing } where indoor is
+//   the indoor miles included (or left out, for outdoorOnly parts) and missing names what's
 //   needed to count ridden miles ('install date' | 'purchase date' | 'odometer'), or null.
 export function componentWear(comp, bike, today = todayIso()) {
   const base = Number(comp.miles) || 0
   const installedOn = installDate(comp, bike)
-  const result = (ridden, missing) => ({ miles: base + ridden, base, ridden, estimated: ridden > 0, installedOn, missing })
+  const linked = Boolean(bike.stravaGearId)
+  const result = (ridden, missing, indoor = 0) =>
+    ({ miles: base + ridden, base, ridden, indoor, estimated: !linked && ridden > 0, linked, installedOn, missing })
   if (!installedOn) return result(0, comp.installedWithBike ? 'purchase date' : 'install date')
+  if (linked) {
+    const since = (bike.rides ?? []).filter(r => r.date >= installedOn && r.date <= today)
+    const skipIndoor = outdoorOnly(comp)
+    const counted = since.filter(r => !(skipIndoor && r.indoor))
+    const indoor = since.filter(r => r.indoor).reduce((sum, r) => sum + r.miles, 0)
+    return result(Math.round(counted.reduce((sum, r) => sum + r.miles, 0)), null, Math.round(indoor))
+  }
   if (!bike.purchasedOn) return result(0, 'purchase date')
   if (!bike.miles) return result(0, 'odometer')
   const owned = Math.max(1, (dayOf(today) - dayOf(bike.purchasedOn)) / DAY_MS)
   const since = Math.max(0, Math.min(owned, (dayOf(today) - Math.max(dayOf(installedOn), dayOf(bike.purchasedOn))) / DAY_MS))
   return result(Math.round(bike.miles * since / owned), null)
+}
+
+// Rides that carry a Strava gear id → { gearId: [{ date, miles, indoor }] } (each ride once:
+// rides from one source are never duplicates of each other) and a summary per gear for the
+// bike picker: [{ id, rides, miles, indoorMiles, lastDate }], most recently ridden first.
+const M_PER_MI = 1609.344
+export function gearRides(rows) {
+  const byGear = {}
+  for (const r of rows) {
+    if (!r.gear_external_id || !r.date) continue
+    const indoor = r.trainer === true || r.sport_type === 'virtual_ride'
+    ;(byGear[r.gear_external_id] ??= []).push({ date: r.date, miles: (Number(r.distance_m) || 0) / M_PER_MI, indoor })
+  }
+  const summary = Object.entries(byGear).map(([id, rides]) => ({
+    id,
+    rides: rides.length,
+    miles: Math.round(rides.reduce((s, r) => s + r.miles, 0)),
+    indoorMiles: Math.round(rides.filter(r => r.indoor).reduce((s, r) => s + r.miles, 0)),
+    lastDate: rides.reduce((d, r) => (r.date > d ? r.date : d), ''),
+  })).sort((a, b) => b.lastDate.localeCompare(a.lastDate))
+  return { byGear, summary }
 }
 
 export function deriveStatus(miles, limit) {

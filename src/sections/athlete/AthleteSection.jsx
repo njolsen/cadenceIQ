@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import Avatar from '../../components/Avatar'
+import RaceCategoryBadges from '../../components/RaceCategoryBadges'
 import RidesStatus from '../../components/RidesStatus'
 import { useProfile } from '../../context/ProfileContext'
 import { useAuth } from '../../context/AuthContext'
@@ -263,6 +264,7 @@ export default function AthleteSection() {
         <div>
           <p className="section-title mb-1">Athlete</p>
           <h1 className="text-2xl font-semibold">{`${profile.firstName} ${profile.lastName}`.trim() || 'Your profile'}</h1>
+          <RaceCategoryBadges categories={profile.raceCategories} />
         </div>
       </div>
     </div>
