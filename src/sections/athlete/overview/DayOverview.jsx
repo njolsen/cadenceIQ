@@ -3,8 +3,7 @@ import { createPortal } from 'react-dom'
 import { scoreDay, readinessSnapshot, internalHealth } from './readiness'
 import StoryHeader from './StoryHeader'
 import TodayOptions from './TodayOptions'
-import TodayPlanCard from './TodayPlanCard'
-import { todayPlan, plannedWorkout } from './todayPlan'
+import { plannedWorkout } from './todayPlan'
 import { todayOptions } from './todayOptions'
 import { coachTake } from './coachTake'
 import { adviceFactors, adviceChanges } from './adviceWhy'
@@ -13,17 +12,16 @@ import { nextRace } from '../../../lib/races'
 import PlanMyDay from './PlanMyDay'
 
 // One day on the Overview as a story: the story header (yesterday → so today → the call,
-// CIQ-82), the cards passed as children (recap…), the day's calendar plan, then today's choices
-// and the coach's take (CIQ-83); the inputs live in Plan my day. The day is the saved day (see
+// CIQ-82, with the day line), today's choices and the coach's take (CIQ-83), then the cards
+// passed as children (the week strip, CIQ-84); the inputs live in Plan my day. The day is the saved day (see
 // services/scheduleApi.js) plus Whoop. Every change goes through onSave(patch); readOnly (a
 // past day) shows the day as saved, with no editing.
 // recapState: useRecap() for the day (yesterday's story); nav: DayNav props for the header.
-// load: loadContext() for the day (fitness, fatigue, last 7 days); week: planWeek() (today);
-// baseline: recoveryBaseline()
-// for today's reasons; onAddWorkout / onRemoveWorkout:
+// load: loadContext() for the day (fitness, fatigue, last 7 days); week: weekStrip() (today);
+// baseline: recoveryBaseline() for today's reasons; onAddWorkout / onRemoveWorkout:
 // the calendar's handlers, used by "Do this" (each resolves to the saved item / true, or
 // undefined when the save failed and the page shows the error).
-export default function DayOverview({ children, day, readOnly, onSave, recapState, nav, calendarSync = null, planEvents = [], dayItems = [], races = [], load = null, week = null, baseline = null, onOpenCalendar, onAddWorkout, onRemoveWorkout, whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop, onConnectWhoop }) {
+export default function DayOverview({ children, day, readOnly, onSave, recapState, nav, calendarSync = null, planEvents = [], dayItems = [], races = [], load = null, week = null, baseline = null, onAddWorkout, onRemoveWorkout, whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop, onConnectWhoop }) {
   const [planOpen, setPlanOpen] = useState(false)
   const [picking, setPicking] = useState(false)
   const closePlan = useCallback(() => setPlanOpen(false), [])
@@ -47,9 +45,6 @@ export default function DayOverview({ children, day, readOnly, onSave, recapStat
     if (readOnly || !snapshot || snapshotKey === JSON.stringify(day.readiness ?? null)) return
     save({ readiness: snapshot })
   }, [snapshotKey]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Today's calendar items, checked against the free time and (once logged) readiness.
-  const plan = todayPlan({ items: dayItems, races, day: day.date, check: readOnly ? null : { windows: scores.windows, readiness: scores.readiness, rec: scores.rec } })
 
   // Three options for today; past days only show what was advised and picked.
   // The planned bike workout: not the one an earlier pick added.
@@ -105,10 +100,9 @@ export default function DayOverview({ children, day, readOnly, onSave, recapStat
         yesterday={yesterday} today={story} why={why} nav={nav}
         onConnectWhoop={onConnectWhoop} onRetryWhoop={onRetryWhoop} onOpenPlan={() => setPlanOpen(true)}
       />
-      {children}
-      <TodayPlanCard plan={plan} readOnly={readOnly} logged={Boolean(day.loggedAt)} onOpenCalendar={onOpenCalendar} />
       <TodayOptions result={options} take={take} saved={day.readiness} choice={day.choice ?? null} readOnly={readOnly} logged={Boolean(day.loggedAt)}
         busy={picking} onPick={pick} onUndo={undoPick} />
+      {children}
       {/* Rendered on <body> so the page's spacing and stacking don't apply to the overlay */}
       {planOpen && createPortal(
         <PlanMyDay

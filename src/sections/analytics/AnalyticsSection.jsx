@@ -410,11 +410,12 @@ function HealthTab({ whoopHistory, range }) {
 
 // ─── Root component ───────────────────────────────────────────────────────────
 
-export default function AnalyticsSection({ embedded = false }) {
+// initialTab: the tab to open on (the Overview's links open Journal, Health or Load).
+export default function AnalyticsSection({ embedded = false, initialTab = 'Load' }) {
   const { profile } = useProfile()
   const { user } = useAuth()
   const userId = user?.id ?? null
-  const [activeTab, setActiveTab]     = useState('Load')
+  const [activeTab, setActiveTab]     = useState(initialTab)
   const [range, setRange]             = useState(RANGES[1]) // default 12W
   const [activities, setActivities]   = useState([])
   const [whoopHistory, setWhoopHistory] = useState(undefined) // undefined = loading, null = none

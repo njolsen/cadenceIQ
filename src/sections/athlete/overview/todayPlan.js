@@ -1,10 +1,8 @@
-// The Overview's Today's plan (CIQ-78): what's on the calendar for the day, and whether a
-// planned workout fits the day's free time and its readiness. Pure; TodayPlanCard.jsx shows it.
+// A planned workout on the journal's scale (CIQ-78): time, TSS, zones and kind, shared by
+// today's choices, the story and the week strip. (The Today's plan card retired in CIQ-84.)
 
 import { HARD_RIDE_IF } from '../../../lib/tss'
-import { nextRace } from '../../../lib/races'
 import { workoutSegments, zoneName } from '../calendar/workout-builder/workoutMath'
-import { KIND_LEVEL } from '../../analytics/journal'
 
 const LONG_MIN = 150         // same as the journal's long day (2.5 h)
 const EASY_IF = 0.65         // same as the journal's easy ride
@@ -37,39 +35,4 @@ export function plannedWorkout(item) {
     else kind = 'endurance'
   }
   return { minutes: minutes || null, tss, zones, kind }
-}
-
-// todayPlan({ items, races, day, check }) →
-//   { items: [{ id, type: 'bike' | 'gym' | 'plan' | 'race', name, minutes, tss, zones, kind,
-//               priority, flags: [{ kind: 'fit' | 'hard', text }] }],
-//     window: the day's best free window { start, end, duration (h) } | null,
-//     nextRace: { name, priority, date, days } | null (an upcoming race, not one on `day`) }
-// items: the day's calendar items (workouts[day]); races: the season's races.
-// check: { windows, readiness, rec } from dayScores() to flag a workout that doesn't fit the
-// best window or is harder than today's advice; leave it out for a day that isn't checked.
-// The readiness check only runs once the day is logged (readiness isn't null).
-export function todayPlan({ items = [], races = [], day, check = null }) {
-  const window = check?.windows?.[0] ?? null
-  const out = []
-  for (const r of races.filter(r => r.date === day)) {
-    out.push({ id: `race-${r.id ?? r.name}`, type: 'race', name: r.name, priority: r.priority ?? null, minutes: null, tss: null, zones: [], kind: null, flags: [] })
-  }
-  for (const item of items) {
-    if (item.type === 'event') continue // races come from the season (above)
-    const base = { id: item.id, type: item.type, name: item.name, minutes: null, tss: null, zones: [], kind: null, priority: null, flags: [] }
-    if (item.type === 'bike') Object.assign(base, plannedWorkout(item))
-    if (item.type === 'gym') base.minutes = Number(item.duration) || null
-    if (check && base.minutes && (item.type === 'bike' || item.type === 'gym')) {
-      const free = Math.round((window?.duration ?? 0) * 60)
-      if (base.minutes > free) {
-        base.flags.push({ kind: 'fit', text: free ? `Doesn't fit: ${minutesText(base.minutes)} planned, longest free window ${minutesText(free)}` : `No free window today for ${minutesText(base.minutes)}` })
-      }
-    }
-    if (check?.readiness != null && check.rec && base.kind && KIND_LEVEL[base.kind] > KIND_LEVEL[check.rec.kind]) {
-      base.flags.push({ kind: 'hard', text: `Harder than today's readiness supports (advice: ${check.rec.label})` })
-    }
-    out.push(base)
-  }
-  const upcoming = nextRace(races.filter(r => r.date > day), day)
-  return { items: out, window, nextRace: upcoming }
 }

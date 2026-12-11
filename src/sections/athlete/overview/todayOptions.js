@@ -5,13 +5,12 @@
 // Steps: 0 rest, 1 easy spin, 2 endurance, 3 a hard day (threshold intervals, or a long ride
 // when the day is long), 4 a bigger version of step 3. The middle choice sets the step: the
 // planned workout's, else the advice's (trainingRec()). Each choice is a real workout (builder
-// blocks), scored with plannedWorkout() exactly as Today's plan scores the calendar, so
+// blocks), scored with plannedWorkout() exactly as the week strip scores the calendar, so
 // "Do this" puts on the calendar what the choice shows.
 
 import { stepLoad, pmcSeries, addDays } from '../../../lib/pmc'
 import { plannedWorkout, minutesText } from './todayPlan'
 import { SCORE_MEDIUM } from './readiness'
-import { weekStart } from './recap'
 import { biggerPlan, trimmedPlan, asWorkout } from './planVariants'
 
 // Choice keys saved in schedule_days.choice.option. 'conservative' / 'balanced' / 'ambitious'
@@ -107,27 +106,6 @@ export function loadContext(rides, day) {
   return { ctl: last?.ctl ?? null, atl: last?.atl ?? null, last7Tss: Math.round(last7), doneTss: Math.round(done) }
 }
 
-// The week so far and what the calendar plans for it (Monday to Sunday), for "how far each
-// choice takes the week". workouts: { date: [items] }; rides: merged activities with date /
-// est_tss; skipId: a workout to leave out (the one an earlier pick added, which replaces the
-// plan rather than adding to it). → { start, doneTss (Monday through today so far),
-// plannedTss (the week's planned bike workouts, or null when none are planned) }
-export function planWeek({ workouts = {}, rides = [], day, skipId = null }) {
-  const start = weekStart(day)
-  const end = addDays(start, 6)
-  let done = 0, planned = 0, any = false
-  for (const r of rides) if (r.date >= start && r.date <= day) done += r.est_tss || 0
-  for (const [date, items] of Object.entries(workouts)) {
-    if (date < start || date > end) continue
-    for (const item of items) {
-      if (item.type !== 'bike' || item.id === skipId) continue
-      const tss = plannedWorkout(item).tss ?? (item.blocks?.length ? asWorkout('', item.blocks).tss : null)
-      if (tss != null) { planned += tss; any = true }
-    }
-  }
-  return { start, doneTss: Math.round(done), plannedTss: any ? Math.round(planned) : null }
-}
-
 // todayOptions({ scores, load, planned, race, week }) →
 //   { options: [easier, plan | pick, push], coach: { matches, option, change },
 //     form: this morning's TSB | null, last7Tss, usualWeek: CTL × 7 | null, week }
@@ -135,7 +113,7 @@ export function planWeek({ workouts = {}, rides = [], day, skipId = null }) {
 //   blocked, planned, tomorrowTsb, weekTss, workout: { type: 'bike', name, blocks, totalMin, tss } | null }.
 // scores: dayScores() (rec, availHours, adviceReadiness); load: loadContext();
 // planned: today's planned bike workout from the calendar (raw item) | null;
-// race: nextRace(races, today) (days 0 = today) | null; week: planWeek() | null.
+// race: nextRace(races, today) (days 0 = today) | null; week: weekStrip() (doneTss, plannedTss) | null.
 // The middle choice is the planned workout ('plan', already on the calendar, so no `workout`
 // to add) or, with nothing planned, the advice ('pick'). Easier is a step down, Push yourself
 // a step up (the plan made bigger when there is one); Push yourself is `blocked`, with the

@@ -26,6 +26,7 @@ export default function AthleteSection() {
   const { user } = useAuth()
   const userId = user?.id ?? null
   const [activeTab, setActiveTab]       = useState('Overview')
+  const [analyticsTab, setAnalyticsTab] = useState('Load')     // the Analytics tab to open on
   const [seasonData, setSeasonData]     = useState({ season: null, races: [] }) // season: { id, start, end } | null
   const [dataError, setDataError]   = useState(null)
   const [showSeasonDateModal, setShowSeasonDateModal] = useState(false)
@@ -228,7 +229,7 @@ export default function AthleteSection() {
       {TABS.map(tab => (
         <button
           key={tab}
-          onClick={() => setActiveTab(tab)}
+          onClick={() => { setActiveTab(tab); setAnalyticsTab('Load') }}
           className="px-4 py-1.5 rounded-xl text-sm font-medium transition-all"
           style={{
             backgroundColor: activeTab === tab ? 'var(--color-white)' : 'transparent',
@@ -256,7 +257,7 @@ export default function AthleteSection() {
       <div className="max-w-6xl w-full mx-auto px-6 pt-6">
         {pageHeader}
         {subTabs}
-        <AnalyticsSection embedded />
+        <AnalyticsSection embedded initialTab={analyticsTab} />
       </div>
     )
   }
@@ -349,6 +350,7 @@ export default function AthleteSection() {
           activityByDate={activityByDate}
           races={seasonData.races ?? []}
           onOpenCalendar={() => setActiveTab('Training & Racing Calendar')}
+          onOpenAnalytics={tab => { setAnalyticsTab(tab); setActiveTab('Analytics') }}
           onAddWorkout={handleAddWorkout}
           onRemoveWorkout={handleRemoveWorkout}
           ridesStatus={ridesStatus}
