@@ -6,7 +6,7 @@ import { rideLoad } from './tss.js'
 // API shape (server/fit.cjs, whoop.cjs, strava.cjs): { id, source, external_id, name,
 //   sport, sport_type, date, start_time, moving_time_s, distance_mi | distance_m,
 //   elevation_ft | elevation_m, heart_rate, max_hr, cadence, calories, avg_power,
-//   normalized_power, est_tss, tss_estimated, intensity_factor, strain, gear_id, ... }
+//   normalized_power, est_tss, tss_estimated, intensity_factor, strain, gear_id, trainer, ... }
 
 const M_PER_MI = 1609.344
 const FT_PER_M = 3.28084
@@ -40,6 +40,7 @@ export function activityRow(userId, a) {
     tss:              a.est_tss ?? null,
     tss_estimated:    a.tss_estimated ?? true,
     gear_external_id: a.gear_id ?? null,
+    trainer:          a.trainer ?? null,
     strain:           a.strain ?? null,
   }
 }
