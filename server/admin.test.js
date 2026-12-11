@@ -1,0 +1,119 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { createRequire } from 'module'
+
+const require = createRequire(import.meta.url)
+const express = require('express')
+const { adminRouter } = require('./admin.cjs')
+
+const OWNER = 'owner-id'
+const FUTURE = '2126-01-01T00:00:00Z'
+
+// A fake service-key client: auth admin API + the three tables the router reads or writes.
+function fakeDb(users) {
+  const calls = []
+  const admins = [{ user_id: OWNER }]
+  const table = name => {
+    const q = { filters: [], op: 'select' }
+    const rows = () => (name === 'app_admins' ? admins : name === 'profiles' ? users.map(u => ({ id: u.id, first_name: u.first ?? null, last_name: null })) : [])
+    const run = () => {
+      let r = rows()
+      for (const [col, vals] of q.filters) r = r.filter(x => vals.includes(x[col]))
+      return r
+    }
+    const builder = {
+      select: () => builder,
+      eq: (col, v) => { q.filters.push([col, [v]]); if (q.op === 'delete') { calls.push(`delete ${name} ${v}`); return Promise.resolve({ error: null }) } return builder },
+      in: (col, v) => { q.filters.push([col, v]); return builder },
+      delete: () => { q.op = 'delete'; return builder },
+      maybeSingle: () => Promise.resolve({ data: run()[0] ?? null, error: null }),
+      then: (ok, bad) => Promise.resolve({ data: run(), error: null }).then(ok, bad),
+    }
+    return builder
+  }
+  return {
+    calls,
+    from: table,
+    auth: {
+      admin: {
+        listUsers: async () => ({ data: { users }, error: null }),
+        inviteUserByEmail: async (email, opts) => { calls.push(`invite ${email} ${opts.redirectTo}`); return { error: null } },
+        generateLink: async ({ type, email }) => { calls.push(`link ${type} ${email}`); return { data: { properties: { action_link: 'https://example.test/verify?token=x' } }, error: null } },
+        updateUserById: async (id, { ban_duration }) => { calls.push(`ban ${id} ${ban_duration}`); return { error: null } },
+      },
+    },
+  }
+}
+
+let server, base, db, users, asUser
+async function start() {
+  const app = express()
+  app.use(express.json())
+  app.use((req, _res, next) => { req.userId = asUser; next() })
+  app.use('/api/admin', adminRouter({ frontendOrigin: 'https://app.test', getDb: () => db }))
+  await new Promise(r => { server = app.listen(0, r) })
+  base = `http://127.0.0.1:${server.address().port}/api/admin`
+}
+const post = (path, body) => fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+
+beforeEach(async () => {
+  users = [
+    { id: OWNER, email: 'owner@example.com', email_confirmed_at: '2026-12-01T00:00:00Z', first: 'Olive' },
+    { id: 't1', email: 'a@example.com', invited_at: '2026-12-10T00:00:00Z', email_confirmed_at: '2026-12-10T01:00:00Z', last_sign_in_at: '2026-12-11T07:00:00Z', first: 'Ana' },
+    { id: 't2', email: 'b@example.com', invited_at: '2026-12-11T00:00:00Z' },
+    { id: 't3', email: 'c@example.com', invited_at: '2026-12-09T00:00:00Z', email_confirmed_at: '2026-12-09T01:00:00Z', banned_until: FUTURE },
+  ]
+  db = fakeDb(users)
+  asUser = OWNER
+  await start()
+})
+afterEach(() => new Promise(r => server.close(r)))
+
+describe('admin routes (CIQ-28)', () => {
+  it('refuses anyone but an admin, and needs the service key', async () => {
+    asUser = 't1'
+    expect((await fetch(`${base}/testers`)).status).toBe(403)
+    asUser = null
+    expect((await fetch(`${base}/testers`)).status).toBe(401)
+    asUser = OWNER
+    db = null
+    expect((await fetch(`${base}/testers`)).status).toBe(503)
+  })
+
+  it('lists testers with the owner first and who joined / was removed', async () => {
+    const r = await (await fetch(`${base}/testers`)).json()
+    expect(r.max).toBe(10)
+    expect(r.testers.map(t => [t.id, t.admin, t.removed, Boolean(t.joinedAt), t.name])).toEqual([
+      [OWNER, true, false, true, 'Olive'],
+      ['t3', false, true, true, null],
+      ['t1', false, false, true, 'Ana'],
+      ['t2', false, false, false, null],
+    ])
+  })
+
+  it('invites by email or returns a link, back to the app', async () => {
+    expect(await (await post('/invite', { email: ' New@Example.com ', send: true })).json()).toEqual({ sent: true })
+    expect(await (await post('/invite', { email: 'd@example.com', send: false })).json()).toEqual({ link: 'https://example.test/verify?token=x' })
+    expect(db.calls).toEqual(['invite new@example.com https://app.test/athlete', 'link invite d@example.com'])
+  })
+
+  it('re-invites someone who never signed in, but not a member or a removed tester', async () => {
+    expect((await post('/invite', { email: 'b@example.com', send: true })).status).toBe(200)
+    expect((await post('/invite', { email: 'a@example.com', send: true })).status).toBe(409)
+    expect((await post('/invite', { email: 'c@example.com', send: true })).status).toBe(409)
+    expect((await post('/invite', { email: 'not-an-email', send: true })).status).toBe(400)
+  })
+
+  it('stops at the tester limit (removed testers and the owner don\'t count)', async () => {
+    for (let i = 0; i < 8; i++) users.push({ id: `x${i}`, email: `x${i}@example.com`, invited_at: '2026-12-11T00:00:00Z' })
+    const r = await post('/invite', { email: 'eleven@example.com', send: true })
+    expect(r.status).toBe(409)
+    expect((await r.json()).error).toMatch(/full \(10 testers\)/)
+  })
+
+  it('removes a tester (ban + their app connections) and restores them; never the owner', async () => {
+    expect((await post('/testers/t1/remove', {})).status).toBe(200)
+    expect((await post('/testers/t1/restore', {})).status).toBe(200)
+    expect((await post(`/testers/${OWNER}/remove`, {})).status).toBe(400)
+    expect(db.calls).toEqual(['ban t1 876000h', 'delete integration_tokens t1', 'ban t1 none'])
+  })
+})

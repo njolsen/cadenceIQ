@@ -19,6 +19,7 @@ const { getAuthUrl: getGoogleAuthUrl, connectGoogle, getGoogleStatus, disconnect
 const { createState, takeState }                                                    = require('./oauthState.cjs')
 const { getAdmin, userFromRequest }                                                 = require('./supabaseAdmin.cjs')
 const { asRider }                                                                   = require('./riderState.cjs')
+const { adminRouter }                                                               = require('./admin.cjs')
 const { debugLog }                                                                  = require('./utils.cjs')
 
 const app  = express()
@@ -58,6 +59,9 @@ app.use('/api', async (req, res, next) => {
   if (HOSTED && !req.userId) return res.status(401).json({ error: 'Sign in to CadenceIQ first' })
   asRider(req.userId, next) // Whoop / Strava calls below use this rider's tokens
 })
+
+// The owner's Testers card (CIQ-28): invite, list, remove / restore testers.
+app.use('/api/admin', adminRouter({ frontendOrigin: FRONTEND_ORIGIN }))
 
 
 // ─── Merge helpers ─────────────────────────────────────────────────────────────
