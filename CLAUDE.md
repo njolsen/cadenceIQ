@@ -181,6 +181,8 @@ docs/deploy.md                   hosting on Vercel: env vars, callback URLs, Sup
 .github/workflows/ci.yml            lint, tests and build on every pull request and push to main (no secrets)
 *.test.js                     Vitest tests, next to the module they cover (src/lib, overview/readiness + dayTime + recap + todayPlan + todayOptions + adviceWhy + calendarBlocks + story, analytics/journal, equipment/garageData)
 supabase/migrations/          database schema as SQL migrations (see Database)
+PRIVACY.md                    privacy policy (public URL used in provider applications); update it when data collection, storage or processors change
+docs/garmin-application.md    Garmin Connect Developer Program application draft (CIQ-27)
 ```
 
 ## Where to change things
