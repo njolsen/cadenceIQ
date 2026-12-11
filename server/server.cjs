@@ -18,6 +18,7 @@ const { getAuthUrl: getGoogleAuthUrl, connectGoogle, getGoogleStatus, disconnect
         getBusyEvents }                                                              = require('./google.cjs')
 const { createState, takeState }                                                    = require('./oauthState.cjs')
 const { getAdmin, userFromRequest }                                                 = require('./supabaseAdmin.cjs')
+const { accountRouter }                                                             = require('./account.cjs')
 const { asRider }                                                                   = require('./riderState.cjs')
 const { adminRouter }                                                               = require('./admin.cjs')
 const { debugLog }                                                                  = require('./utils.cjs')
@@ -62,6 +63,9 @@ app.use('/api', async (req, res, next) => {
 
 // The owner's Testers card (CIQ-28): invite, list, remove / restore testers.
 app.use('/api/admin', adminRouter({ frontendOrigin: FRONTEND_ORIGIN }))
+
+// Delete my account (CIQ-35): disconnect apps, delete files, delete the account (rows cascade).
+app.use('/api/account', accountRouter({ disconnects: [disconnectStrava, disconnectGoogle, disconnectWhoop] }))
 
 
 // ─── Merge helpers ─────────────────────────────────────────────────────────────

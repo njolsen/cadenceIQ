@@ -9,6 +9,7 @@ import GoogleCalendarCard from './GoogleCalendarCard'
 import WhoopCard from './WhoopCard'
 import TestersCard from './TestersCard'
 import FeedbackInbox from './FeedbackInbox'
+import YourDataCard from './YourDataCard'
 import { useAuth } from '../../context/AuthContext'
 import { getZwiftStatus } from '../../services/activitiesApi'
 
@@ -127,6 +128,8 @@ function SettingsModal({ onClose }) {
               {' '}Rides from anywhere else: use <span className="font-medium">↑ Upload .fit</span> on the calendar.
             </p>
           </div>
+
+          <YourDataCard />
 
           <LegalLinks />
         </div>

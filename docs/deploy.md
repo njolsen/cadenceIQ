@@ -158,6 +158,16 @@ Settings. The text is a plain-language draft in `src/sections/legal/legalText.js
 reviewed before the public launch. When you change what riders agree to, also change
 `POLICY_VERSION` there, and everyone is asked again on their next visit.
 
+## Riders' data requests (CIQ-35)
+
+Riders download everything (Settings → **Your data** → Download my data, a .zip made in their
+browser) or delete their account there themselves (type DELETE): their apps are disconnected,
+their files removed from Storage and the account deleted, which deletes every row. It needs the
+server's `SUPABASE_SECRET_KEY` (already set on Vercel). An admin's own account can't be deleted
+from the app; if someone asks by email instead, delete them in Supabase → Authentication →
+Users after removing their files from Storage (`bike-photos`, `fit-reports`, `feedback`, folder =
+their user id).
+
 ## What's different when hosted
 
 The function sets `VERCEL`, which turns on hosted mode in `server/server.cjs`:

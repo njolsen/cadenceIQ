@@ -74,7 +74,7 @@ export const PRIVACY = [
     list: [
       'See and correct your data in the app at any time.',
       'Disconnect Strava, Whoop or Google Calendar in Settings: we stop collecting from them at once and delete the keys.',
-      'Ask for a copy of everything we keep about you, or for all of it to be deleted.',
+      'Download everything we keep about you, or delete your account and all of it, in Settings → Your data (or ask us to).',
     ],
   },
   {
