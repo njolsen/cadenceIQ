@@ -8,6 +8,7 @@ import StravaCard from './StravaCard'
 import GoogleCalendarCard from './GoogleCalendarCard'
 import WhoopCard from './WhoopCard'
 import TestersCard from './TestersCard'
+import FeedbackInbox from './FeedbackInbox'
 import { useAuth } from '../../context/AuthContext'
 import { getZwiftStatus } from '../../services/activitiesApi'
 
@@ -46,6 +47,7 @@ function SettingsModal({ onClose }) {
 
         <div className="px-5 py-5 space-y-4 overflow-y-auto">
           <TestersCard />
+          <FeedbackInbox />
 
           <p className="section-title">Wearables</p>
 
