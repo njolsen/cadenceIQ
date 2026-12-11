@@ -5,18 +5,21 @@ import { supabase } from './supabase'
 // The screen works in miles; the database stores metres.
 //
 // App shapes:
-//   bike:      { id, name, type, purchasedOn, miles, groupset, wheelset, retiredOn }
+//   bike:      { id, name, type, purchasedOn, miles, groupset, wheelset, retiredOn, photoPath,
+//                stravaGearId (the Strava bike whose rides count on it, CIQ-22) }
 //   component: { id, bikeId, name, miles (wear already on it when installed), limit (miles | null),
 //                lastReplaced (install date), installedWithBike, note }
-//   fit:       { id, bikeId, fitDate, fitter, email, phone, weightKg, measurements: [{ label, value }] }
-// loadGarage → { bikes, components: { bikeId: [...] }, fits: { bikeId: [newest first] } }
+//   fit:       { id, bikeId, fitDate, fitter, email, phone, weightKg, measurements: [{ label, value }],
+//                report: { path, name } | null }  (the fitter's PDF, CIQ-64: services/fitReportsApi.js)
+// loadGarage → { bikes, components: { bikeId: [...] }, fits: { bikeId: [newest first] },
+//                gearRows: saved rides with a Strava bike id (for gearRides() in garageData.js) }
 // Retired components are left out; retired bikes are kept, with retiredOn set.
 
 const LOCAL_KEY = 'ciq_garage'
 const M_PER_MI = 1609.344
-const BIKE_COLUMNS = 'id, name, category, purchased_on, base_distance_m, groupset, wheelset, retired_on'
+const BIKE_COLUMNS = 'id, name, category, purchased_on, base_distance_m, groupset, wheelset, retired_on, strava_gear_id, photo_path'
 const COMP_COLUMNS = 'id, bike_id, name, installed_on, installed_with_bike, base_distance_m, limit_m, note'
-const FIT_COLUMNS = 'id, bike_id, fit_date, fitter, fitter_email, fitter_phone, weight_kg, measurements'
+export const FIT_COLUMNS = 'id, bike_id, fit_date, fitter, fitter_email, fitter_phone, weight_kg, measurements, report_path, report_name'
 
 const inDb = userId => Boolean(supabase && userId)
 const toM = mi => Math.round((Number(mi) || 0) * M_PER_MI * 10) / 10
@@ -25,7 +28,7 @@ const toMi = m => Math.round((Number(m) || 0) / M_PER_MI)
 const bikeFromRow = r => ({
   id: r.id, name: r.name, type: r.category, purchasedOn: r.purchased_on ?? '',
   miles: toMi(r.base_distance_m), groupset: r.groupset ?? null, wheelset: r.wheelset ?? null,
-  retiredOn: r.retired_on ?? null,
+  retiredOn: r.retired_on ?? null, stravaGearId: r.strava_gear_id ?? null, photoPath: r.photo_path ?? null,
 })
 function bikeToRow(b) {
   const row = {}
@@ -36,6 +39,7 @@ function bikeToRow(b) {
   if ('groupset' in b)    row.groupset = b.groupset ?? null
   if ('wheelset' in b)    row.wheelset = b.wheelset ?? null
   if ('retiredOn' in b)   row.retired_on = b.retiredOn ?? null
+  if ('stravaGearId' in b) row.strava_gear_id = b.stravaGearId || null
   return row
 }
 
@@ -55,10 +59,11 @@ function compToRow(c) {
   return row
 }
 
-const fitFromRow = r => ({
+export const fitFromRow = r => ({
   id: r.id, bikeId: r.bike_id, fitDate: r.fit_date, fitter: r.fitter ?? '', email: r.fitter_email ?? '',
   phone: r.fitter_phone ?? '', weightKg: r.weight_kg == null ? null : Number(r.weight_kg),
   measurements: Array.isArray(r.measurements) ? r.measurements : [],
+  report: r.report_path ? { path: r.report_path, name: r.report_name || 'Fit report.pdf' } : null,
 })
 const fitToRow = f => ({
   fit_date: f.fitDate, fitter: f.fitter || null, fitter_email: f.email || null, fitter_phone: f.phone || null,
@@ -88,18 +93,34 @@ const newId = () => crypto.randomUUID()
 
 function fail(what) { throw new Error(`Couldn't ${what}`) }
 
+// Saved rides that carry a source bike id (Strava gear), in pages of 1000. Local-only mode
+// has no activities table, so no bike is linked there.
+async function loadGearRows() {
+  const rows = []
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase.from('activities')
+      .select('gear_external_id, date, distance_m, sport_type, trainer')
+      .not('gear_external_id', 'is', null)
+      .order('date').range(from, from + 999)
+    if (error) fail('load the rides on your bikes')
+    rows.push(...data)
+    if (data.length < 1000) return rows
+  }
+}
+
 export async function loadGarage(userId) {
-  let bikes, comps, fits
+  let bikes, comps, fits, gearRows = []
   if (!inDb(userId)) {
     ({ bikes, components: comps, fits } = readLocal())
   } else {
-    const [b, c, f] = await Promise.all([
+    const [b, c, f, g] = await Promise.all([
       supabase.from('bikes').select(BIKE_COLUMNS).order('created_at'),
       supabase.from('components').select(COMP_COLUMNS).is('retired_on', null).order('created_at'),
       supabase.from('bike_fits').select(FIT_COLUMNS),
+      loadGearRows(),
     ])
     if (b.error || c.error || f.error) fail('load your garage')
-    bikes = b.data; comps = c.data; fits = f.data
+    bikes = b.data; comps = c.data; fits = f.data; gearRows = g
   }
   const fitsByBike = group(fits, fitFromRow)
   for (const list of Object.values(fitsByBike)) list.sort(byNewestFit)
@@ -107,6 +128,7 @@ export async function loadGarage(userId) {
     bikes: bikes.map(bikeFromRow),
     components: group(comps.filter(c => !c.retired_on), compFromRow),
     fits: fitsByBike,
+    gearRows,
   }
 }
 
@@ -152,6 +174,7 @@ export async function updateBike(userId, id, patch) {
     })
   }
   const { data, error } = await supabase.from('bikes').update(row).eq('id', id).select(BIKE_COLUMNS).single()
+  if (error?.code === '23505') throw new Error('That Strava bike is already linked to another bike')
   if (error) fail('save the bike')
   return bikeFromRow(data)
 }

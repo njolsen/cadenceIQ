@@ -1,12 +1,15 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { useProfile } from '../../context/ProfileContext'
 import { loadGarage, addBike, updateBike, addComponent, updateComponent, retireComponent, saveFit } from '../../services/garageApi'
+import { photosAvailable, attachPhoto, removePhoto, photoUrls } from '../../services/bikePhotosApi'
+import { attachReport, removeReport, reportsAvailable } from '../../services/fitReportsApi'
 import { todayIso } from '../../lib/dates'
-import { BIKE_TYPES, EQUIPMENT_TYPES, defaultComponents, EXAMPLE_GARAGE } from './garageData'
+import { BIKE_TYPES, EQUIPMENT_TYPES, defaultComponents, EXAMPLE_GARAGE, gearRides } from './garageData'
 import AddBikeModal from './AddBikeModal'
 import BikeCard from './BikeCard'
+import PartsAndBuilds from './PartsAndBuilds'
 import LocalBikeShops from './LocalBikeShops'
 import DIYMaintenance from './DIYMaintenance'
 import ServiceReminders from '../../components/ServiceReminders'
@@ -24,7 +27,7 @@ export default function EquipmentSection() {
   const { user } = useAuth()
   const userId = user?.id ?? null
   const { profile } = useProfile()
-  const [garage, setGarage] = useState({ bikes: [], components: {}, fits: {} })
+  const [garage, setGarage] = useState({ bikes: [], components: {}, fits: {}, gearRows: [] })
   const [status, setStatus] = useState('loading') // 'loading' | 'ready' | 'error'
   const [reload, setReload] = useState(0)
   const [error, setError] = useState(null)
@@ -32,6 +35,7 @@ export default function EquipmentSection() {
   const [openBike, setOpenBike] = useState(searchParams.get('bike')) // ?bike=<id> opens it (the Overview's reminders)
   const [addingTo, setAddingTo] = useState(null)
   const [addingExample, setAddingExample] = useState(false)
+  const [photos, setPhotos] = useState({}) // photo path → signed URL
 
   useEffect(() => {
     let current = true
@@ -41,6 +45,15 @@ export default function EquipmentSection() {
       .catch(() => { if (current) setStatus('error') })
     return () => { current = false }
   }, [userId, reload])
+
+  // Signed links for the bikes' photos (the bucket is private), once the garage has loaded.
+  const photoPaths = garage.bikes.map(b => b.photoPath).filter(Boolean).join('|')
+  useEffect(() => {
+    let current = true
+    const missing = photoPaths ? photoPaths.split('|').filter(p => !photos[p]) : []
+    if (missing.length) photoUrls(missing).then(urls => { if (current) setPhotos(x => ({ ...x, ...urls })) })
+    return () => { current = false }
+  }, [photoPaths]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Runs a save; resolves true when it worked, false (with the banner) when it didn't.
   function save(action) {
@@ -79,13 +92,24 @@ export default function EquipmentSection() {
     await retireComponent(userId, id, todayIso())
     setComps(bikeId, list => list.filter(c => c.id !== id))
   })
-  const handleSaveFit = (bikeId, fit) => save(async () => {
-    const saved = await saveFit(userId, bikeId, fit)
-    setGarage(g => {
-      const others = (g.fits[bikeId] ?? []).filter(f => f.id !== saved.id)
-      return { ...g, fits: { ...g.fits, [bikeId]: [saved, ...others].sort((a, b) => b.fitDate.localeCompare(a.fitDate)) } }
-    })
+  const handleAttachPhoto = bike => file => save(async () => {
+    const path = await attachPhoto(userId, bike, file)
+    setBike({ ...bike, photoPath: path })
   })
+  const handleRemovePhoto = bike => () => save(async () => {
+    await removePhoto(bike)
+    setBike({ ...bike, photoPath: null })
+  })
+  const setFit = (bikeId, saved) => setGarage(g => {
+    const others = (g.fits[bikeId] ?? []).filter(f => f.id !== saved.id)
+    return { ...g, fits: { ...g.fits, [bikeId]: [saved, ...others].sort((a, b) => b.fitDate.localeCompare(a.fitDate)) } }
+  })
+  const handleSaveFit = (bikeId, fit) => save(async () => setFit(bikeId, await saveFit(userId, bikeId, fit)))
+  const fitReports = {
+    available: reportsAvailable(userId),
+    attach: (fit, file) => save(async () => setFit(fit.bikeId, await attachReport(userId, fit, file))),
+    remove: fit => save(async () => setFit(fit.bikeId, await removeReport(fit))),
+  }
   // Saves the example bikes one by one; any already saved stay if a later one fails.
   async function handleAddExample() {
     setAddingExample(true)
@@ -107,8 +131,15 @@ export default function EquipmentSection() {
     requestAnimationFrame(() => document.getElementById(`bike-${r.bikeId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
   }
 
-  const active = garage.bikes.filter(b => !b.retiredOn)
-  const retired = garage.bikes.filter(b => b.retiredOn)
+  // A bike linked to a Strava bike carries its rides, so componentWear() counts real miles (CIQ-22).
+  const { byGear, summary } = useMemo(() => gearRides(garage.gearRows), [garage.gearRows])
+  const bikesWithRides = garage.bikes.map(b => (b.stravaGearId ? { ...b, rides: byGear[b.stravaGearId] ?? [] } : b))
+  const gearFor = bike => summary.map(g => {
+    const other = garage.bikes.find(b => b.stravaGearId === g.id && b.id !== bike.id)
+    return other ? { ...g, linkedTo: other.name } : g
+  })
+  const active = bikesWithRides.filter(b => !b.retiredOn)
+  const retired = bikesWithRides.filter(b => b.retiredOn)
 
   return (
     <div className="max-w-6xl mx-auto px-6 py-6">
@@ -168,13 +199,16 @@ export default function EquipmentSection() {
                   {bikes.map(bike => (
                     <BikeCard key={bike.id} bike={bike} components={garage.components[bike.id] ?? []} fits={garage.fits[bike.id] ?? []}
                       weightKg={profile.weight} open={openBike === bike.id}
+                      photo={{ url: photos[bike.photoPath] ?? null, available: photosAvailable(userId), onAttach: handleAttachPhoto(bike), onRemove: handleRemovePhoto(bike) }}
                       onToggle={() => setOpenBike(prev => (prev === bike.id ? null : bike.id))}
                       onUpdateBike={patch => handleUpdateBike(bike.id, patch)}
                       onRetire={() => handleRetireBike(bike.id)}
                       onAddComponent={comp => handleAddComponent(bike.id, comp)}
                       onUpdateComponent={(id, patch) => handleUpdateComponent(bike.id, id, patch)}
                       onRetireComponent={id => handleRetireComponent(bike.id, id)}
-                      onSaveFit={fit => handleSaveFit(bike.id, fit)} />
+                      onSaveFit={fit => handleSaveFit(bike.id, fit)}
+                      fitReports={fitReports}
+                      gear={gearFor(bike)} />
                   ))}
                   {bikes.length === 0 && (
                     <p className="text-xs px-1" style={{ color: 'var(--color-text-muted)' }}>None yet.</p>
@@ -196,6 +230,8 @@ export default function EquipmentSection() {
           })}
         </div>
       )}
+
+      <PartsAndBuilds />
 
       <div className="mt-6 flex gap-5 items-start">
         <LocalBikeShops />

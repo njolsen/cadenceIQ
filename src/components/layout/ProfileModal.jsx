@@ -3,8 +3,10 @@ import { useProfile } from '../../context/ProfileContext'
 import { computeZones } from '../../lib/powerZones'
 import { timezoneOptions, weightFromDisplay, weightToDisplay, weightError, weightUnit } from '../../lib/units'
 import Avatar from '../Avatar'
+import RacingFields from './RacingFields'
 
-// The Profile drawer: name, location, avatar, units, timezone, FTP, weight and power zones.
+// The Profile drawer: name, location, avatar, units, timezone, FTP, weight, racing categories
+// and power zones.
 // Weight is typed in the profile's units and saved in kg.
 
 // Any screen can open the drawer with window.dispatchEvent(new Event(OPEN_PROFILE)); TopNav listens.
@@ -20,6 +22,8 @@ export default function ProfileModal({ onClose }) {
     zones:     profile.zones,
     units:     profile.units,
     timezone:  profile.timezone,
+    usacLicense:    profile.usacLicense ?? '',
+    raceCategories: profile.raceCategories,
   })
   const [saving, setSaving] = useState(false)
   const [error, setError]   = useState(null)
@@ -36,6 +40,10 @@ export default function ProfileModal({ onClose }) {
       }
       return next
     })
+  }
+
+  function patchCategory(discipline, cat) {
+    setForm(prev => ({ ...prev, raceCategories: { ...prev.raceCategories, [discipline]: cat } }))
   }
 
   function resetZones() {
@@ -195,6 +203,12 @@ export default function ProfileModal({ onClose }) {
               </div>
             </div>
           </section>
+
+          <RacingFields
+            license={form.usacLicense}
+            categories={form.raceCategories}
+            onLicense={v => patch('usacLicense', v)}
+            onCategory={patchCategory} />
 
           {/* Training Zones */}
           <section>

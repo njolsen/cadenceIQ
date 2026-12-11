@@ -2,7 +2,11 @@ import { useState } from 'react'
 import { todayIso } from '../../lib/dates'
 import { BIKE_TYPES, GROUPSET_BRANDS, GROUPSET_GROUPS, GROUPSET_ACTUATION, isAgeBased, deriveStatus, deriveAgeStatus, computeOwned, componentWear } from './garageData'
 import ComponentRow from './ComponentRow'
+import BikeDiagram from './BikeDiagram'
 import BikeFitPanel from './BikeFitPanel'
+import BikeThumb from './BikeThumb'
+import BikePhotoPanel from './BikePhotoPanel'
+import GearLink from './GearLink'
 
 const fieldStyle = { border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.03)', color: 'var(--color-text)' }
 const rowStyle = { borderTop: '0.5px solid rgb(var(--rgb-ink) / 0.08)', backgroundColor: 'var(--color-white)' }
@@ -19,8 +23,9 @@ function BlurInput({ value, onSave, type = 'text', className, style, placeholder
 }
 
 // One bike or piece of equipment: header with wear summary, details, groupset/wheelset,
-// components and (bikes only) fits. Every edit is saved through the on… props.
-export default function BikeCard({ bike, components, fits, weightKg, open, onToggle, onUpdateBike, onRetire, onAddComponent, onUpdateComponent, onRetireComponent, onSaveFit }) {
+// components and (bikes only) photo and fits. Every edit is saved through the on… props;
+// photo = { url, available, onAttach, onRemove } (CIQ-65).
+export default function BikeCard({ bike, components, fits, weightKg, photo, open, onToggle, onUpdateBike, onRetire, onAddComponent, onUpdateComponent, onRetireComponent, onSaveFit, fitReports, gear }) {
   const [openComp, setOpenComp] = useState(null)
   const [confirmRetire, setConfirmRetire] = useState(false)
   const [newComp, setNewComp] = useState(null) // { name, limit } while adding
@@ -46,19 +51,20 @@ export default function BikeCard({ bike, components, fits, weightKg, open, onTog
       <div onClick={() => { onToggle(); setOpenComp(null); setConfirmRetire(false) }}
         className="w-full px-5 py-4 flex items-center gap-3 cursor-pointer transition-colors"
         style={{ backgroundColor: open ? 'var(--color-navy)' : 'var(--color-white)' }}>
-        <span className="font-semibold text-sm" style={{ color: open ? 'var(--color-white)' : 'var(--color-text)' }}>{bike.name}</span>
-        <span className="data-value text-[11px]" style={{ color: open ? 'rgb(var(--rgb-white) / 0.40)' : 'var(--color-text-muted)' }}>
+        {isBike && <BikeThumb url={photo.url} name={bike.name} width={56} height={36} dark={open} />}
+        <span className="font-semibold text-sm min-w-0 truncate shrink-0 max-w-[50%]" style={{ color: open ? 'var(--color-white)' : 'var(--color-text)' }}>{bike.name}</span>
+        <span className="hidden sm:inline data-value text-[11px] whitespace-nowrap" style={{ color: open ? 'rgb(var(--rgb-white) / 0.40)' : 'var(--color-text-muted)' }}>
           {bike.type} · {bike.miles.toLocaleString()} mi
         </span>
         {isBike && (gs.brand || ws.brand) && (
-          <div className="flex items-center gap-1.5">
+          <div className="hidden md:flex items-center gap-1.5 min-w-0">
             {gs.brand && <span className="text-[10px] px-2 py-0.5 rounded-full font-medium whitespace-nowrap" style={chip}>{gs.brand} {gs.group}{gs.actuation ? ` · ${gs.actuation}` : ''}</span>}
             {ws.brand && <span className="text-[10px] px-2 py-0.5 rounded-full font-medium whitespace-nowrap" style={chip}>{ws.brand}{ws.depth ? ` ${ws.depth}` : ''}</span>}
           </div>
         )}
         <div className="flex-1" />
-        <span className="text-[11px]" style={{ color: open ? 'rgb(var(--rgb-white) / 0.45)' : healthColor }}>
-          {issueCount > 0 ? `${issueCount} item${issueCount > 1 ? 's' : ''} need attention` : 'All good'}
+        <span className="text-[11px] whitespace-nowrap" style={{ color: open ? 'rgb(var(--rgb-white) / 0.45)' : healthColor }}>
+          {issueCount > 0 ? `${issueCount} item${issueCount > 1 ? 's need' : ' needs'} attention` : 'All good'}
         </span>
 
         {/* Retire — two-step inline confirm */}
@@ -85,8 +91,8 @@ export default function BikeCard({ bike, components, fits, weightKg, open, onTog
 
       {open && <>
         {/* ── Details: name, odometer, purchase date ── */}
-        <div className="px-5 py-3 grid grid-cols-3 gap-4 items-end" style={rowStyle}>
-          <label className="block">
+        <div className="px-5 py-3 grid grid-cols-2 sm:grid-cols-3 gap-4 items-end" style={rowStyle}>
+          <label className="block col-span-2 sm:col-span-1">
             <span className="section-title mb-1.5 block">Name</span>
             <BlurInput value={bike.name} onSave={v => v.trim() && onUpdateBike({ name: v })}
               className="w-full text-xs rounded-lg px-2 py-1.5 outline-none" style={fieldStyle} />
@@ -97,29 +103,32 @@ export default function BikeCard({ bike, components, fits, weightKg, open, onTog
               className="w-full text-xs rounded-lg px-2 py-1.5 outline-none data-value" style={fieldStyle} />
           </label>
           <label className="block">
-            <span className="section-title mb-1.5 flex justify-between">
+            <span className="section-title mb-1.5 flex justify-between items-end gap-2">
               Date purchased
-              {computeOwned(bike.purchasedOn) && <span className="data-value normal-case tracking-normal" style={{ color: 'var(--color-text)' }}>{computeOwned(bike.purchasedOn)}</span>}
+              {computeOwned(bike.purchasedOn) && <span className="data-value normal-case tracking-normal whitespace-nowrap" style={{ color: 'var(--color-text)' }}>{computeOwned(bike.purchasedOn)}</span>}
             </span>
             <input type="date" value={bike.purchasedOn} max={todayIso()} onChange={e => onUpdateBike({ purchasedOn: e.target.value })}
               className="w-full data-value text-xs rounded-lg px-2 py-1 outline-none" style={{ ...fieldStyle, cursor: 'pointer' }} />
           </label>
         </div>
 
+        {isBike && <BikePhotoPanel bike={bike} photo={photo} />}
+        {isBike && <GearLink bike={bike} gear={gear} onLink={id => onUpdateBike({ stravaGearId: id })} />}
+
         {/* ── Groupset + wheelset (bikes only) ── */}
         {isBike && (
-          <div className="px-5 py-4 grid grid-cols-2 gap-x-6 gap-y-3" style={rowStyle}>
+          <div className="px-5 py-4 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4" style={rowStyle}>
             <div>
               <p className="section-title mb-2">Groupset</p>
               <div className="flex flex-col gap-2">
                 <div className="flex gap-2">
                   <select aria-label="Groupset brand" value={gs.brand ?? ''} onChange={e => onUpdateBike({ groupset: { ...gs, brand: e.target.value, group: '' } })}
-                    className="flex-1 text-xs rounded-lg px-2 py-1.5 outline-none" style={fieldStyle}>
+                    className="flex-1 min-w-0 text-xs rounded-lg px-2 py-1.5 outline-none" style={fieldStyle}>
                     <option value="">Brand…</option>
                     {GROUPSET_BRANDS.map(b => <option key={b} value={b}>{b}</option>)}
                   </select>
                   <select aria-label="Groupset type" value={gs.actuation ?? ''} onChange={e => onUpdateBike({ groupset: { ...gs, actuation: e.target.value } })}
-                    className="flex-1 text-xs rounded-lg px-2 py-1.5 outline-none" style={fieldStyle}>
+                    className="flex-1 min-w-0 text-xs rounded-lg px-2 py-1.5 outline-none" style={fieldStyle}>
                     <option value="">Type…</option>
                     {GROUPSET_ACTUATION.map(a => <option key={a} value={a}>{a}</option>)}
                   </select>
@@ -149,6 +158,8 @@ export default function BikeCard({ bike, components, fits, weightKg, open, onTog
         <div className="px-5 pt-3.5 pb-2" style={rowStyle}>
           <p className="section-title">Component Wear</p>
         </div>
+        {isBike && <BikeDiagram bike={bike} components={components} openId={openComp}
+          onPick={id => setOpenComp(prev => (prev === id ? null : id))} />}
         {components.map(c => (
           <ComponentRow key={c.id} comp={c} bike={bike} ageBased={ageBased}
             open={openComp === c.id} onToggle={() => setOpenComp(prev => (prev === c.id ? null : c.id))}
@@ -176,7 +187,7 @@ export default function BikeCard({ bike, components, fits, weightKg, open, onTog
           </div>
         )}
 
-        {isBike && <BikeFitPanel fits={fits} weightKg={weightKg} onSave={onSaveFit} />}
+        {isBike && <BikeFitPanel fits={fits} weightKg={weightKg} onSave={onSaveFit} reports={fitReports} />}
       </>}
     </div>
   )
