@@ -12,7 +12,7 @@ import { supabase } from './supabase'
 //   calendar: Google Calendar sync state { ignored: [event ids], syncedAt } | null (CIQ-20) }
 
 const LOCAL_KEY = 'ciq_schedule'
-const COLUMNS = 'date, wake_time, bed_time, blocks, modifiers, logged_at, readiness, choice, calendar'
+const COLUMNS = 'date, wake_time, bed_time, blocks, modifiers, logged_at, readiness, choice, calendar, ai_story'
 
 const inDb = userId => Boolean(supabase && userId)
 
@@ -32,6 +32,7 @@ function fromRow(r) {
     readiness: r.readiness ?? null,
     choice: r.choice ?? null,
     calendar: r.calendar ?? null,
+    aiStory: r.ai_story ?? null, // the coach's wording (CIQ-71), written by the server only
   }
 }
 

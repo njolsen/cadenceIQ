@@ -23,6 +23,7 @@ const { asRider }                                                               
 const { adminRouter }                                                               = require('./admin.cjs')
 const { signupRouter }                                                              = require('./signup.cjs')
 const { coachRouter }                                                               = require('./coach.cjs')
+const { storyRouter }                                                               = require('./coachStory.cjs')
 const { planAiRouter }                                                              = require('./planAi.cjs')
 const { debugLog }                                                                  = require('./utils.cjs')
 
@@ -71,6 +72,7 @@ app.use('/api', async (req, res, next) => {
 app.use('/api/admin', adminRouter({ frontendOrigin: FRONTEND_ORIGIN }))
 
 // The AI coach (CIQ-70): off unless ANTHROPIC_API_KEY is set and the owner switched it on.
+app.use('/api/coach/story', storyRouter()) // the Overview's wording (CIQ-71)
 app.use('/api/coach', coachRouter())
 // AI for training plans (CIQ-88 read a plan file, CIQ-93 build one from the answers): behind the coach's switch.
 app.use('/api/plan-ai', planAiRouter())

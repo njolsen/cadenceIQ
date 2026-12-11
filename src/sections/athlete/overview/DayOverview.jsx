@@ -9,6 +9,8 @@ import { coachTake } from './coachTake'
 import { adviceFactors, adviceChanges } from './adviceWhy'
 import { yesterdayStory, todayStory } from './story'
 import { nextRace } from '../../../lib/races'
+import { storyFacts, withAiStory } from './aiStory'
+import { useAiStory } from './useAiStory'
 import PlanMyDay from './PlanMyDay'
 
 // One day on the Overview as a story: the story header (yesterday → so today → the call,
@@ -58,9 +60,14 @@ export default function DayOverview({ children, day, readOnly, onSave, recapStat
 
   // The story told at the top (CIQ-82): yesterday, then what it means for today.
   const planned = plannedItem ? { ...plannedWorkout(plannedItem), name: plannedItem.name || 'Planned workout' } : null
-  const story = todayStory({ scores, options, choice: day.choice ?? null, planned, factors, race, logged: Boolean(day.loggedAt), saved: readOnly ? day.readiness : null })
+  const rulesStory = todayStory({ scores, options, choice: day.choice ?? null, planned, factors, race, logged: Boolean(day.loggedAt), saved: readOnly ? day.readiness : null })
   // The coach's take beside the choices (CIQ-83), from the same reasons and yesterday's ride.
-  const take = options ? coachTake({ result: options, factors, yesterday: recapState.status === 'ready' ? recapState.recap.yesterday : null }) : null
+  const rulesTake = options ? coachTake({ result: options, factors, yesterday: recapState.status === 'ready' ? recapState.recap.yesterday : null }) : null
+  // While the coach is on (CIQ-71), Claude words 'So today' and the take from the facts above
+  // (nothing from rides: those lines keep the rules wording), once per day, saved with it.
+  const facts = storyFacts({ story: rulesStory, take: rulesTake, factors, planned, logged: Boolean(day.loggedAt), best: scores.windows?.[0] ?? null, race })
+  const ai = useAiStory({ day, facts, ready: !readOnly && Boolean(day.loggedAt) && whoopState !== 'loading' })
+  const { story, take } = withAiStory(rulesStory, rulesTake, ai)
   const yesterday = { status: recapState.status, story: recapState.status === 'ready' ? yesterdayStory(recapState.recap.yesterday, !readOnly) : null, onRetry: recapState.retry }
 
   // The workout an earlier pick added, while it's still on the calendar.

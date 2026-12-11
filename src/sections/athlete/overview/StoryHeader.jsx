@@ -29,6 +29,11 @@ function Ring({ readiness, partial, size }) {
   )
 }
 
+// Marks words written by the AI coach (CIQ-71), not the app's rules.
+function AiTag() {
+  return <span className="text-[10px] uppercase tracking-widest font-semibold" style={{ color: 'var(--color-blue)' }} title="Worded by the AI coach from today's inputs">AI coach</span>
+}
+
 function Panel({ title, badge, children }) {
   return (
     <div className="rounded-2xl p-4 flex flex-col gap-2.5" style={{ backgroundColor: soft(0.06) }}>
@@ -150,7 +155,7 @@ export default function StoryHeader({ day, scores, whoopState, readOnly, wake, e
               </>
             )}
           </Panel>
-          <Panel title={readOnly ? 'That day' : 'So today'}>
+          <Panel title={readOnly ? 'That day' : 'So today'} badge={today.ai ? <AiTag /> : null}>
             {today.lines.length
               ? <div className="flex flex-col gap-1.5">{today.lines.map(l => <p key={l} className="text-[15px] leading-relaxed">{l}</p>)}</div>
               : <p className="text-[14px]" style={{ color: soft(0.75) }}>Nothing more to go on yet.</p>}
