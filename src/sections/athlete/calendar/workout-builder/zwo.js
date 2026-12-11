@@ -20,7 +20,7 @@ function blockXml(b) {
     case 'hard_easy':
       return [`<IntervalsT Repeat="${b.sets ?? 4}" OnDuration="${sec(b.workMin ?? 4)}" OffDuration="${sec(b.restMin ?? 2)}" OnPower="${pw(b.workFtpPct ?? 95)}" OffPower="${pw(b.restFtpPct ?? 55)}"/>`]
     case 'hard_harder_easy':
-      return Array.from({ length: b.sets ?? 4 }, () => [
+      return Array.from({ length: b.sets ?? 3 }, () => [
         `<SteadyState Duration="${sec(b.hardMin ?? 3)}" Power="${pw(b.hardFtpPct ?? 85)}"/>`,
         `<SteadyState Duration="${sec(b.harderMin ?? 2)}" Power="${pw(b.harderFtpPct ?? 100)}"/>`,
         `<SteadyState Duration="${sec(b.easyMin ?? 2)}" Power="${pw(b.easyFtpPct ?? 50)}"/>`,

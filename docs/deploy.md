@@ -43,6 +43,7 @@ Supabase key with that prefix is the publishable one.
 | `FRONTEND_ORIGIN` | `https://<your-app>.vercel.app` | API: where OAuth callbacks send the rider back |
 | `OAUTH_STATE_SECRET` | 32+ random characters (`openssl rand -hex 32`) | API: signs the OAuth state |
 | `TOKEN_ENCRYPTION_KEY` | 64 hex characters (`openssl rand -hex 32`), **the same** in `.env` and the GitHub Actions secret | API + nightly job: encrypts OAuth tokens in the database (see below) |
+| `MAX_TESTERS` | optional, default `10` | API: how many testers the owner can invite (CIQ-28) |
 
 Set them for **Production**. Preview deployments get their own URLs, so Whoop / Strava login
 only works on production unless you add the preview's callback URL too. Changing a `VITE_`
@@ -109,6 +110,29 @@ only the service key can read. `TOKEN_ENCRYPTION_KEY` adds encryption on top (AE
 
 Don't change or remove the key afterwards. If it's lost, delete the `integration_tokens` rows
 (or just reconnect each app) and set a new one.
+
+## Beta testers (CIQ-28)
+
+The beta is invite-only: public sign-up stays off (Supabase → Authentication → Sign In / Up),
+so an invite is the only way in.
+
+1. **Make yourself the admin, once.** Supabase → SQL editor:
+   `insert into public.app_admins (user_id) select id from auth.users where email = '<your email>';`
+   (Already done for the owner's account.) Admins can't be added from the app.
+2. **Invite** from Settings → **Beta testers**: *Email invite* has Supabase send the invite email
+   (the free plan sends only a few emails an hour, and its sender looks generic), or *get an
+   invite link* and send it yourself. The link signs the tester in once and lands on
+   `FRONTEND_ORIGIN/athlete`, so that address must be in Supabase's **Redirect URLs** (step 4).
+   Invite links expire after Supabase's email link lifetime (a day by default); make a new one if so.
+3. **Remove** a tester there too: their sign-in is blocked (sessions end within the hour, the
+   server refuses them at once), their Whoop / Strava / Google connections are deleted so the
+   nightly job stops syncing them, and their data stays. **Restore** lets them back in; they
+   reconnect their apps.
+
+Each rider sees only their own rows (row-level security on every table). After any schema
+change, run `supabase/tests/rls_own_rows.sql` in the SQL editor: it signs in as a stranger,
+tries to read, change, delete and insert in every table, rolls everything back, and ends with
+`RLS OK` or `RLS FAILED: <what>`.
 
 ## What's different when hosted
 

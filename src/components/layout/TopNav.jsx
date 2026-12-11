@@ -7,6 +7,7 @@ import ProfileModal, { OPEN_PROFILE } from './ProfileModal'
 import StravaCard from './StravaCard'
 import GoogleCalendarCard from './GoogleCalendarCard'
 import WhoopCard from './WhoopCard'
+import TestersCard from './TestersCard'
 import { useAuth } from '../../context/AuthContext'
 import { getZwiftStatus } from '../../services/activitiesApi'
 
@@ -29,7 +30,7 @@ function SettingsModal({ onClose }) {
       onClick={e => { if (e.target === e.currentTarget) onClose() }}
     >
       <div
-        className="w-full max-w-sm rounded-2xl"
+        className="w-full max-w-sm rounded-2xl max-h-[92vh] flex flex-col"
         style={{ backgroundColor: 'var(--color-white)', boxShadow: '0 20px 60px rgb(var(--rgb-black) / 0.2)' }}
       >
         {/* Header */}
@@ -43,7 +44,9 @@ function SettingsModal({ onClose }) {
           </button>
         </div>
 
-        <div className="px-5 py-5 space-y-4">
+        <div className="px-5 py-5 space-y-4 overflow-y-auto">
+          <TestersCard />
+
           <p className="section-title">Wearables</p>
 
           <WhoopCard />

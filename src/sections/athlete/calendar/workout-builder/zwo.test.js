@@ -45,6 +45,8 @@ describe('workoutToZwo', () => {
   it('lasts exactly as long as the builder workout', () => {
     const minutes = blocks.reduce((s, b) => s + blockMinutes(b), 0)
     expect(zwoSeconds(xml)).toBe(minutes * 60)
+    const bare = ['warmup', 'steady', 'hard_easy', 'hard_harder_easy', 'ramp_up', 'ramp_down', 'cooldown'].map(type => ({ type }))
+    expect(zwoSeconds(workoutToZwo({ name: 'x', blocks: bare }))).toBe(bare.reduce((s, b) => s + blockMinutes(b), 0) * 60)
   })
 
   it('has a fallback name', () => {
