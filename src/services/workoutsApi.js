@@ -7,17 +7,19 @@ import { apiFetch } from './apiFetch'
 //
 // App shape: { 'YYYY-MM-DD': [{ id, type: 'bike' | 'gym' | 'plan', name, ...details }] }
 // In the database, `structure` keeps every detail field as-is, so an item round-trips
-// unchanged; duration_min and tss are copied out of it for queries.
+// unchanged; duration_min and tss are copied out of it for queries. A session from a training
+// plan (CIQ-85) carries planId and keySession, kept in their own columns (plan_id, key_session).
 
 const LOCAL_KEY = 'ciq_user_workouts'
-const COLUMNS = 'id, date, kind, name, structure'
+const COLUMNS = 'id, date, kind, name, structure, plan_id, key_session'
 const KINDS = ['bike', 'gym', 'plan']
 const DEFAULT_NAME = { bike: 'Bike Workout', gym: 'Gym / Strength', plan: 'Plan' }
 
 const inDb = userId => Boolean(supabase && userId)
 
-function toRow(date, item) {
-  const { id: _id, type, name, ...structure } = item
+// An item → a workouts row (also used for plan sessions, plansApi.js).
+export function workoutRow(date, item) {
+  const { id: _id, type, name, planId, keySession, ...structure } = item
   const minutes = Number(structure.totalMin ?? structure.duration)
   const tss = Number(structure.tss)
   return {
@@ -27,11 +29,16 @@ function toRow(date, item) {
     duration_min: Number.isFinite(minutes) ? Math.round(minutes) : null,
     tss: Number.isFinite(tss) ? tss : null,
     structure,
+    plan_id: planId ?? null,
+    key_session: Boolean(keySession),
   }
 }
 
-function fromRow(r) {
-  return { id: r.id, type: r.kind, name: r.name, ...(r.structure ?? {}) }
+export function fromRow(r) {
+  const item = { id: r.id, type: r.kind, name: r.name, ...(r.structure ?? {}) }
+  if (r.plan_id) item.planId = r.plan_id
+  if (r.key_session) item.keySession = true
+  return item
 }
 
 function groupByDate(rows) {
@@ -51,10 +58,10 @@ function signature(date, item) {
   return `${date}|${stable({ ...rest, name: (rest.name ?? '').trim() || DEFAULT_NAME[rest.type] })}`
 }
 
-function readLocal() {
+export function readLocal() {
   try { return JSON.parse(localStorage.getItem(LOCAL_KEY) ?? '{}') } catch { return {} }
 }
-function writeLocal(all) { localStorage.setItem(LOCAL_KEY, JSON.stringify(all)) }
+export function writeLocal(all) { localStorage.setItem(LOCAL_KEY, JSON.stringify(all)) }
 
 // The old Mac version's data/user-workouts.json, read through the local API. null when the
 // API can't be reached (try again next load); {} when there is no file.
@@ -136,7 +143,7 @@ async function load(userId) {
   const toSave = newOnly([...fromBrowser, ...fromFile.workouts], existing)
   let saved = []
   if (toSave.length) {
-    const ins = await supabase.from('workouts').insert(toSave.map(({ date, item }) => toRow(date, item))).select(COLUMNS)
+    const ins = await supabase.from('workouts').insert(toSave.map(({ date, item }) => workoutRow(date, item))).select(COLUMNS)
     if (ins.error) {
       if (fromBrowser.length) writeLocal(localAll)
       throw new Error('Could not move your existing workouts to your account')
@@ -156,7 +163,7 @@ export async function addWorkout(userId, date, item) {
     writeLocal(all)
     return saved
   }
-  const { data, error } = await supabase.from('workouts').insert(toRow(date, item)).select(COLUMNS).single()
+  const { data, error } = await supabase.from('workouts').insert(workoutRow(date, item)).select(COLUMNS).single()
   if (error) throw new Error('Could not save the workout')
   return fromRow(data)
 }
@@ -170,7 +177,7 @@ export async function updateWorkout(userId, date, item) {
     writeLocal(all)
     return item
   }
-  const { data, error } = await supabase.from('workouts').update(toRow(date, item)).eq('id', item.id).select(COLUMNS).single()
+  const { data, error } = await supabase.from('workouts').update(workoutRow(date, item)).eq('id', item.id).select(COLUMNS).single()
   if (error) throw new Error('Could not save the workout')
   return fromRow(data)
 }

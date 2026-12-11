@@ -175,6 +175,13 @@ export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDay
                                   <div className="flex items-center gap-1.5">
                                     <SportIcon type={w.type} size={12} color={color} />
                                     <span className="text-xs font-medium truncate" style={{ color }}>{label}</span>
+                                    {w.planId && (
+                                      <span className="ml-auto shrink-0 hidden sm:inline text-[9px] font-semibold uppercase tracking-wider px-1 rounded"
+                                        style={{ color: 'var(--color-text-muted)', backgroundColor: 'rgb(var(--rgb-ink) / 0.06)' }}
+                                        title={w.keySession ? 'Key session from your training plan' : 'From your training plan'}>
+                                        {w.keySession ? '★ Plan' : 'Plan'}
+                                      </span>
+                                    )}
                                   </div>
                                   {w.tss > 0 && (
                                     <p className="data-value text-[10px] font-semibold mt-0.5" style={{ color }}>~{w.tss} TSS</p>
