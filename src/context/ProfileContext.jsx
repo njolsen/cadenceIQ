@@ -2,11 +2,13 @@ import { createContext, useContext, useState, useEffect, useCallback } from 'rea
 import { loadProfile, saveProfile } from '../services/profileApi'
 import { computeZones } from '../lib/powerZones'
 import { useAuth } from './AuthContext'
+import ProfileSetup from '../components/profile/ProfileSetup'
 
 const ProfileContext = createContext(null)
 
 // Loads the signed-in athlete's profile before rendering the app, so no screen ever runs
 // on placeholder numbers. ftp, weight and zones are null until the athlete enters them.
+// A profile that was never set up shows the first-sign-in setup (CIQ-61) instead of the app.
 export function ProfileProvider({ children }) {
   const { user } = useAuth()
   const userId = user?.id ?? null
@@ -25,6 +27,7 @@ export function ProfileProvider({ children }) {
   async function updateProfile(patch) {
     const next = { ...profile, ...patch }
     if (patch.ftp !== undefined && patch.zones === undefined) next.zones = computeZones(patch.ftp)
+    if (patch.setupDoneAt) next.setupDone = true
     await saveProfile(userId, next)
     setProfile(next)
   }
@@ -38,6 +41,7 @@ export function ProfileProvider({ children }) {
     )
   }
   if (!profile) return <div className="h-screen" style={{ backgroundColor: 'var(--color-navy)' }} />
+  if (!profile.setupDone) return <ProfileSetup profile={profile} onSave={updateProfile} />
 
   return (
     <ProfileContext.Provider value={{ profile, updateProfile }}>

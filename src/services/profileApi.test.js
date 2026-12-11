@@ -1,0 +1,42 @@
+import { describe, it, expect, beforeEach } from 'vitest'
+import { loadProfile, saveProfile } from './profileApi'
+
+// Local-only mode (no Supabase keys in tests): the profile lives in localStorage.
+const store = {}
+globalThis.localStorage = {
+  getItem: k => (k in store ? store[k] : null),
+  setItem: (k, v) => { store[k] = String(v) },
+}
+
+describe('profile setup state (CIQ-61)', () => {
+  beforeEach(() => { for (const k of Object.keys(store)) delete store[k] })
+
+  it('a new, empty profile needs setup', async () => {
+    const p = await loadProfile(null)
+    expect(p.setupDone).toBe(false)
+    expect(p.units).toBe('imperial')
+  })
+
+  it('a profile that already had details counts as set up', async () => {
+    store.ciq_profile = JSON.stringify({ first_name: 'Sam', ftp: 250 })
+    expect((await loadProfile(null)).setupDone).toBe(true)
+  })
+
+  it('skipping saves only the setup time, and it sticks', async () => {
+    const p = await loadProfile(null)
+    await saveProfile(null, { ...p, setupDoneAt: '2026-12-11T03:30:00.000Z' })
+    const again = await loadProfile(null)
+    expect(again.setupDone).toBe(true)
+    expect(again.ftp).toBeNull()
+    expect(again.firstName).toBe('')
+  })
+
+  it('keeps units and timezone', async () => {
+    const p = await loadProfile(null)
+    await saveProfile(null, { ...p, units: 'metric', timezone: 'America/Denver', weight: 70.31 })
+    const again = await loadProfile(null)
+    expect(again.units).toBe('metric')
+    expect(again.timezone).toBe('America/Denver')
+    expect(again.weight).toBe(70.31)
+  })
+})
