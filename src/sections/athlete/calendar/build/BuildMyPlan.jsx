@@ -2,6 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useProfile } from '../../../../context/ProfileContext'
 import { weightUnit } from '../../../../lib/units'
 import { INTAKE_SECTIONS, cleanIntake, intakeHints, intakeMissing, intakePrefill, intakePrompt } from '../../../../lib/planIntake'
+import { aiBuildPlan, loadPlanAiStatus } from '../../../../services/planAiApi'
+import { parseDelimited } from '../upload/planFiles'
+import { readPlan } from '../upload/planRead'
 import IntakeField from './IntakeField'
 
 const muted = { color: 'var(--color-text-muted)' }
@@ -9,15 +12,23 @@ const link = { color: 'var(--color-blue-text)' }
 
 // Build my plan (CIQ-92): the questions a coach would ask, answered once and saved to the
 // profile (profiles.coach_intake), then a prompt for any AI chat that writes the plan in the
-// CadenceIQ format; the reply goes in through Upload my plan (CIQ-87). No AI call from the app.
-// races: the season's; activityByDate: the loaded rides, for hints only; onUpload: opens the upload.
-export default function BuildMyPlan({ races, activityByDate, today, onClose, onUpload }) {
+// CadenceIQ format; the reply goes in through Upload my plan (CIQ-87). While the coach is on
+// (CIQ-70), Build it for me (CIQ-93) has the server send the saved answers, and only them, to
+// Claude, after the rider confirms; the plan opens at the upload's Check step.
+// races: the season's; activityByDate: the loaded rides, for hints only; onUpload: opens the
+// upload; onBuilt(draft): opens it with the coach's plan.
+export default function BuildMyPlan({ races, activityByDate, today, onClose, onUpload, onBuilt }) {
   const { profile, updateProfile } = useProfile()
   const [answers, setAnswers] = useState(() => profile.coachIntake ?? intakePrefill({ profile, races, today }))
   const [dirty, setDirty] = useState(!profile.coachIntake)
   const [saveState, setSaveState] = useState(null) // null | 'saving' | 'saved' | 'failed'
   const [copied, setCopied] = useState(null) // null | 'ok' | 'failed'
   const [showPrompt, setShowPrompt] = useState(false)
+  const [ai, setAi] = useState({ on: false, message: null })
+  const [building, setBuilding] = useState(null) // null | 'confirm' | 'sending'
+  const [buildError, setBuildError] = useState(null)
+
+  useEffect(() => { let live = true; loadPlanAiStatus().then(s => live && setAi(s)); return () => { live = false } }, [])
 
   const rides = useMemo(() => Object.entries(activityByDate ?? {}).flatMap(([date, list]) => list.map(r => ({ date, est_tss: r.est_tss, moving_time_s: r.moving_time_s }))), [activityByDate])
   const hints = useMemo(() => intakeHints(rides, today), [rides, today])
@@ -49,6 +60,20 @@ export default function BuildMyPlan({ races, activityByDate, today, onClose, onU
   function set(key, value) {
     setAnswers(a => ({ ...a, [key]: value }))
     setDirty(true); setSaveState(null); setCopied(null)
+  }
+
+  // CIQ-93: save the answers (the server sends only what's saved), then one call for the plan.
+  async function build() {
+    setBuilding('sending'); setBuildError(null)
+    if (!(await save())) { setBuilding('confirm'); setBuildError("Couldn't save your answers, so nothing was sent. Try again."); return }
+    try {
+      const plan = readPlan(parseDelimited(await aiBuildPlan()), 'Plan from the coach')
+      if (!plan.ok) throw new Error(`The coach's plan couldn't be read: ${plan.reason} Try again, or copy the prompt.`)
+      setBuilding(null)
+      onBuilt({ ...plan, source: 'ai-built' })
+    } catch (e) {
+      setBuilding('confirm'); setBuildError(e.message)
+    }
   }
 
   async function copy() {
@@ -127,6 +152,35 @@ export default function BuildMyPlan({ races, activityByDate, today, onClose, onU
               style={{ color: 'var(--color-blue-text)', border: '1px solid rgb(var(--rgb-blue) / 0.5)' }}>
               Upload the plan it gives you
             </button>
+            <div className="flex flex-col gap-2 pt-3" style={{ borderTop: 'var(--border)' }}>
+              <h3 className="font-semibold text-[14px]">Or let the coach build it</h3>
+              {!ai.on ? (
+                <>
+                  <button disabled className="min-h-[44px] rounded-full text-[13px] font-semibold opacity-50" style={{ border: 'var(--border)', color: 'var(--color-text-muted)' }}>Build it for me</button>
+                  <p className="text-[12px]" style={muted}>{ai.message ?? 'Coming when the coach is on'}. Copy prompt works now.</p>
+                </>
+              ) : building ? (
+                <div className="rounded-lg px-3 py-2.5 flex flex-col gap-2 text-[12px]" style={{ backgroundColor: 'rgb(var(--rgb-blue) / 0.06)' }}>
+                  <p style={{ color: 'var(--color-text)' }}>
+                    Your answers above go from CadenceIQ to Anthropic&apos;s Claude, which writes the plan. Nothing else is sent: no rides,
+                    recovery or other data. It takes a minute or two, and you check every session before anything is added.
+                  </p>
+                  {buildError && <p style={{ color: 'var(--color-bad-text)' }}>{buildError}</p>}
+                  <div className="flex items-center gap-3">
+                    <button onClick={build} disabled={building === 'sending'} className="btn-primary min-h-[40px] disabled:opacity-60">
+                      {building === 'sending' ? 'Writing your plan…' : 'Send my answers'}
+                    </button>
+                    {building === 'confirm' && <button onClick={() => { setBuilding(null); setBuildError(null) }} className="font-semibold" style={link}>Cancel</button>}
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <button onClick={() => setBuilding('confirm')} disabled={missing.length > 0} className="min-h-[44px] rounded-full text-[13px] font-semibold disabled:opacity-50"
+                    style={{ color: 'var(--color-blue-text)', border: '1px solid rgb(var(--rgb-blue) / 0.5)' }}>Build it for me</button>
+                  <p className="text-[12px]" style={muted}>The coach writes the plan from your answers, here in CadenceIQ.</p>
+                </>
+              )}
+            </div>
           </aside>
         </div>
       </div>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { PLAN_FILE_ACCEPT, PlanFileError, readPlanFile } from './planFiles'
+import { PLAN_FILE_ACCEPT, PlanFileError, parseDelimited, planText, readPlanFile } from './planFiles'
 import { editSession, placePlan, readPlan, addDays, mondayOf } from './planRead'
+import { aiReadPlan, loadPlanAiStatus } from '../../../../services/planAiApi'
 import PlanCheck from './PlanCheck'
 import PlanAdd from './PlanAdd'
 
@@ -25,12 +26,16 @@ function Card({ n, title, active, children }) {
 // Upload my training plan (CIQ-87, wireframe PlanUpload): 1 choose the file, start date and
 // goal race; 2 check what was read (and fix guesses); 3 add it to the calendar. The file is
 // read in the browser (planFiles → planRead); nothing is saved before Add, and the file itself
-// is never uploaded or kept. onSave(plan, sessions) resolves to an error message or null.
-export default function PlanUpload({ races, workouts, today, onSave, onClose, onOpenGuide, onBuildPlan }) {
-  const [file, setFile] = useState(null) // { name }
-  const [status, setStatus] = useState('idle') // idle | reading | ready | error
+// is never uploaded or kept. A file not in the format can be read by AI instead (CIQ-88)
+// while the coach is on: only its text goes to the server, and only when the rider asks.
+// built: a plan the coach wrote from Build my plan's answers (CIQ-93), opened at Check.
+// onSave(plan, sessions) resolves to an error message or null.
+export default function PlanUpload({ races, workouts, today, built, onSave, onClose, onOpenGuide, onBuildPlan }) {
+  const [file, setFile] = useState(built ? { name: 'Plan from the coach' } : null) // { name, buffer? }
+  const [status, setStatus] = useState(built ? 'ready' : 'idle') // idle | reading | ready | error
   const [error, setError] = useState(null)
-  const [draft, setDraft] = useState(null)
+  const [draft, setDraft] = useState(built ?? null)
+  const [ai, setAi] = useState({ on: false, message: null })
   const nextMonday = useMemo(() => { const m = mondayOf(today); return m === today ? today : addDays(m, 7) }, [today])
   const [startDate, setStartDate] = useState(nextMonday)
   const upcoming = useMemo(() => races.filter(r => r.date >= today).sort((a, b) => a.date.localeCompare(b.date)), [races, today])
@@ -40,6 +45,8 @@ export default function PlanUpload({ races, workouts, today, onSave, onClose, on
   const [saveError, setSaveError] = useState(null)
   const [dragging, setDragging] = useState(false)
   const inputRef = useRef(null)
+
+  useEffect(() => { let live = true; loadPlanAiStatus().then(s => live && setAi(s)); return () => { live = false } }, [])
 
   useEffect(() => {
     const onKey = e => { if (e.key === 'Escape' && !saving) onClose() }
@@ -52,13 +59,29 @@ export default function PlanUpload({ races, workouts, today, onSave, onClose, on
     setFile({ name: f.name }); setDraft(null); setError(null); setSaveError(null)
     if (f.size > MAX_BYTES) { setStatus('error'); setError({ text: 'That file is over 10 MB: a plan table is much smaller. Is it the right file?' }); return }
     setStatus('reading')
+    let buffer = null
     try {
-      const plan = readPlan(await readPlanFile(f.name, await f.arrayBuffer()), f.name)
+      buffer = await f.arrayBuffer()
+      setFile({ name: f.name, buffer })
+      const plan = readPlan(await readPlanFile(f.name, buffer), f.name)
       if (!plan.ok) { setStatus('error'); setError({ text: plan.reason, format: true }); return }
       setDraft(plan); setStatus('ready')
     } catch (e) {
       setStatus('error')
       setError({ text: e instanceof PlanFileError ? e.message : 'The file could not be read.', format: true })
+    }
+  }
+
+  // CIQ-88: the file's text → AI → the plan format → the same reader, flagged as AI's.
+  async function readWithAi() {
+    setStatus('reading'); setError(null)
+    try {
+      const csv = await aiReadPlan(await planText(file.name, file.buffer), file.name)
+      const plan = readPlan(parseDelimited(csv), file.name)
+      if (!plan.ok) { setStatus('error'); setError({ text: `The AI's version couldn't be read either: ${plan.reason}`, format: true, tried: true }); return }
+      setDraft({ ...plan, source: 'ai-read' }); setStatus('ready')
+    } catch (e) {
+      setStatus('error'); setError({ text: e.message, format: true })
     }
   }
 
@@ -69,7 +92,7 @@ export default function PlanUpload({ races, workouts, today, onSave, onClose, on
     setSaving(true); setSaveError(null)
     const plan = {
       name: draft.name.slice(0, 120), startDate: placement.planStart, weeksCount: Math.min(104, placement.weeksCount),
-      goalRaceId: goalRaceId || null, sourceFile: file.name.slice(0, 255), phases: draft.phases, weeks: draft.weeks,
+      goalRaceId: goalRaceId || null, sourceFile: draft.source === 'ai-built' ? null : file.name.slice(0, 255), phases: draft.phases, weeks: draft.weeks,
     }
     const err = await onSave(plan, placement.toAdd)
     if (err) { setSaveError(err); setSaving(false) }
@@ -100,7 +123,7 @@ export default function PlanUpload({ races, workouts, today, onSave, onClose, on
               onDrop={e => { e.preventDefault(); setDragging(false); choose(e.dataTransfer.files?.[0]) }}>
               <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="var(--color-blue-text)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 16V4" /><path d="M7 9l5-5 5 5" /><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" /></svg>
               {file ? (
-                <p className="font-semibold text-[14px] break-all">{file.name}{status === 'reading' && <span className="font-normal" style={muted}> · reading…</span>}</p>
+                <p className="font-semibold text-[14px] break-all">{file.name}{status === 'reading' && <span className="font-normal" style={muted}> · reading…</span>}{draft?.source === 'ai-read' && <span className="font-normal" style={muted}> · read by AI</span>}</p>
               ) : (
                 <>
                   <p className="font-semibold">Drop your plan file</p>
@@ -115,6 +138,14 @@ export default function PlanUpload({ races, workouts, today, onSave, onClose, on
               <div className="rounded-lg px-3 py-2.5 text-[13px]" style={{ border: '1px solid var(--color-medium)', backgroundColor: 'rgb(var(--rgb-medium) / 0.08)' }}>
                 <p style={{ color: 'var(--color-text)' }}>{error.text}</p>
                 {error.format && <p className="mt-1" style={muted}>Nothing was added. An AI chat can put your plan into the right format in a minute: <button onClick={onOpenGuide} className="font-semibold" style={{ color: 'var(--color-blue-text)' }}>How to make a plan file</button></p>}
+                {error.format && file?.buffer && !error.tried && (ai.on ? (
+                  <div className="mt-2.5 pt-2.5 flex flex-col gap-1.5" style={{ borderTop: 'var(--border)' }}>
+                    <button onClick={readWithAi} className="btn-primary min-h-[40px] self-start">Let AI read it</button>
+                    <p className="text-[12px]" style={muted}>Sends this file&apos;s text to Anthropic&apos;s Claude to put it in the format. You check every session before anything is added.</p>
+                  </div>
+                ) : (
+                  <p className="mt-1.5 text-[12px]" style={muted}>Letting AI read it: {ai.message ?? 'coming when the coach is on'}.</p>
+                ))}
               </div>
             )}
             {status !== 'error' && (

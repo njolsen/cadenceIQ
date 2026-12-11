@@ -23,6 +23,7 @@ const { asRider }                                                               
 const { adminRouter }                                                               = require('./admin.cjs')
 const { signupRouter }                                                              = require('./signup.cjs')
 const { coachRouter }                                                               = require('./coach.cjs')
+const { planAiRouter }                                                              = require('./planAi.cjs')
 const { debugLog }                                                                  = require('./utils.cjs')
 
 const app  = express()
@@ -47,7 +48,7 @@ const PORT = 3001
 const FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN || 'http://localhost:5173'
 
 app.use(cors({ origin: FRONTEND_ORIGIN }))
-app.use(express.json())
+app.use(express.json({ limit: '512kb' })) // a plan file's text for /api/plan-ai/read (CIQ-88)
 
 // Sign up from the landing page (CIQ-95): public, so it comes before the sign-in check below.
 app.use('/api/signup', signupRouter({ frontendOrigin: FRONTEND_ORIGIN }))
@@ -71,6 +72,8 @@ app.use('/api/admin', adminRouter({ frontendOrigin: FRONTEND_ORIGIN }))
 
 // The AI coach (CIQ-70): off unless ANTHROPIC_API_KEY is set and the owner switched it on.
 app.use('/api/coach', coachRouter())
+// AI for training plans (CIQ-88 read a plan file, CIQ-93 build one from the answers): behind the coach's switch.
+app.use('/api/plan-ai', planAiRouter())
 
 // Delete my account (CIQ-35): disconnect apps, delete files, delete the account (rows cascade).
 app.use('/api/account', accountRouter({ disconnects: [disconnectStrava, disconnectGoogle, disconnectWhoop] }))

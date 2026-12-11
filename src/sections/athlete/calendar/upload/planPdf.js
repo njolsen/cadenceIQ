@@ -12,6 +12,18 @@ export async function readPdfRows(buffer) {
   return pdfTextToRows(await pdfPages(pdfjs, buffer))
 }
 
+// A PDF's text, line by line (AI reading, CIQ-88), for plans that aren't a table.
+export async function readPdfText(buffer) {
+  const [pdfjs, worker] = await Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url')])
+  pdfjs.GlobalWorkerOptions.workerSrc = worker.default
+  return pdfPagesText(await pdfPages(pdfjs, buffer))
+}
+
+export function pdfPagesText(pages) {
+  if (!pages.some(p => p.length)) throw new PlanFileError('This PDF has no text in it (a scan or photo?), so it can\'t be read.')
+  return pages.map(page => lines(page).map(l => l.items.map(i => i.str.trim()).join(' ')).join('\n')).join('\n\n').trim()
+}
+
 // Every page's text items as { str, x, y, w } (shared with the tests, which pass PDF.js's
 // legacy build).
 export async function pdfPages(pdfjs, buffer) {

@@ -3,9 +3,9 @@
 // the prompt into an AI chat of their own and uploads the reply (CIQ-87); the app calls no AI.
 // Only what the rider typed or chose goes into the prompt: numbers from their rides are shown as
 // hints beside the questions, never copied in (Strava's terms don't allow its data in AI models).
-import { PLAN_DAYS, formatInstructions } from './planFormat'
-import { toIsoDate } from './dates'
-import { weightToDisplay } from './units'
+import { PLAN_DAYS, formatInstructions } from './planFormat.js'
+import { toIsoDate } from './dates.js'
+import { weightToDisplay } from './units.js'
 
 const EXPERIENCE = ['Under a year', '1–3 years', '3–5 years', 'Over 5 years']
 const TESTS = [

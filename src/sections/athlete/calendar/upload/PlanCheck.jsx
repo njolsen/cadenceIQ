@@ -11,7 +11,12 @@ const shortDate = iso => new Date(`${iso}T12:00:00`).toLocaleDateString(undefine
 const whenLabel = s => (s.date ? shortDate(s.date) : `Week ${s.week ?? '?'}, ${s.day == null ? '?' : PLAN_DAYS[s.day]}`)
 
 // Step 2 of the upload: what was read. Weeks, phases with their session counts, the sessions
-// that need a look (amber, with the guess and Edit), and every session by week.
+// that need a look (amber, with the guess and Edit), and every session by week. draft.source
+// 'ai-read' / 'ai-built': written by AI (CIQ-88 / CIQ-93), said so above everything else.
+const AI_NOTE = {
+  'ai-read': 'Read by AI from your file. Compare it with the file before you add it: AI can misread a plan.',
+  'ai-built': 'Written by the coach from your answers. Read it through before you add it, and edit anything that doesn\'t suit you.',
+}
 export default function PlanCheck({ draft, onEdit }) {
   const [editing, setEditing] = useState(null)
   const [showAll, setShowAll] = useState(false)
@@ -24,6 +29,9 @@ export default function PlanCheck({ draft, onEdit }) {
 
   return (
     <div className="flex flex-col gap-3">
+      {AI_NOTE[draft.source] && (
+        <p className="text-[12px] rounded-lg px-3 py-2.5" style={{ backgroundColor: 'rgb(var(--rgb-blue) / 0.08)', color: 'var(--color-text)' }}>{AI_NOTE[draft.source]}</p>
+      )}
       <p className="text-[14px]" style={{ color: 'var(--color-icon)' }}>
         <span className="font-semibold" style={{ color: 'var(--color-text)' }}>{draft.name}</span>
         <br />
