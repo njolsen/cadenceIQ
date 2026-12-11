@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
+import SignupSettings from './SignupSettings'
 import { isAdmin, loadTesters, inviteTester, removeTester, restoreTester } from '../../services/testersApi'
 
 const pill = {
@@ -18,8 +19,8 @@ function statusLine(t) {
   return 'Not signed in yet'
 }
 
-// Settings card for the owner (CIQ-28): the beta's testers, invite by email or link, remove /
-// restore. Shown only to admins (app_admins); everyone else never sees it.
+// Settings card for the owner (CIQ-28): the sign-up switch (CIQ-95), the beta's testers,
+// invite by email or link, remove / restore. Shown only to admins (app_admins); everyone else never sees it.
 export default function TestersCard() {
   const { user } = useAuth()
   const [admin, setAdmin] = useState(false)
@@ -76,10 +77,12 @@ export default function TestersCard() {
         <p className="text-[11px] data-value" style={{ color: 'var(--color-text-muted)' }}>{active} of {state.max}</p>
       </div>
       <p className="text-[11px] leading-snug mt-0.5" style={{ color: 'var(--color-text-muted)' }}>
-        Only riders you invite can sign in. Each sees only their own data.
+        Riders you invite, or who sign up while it's on below. Each sees only their own data.
       </p>
+      <SignupSettings onSaved={reload} />
 
-      <form className="flex gap-2 mt-3" onSubmit={e => { e.preventDefault(); if (valid) invite(true) }}>
+      <p className="text-[12px] font-semibold mt-3 pt-3" style={{ borderTop: 'var(--border)' }}>Invite a rider</p>
+      <form className="flex gap-2 mt-1.5" onSubmit={e => { e.preventDefault(); if (valid) invite(true) }}>
         <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="rider@example.com" aria-label="Tester's email"
           className="flex-1 min-w-0 text-[12px] px-3 py-1.5 rounded-full outline-none"
           style={{ border: 'var(--border)', backgroundColor: 'var(--color-white)' }} />

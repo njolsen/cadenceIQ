@@ -44,7 +44,9 @@ Supabase key with that prefix is the publishable one.
 | `OAUTH_STATE_SECRET` | 32+ random characters (`openssl rand -hex 32`) | API: signs the OAuth state |
 | `TOKEN_ENCRYPTION_KEY` | 64 hex characters (`openssl rand -hex 32`), **the same** in `.env` and the GitHub Actions secret | API + nightly job: encrypts OAuth tokens in the database (see below) |
 | `VITE_CONTACT_EMAIL` | optional: the address shown on /privacy and /terms for questions and data requests (without it they point to the Feedback button) | frontend |
-| `MAX_TESTERS` | optional, default `10` | API: how many testers the owner can invite (CIQ-28) |
+| `MAX_TESTERS` | optional, default `10` | API: the rider limit before the sign-up switch is first saved (CIQ-28; after that, Settings → Beta testers) |
+| `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile widget's **secret key** (see "Sign-up from the landing page") | API only: checks the robot test; without it sign-up stays closed |
+| `VITE_TURNSTILE_SITE_KEY` | the same widget's **site key** | browser (build time): shows the robot test |
 
 Set them for **Production**. Preview deployments get their own URLs, so Whoop / Strava login
 only works on production unless you add the preview's callback URL too. Changing a `VITE_`
@@ -114,8 +116,9 @@ Don't change or remove the key afterwards. If it's lost, delete the `integration
 
 ## Beta testers (CIQ-28)
 
-The beta is invite-only: public sign-up stays off (Supabase → Authentication → Sign In / Up),
-so an invite is the only way in.
+Supabase's own public sign-up stays off (Supabase → Authentication → Sign In / Up): riders get
+in by invite, or by signing up on the landing page while the owner switches that on (next
+section). Both count against one limit, set in Settings → Beta testers.
 
 1. **Make yourself the admin, once.** Supabase → SQL editor:
    `insert into public.app_admins (user_id) select id from auth.users where email = '<your email>';`
@@ -184,6 +187,33 @@ The function sets `VERCEL`, which turns on hosted mode in `server/server.cjs`:
 - The one-time import of the old Mac workouts file only runs locally.
 
 Running locally (`npm run dev:all`) is unchanged: the server reads Zwift files and keeps uploads.
+
+## Sign-up from the landing page (CIQ-95)
+
+Settings → **Beta testers** → *Sign-up from the landing page* is the switch:
+
+- **Waitlist** (the default): the landing page takes waitlist emails only. Read them in Supabase →
+  Table Editor → `waitlist`.
+- **Capped**: anyone can create an account until the limit is reached (riders who aren't admins or
+  removed), then the page goes back to the waitlist and says it's full.
+- **Open**: anyone can create an account.
+
+The server makes the account with the service key and has Supabase email a link (an invite for a
+new email, a sign-in link for an existing account, nothing for a removed one; the page says the
+same thing in every case). The link lands on `FRONTEND_ORIGIN/athlete`, where the app asks for
+consent, the profile and the apps, as for an invited tester.
+
+**Before switching it on:**
+
+1. **The robot check.** Create a free Cloudflare account → Turnstile → *Add widget*, with your
+   site's domain (and `localhost` to try it locally), mode *Managed*. Put its secret key in
+   `TURNSTILE_SECRET_KEY` (Vercel, API) and its site key in `VITE_TURNSTILE_SITE_KEY` (Vercel,
+   then redeploy). Without both, the switch has no effect and Settings says so.
+2. **Email.** Supabase's built-in sender is meant for testing: it sends only a few emails an hour
+   to anyone, and its sender looks generic. For more than a trickle of sign-ups, set up custom
+   SMTP (Supabase → Authentication → Emails → SMTP; a sender such as Resend or Postmark, also
+   needed for CIQ-91). When the limit is hit, the page tells the rider to try again later.
+3. Payment isn't part of sign-up yet (CIQ-42).
 
 ## Free-tier limits to watch
 Hobby includes about 1 million function invocations a month and up to 300 s per request.

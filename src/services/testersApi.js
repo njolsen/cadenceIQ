@@ -32,3 +32,7 @@ export const loadTesters = () => call('/testers')
 export const inviteTester = (email, send) => call('/invite', { email, send })
 export const removeTester = id => call(`/testers/${id}/remove`, {})
 export const restoreTester = id => call(`/testers/${id}/restore`, {})
+
+// The sign-up switch (CIQ-95): → { mode: 'waitlist' | 'capped' | 'open', maxRiders, riders, captcha }
+export const loadSignupSettings = () => call('/signup')
+export const saveSignupSettings = (mode, maxRiders) => call('/signup', { mode, maxRiders })
