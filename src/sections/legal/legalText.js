@@ -3,7 +3,7 @@
 // POLICY_VERSION whenever what riders agree to changes: everyone is asked again on next load.
 // Each section is { heading, text: [paragraphs] } or { heading, list: [items] } (or both).
 
-export const POLICY_VERSION = '2026-12-11'
+export const POLICY_VERSION = '2026-12-11.2'
 export const POLICY_DATE = 'December 11, 2026'
 
 // Shown on the pages when set (VITE_CONTACT_EMAIL); otherwise riders use the Feedback button.
@@ -35,6 +35,7 @@ export const PRIVACY = [
       'Health data, if you connect Whoop: daily recovery, heart-rate variability (HRV), resting heart rate, sleep and strain.',
       'Your days: wake and bed times, the commitments you add (and, if you connect Google Calendar, the times and titles of that day’s events), how stressed or injured you said you felt, and the readiness and advice the app showed you.',
       'Your plans and calendar: races, season dates and season plan, workouts and training plans.',
+      'Your answers to Build my plan, if you save them: goals, fitness, the time you have, work and family, injuries and preferences.',
       'Your garage: bikes, parts, wear, bike fits, and any bike photos or fit reports you upload.',
       'Feedback you send, with a picture of the screen if you leave that ticked.',
       'The keys that let us read Strava, Whoop and Google Calendar for you (never your passwords for those apps). These are stored encrypted.',
@@ -60,6 +61,7 @@ export const PRIVACY = [
       'The owner, who runs the database, can see stored data when that’s needed to fix a problem or answer your feedback, and does not look otherwise.',
       'The services the app runs on, which store or carry the data for us and may not use it for anything else: Supabase (database, sign-in and file storage, in the United States), Vercel (hosting, United States) and GitHub (runs the nightly sync).',
       'The apps you connect (Strava, Whoop, Google) receive our requests for your data, as you allowed when you connected them. We send them nothing else.',
+      'Build my plan gives you a prompt to paste into an AI chat of your choice. It holds only what you typed, and that service handles it under its own terms; we never send it anywhere ourselves.',
       'Web fonts are loaded from Google Fonts, which sees your browser’s address when a page loads.',
     ],
   },

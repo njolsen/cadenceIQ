@@ -11,6 +11,7 @@ import { createPlan, loadActivePlan, removePlan } from '../../services/plansApi'
 import PlanBar from './calendar/PlanBar'
 import PlanFileGuide from './calendar/PlanFileGuide'
 import PlanUpload from './calendar/upload/PlanUpload'
+import BuildMyPlan from './calendar/build/BuildMyPlan'
 import { loadDay, saveDay } from '../../services/scheduleApi'
 import { loadRides } from '../../services/ridesApi'
 import { toIsoDate, todayIso } from '../../lib/dates'
@@ -53,6 +54,7 @@ export default function AthleteSection() {
   const [trainingPlan, setTrainingPlan] = useState(undefined) // the active training plan (CIQ-85) | null (none) | undefined (loading)
   const [showPlanGuide, setShowPlanGuide] = useState(false)
   const [showPlanUpload, setShowPlanUpload] = useState(false)
+  const [showBuildPlan, setShowBuildPlan] = useState(false)
   const [seasonLoaded, setSeasonLoaded] = useState(false)
   const [legacyEvents, setLegacyEvents] = useState([]) // races found in the old workouts file
   const [activityModal, setActivityModal] = useState(null) // { all: [...], primary: {...}, ... }
@@ -263,14 +265,19 @@ export default function AthleteSection() {
     }
   }
 
-  // The plan upload and the plan-file guide (the guide opens on top of the upload).
+  // Build my plan (CIQ-92), the plan upload and the plan-file guide (the guide opens on top).
+  const openBuildPlan = () => { setShowPlanGuide(false); setShowPlanUpload(false); setShowBuildPlan(true) }
   const planOverlays = (
     <>
+      {showBuildPlan && (
+        <BuildMyPlan races={seasonData.races ?? []} activityByDate={activityByDate} today={todayDate}
+          onClose={() => setShowBuildPlan(false)} onUpload={() => { setShowBuildPlan(false); setShowPlanUpload(true) }} />
+      )}
       {showPlanUpload && (
         <PlanUpload races={seasonData.races ?? []} workouts={workouts} today={todayDate} onSave={handleCreatePlan}
-          onClose={() => setShowPlanUpload(false)} onOpenGuide={() => setShowPlanGuide(true)} />
+          onClose={() => setShowPlanUpload(false)} onOpenGuide={() => setShowPlanGuide(true)} onBuildPlan={openBuildPlan} />
       )}
-      {showPlanGuide && <PlanFileGuide onClose={() => setShowPlanGuide(false)} />}
+      {showPlanGuide && <PlanFileGuide onClose={() => setShowPlanGuide(false)} onBuildPlan={openBuildPlan} />}
     </>
   )
 
@@ -350,9 +357,10 @@ export default function AthleteSection() {
           {trainingPlan === null && (
             <div className="card mb-4 px-5 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
               <span className="section-title">Plan</span>
-              <span style={{ color: 'var(--color-text-muted)' }}>No training plan yet. Have one from a coach, a book or your notes?</span>
-              <span className="flex items-center gap-4 sm:ml-auto">
+              <span style={{ color: 'var(--color-text-muted)' }}>No training plan yet. Have one, or want one built around you?</span>
+              <span className="flex flex-wrap items-center gap-x-4 gap-y-1 sm:ml-auto">
                 <button onClick={() => setShowPlanGuide(true)} className="text-[12px] font-semibold" style={{ color: 'var(--color-blue-text)' }}>How to make a plan file</button>
+                <button onClick={openBuildPlan} className="text-[12px] font-semibold" style={{ color: 'var(--color-blue-text)' }}>Build my plan</button>
                 <button onClick={() => setShowPlanUpload(true)} className="text-[12px] font-semibold px-3 py-1 rounded-full" style={{ color: 'var(--color-blue-text)', border: '1px solid rgb(var(--rgb-blue) / 0.5)' }}>Upload my plan</button>
               </span>
             </div>
@@ -458,6 +466,7 @@ export default function AthleteSection() {
           onRetryWhoop={fetchWhoopRecovery}
           onConnectWhoop={() => connectWhoop().catch(err => setWhoopError(err.message))}
           onUploadPlan={trainingPlan === null ? () => setShowPlanUpload(true) : null}
+          onBuildPlan={trainingPlan === null ? openBuildPlan : null}
         />
       )}
       {planOverlays}

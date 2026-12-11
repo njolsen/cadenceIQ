@@ -20,7 +20,8 @@ function Step({ n, title, children }) {
 
 // How to make a plan file CadenceIQ can read (CIQ-86): the steps, a copyable prompt for any AI
 // chat, what the file holds, an example and the template. The format is lib/planFormat.js.
-export default function PlanFileGuide({ onClose }) {
+// With no plan to convert, onBuildPlan opens Build my plan (CIQ-92).
+export default function PlanFileGuide({ onClose, onBuildPlan }) {
   const [copied, setCopied] = useState(null) // null | 'ok' | 'failed'
   const [showPrompt, setShowPrompt] = useState(false)
 
@@ -60,6 +61,18 @@ export default function PlanFileGuide({ onClose }) {
             intervals. Any AI chat can turn a coach&apos;s PDF, a book&apos;s table or your own notes into that table
             in a minute, so the app itself needs no paid AI to read it.
           </p>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="rounded-xl px-4 py-3" style={{ border: '1px solid var(--color-blue)', backgroundColor: 'rgb(var(--rgb-blue) / 0.05)' }}>
+              <p className="text-[14px] font-semibold">I have a plan</p>
+              <p className="text-[13px] mt-0.5" style={muted}>From a coach, a book or your notes: follow the steps below to turn it into a file.</p>
+            </div>
+            <button onClick={onBuildPlan} className="rounded-xl px-4 py-3 text-left" style={{ border: 'var(--border)' }}>
+              <span className="block text-[14px] font-semibold">I need a plan</span>
+              <span className="block text-[13px] mt-0.5" style={muted}>Answer a coach&apos;s questions and get a prompt that writes one around you.</span>
+              <span className="block text-[12px] font-semibold mt-1.5" style={{ color: 'var(--color-blue-text)' }}>Build my plan →</span>
+            </button>
+          </div>
 
           <ol className="space-y-4">
             <Step n={1} title="Copy the prompt">
