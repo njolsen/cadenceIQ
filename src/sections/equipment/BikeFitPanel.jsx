@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { todayIso } from '../../lib/dates'
 import { isRefitNeeded, FIT_MEASUREMENTS } from './garageData'
+import FitReport from './FitReport'
 
 const inputStyle = { backgroundColor: 'var(--color-white)', border: '0.5px solid rgb(var(--rgb-ink) / 0.12)', color: 'var(--color-text)' }
 const monthYear = iso => new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
 
 // A bike's fits, newest first. "Edit" changes the latest fit; "New fit" saves another one
-// (earlier fits stay as history). onSave(fit) resolves true once saved.
-export default function BikeFitPanel({ fits, weightKg, onSave }) {
+// (earlier fits stay as history). onSave(fit) resolves true once saved. reports: see FitReport.
+export default function BikeFitPanel({ fits, weightKg, onSave, reports }) {
   const [draft, setDraft] = useState(null) // the fit being edited or added
   const [saving, setSaving] = useState(false)
   const fit = fits[0] ?? null
@@ -108,6 +109,7 @@ export default function BikeFitPanel({ fits, weightKg, onSave }) {
                   </div>
                 ))}
             </div>
+            <FitReport fit={fit} reports={reports} />
             {fit.measurements.length > 0 && (
               <div className="grid grid-cols-3 gap-2">
                 {fit.measurements.map(m => (
@@ -126,6 +128,7 @@ export default function BikeFitPanel({ fits, weightKg, onSave }) {
                     <span className="font-medium" style={{ color: 'var(--color-text)' }}>{monthYear(f.fitDate)}</span>
                     {f.fitter && ` · ${f.fitter}`}
                     {f.measurements.length > 0 && ` · ${f.measurements.map(m => `${m.label} ${m.value}`).join(', ')}`}
+                    {f.report && ' · report attached'}
                   </p>
                 ))}
               </div>
