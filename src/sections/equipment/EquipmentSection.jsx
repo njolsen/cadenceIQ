@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { useProfile } from '../../context/ProfileContext'
 import { loadGarage, addBike, updateBike, addComponent, updateComponent, retireComponent, saveFit } from '../../services/garageApi'
@@ -8,6 +9,8 @@ import AddBikeModal from './AddBikeModal'
 import BikeCard from './BikeCard'
 import LocalBikeShops from './LocalBikeShops'
 import DIYMaintenance from './DIYMaintenance'
+import ServiceReminders from '../../components/ServiceReminders'
+import { serviceReminders } from './serviceReminders'
 
 const GROUPS = [
   { label: 'My Bikes', types: BIKE_TYPES, add: '+ Add bike' },
@@ -25,7 +28,8 @@ export default function EquipmentSection() {
   const [status, setStatus] = useState('loading') // 'loading' | 'ready' | 'error'
   const [reload, setReload] = useState(0)
   const [error, setError] = useState(null)
-  const [openBike, setOpenBike] = useState(null)
+  const [searchParams] = useSearchParams()
+  const [openBike, setOpenBike] = useState(searchParams.get('bike')) // ?bike=<id> opens it (the Overview's reminders)
   const [addingTo, setAddingTo] = useState(null)
   const [addingExample, setAddingExample] = useState(false)
 
@@ -91,6 +95,18 @@ export default function EquipmentSection() {
     setAddingExample(false)
   }
 
+  // Arriving from a reminder on the Overview (?bike=<id>): bring that bike into view once loaded.
+  const linkedBike = searchParams.get('bike')
+  useEffect(() => {
+    if (status === 'ready' && linkedBike) document.getElementById(`bike-${linkedBike}`)?.scrollIntoView({ block: 'start' })
+  }, [status, linkedBike])
+
+  // Opens a bike from a reminder and brings its card into view.
+  function openFromReminder(r) {
+    setOpenBike(r.bikeId)
+    requestAnimationFrame(() => document.getElementById(`bike-${r.bikeId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+  }
+
   const active = garage.bikes.filter(b => !b.retiredOn)
   const retired = garage.bikes.filter(b => b.retiredOn)
 
@@ -126,6 +142,7 @@ export default function EquipmentSection() {
         </div>
       ) : (
         <div className="space-y-5">
+          <ServiceReminders reminders={serviceReminders(garage)} onOpen={openFromReminder} max={8} />
           {garage.bikes.length === 0 && (
             <div className="card px-5 py-4 flex items-center justify-between gap-4">
               <p className="text-sm" style={{ color: 'var(--color-text-muted)' }}>
