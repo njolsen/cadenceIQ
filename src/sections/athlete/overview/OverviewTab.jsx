@@ -4,10 +4,12 @@ import { loadDay } from '../../../services/scheduleApi'
 import { loadRecoveryDay, loadRecoveryDays } from '../../../services/recoveryApi'
 import { toIsoDate } from '../../../lib/dates'
 import DayOverview from './DayOverview'
-import RecapCard from './RecapCard'
+import WeekStrip from './WeekStrip'
+import RidesStatus from '../../../components/RidesStatus'
 import DayNav from './DayNav'
 import useRecap from './useRecap'
-import { loadContext, planWeek } from './todayOptions'
+import { loadContext } from './todayOptions'
+import { weekStrip } from './weekStrip'
 import { recoveryBaseline } from './adviceWhy'
 import { addDays } from '../../../lib/pmc'
 
@@ -18,7 +20,7 @@ const shiftDate = (iso, days) => {
 }
 
 // Today is editable; earlier days are shown as they were saved and can't be changed.
-export default function OverviewTab({ todayDate, today, todayStatus, onRetryToday, onSaveToday, calendarSync, workouts, activityByDate, races, onOpenCalendar, onAddWorkout, onRemoveWorkout, ridesStatus, onRetryRides, whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop, onConnectWhoop }) {
+export default function OverviewTab({ todayDate, today, todayStatus, onRetryToday, onSaveToday, calendarSync, workouts, activityByDate, races, onOpenCalendar, onOpenAnalytics, onAddWorkout, onRemoveWorkout, ridesStatus, onRetryRides, whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop, onConnectWhoop }) {
   const { user } = useAuth()
   const userId = user?.id ?? null
   const [viewDate, setViewDate] = useState(todayDate)
@@ -59,15 +61,15 @@ export default function OverviewTab({ todayDate, today, todayStatus, onRetryToda
   const rides = useMemo(() => Object.values(activityByDate).flat(), [activityByDate])
   // Fitness / fatigue going into today and the last 7 days' load, for today's options.
   const load = useMemo(() => (isToday ? loadContext(rides, todayDate) : null), [isToday, rides, todayDate])
-  // The week so far and its planned TSS, leaving out the workout today's pick added.
-  const pickId = today?.choice?.workoutId ?? null
-  const week = useMemo(() => (isToday ? planWeek({ workouts, rides, day: todayDate, skipId: pickId }) : null), [isToday, workouts, rides, todayDate, pickId])
+  // The week around the day shown (CIQ-84): the strip, and for today the choices' week line.
+  const choice = day?.choice ?? null
+  const strip = useMemo(() => weekStrip({ workouts, rides, races, day: viewDate, choice }), [workouts, rides, races, viewDate, choice])
   // Today's live Whoop values fill in until the day is saved; early in the morning Whoop may
   // still be showing yesterday's recovery, which isn't today's.
   const liveRecovery = isToday && whoopLive && (!whoopLive.recoveryDate || whoopLive.recoveryDate === todayDate) ? whoopLive : null
 
-  // Yesterday and the week, relative to the day shown: the story header and the Recap card.
-  const recapState = useRecap({ userId, day: viewDate, isToday, rides, liveRecovery })
+  // Yesterday, relative to the day shown: the story header and the coach's take.
+  const recapState = useRecap({ userId, day: viewDate, rides, liveRecovery })
   const nav = {
     date: viewDate, isToday,
     onPrev: () => setViewDate(d => shiftDate(d, -1)),
@@ -90,9 +92,8 @@ export default function OverviewTab({ todayDate, today, todayStatus, onRetryToda
           dayItems={workouts[viewDate] ?? []}
           races={races}
           load={load}
-          week={week}
+          week={isToday ? strip : null}
           baseline={isToday ? baseline : null}
-          onOpenCalendar={onOpenCalendar}
           onAddWorkout={onAddWorkout}
           onRemoveWorkout={onRemoveWorkout}
           whoopStatus={whoopStatus}
@@ -101,7 +102,17 @@ export default function OverviewTab({ todayDate, today, todayStatus, onRetryToda
           onRetryWhoop={onRetryWhoop}
           onConnectWhoop={onConnectWhoop}
         >
-          <RecapCard recapState={recapState} ridesStatus={ridesStatus} onRetryRides={onRetryRides} whoopConnected={Boolean(whoopStatus?.connected)} />
+          <WeekStrip strip={strip} onOpenCalendar={onOpenCalendar} />
+          {ridesStatus !== 'ready' && <RidesStatus status={ridesStatus} onRetry={onRetryRides} />}
+          {/* The detail that used to live on the Overview (Recap, Internal Health, External Load) */}
+          <p className="text-[12px] px-1" style={{ color: 'var(--color-text-muted)' }}>
+            More detail:{' '}
+            <button onClick={() => onOpenAnalytics('Journal')} className="font-semibold" style={{ color: 'var(--color-blue-text)' }}>days and weeks in the Journal</button>
+            {' · '}
+            <button onClick={() => onOpenAnalytics('Health')} className="font-semibold" style={{ color: 'var(--color-blue-text)' }}>HRV, resting HR and sleep in Health</button>
+            {' · '}
+            <button onClick={() => onOpenAnalytics('Load')} className="font-semibold" style={{ color: 'var(--color-blue-text)' }}>fitness and form in Load</button>
+          </p>
         </DayOverview>
       ) : (
         <>

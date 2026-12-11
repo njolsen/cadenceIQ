@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { todayOptions, loadContext, planWeek, coachCall, ROLE_LABEL } from './todayOptions'
+import { todayOptions, loadContext, coachCall, ROLE_LABEL } from './todayOptions'
 import { trainingRec } from './readiness'
 import { stepLoad } from '../../../lib/pmc'
 import { KIND_LEVEL } from '../../analytics/journal'
@@ -169,20 +169,6 @@ describe('ROLE_LABEL', () => {
   it('reads picks saved before CIQ-83 under the new names', () => {
     expect([ROLE_LABEL.conservative, ROLE_LABEL.balanced, ROLE_LABEL.ambitious]).toEqual(['Easier', "Coach's pick", 'Push yourself'])
     expect(ROLE_LABEL.coach).toBe("Coach's version")
-  })
-})
-
-describe('planWeek', () => {
-  it("Monday to today's rides, and the week's planned bike TSS without the pick's own workout", () => {
-    const rides = [{ date: '2026-12-06', est_tss: 99 }, { date: '2026-12-07', est_tss: 80 }, { date: DAY, est_tss: 30 }]
-    const workouts = {
-      '2026-12-08': [{ id: 'a', type: 'bike', tss: 70, totalMin: 60 }, { id: 'g', type: 'gym' }],
-      [DAY]: [{ id: 'b', type: 'bike', tss: 90, totalMin: 75 }, { id: 'pick', type: 'bike', tss: 50, totalMin: 60 }],
-      '2026-12-13': [{ id: 'c', type: 'bike', tss: 150, totalMin: 180 }],
-      '2026-12-14': [{ id: 'd', type: 'bike', tss: 60, totalMin: 60 }],
-    }
-    expect(planWeek({ workouts, rides, day: DAY, skipId: 'pick' })).toEqual({ start: '2026-12-07', doneTss: 110, plannedTss: 310 })
-    expect(planWeek({ workouts: {}, rides, day: DAY }).plannedTss).toBeNull()
   })
 })
 

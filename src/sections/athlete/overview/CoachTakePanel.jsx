@@ -10,7 +10,7 @@ export default function CoachTakePanel({ take, picked, busy, onPick, onUndo }) {
   const { sentence, reasons, option, matches } = take
   return (
     <div className="rounded-xl p-4 flex flex-col gap-2.5" style={{ backgroundColor: 'var(--color-navy)', color: 'var(--color-surface)' }}>
-      <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: 'var(--color-pink)' }}>Coach's take</p>
+      <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: 'var(--color-blue)' }}>Coach's take</p>
       <p className="text-sm font-semibold leading-snug">{sentence}</p>
       {reasons.length > 0 && (
         <ul className="flex flex-col gap-1.5">

@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { toDec, toHHMM, toLabel } from './dayTime'
 
 // Waking-day timeline bar using unified blocks array
-function buildSegs(wake, bed, blocks, windows) {
+// ride: { start, end } in decimal hours, drawn in blue over the free window it sits in.
+function buildSegs(wake, bed, blocks, windows, ride) {
   const BLOCK_COLOR = { work: 'rgb(var(--rgb-ink) / 0.28)', school: 'rgb(var(--rgb-ink) / 0.28)', social: 'rgb(var(--rgb-ink) / 0.28)', family: 'rgb(var(--rgb-ink) / 0.28)', other: 'rgb(var(--rgb-ink) / 0.28)' }
   const BLOCK_LABEL = { work: 'Work', school: 'School', social: 'Social', family: 'Family', other: 'Other' }
   const wD = toDec(wake), bD = toDec(bed), span = bD - wD
@@ -17,12 +18,14 @@ function buildSegs(wake, bed, blocks, windows) {
       label: b.label || BLOCK_LABEL[b.type] || 'Block',
       kind: 'block',
     })),
-    ...windows.map(w => ({
-      start: w.start, end: w.end,
-      color: 'var(--color-good)',
-      label: `${w.duration}h`,
-      kind: 'gap',
-    })),
+    ...windows.flatMap(w => {
+      // The free window around the ride: the parts before and after it stay free.
+      const parts = ride && ride.start < w.end && ride.end > w.start
+        ? [[w.start, ride.start], [ride.end, w.end]].filter(([a, b]) => b - a > 0.01)
+        : [[w.start, w.end]]
+      return parts.map(([a, b]) => ({ start: a, end: b, color: 'var(--color-good)', label: `${Math.round((b - a) * 10) / 10}h`, kind: 'gap' }))
+    }),
+    ...(ride ? [{ start: ride.start, end: ride.end, color: 'var(--color-blue)', label: 'ride', kind: 'ride' }] : []),
   ].sort((a, b) => a.start - b.start)
   const segs = []
   let cur = wD
@@ -35,19 +38,20 @@ function buildSegs(wake, bed, blocks, windows) {
   return { segs, span }
 }
 
-export default function MiniTimeline({ wake, bed, blocks, windows, dark = false }) {
+// height: the bar's height in px; below 30 the free-time labels are left off (a thin day line).
+export default function MiniTimeline({ wake, bed, blocks, windows, ride = null, height = 36, dark = false }) {
   const wD = toDec(wake), bD = toDec(bed)
-  const { segs: rawSegs, span } = buildSegs(wake, bed, blocks, windows)
+  const { segs: rawSegs, span } = buildSegs(wake, bed, blocks, windows, ride)
 
   // On dark backgrounds swap the near-black committed/filler colors to white-tinted
   const segs = dark ? rawSegs.map(s => ({
     ...s,
-    color: s.kind === 'gap'    ? s.color                      // keep green
+    color: s.kind === 'gap' || s.kind === 'ride' ? s.color      // keep green / blue
          : s.kind === 'block'  ? 'rgb(var(--rgb-white) / 0.22)'     // visible on dark
          :                       'rgb(var(--rgb-white) / 0.07)',     // filler
   })) : rawSegs
 
-  const labelSegs = segs.filter(s => s.kind === 'gap' && s.label)
+  const labelSegs = height < 30 ? [] : segs.filter(s => s.kind === 'gap' && s.label)
   const [hoveredIdx, setHoveredIdx] = useState(null)
 
   const labelColor     = dark ? 'rgb(var(--rgb-white) / 0.90)' : 'var(--color-good-text)'
@@ -57,10 +61,10 @@ export default function MiniTimeline({ wake, bed, blocks, windows, dark = false 
   return (
     <div className="flex-1 min-w-0 flex flex-col gap-1">
       {/* Outer wrapper: relative but NO overflow-hidden so tooltip can escape upward */}
-      <div className="relative" style={{ height: 36 }}>
+      <div className="relative" style={{ height }}>
 
         {/* Layer 1 — colored segments, clipped to rounded bar shape */}
-        <div className="absolute inset-0 rounded-xl overflow-hidden flex gap-px">
+        <div className={`absolute inset-0 ${height < 30 ? 'rounded-full' : 'rounded-xl'} overflow-hidden flex gap-px`}>
           {segs.map((s, i) => (
             <div key={i} style={{ flex: Math.max((s.end - s.start) / span, 0.01), backgroundColor: s.color, transition: 'flex 0.3s ease' }} />
           ))}
@@ -96,7 +100,7 @@ export default function MiniTimeline({ wake, bed, blocks, windows, dark = false 
                     style={{ bottom: 'calc(100% + 5px)', left: '50%', transform: 'translateX(-50%)', zIndex: 10 }}>
                     <div className="data-value px-1.5 py-0.5 rounded-md font-semibold"
                       style={{ fontSize: 10, whiteSpace: 'nowrap', backgroundColor: 'var(--color-navy)', color: 'var(--color-white)' }}>
-                      {hrs}h
+                      {s.kind === 'ride' ? 'ride · ' : ''}{hrs}h
                     </div>
                   </div>
                 )}

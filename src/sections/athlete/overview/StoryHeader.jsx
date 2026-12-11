@@ -3,6 +3,7 @@ import MiniTimeline from './MiniTimeline'
 import DayNav from './DayNav'
 import { scoreColor, readinessLabel } from './readiness'
 import { ADHERENCE_STYLE } from '../../analytics/journal'
+import { toLabel } from './dayTime'
 
 const timeOf = iso => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
 const soft = a => `rgb(var(--rgb-white) / ${a})`
@@ -105,6 +106,9 @@ function Subline({ scores, whoopState, readOnly, onConnectWhoop, onRetryWhoop })
 export default function StoryHeader({ day, scores, whoopState, readOnly, wake, effectiveBed, yesterday, today, why, nav, onConnectWhoop, onRetryWhoop, onOpenPlan }) {
   const [whyOpen, setWhyOpen] = useState(false)
   const logged = Boolean(day.loggedAt)
+  // The picked ride, placed at the start of the best free window.
+  const best = scores.windows?.[0] ?? null
+  const ride = best && day.choice?.minutes > 0 ? { start: best.start, end: Math.min(best.end, best.start + day.choice.minutes / 60) } : null
   const y = yesterday.story
   const badge = y?.adherence && (
     <span className="text-[11px] font-bold rounded-full px-2.5 py-0.5" style={{ backgroundColor: BADGE[y.adherence], color: 'var(--color-navy)' }}>
@@ -155,19 +159,25 @@ export default function StoryHeader({ day, scores, whoopState, readOnly, wake, e
         </div>
       </div>
 
-      {/* The day: timeline, logged state and the way into Plan my day */}
-      <div className="px-5 sm:px-7 py-3.5 flex flex-col gap-2.5">
-        <MiniTimeline wake={wake} bed={effectiveBed} blocks={day.blocks} windows={scores.windows} />
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-[12px]" style={{ color: logged ? 'var(--color-good-text)' : 'var(--color-text-muted)' }}>
-            {logged ? `Day logged at ${timeOf(day.loggedAt)}` : readOnly ? 'This day was not logged.' : 'Add your schedule, bedtime and how you feel to unlock today’s readiness.'}
-          </p>
-          {readOnly
-            ? <button onClick={onOpenPlan} className="btn-ghost text-[12px] ml-auto">View day</button>
-            : logged
-              ? <button onClick={onOpenPlan} className="btn-ghost text-[12px] ml-auto">Edit day</button>
-              : <button onClick={onOpenPlan} className="btn-primary text-[13px] ml-auto">Plan my day →</button>}
+      {/* The day line (CIQ-84): commitments, free time and the picked ride; the way into Plan my day */}
+      <div className="px-5 sm:px-7 py-3 flex flex-col gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[12px]" style={{ color: 'var(--color-text-muted)' }}>
+          <span>
+            {readOnly ? 'That day' : 'Your day'}
+            {best && <> · free <span className="data-value">{toLabel(best.start)}–{toLabel(best.end)}</span></>}
+            {ride && <> · <span style={{ color: 'var(--color-blue-text)' }}>ride <span className="data-value">{toLabel(ride.start)}</span></span></>}
+          </span>
+          <span className="ml-auto flex items-center gap-3">
+            {logged
+              ? <span style={{ color: 'var(--color-good-text)' }}>Logged at {timeOf(day.loggedAt)}</span>
+              : readOnly && <span>Not logged</span>}
+            {readOnly || logged
+              ? <button onClick={onOpenPlan} className="font-semibold" style={{ color: 'var(--color-blue-text)' }}>{readOnly ? 'View day' : 'Edit day'}</button>
+              : <button onClick={onOpenPlan} className="btn-primary text-[13px]">Plan my day →</button>}
+          </span>
         </div>
+        <MiniTimeline wake={wake} bed={effectiveBed} blocks={day.blocks} windows={scores.windows} ride={ride} height={14} />
+        {!logged && !readOnly && <p className="text-[12px]" style={{ color: 'var(--color-text-muted)' }}>Add your schedule, bedtime and how you feel to unlock today’s readiness.</p>}
       </div>
     </div>
   )
