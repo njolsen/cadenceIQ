@@ -1,24 +1,27 @@
 import { useEffect, useState, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { scoreDay, readinessSnapshot, internalHealth } from './readiness'
-import ReadinessHero from './ReadinessHero'
+import StoryHeader from './StoryHeader'
 import TodayOptions from './TodayOptions'
 import TodayPlanCard from './TodayPlanCard'
-import { todayPlan } from './todayPlan'
+import { todayPlan, plannedWorkout } from './todayPlan'
 import { todayOptions } from './todayOptions'
 import { adviceFactors, adviceChanges } from './adviceWhy'
+import { yesterdayStory, todayStory } from './story'
 import { nextRace } from '../../../lib/races'
 import PlanMyDay from './PlanMyDay'
 
-// One day on the Overview as a story: the readiness headline, the cards passed as children
-// (recap…), the day's calendar plan, then three options for what to ride; the inputs live in Plan my day. The day is the saved day (see
+// One day on the Overview as a story: the story header (yesterday → so today → the call,
+// CIQ-82), the cards passed as children (recap…), the day's calendar plan, then three options
+// for what to ride; the inputs live in Plan my day. The day is the saved day (see
 // services/scheduleApi.js) plus Whoop. Every change goes through onSave(patch); readOnly (a
 // past day) shows the day as saved, with no editing.
+// recapState: useRecap() for the day (yesterday's story); nav: DayNav props for the header.
 // load: loadContext() for the day (fitness, fatigue, last 7 days); baseline: recoveryBaseline()
 // for today's reasons; onAddWorkout / onRemoveWorkout:
 // the calendar's handlers, used by "Do this" (each resolves to the saved item / true, or
 // undefined when the save failed and the page shows the error).
-export default function DayOverview({ children, day, readOnly, onSave, calendarSync = null, planEvents = [], dayItems = [], races = [], load = null, baseline = null, onOpenCalendar, onAddWorkout, onRemoveWorkout, whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop, onConnectWhoop, onDisconnectWhoop }) {
+export default function DayOverview({ children, day, readOnly, onSave, recapState, nav, calendarSync = null, planEvents = [], dayItems = [], races = [], load = null, baseline = null, onOpenCalendar, onAddWorkout, onRemoveWorkout, whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop, onConnectWhoop }) {
   const [planOpen, setPlanOpen] = useState(false)
   const [picking, setPicking] = useState(false)
   const closePlan = useCallback(() => setPlanOpen(false), [])
@@ -47,12 +50,18 @@ export default function DayOverview({ children, day, readOnly, onSave, calendarS
   const plan = todayPlan({ items: dayItems, races, day: day.date, check: readOnly ? null : { windows: scores.windows, readiness: scores.readiness, rec: scores.rec } })
 
   // Three options for today; past days only show what was advised and picked.
-  const options = readOnly ? null : todayOptions({
-    scores, load, planned: dayItems.find(i => i.type === 'bike') ?? null, race: nextRace(races, day.date),
-  })
+  const plannedItem = dayItems.find(i => i.type === 'bike') ?? null
+  const race = nextRace(races, day.date)
+  const options = readOnly ? null : todayOptions({ scores, load, planned: plannedItem, race })
 
   // Why the advice is what it is, and what would change it (CIQ-21).
-  const why = readOnly ? null : { factors: adviceFactors({ scores, day, whoop, baseline }), changes: adviceChanges({ scores }) }
+  const factors = adviceFactors({ scores, day, whoop, baseline })
+  const why = readOnly ? null : { factors, changes: adviceChanges({ scores }) }
+
+  // The story told at the top (CIQ-82): yesterday, then what it means for today.
+  const planned = plannedItem ? { ...plannedWorkout(plannedItem), name: plannedItem.name || 'Planned workout' } : null
+  const story = todayStory({ scores, options, choice: day.choice ?? null, planned, factors, race, logged: Boolean(day.loggedAt), saved: readOnly ? day.readiness : null })
+  const yesterday = { status: recapState.status, story: recapState.status === 'ready' ? yesterdayStory(recapState.recap.yesterday, !readOnly) : null, onRetry: recapState.retry }
 
   // The workout an earlier pick added, while it's still on the calendar.
   const addedId = day.choice?.workoutId && dayItems.some(i => i.id === day.choice.workoutId) ? day.choice.workoutId : null
@@ -86,16 +95,15 @@ export default function DayOverview({ children, day, readOnly, onSave, calendarS
 
   return (
     <>
-      <ReadinessHero
-        day={day} scores={scores} whoop={whoop} whoopState={whoopState} whoopStatus={whoopStatus}
-        readOnly={readOnly} wake={wake} effectiveBed={effectiveBed}
-        onConnectWhoop={onConnectWhoop} onDisconnectWhoop={onDisconnectWhoop} onRetryWhoop={onRetryWhoop}
-        onOpenPlan={() => setPlanOpen(true)}
+      <StoryHeader
+        day={day} scores={scores} whoopState={whoopState} readOnly={readOnly} wake={wake} effectiveBed={effectiveBed}
+        yesterday={yesterday} today={story} why={why} nav={nav}
+        onConnectWhoop={onConnectWhoop} onRetryWhoop={onRetryWhoop} onOpenPlan={() => setPlanOpen(true)}
       />
       {children}
       <TodayPlanCard plan={plan} readOnly={readOnly} logged={Boolean(day.loggedAt)} onOpenCalendar={onOpenCalendar} />
       <TodayOptions result={options} saved={day.readiness} choice={day.choice ?? null} readOnly={readOnly} logged={Boolean(day.loggedAt)}
-        why={why} busy={picking} onPick={pick} onUndo={undoPick} />
+        busy={picking} onPick={pick} onUndo={undoPick} />
       {/* Rendered on <body> so the page's spacing and stacking don't apply to the overlay */}
       {planOpen && createPortal(
         <PlanMyDay

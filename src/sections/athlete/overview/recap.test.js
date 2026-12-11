@@ -35,7 +35,7 @@ describe('recap: yesterday', () => {
       recoveries: { [DAY]: { recovery: 64, sleep: 7.2 } },
     })
     expect(r.yesterday).toMatchObject({ date: '2026-12-08', advice: 'Endurance · 2h', adherence: 'followed', recovery: 64, sleep: 7.2 })
-    expect(r.yesterday.rides).toEqual([{ name: 'Ride 2026-12-08', seconds: 7200, tss: 120, tssEstimated: false, kind: 'endurance' }])
+    expect(r.yesterday.rides).toEqual([{ name: 'Ride 2026-12-08', seconds: 7200, tss: 120, tssEstimated: false, kind: 'endurance', intensityFactor: 0.7, np: null, hr: null }])
     expect(r.yesterday.line).toBe('2h 00m and 120 TSS, endurance, as advised; recovery 64% this morning.')
   })
   it('says when the ride was harder than advised', () => {

@@ -1,11 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
-import { loadDays } from '../../../services/scheduleApi'
-import { loadRecoveryDays } from '../../../services/recoveryApi'
+import { useState } from 'react'
 import { formatTss } from '../../../lib/tss'
 import { KIND_LABEL, ADHERENCE_STYLE } from '../../analytics/journal'
 import { scoreColor } from './readiness'
 import { ROLE_LABEL } from './todayOptions'
-import { recap, recapRange, hoursText } from './recap'
+import { hoursText } from './recap'
 
 const dayName = iso => new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
 const duration = s => (s >= 3600 ? `${Math.floor(s / 3600)}h ${String(Math.round((s % 3600) / 60)).padStart(2, '0')}m` : `${Math.round(s / 60)}m`)
@@ -28,26 +26,10 @@ function Chip({ adherence }) {
 }
 
 // What the rider did yesterday and how the week is going (CIQ-77), relative to the day the
-// Overview shows. Rules-based (recap.js); loads the saved days and Whoop days it needs.
-export default function RecapCard({ userId, day, isToday, rides, ridesStatus, onRetryRides, liveRecovery, whoopConnected }) {
+// Overview shows. Rules-based (recap.js); the data comes from useRecap() (shared with the story header).
+export default function RecapCard({ recapState, ridesStatus, onRetryRides, whoopConnected }) {
   const [view, setView] = useState('yesterday')
-  const [data, setData] = useState({ status: 'loading', days: [], recoveries: {} })
-  const [reload, setReload] = useState(0)
-
-  useEffect(() => {
-    let current = true
-    const { start, end } = recapRange(day)
-    setData(d => ({ ...d, status: 'loading' }))
-    // Whoop days are optional: without them the recap just has no recovery.
-    Promise.all([loadDays(userId, start, end), loadRecoveryDays(userId, start, end).catch(() => ({}))])
-      .then(([days, recoveries]) => { if (current) setData({ status: 'ready', days, recoveries }) })
-      .catch(() => { if (current) setData(d => ({ ...d, status: 'error' })) })
-    return () => { current = false }
-  }, [userId, day, reload])
-
-  const r = useMemo(
-    () => recap({ rides, days: data.days, recoveries: data.recoveries, day, liveRecovery, isToday }),
-    [rides, data, day, liveRecovery, isToday])
+  const { status, recap: r, hasRecoveries, retry } = recapState
 
   const switcher = (
     <div className="inline-flex rounded-full p-0.5" style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)' }} role="group" aria-label="Recap period">
@@ -62,14 +44,14 @@ export default function RecapCard({ userId, day, isToday, rides, ridesStatus, on
   )
 
   let body
-  if (data.status === 'error' || ridesStatus === 'error') {
+  if (status === 'error' || ridesStatus === 'error') {
     body = (
       <p className="text-sm" style={muted}>
         Couldn't load {ridesStatus === 'error' ? 'your rides' : 'your saved days'}.{' '}
-        <button onClick={ridesStatus === 'error' ? onRetryRides : () => setReload(n => n + 1)} className="font-semibold underline" style={{ color: 'var(--color-blue-text)' }}>Retry</button>
+        <button onClick={ridesStatus === 'error' ? onRetryRides : retry} className="font-semibold underline" style={{ color: 'var(--color-blue-text)' }}>Retry</button>
       </p>
     )
-  } else if (data.status === 'loading' || ridesStatus === 'loading') {
+  } else if (status === 'loading' || ridesStatus === 'loading') {
     body = <p className="text-sm" style={muted}>Loading your recap…</p>
   } else if (view === 'yesterday') {
     const y = r.yesterday
@@ -124,7 +106,7 @@ export default function RecapCard({ userId, day, isToday, rides, ridesStatus, on
     )
   }
 
-  const noWhoop = !whoopConnected && data.status === 'ready' && Object.keys(data.recoveries).length === 0
+  const noWhoop = !whoopConnected && status === 'ready' && !hasRecoveries
   return (
     <div className="card px-5 py-4">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">

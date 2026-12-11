@@ -67,7 +67,7 @@ function weekLine(w) {
 }
 
 // recap({ rides, days, recoveries, day, liveRecovery }) →
-//   { yesterday: { date, rides: [{ name, seconds, tss, tssEstimated, kind }], actual, advice,
+//   { yesterday: { date, rides: [{ name, seconds, tss, tssEstimated, kind, intensityFactor, np, hr }], actual, advice,
 //                  picked (the option picked, CIQ-79) | null, adherence, recovery, sleep, line },
 //     week: { start, daysIn, now: totals, last: totals (the same weekdays last week),
 //             tssChangePct, logged, followed, ctl, ctlChange, tsb, tsbChange,
@@ -90,7 +90,13 @@ export function recap({ rides = [], days = [], recoveries = {}, day, liveRecover
   const yRow = rowBy[yDate]
   const yesterday = {
     date: yDate,
-    rides: yRides.map(r => ({ name: r.name, seconds: r.moving_time_s || 0, tss: Math.round(r.est_tss || 0), tssEstimated: Boolean(r.tss_estimated), kind: actualDay([r]).kind })),
+    rides: yRides.map(r => ({
+      name: r.name, seconds: r.moving_time_s || 0, tss: Math.round(r.est_tss || 0), tssEstimated: Boolean(r.tss_estimated), kind: actualDay([r]).kind,
+      // Measured power only: an estimated ride has no real IF or NP.
+      intensityFactor: !r.tss_estimated && r.intensity_factor ? r.intensity_factor : null,
+      np: !r.tss_estimated && r.normalized_power ? Math.round(r.normalized_power) : null,
+      hr: r.heart_rate ? Math.round(r.heart_rate) : null,
+    })),
     actual: actualDay(yRides),
     advice: yRow?.target?.label ?? null,     // the option picked, else the advice
     picked: yRow?.target?.option ?? null,
