@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import { useProfile } from '../../context/ProfileContext'
 import { loadGarage, addBike, updateBike, addComponent, updateComponent, retireComponent, saveFit } from '../../services/garageApi'
+import { photosAvailable, attachPhoto, removePhoto, photoUrls } from '../../services/bikePhotosApi'
 import { attachReport, removeReport, reportsAvailable } from '../../services/fitReportsApi'
 import { todayIso } from '../../lib/dates'
 import { BIKE_TYPES, EQUIPMENT_TYPES, defaultComponents, EXAMPLE_GARAGE, gearRides } from './garageData'
@@ -29,6 +30,7 @@ export default function EquipmentSection() {
   const [openBike, setOpenBike] = useState(null)
   const [addingTo, setAddingTo] = useState(null)
   const [addingExample, setAddingExample] = useState(false)
+  const [photos, setPhotos] = useState({}) // photo path → signed URL
 
   useEffect(() => {
     let current = true
@@ -38,6 +40,15 @@ export default function EquipmentSection() {
       .catch(() => { if (current) setStatus('error') })
     return () => { current = false }
   }, [userId, reload])
+
+  // Signed links for the bikes' photos (the bucket is private), once the garage has loaded.
+  const photoPaths = garage.bikes.map(b => b.photoPath).filter(Boolean).join('|')
+  useEffect(() => {
+    let current = true
+    const missing = photoPaths ? photoPaths.split('|').filter(p => !photos[p]) : []
+    if (missing.length) photoUrls(missing).then(urls => { if (current) setPhotos(x => ({ ...x, ...urls })) })
+    return () => { current = false }
+  }, [photoPaths]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Runs a save; resolves true when it worked, false (with the banner) when it didn't.
   function save(action) {
@@ -75,6 +86,14 @@ export default function EquipmentSection() {
   const handleRetireComponent = (bikeId, id) => save(async () => {
     await retireComponent(userId, id, todayIso())
     setComps(bikeId, list => list.filter(c => c.id !== id))
+  })
+  const handleAttachPhoto = bike => file => save(async () => {
+    const path = await attachPhoto(userId, bike, file)
+    setBike({ ...bike, photoPath: path })
+  })
+  const handleRemovePhoto = bike => () => save(async () => {
+    await removePhoto(bike)
+    setBike({ ...bike, photoPath: null })
   })
   const setFit = (bikeId, saved) => setGarage(g => {
     const others = (g.fits[bikeId] ?? []).filter(f => f.id !== saved.id)
@@ -162,6 +181,7 @@ export default function EquipmentSection() {
                   {bikes.map(bike => (
                     <BikeCard key={bike.id} bike={bike} components={garage.components[bike.id] ?? []} fits={garage.fits[bike.id] ?? []}
                       weightKg={profile.weight} open={openBike === bike.id}
+                      photo={{ url: photos[bike.photoPath] ?? null, available: photosAvailable(userId), onAttach: handleAttachPhoto(bike), onRemove: handleRemovePhoto(bike) }}
                       onToggle={() => setOpenBike(prev => (prev === bike.id ? null : bike.id))}
                       onUpdateBike={patch => handleUpdateBike(bike.id, patch)}
                       onRetire={() => handleRetireBike(bike.id)}
