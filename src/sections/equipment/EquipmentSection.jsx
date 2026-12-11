@@ -6,6 +6,7 @@ import { todayIso } from '../../lib/dates'
 import { BIKE_TYPES, EQUIPMENT_TYPES, defaultComponents, EXAMPLE_GARAGE } from './garageData'
 import AddBikeModal from './AddBikeModal'
 import BikeCard from './BikeCard'
+import PartsAndBuilds from './PartsAndBuilds'
 import LocalBikeShops from './LocalBikeShops'
 import DIYMaintenance from './DIYMaintenance'
 
@@ -179,6 +180,8 @@ export default function EquipmentSection() {
           })}
         </div>
       )}
+
+      <PartsAndBuilds />
 
       <div className="mt-6 flex gap-5 items-start">
         <LocalBikeShops />
