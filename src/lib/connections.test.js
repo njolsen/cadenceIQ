@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest'
+import { SOURCES, connectedCount, connectionRows } from './connections'
+
+const byKey = rows => Object.fromEntries(rows.map(r => [r.key, r]))
+const notConnected = { connected: false, configured: true }
+
+describe('SOURCES', () => {
+  it('has unique keys, and every source says what it brings', () => {
+    expect(new Set(SOURCES.map(s => s.key)).size).toBe(SOURCES.length)
+    for (const s of SOURCES) expect(s.brings).toBeTruthy()
+  })
+  it('every source you can disconnect says what disconnecting does', () => {
+    for (const s of SOURCES.filter(x => x.kind === 'oauth')) expect(s.leaving).toBeTruthy()
+  })
+})
+
+describe('connectionRows', () => {
+  it('shows checking while statuses load, then what each source can do', () => {
+    const loading = byKey(connectionRows({}))
+    expect(loading.strava.state).toBe('checking')
+    expect(loading.zwift.state).toBe('checking')
+    expect(loading.upload.state).toBe('available')
+    expect(loading.garmin.state).toBe('soon')
+
+    const rows = byKey(connectionRows({ strava: notConnected, whoop: { connected: false, configured: false }, google: null, zwift: { hosted: true } }))
+    expect(rows.strava).toMatchObject({ state: 'available', canConnect: true, line: 'Not connected' })
+    expect(rows.whoop).toMatchObject({ state: 'not_set_up' })
+    expect(rows.whoop.canConnect).toBeFalsy()
+    expect(rows.google.state).toBe('unreachable')
+    expect(rows.zwift).toMatchObject({ state: 'via_strava', line: 'Comes through Strava' })
+  })
+
+  it('a connected source shows who, since when and its last sync', () => {
+    const rows = byKey(connectionRows(
+      { strava: { connected: true, name: 'Ada R' }, whoop: { connected: true, name: 'Ada', connectedAt: '2026-11-02T10:00:00Z' }, google: notConnected, zwift: { found: true, count: 1 } },
+      { stravaSync: { state: 'idle', summary: { count: 412, newest: '2026-12-10T12:00:00Z' } }, lastRuns: { whoop: { status: 'ok', finished_at: '2026-12-11T12:30:00Z' } } },
+    ))
+    expect(rows.strava).toMatchObject({ state: 'connected', line: 'Connected as Ada R', canDisconnect: true, detail: '412 activities saved · newest Dec 10, 2026' })
+    expect(rows.whoop).toMatchObject({ line: 'Connected as Ada · since Nov 2, 2026', detail: 'Last nightly sync Dec 11, 2026' })
+    expect(rows.zwift.line).toBe('Reading 1 ride file from Documents/Zwift/Activities')
+    expect(connectedCount(Object.values(rows))).toBe(2) // Zwift's folder doesn't count as an app connected
+  })
+
+  it('says when Strava\'s first import is running, or a nightly sync failed', () => {
+    const rows = byKey(connectionRows(
+      { strava: { connected: true }, whoop: { connected: true } },
+      { stravaSync: { state: 'syncing', summary: null }, lastRuns: { whoop: { status: 'error', finished_at: '2026-12-11T12:30:00Z' } } },
+    ))
+    expect(rows.strava.detail).toBe('Importing the last 2 years of rides…')
+    expect(rows.strava.line).toBe('Connected')
+    expect(rows.whoop.detail).toBe('Last nightly sync failed Dec 11, 2026')
+  })
+})

@@ -1,0 +1,75 @@
+// Every app CadenceIQ connects to or will (CIQ-94), defined once: the first-sign-in Connect your
+// apps step, Settings → Connections, the Getting started checklist and the landing page's
+// "Connects to" (CIQ-41) all read this list.
+//
+// kind: 'oauth'  connect through the provider's login (status from /api/<key>/status)
+//       'local'  read from the computer that runs the API (Zwift's folder)
+//       'upload' always there: a file the rider uploads
+//       'soon'   not available yet; story = the backlog story that brings it
+// note: more about it (Settings); leaving: what Disconnect does, shown before it's confirmed.
+export const SOURCES = [
+  { key: 'strava', name: 'Strava', icon: '🔗', kind: 'oauth', brings: 'Your rides: the last 2 years, then every new one. Garmin and Zwift rides come with them.',
+    note: 'Garmin and Zwift both upload to Strava, so one connection brings in every ride. A ride also read from Zwift or Garmin counts once.',
+    leaving: 'CadenceIQ stops reading Strava and gives up its access there. Rides already saved stay.' },
+  { key: 'whoop', name: 'Whoop', icon: '💚', kind: 'oauth', brings: 'Recovery, HRV, sleep and strain, for your daily readiness.',
+    leaving: 'CadenceIQ stops reading Whoop. Recovery days already saved stay.' },
+  { key: 'google', name: 'Google Calendar', icon: '📅', kind: 'oauth', brings: 'Your busy times, so the free time for riding is worked out. Read only.',
+    note: 'Today\'s meetings and events become blocks in Plan my day; edit or remove any of them. All-day events, declined invites and events marked free are left out. CadenceIQ never changes your calendar.',
+    leaving: 'CadenceIQ stops reading your calendar and gives up its access. Blocks already on today\'s schedule stay until you remove them.' },
+  { key: 'zwift', name: 'Zwift', icon: '🚴', kind: 'local', brings: 'Your Zwift rides: through Strava online, or from the Zwift folder when CadenceIQ runs on your computer.',
+    note: 'Zwift has no public API. Online, connect Zwift to Strava (Zwift settings → Connections) and your rides come in with the Strava sync.' },
+  { key: 'upload', name: '.fit upload', icon: '⬆️', kind: 'upload', brings: 'A ride file from any device: ↑ Upload .fit on the calendar.' },
+  { key: 'garmin', name: 'Garmin Connect', icon: '⌚', kind: 'soon', story: 'CIQ-39', brings: 'Direct from Garmin. Until then, Garmin rides come through Strava.' },
+  { key: 'wahoo', name: 'Wahoo', icon: '🧭', kind: 'soon', story: 'CIQ-56', brings: 'Rides and workouts sent to your head unit.' },
+  { key: 'oura', name: 'Oura Ring', icon: '💍', kind: 'soon', brings: 'Sleep and readiness from your ring.' },
+  { key: 'apple', name: 'Apple Watch', icon: '⌚', kind: 'soon', brings: 'Workouts, heart rate and sleep from Apple Health.' },
+]
+
+const fmtDate = iso => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+
+// Each source with what to show. statuses: { strava, whoop, google } as their /status endpoints
+// give them (undefined while checking, null when the server can't be reached) and zwift
+// (getZwiftStatus()); stravaSync: StravaContext's sync; lastRuns: { provider: sync_runs row }.
+// → [{ ...source, state, line, canConnect, canDisconnect, detail }] where state is
+// checking | unreachable | connected | available | not_set_up | via_strava | soon.
+export function connectionRows({ strava, whoop, google, zwift }, { stravaSync, lastRuns = {} } = {}) {
+  const status = { strava, whoop, google }
+  return SOURCES.map(s => {
+    if (s.kind === 'soon') return { ...s, state: 'soon', line: 'Coming soon' }
+    if (s.kind === 'upload') return { ...s, state: 'available', line: 'Always available' }
+    if (s.kind === 'local') {
+      if (zwift === undefined) return { ...s, state: 'checking', line: 'Checking…' }
+      if (zwift === null) return { ...s, state: 'unreachable', line: 'Can\'t reach the CadenceIQ server' }
+      if (zwift.hosted) return { ...s, state: 'via_strava', line: 'Comes through Strava' }
+      if (zwift.found) return { ...s, state: 'connected', line: `Reading ${zwift.count} ride file${zwift.count === 1 ? '' : 's'} from Documents/Zwift/Activities` }
+      return { ...s, state: 'not_set_up', line: 'No Zwift folder on the computer running CadenceIQ' }
+    }
+    const st = status[s.key]
+    if (st === undefined) return { ...s, state: 'checking', line: 'Checking…' }
+    if (st === null) return { ...s, state: 'unreachable', line: 'Can\'t reach the CadenceIQ server' }
+    if (st.connected) {
+      const since = st.connectedAt ? ` · since ${fmtDate(st.connectedAt)}` : ''
+      return { ...s, state: 'connected', line: st.name ? `Connected as ${st.name}${since}` : `Connected${since}`, canDisconnect: true, detail: detailFor(s.key, stravaSync, lastRuns[s.key]) }
+    }
+    if (st.configured === false) return { ...s, state: 'not_set_up', line: 'Not set up on this server yet' }
+    return { ...s, state: 'available', line: 'Not connected', canConnect: true }
+  })
+}
+
+// The line under a connected source: Strava's saved rides (or its import), else the nightly
+// job's last run.
+function detailFor(key, stravaSync, run) {
+  if (key === 'strava' && stravaSync) {
+    if (stravaSync.state === 'syncing') return stravaSync.summary?.count ? `Syncing… ${stravaSync.summary.count} rides saved so far` : 'Importing the last 2 years of rides…'
+    if (stravaSync.summary?.count) return `${stravaSync.summary.count} activities saved · newest ${fmtDate(stravaSync.summary.newest)}`
+    if (stravaSync.summary) return 'No activities saved yet'
+  }
+  if (run?.finished_at) return run.status === 'ok' ? `Last nightly sync ${fmtDate(run.finished_at)}` : `Last nightly sync failed ${fmtDate(run.finished_at)}`
+  return null
+}
+
+// How many sources the rider has connected (oauth ones), for the first-sign-in step.
+export const connectedCount = rows => rows.filter(r => r.kind === 'oauth' && r.state === 'connected').length
+
+// Opens Settings from anywhere: window.dispatchEvent(new CustomEvent(OPEN_SETTINGS, { detail: 'connections' })).
+export const OPEN_SETTINGS = 'ciq:open-settings'

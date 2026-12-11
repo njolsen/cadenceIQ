@@ -439,7 +439,6 @@ export default function AthleteSection() {
           whoop={whoopStatus.checked === false ? undefined : whoopStatus}
           season={seasonData.season}
           races={seasonData.races ?? []}
-          onConnectWhoop={() => connectWhoop().catch(err => setWhoopError(err.message))}
           onSetUpSeason={() => { setActiveTab('Training & Racing Calendar'); setShowSeasonDateModal('my_races') }}
         />
       )}

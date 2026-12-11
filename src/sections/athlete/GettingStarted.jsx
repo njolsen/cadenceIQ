@@ -5,16 +5,17 @@ import { useProfile } from '../../context/ProfileContext'
 import { useStrava } from '../../context/StravaContext'
 import { loadGarage } from '../../services/garageApi'
 import { OPEN_PROFILE } from '../../components/layout/ProfileModal'
+import { OPEN_SETTINGS } from '../../lib/connections'
 import { gettingStartedSteps, showGettingStarted, skipStep, hideGettingStarted } from './gettingStarted'
 
-// "Getting started" on the Athlete page (CIQ-30): FTP, Strava, Whoop, season and a bike, each
-// with its button and Skip, ticked from the rider's own data. Connecting leaves for the
-// provider's login and comes back here, so a checklist works where a wizard would lose its place.
+// "Getting started" on the Athlete page (CIQ-30): FTP, your apps, season and a bike, each with
+// its button and Skip, ticked from the rider's own data. Connect your apps opens Settings →
+// Connections (CIQ-94), the one list of apps, rather than repeating it here.
 // whoop: the Whoop status, undefined while it's being checked.
-export default function GettingStarted({ whoop, season, races, onConnectWhoop, onSetUpSeason }) {
+export default function GettingStarted({ whoop, season, races, onSetUpSeason }) {
   const { user } = useAuth()
   const { profile, updateProfile } = useProfile()
-  const { status: strava, connect: connectStrava } = useStrava()
+  const { status: strava } = useStrava()
   const navigate = useNavigate()
   const [bikes, setBikes] = useState(null)
   const [error, setError] = useState(null)
@@ -36,8 +37,7 @@ export default function GettingStarted({ whoop, season, races, onConnectWhoop, o
   const save = next => updateProfile({ onboarding: next }).then(() => setError(null)).catch(err => setError(err.message))
   const actions = {
     ftp: () => window.dispatchEvent(new Event(OPEN_PROFILE)),
-    strava: connectStrava,
-    whoop: onConnectWhoop,
+    apps: () => window.dispatchEvent(new CustomEvent(OPEN_SETTINGS, { detail: 'connections' })),
     season: onSetUpSeason,
     bike: () => navigate('/equipment'),
   }

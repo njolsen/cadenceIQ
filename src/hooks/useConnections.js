@@ -1,0 +1,79 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useAuth } from '../context/AuthContext'
+import { useStrava } from '../context/StravaContext'
+import { getWhoopStatus, connectWhoop, disconnectWhoop, WHOOP_DISCONNECTED } from '../services/whoopApi'
+import { getGoogleStatus, connectGoogle, disconnectGoogle, GOOGLE_DISCONNECTED } from '../services/googleCalendarApi'
+import { getZwiftStatus } from '../services/activitiesApi'
+import { loadLastSyncs } from '../services/syncRunsApi'
+import { connectionRows } from '../lib/connections'
+
+// Every source's status for the Connections list (CIQ-94), with connect / disconnect.
+// Strava's comes from StravaContext (which also runs its import); the others are checked here.
+// A connect leaves the app for the provider's login; errors come back as `errors[key]`.
+export function useConnections() {
+  const { user } = useAuth()
+  const strava = useStrava()
+  const [whoop, setWhoop] = useState(undefined)
+  const [google, setGoogle] = useState(undefined)
+  const [zwift, setZwift] = useState(undefined)
+  const [lastRuns, setLastRuns] = useState({})
+  const [errors, setErrors] = useState({})
+
+  useEffect(() => {
+    getWhoopStatus().then(setWhoop).catch(() => setWhoop(null))
+    getGoogleStatus().then(setGoogle).catch(() => setGoogle(null))
+    getZwiftStatus().then(setZwift).catch(() => setZwift(null))
+    const offWhoop = () => setWhoop(s => (s ? { ...s, connected: false, name: null, connectedAt: null } : s))
+    const offGoogle = () => setGoogle(s => (s ? { ...s, connected: false, name: null } : s))
+    window.addEventListener(WHOOP_DISCONNECTED, offWhoop)
+    window.addEventListener(GOOGLE_DISCONNECTED, offGoogle)
+    return () => { window.removeEventListener(WHOOP_DISCONNECTED, offWhoop); window.removeEventListener(GOOGLE_DISCONNECTED, offGoogle) }
+  }, [])
+
+  useEffect(() => { loadLastSyncs(user?.id ?? null).then(setLastRuns) }, [user?.id])
+
+  // A login that failed or was declined comes back as ?<provider>_error=…: show it on its row
+  // (and take it out of the address, so the Athlete page doesn't show it again).
+  // (Strava's is picked up by StravaContext and shown through its sync.)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const found = {}
+    for (const key of ['whoop', 'google']) {
+      if (!params.get(`${key}_error`)) continue
+      found[key] = params.get(`${key}_error`)
+      params.delete(`${key}_error`)
+    }
+    if (!Object.keys(found).length) return
+    setErrors(e => ({ ...e, ...found }))
+    const rest = params.toString()
+    window.history.replaceState({}, '', window.location.pathname + (rest ? `?${rest}` : ''))
+  }, [])
+
+  const rows = useMemo(() => connectionRows({ strava: strava.status, whoop, google, zwift }, { stravaSync: strava.sync, lastRuns }),
+    [strava.status, strava.sync, whoop, google, zwift, lastRuns])
+
+  const fail = (key, err) => setErrors(e => ({ ...e, [key]: err.message }))
+  const connect = useCallback(key => {
+    setErrors(e => ({ ...e, [key]: null }))
+    if (key === 'strava') return strava.connect()
+    if (key === 'whoop') return connectWhoop().catch(err => fail(key, err))
+    if (key === 'google') return connectGoogle().catch(err => fail(key, err))
+  }, [strava])
+
+  // Resolves true when disconnected; the error shows on the row otherwise.
+  const disconnect = useCallback(async key => {
+    setErrors(e => ({ ...e, [key]: null }))
+    try {
+      if (key === 'strava') await strava.disconnect()
+      if (key === 'whoop') await disconnectWhoop()
+      if (key === 'google') await disconnectGoogle()
+      return true
+    } catch (err) {
+      fail(key, err)
+      return false
+    }
+  }, [strava])
+
+  const stravaError = strava.sync.state === 'error' ? strava.sync.message : null
+  return { rows, errors: { ...errors, strava: errors.strava ?? stravaError }, connect, disconnect, runStravaSync: strava.runSync, canSaveStrava: strava.canSave, stravaSyncing: strava.sync.state === 'syncing' }
+}

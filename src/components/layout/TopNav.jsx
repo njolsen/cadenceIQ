@@ -4,14 +4,13 @@ import { useProfile } from '../../context/ProfileContext'
 import Avatar from '../Avatar'
 import Logo from '../Logo'
 import ProfileModal, { OPEN_PROFILE } from './ProfileModal'
-import StravaCard from './StravaCard'
-import GoogleCalendarCard from './GoogleCalendarCard'
-import WhoopCard from './WhoopCard'
 import TestersCard from './TestersCard'
 import FeedbackInbox from './FeedbackInbox'
 import YourDataCard from './YourDataCard'
 import { useAuth } from '../../context/AuthContext'
-import { getZwiftStatus } from '../../services/activitiesApi'
+import ConnectionsList from '../connections/ConnectionsList'
+import { useConnections } from '../../hooks/useConnections'
+import { OPEN_SETTINGS } from '../../lib/connections'
 
 const NAV_ITEMS = [
   { to: '/athlete',   label: 'Athlete' },
@@ -21,9 +20,13 @@ const NAV_ITEMS = [
 
 // ─── Settings Modal ────────────────────────────────────────────────────────────
 
-function SettingsModal({ onClose }) {
-  const [zwift, setZwift] = useState(undefined) // undefined = checking, null = server unreachable
-  useEffect(() => { getZwiftStatus().then(setZwift).catch(() => setZwift(null)) }, [])
+// section: 'connections' scrolls to Connections (the Getting started checklist opens it so).
+function SettingsModal({ section, onClose }) {
+  const connections = useConnections()
+  const connectionsRef = useRef(null)
+  useEffect(() => {
+    if (section === 'connections') connectionsRef.current?.scrollIntoView({ block: 'start' })
+  }, [section])
 
   return (
     <div
@@ -32,14 +35,15 @@ function SettingsModal({ onClose }) {
       onClick={e => { if (e.target === e.currentTarget) onClose() }}
     >
       <div
-        className="w-full max-w-sm rounded-2xl max-h-[92vh] flex flex-col"
+        role="dialog" aria-label="Settings"
+        className="w-full max-w-md rounded-2xl max-h-[92vh] flex flex-col"
         style={{ backgroundColor: 'var(--color-white)', boxShadow: '0 20px 60px rgb(var(--rgb-black) / 0.2)' }}
       >
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4"
           style={{ borderBottom: 'var(--border)' }}>
           <h2 className="font-semibold text-base">Settings</h2>
-          <button onClick={onClose}
+          <button onClick={onClose} aria-label="Close"
             className="w-7 h-7 rounded-full flex items-center justify-center text-sm"
             style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }}>
             ✕
@@ -50,84 +54,14 @@ function SettingsModal({ onClose }) {
           <TestersCard />
           <FeedbackInbox />
 
-          <p className="section-title">Wearables</p>
-
-          <WhoopCard />
-
-          {/* Garmin: rides come in through Strava until official access (CIQ-27) */}
-          <div className="rounded-2xl p-4"
-            style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.02)' }}>
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl flex items-center justify-center text-lg shrink-0"
-                style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)' }}>
-                ⌚
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold">Garmin Connect</p>
-                <p className="text-[11px] leading-snug" style={{ color: 'var(--color-text-muted)' }}>
-                  Rides arrive through Strava: turn on Strava in the Garmin Connect app.
-                  A direct connection waits on Garmin's developer program.
-                </p>
-              </div>
+          {/* Every app CadenceIQ connects to, in one place (CIQ-94) */}
+          <section ref={connectionsRef} aria-label="Connections" className="space-y-2.5 scroll-mt-4">
+            <div>
+              <p className="section-title">Connections</p>
+              <p className="text-[11px] mt-0.5" style={{ color: 'var(--color-text-muted)' }}>Where your rides, recovery and schedule come from.</p>
             </div>
-          </div>
-
-          {/* Oura Ring */}
-          <div className="rounded-2xl p-4"
-            style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.02)' }}>
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl flex items-center justify-center text-lg shrink-0"
-                style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)' }}>
-                💍
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold">Oura Ring</p>
-                <p className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>Not available yet</p>
-              </div>
-            </div>
-          </div>
-
-          <p className="section-title pt-1">Calendar</p>
-
-          <GoogleCalendarCard />
-
-          <p className="section-title pt-1">Training Platforms</p>
-
-          <StravaCard />
-
-          {/* Zwift */}
-          <div className="rounded-2xl p-4"
-            style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-faint) / 0.02)' }}>
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl flex items-center justify-center text-lg shrink-0"
-                style={{ backgroundColor: 'rgb(var(--rgb-faint) / 0.10)' }}>
-                🚴
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold">Zwift</p>
-                <p className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
-                  {zwift === undefined ? 'Checking…'
-                    : zwift === null ? "Can't reach the CadenceIQ server"
-                    : zwift.hosted ? 'Zwift rides arrive through Strava'
-                    : zwift.found ? `Reading ${zwift.count} ride file${zwift.count === 1 ? '' : 's'} from Documents/Zwift/Activities`
-                    : 'No Zwift folder on the computer running CadenceIQ'}
-                </p>
-              </div>
-              {zwift?.found && (
-                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium shrink-0"
-                  style={{ backgroundColor: 'rgb(var(--rgb-faint) / 0.10)', border: '0.5px solid rgb(var(--rgb-faint) / 0.25)', color: 'var(--color-icon)' }}>
-                  <span className="w-1.5 h-1.5 rounded-full inline-block" style={{ backgroundColor: 'var(--color-faint)' }} />
-                  Found
-                </div>
-              )}
-            </div>
-            <p className="text-[11px] mt-2.5 leading-snug" style={{ color: 'var(--color-text-muted)' }}>
-              {zwift?.hosted
-                ? 'Zwift has no public API. Connect Zwift to Strava (Zwift settings → Connections) and your rides come in with the Strava sync.'
-                : 'Zwift has no public API, so CadenceIQ reads the ride files Zwift saves on this computer.'}
-              {' '}Rides from anywhere else: use <span className="font-medium">↑ Upload .fit</span> on the calendar.
-            </p>
-          </div>
+            <ConnectionsList connections={connections} manage />
+          </section>
 
           <YourDataCard />
 
@@ -159,6 +93,7 @@ export default function TopNav() {
   const { user, signOut } = useAuth()
   const [dropOpen, setDropOpen] = useState(false)
   const [panel, setPanel]       = useState(null) // 'profile' | 'settings' | null
+  const [section, setSection]   = useState(null) // the Settings section to open at
   const dropRef = useRef(null)
 
   useEffect(() => {
@@ -171,11 +106,14 @@ export default function TopNav() {
 
   useEffect(() => {
     const open = () => setPanel('profile')
+    const openSettings = e => { setSection(e.detail ?? null); setPanel('settings') }
     window.addEventListener(OPEN_PROFILE, open)
-    return () => window.removeEventListener(OPEN_PROFILE, open)
+    window.addEventListener(OPEN_SETTINGS, openSettings)
+    return () => { window.removeEventListener(OPEN_PROFILE, open); window.removeEventListener(OPEN_SETTINGS, openSettings) }
   }, [])
 
   function openPanel(name) {
+    setSection(null)
     setPanel(name)
     setDropOpen(false)
   }
@@ -260,7 +198,7 @@ export default function TopNav() {
       </div>
 
       {panel === 'profile'  && <ProfileModal  onClose={() => setPanel(null)} />}
-      {panel === 'settings' && <SettingsModal onClose={() => setPanel(null)} />}
+      {panel === 'settings' && <SettingsModal section={section} onClose={() => setPanel(null)} />}
     </header>
   )
 }
