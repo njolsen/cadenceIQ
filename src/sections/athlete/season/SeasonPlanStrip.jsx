@@ -6,8 +6,9 @@ const shortDate = iso => new Date(`${iso}T12:00:00`).toLocaleDateString(undefine
 
 // The season plan under the season arc (CIQ-36): this week's block, done vs target TSS, the
 // next A race, and every block as a strip (weeks coloured by phase, this week outlined).
-// plan: seasonPlan() result; onEdit opens the season's Plan tab, onOpenRaces its race list.
-export default function SeasonPlanStrip({ plan, activityByDate, today, onEdit, onOpenRaces }) {
+// plan: seasonPlan() result; forecasts: raceForecasts() by race id (CIQ-37: the next A race's
+// race-day form); onEdit opens the season's Plan tab, onOpenRaces its race list.
+export default function SeasonPlanStrip({ plan, forecasts = {}, activityByDate, today, onEdit, onOpenRaces }) {
   const week = planWeek(plan, today)
   const doneTss = useMemo(() => {
     if (!week) return 0
@@ -28,6 +29,7 @@ export default function SeasonPlanStrip({ plan, activityByDate, today, onEdit, o
   }
 
   const next = nextARace(plan, today)
+  const form = next ? forecasts[next.id] : null
   return (
     <div className="mt-2.5 pt-2.5" style={{ borderTop: 'var(--border)' }}>
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-[12px] mb-2">
@@ -52,6 +54,12 @@ export default function SeasonPlanStrip({ plan, activityByDate, today, onEdit, o
           <span style={muted}>
             → <span className="font-semibold" style={{ color: 'var(--color-pink-text)' }}>{next.name}</span>{' '}
             {next.days === 0 ? 'today' : next.days === 1 ? 'tomorrow' : `in ${next.days} days`}
+            {form && form.status !== 'unknown' && <>{' · '}
+              <button onClick={onOpenRaces} title="Projected form on race morning: open the race for why"
+                className="font-semibold" style={{ color: form.status === 'good' ? 'var(--color-good-text)' : 'var(--color-medium-text)' }}>
+                form {form.tsb > 0 ? '+' : ''}{form.tsb}{form.status === 'good' ? '' : form.status === 'fatigued' ? ', too tired' : ', too fresh'}
+              </button>
+            </>}
           </span>
         )}
         <button onClick={onEdit} className="ml-auto text-[12px] font-semibold" style={{ color: 'var(--color-blue-text)' }}>Edit plan</button>
