@@ -518,6 +518,9 @@ if (require.main === module) app.listen(PORT, () => {
   console.log(getAdmin()
     ? '  Whoop / Strava / Google tokens: database (integration_tokens), shared with the nightly sync'
     : '  Whoop / Strava / Google tokens: local session files (set SUPABASE_URL + SUPABASE_SECRET_KEY for the nightly sync)')
+  if (getAdmin()) console.log(process.env.TOKEN_ENCRYPTION_KEY
+    ? '  Tokens are encrypted in the database (TOKEN_ENCRYPTION_KEY)'
+    : '  Tokens are saved unencrypted: set TOKEN_ENCRYPTION_KEY to encrypt them (docs/deploy.md)')
   if (!process.env.WHOOP_CLIENT_ID) {
     console.warn('  ⚠  WHOOP_CLIENT_ID not set — Whoop OAuth will not work')
     console.warn('     Copy .env.example → .env and fill in your credentials')

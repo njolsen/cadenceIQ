@@ -6,15 +6,16 @@ import { cleanCategories, cleanLicense } from '../lib/raceCategories'
 // The athlete profile: the `profiles` row of the signed-in user, or localStorage when the
 // app runs local-only (no Supabase keys). Weight is kg, as the database stores it.
 // setupDone: the first-sign-in setup (CIQ-61) was finished or skipped (setupDoneAt), or the
-// profile already had details in it before that step existed.
+// profile already had details in it before that step existed. onboarding: the Getting started
+// checklist's state (CIQ-30): { skipped: [step keys], hiddenAt: iso | null }.
 
 const LOCAL_KEY = 'ciq_profile'
-const COLUMNS = 'first_name, last_name, location, ftp, weight_kg, zones, avatar_url, units, timezone, setup_done_at, race_categories, usac_license'
+const COLUMNS = 'first_name, last_name, location, ftp, weight_kg, zones, avatar_url, units, timezone, setup_done_at, race_categories, usac_license, onboarding'
 
 export const EMPTY_PROFILE = {
   firstName: '', lastName: '', location: '', ftp: null, weight: null, zones: null, avatarUrl: null,
   units: 'imperial', timezone: 'UTC', setupDoneAt: null, setupDone: false,
-  raceCategories: {}, usacLicense: null,
+  raceCategories: {}, usacLicense: null, onboarding: { skipped: [], hiddenAt: null },
 }
 
 // Stored zones keep only the boundaries; names, labels and colors come from computeZones().
@@ -25,6 +26,11 @@ function zonesFromStored(stored, ftp) {
     const s = stored.find(x => x.id === z.id)
     return s ? { ...z, low: s.low, high: z.high === null ? null : s.high } : z
   })
+}
+
+function cleanOnboarding(o) {
+  const skipped = Array.isArray(o?.skipped) ? [...new Set(o.skipped.filter(k => typeof k === 'string'))] : []
+  return { skipped, hiddenAt: typeof o?.hiddenAt === 'string' ? o.hiddenAt : null }
 }
 
 function hasDetails(row) {
@@ -47,6 +53,7 @@ function fromRow(row) {
     setupDone: Boolean(row?.setup_done_at) || hasDetails(row),
     raceCategories: cleanCategories(row?.race_categories),
     usacLicense:    row?.usac_license ?? null,
+    onboarding:     cleanOnboarding(row?.onboarding),
   }
 }
 
@@ -64,6 +71,7 @@ function toRow(p) {
     setup_done_at: p.setupDoneAt ?? null,
     race_categories: cleanCategories(p.raceCategories),
     usac_license:    cleanLicense(p.usacLicense),
+    onboarding:      cleanOnboarding(p.onboarding),
   }
 }
 

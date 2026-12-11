@@ -20,6 +20,7 @@ import AnalyticsSection from '../analytics/AnalyticsSection'
 import ActivityDetailModal from './ActivityDetailModal'
 import WeeklyCalendar from './calendar/WeeklyCalendar'
 import OverviewTab from './overview/OverviewTab'
+import GettingStarted from './GettingStarted'
 import { useGoogleCalendar } from './useGoogleCalendar'
 import SeasonArc from './season/SeasonArc'
 import SeasonViewModal from './season/SeasonViewModal'
@@ -54,7 +55,7 @@ export default function AthleteSection() {
   const [activityModal, setActivityModal] = useState(null) // { all: [...], primary: {...}, ... }
 
   // Whoop live data — null = not connected / not yet fetched
-  const [whoopStatus, setWhoopStatus] = useState({ connected: false })
+  const [whoopStatus, setWhoopStatus] = useState({ connected: false, checked: false })
   const [whoopLive,   setWhoopLive]   = useState(null)
   const [whoopError,  setWhoopError]  = useState(null)
   const [whoopLoadFailed, setWhoopLoadFailed] = useState(false)
@@ -400,6 +401,15 @@ export default function AthleteSection() {
           <span><strong>Whoop connection failed:</strong> {whoopError}</span>
           <button onClick={() => setWhoopError(null)} className="ml-4 opacity-60 hover:opacity-100">✕</button>
         </div>
+      )}
+      {activeTab === 'Overview' && (
+        <GettingStarted
+          whoop={whoopStatus.checked === false ? undefined : whoopStatus}
+          season={seasonData.season}
+          races={seasonData.races ?? []}
+          onConnectWhoop={() => connectWhoop().catch(err => setWhoopError(err.message))}
+          onSetUpSeason={() => { setActiveTab('Training & Racing Calendar'); setShowSeasonDateModal(true) }}
+        />
       )}
       {activeTab === 'Overview' && (
         <OverviewTab
