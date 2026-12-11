@@ -5,7 +5,7 @@ import { supabase } from './supabase'
 // The screen works in miles; the database stores metres.
 //
 // App shapes:
-//   bike:      { id, name, type, purchasedOn, miles, groupset, wheelset, retiredOn }
+//   bike:      { id, name, type, purchasedOn, miles, groupset, wheelset, retiredOn, photoPath }
 //   component: { id, bikeId, name, miles (wear already on it when installed), limit (miles | null),
 //                lastReplaced (install date), installedWithBike, note }
 //   fit:       { id, bikeId, fitDate, fitter, email, phone, weightKg, measurements: [{ label, value }] }
@@ -14,7 +14,7 @@ import { supabase } from './supabase'
 
 const LOCAL_KEY = 'ciq_garage'
 const M_PER_MI = 1609.344
-const BIKE_COLUMNS = 'id, name, category, purchased_on, base_distance_m, groupset, wheelset, retired_on'
+const BIKE_COLUMNS = 'id, name, category, purchased_on, base_distance_m, groupset, wheelset, retired_on, photo_path'
 const COMP_COLUMNS = 'id, bike_id, name, installed_on, installed_with_bike, base_distance_m, limit_m, note'
 const FIT_COLUMNS = 'id, bike_id, fit_date, fitter, fitter_email, fitter_phone, weight_kg, measurements'
 
@@ -25,7 +25,7 @@ const toMi = m => Math.round((Number(m) || 0) / M_PER_MI)
 const bikeFromRow = r => ({
   id: r.id, name: r.name, type: r.category, purchasedOn: r.purchased_on ?? '',
   miles: toMi(r.base_distance_m), groupset: r.groupset ?? null, wheelset: r.wheelset ?? null,
-  retiredOn: r.retired_on ?? null,
+  retiredOn: r.retired_on ?? null, photoPath: r.photo_path ?? null,
 })
 function bikeToRow(b) {
   const row = {}
