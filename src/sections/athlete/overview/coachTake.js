@@ -1,5 +1,6 @@
 // The coach's take beside today's choices (CIQ-83): one sentence and up to three reasons from
-// yesterday, the body and the week. Pure and rules-based; the AI wording (CIQ-71) comes later.
+// yesterday, the body and the week. Pure and rules-based; while the coach is on, aiStory.js
+// swaps in Claude's wording for the sentence and the body reason (CIQ-71), never the ride ones.
 
 import { formatTss } from '../../../lib/tss'
 import { lowerFirst, signed } from './story'
@@ -7,7 +8,8 @@ import { lowerFirst, signed } from './story'
 const LEVEL = { rest: 0, easy: 1, endurance: 2, hard: 3, long: 3 }
 const RIDE_NOUN = { easy: 'easy spin', endurance: 'endurance ride', hard: 'hard session', long: 'long ride' }
 
-// coachTake({ result, factors, yesterday }) → { sentence, reasons: [string], option, matches }
+// coachTake({ result, factors, yesterday }) → { sentence, reasons: [string], reasonKinds, option, matches }
+// reasonKinds: yesterday | body | week for each reason (yesterday and week come from rides).
 // result: todayOptions(); factors: adviceFactors() (strongest first); yesterday: recap().yesterday
 // | null. option: the coach's own version to offer ("Use coach's version"), null when the coach
 // agrees with one of the three choices (`matches`).
@@ -25,28 +27,29 @@ export function coachTake({ result, factors = [], yesterday = null }) {
   else if (coach.change) sentence = `Ride the plan, trimmed: ${coach.change}.`
   else sentence = mine.kind === 'rest' ? 'Skip the plan and take the day off.' : `Swap the plan for ${lowerFirst(mine.name)}.`
 
-  const reasons = []
+  const reasons = [], reasonKinds = []
+  const add = (kind, r) => { reasons.push(r); reasonKinds.push(kind) }
   // Yesterday.
   const ride = yesterday?.rides?.length ? yesterday.actual : null
   if (yesterday) {
-    if (!ride || ride.kind === 'rest') reasons.push('Yesterday was a rest day, so the legs should be fresh.')
+    if (!ride || ride.kind === 'rest') add('yesterday', 'Yesterday was a rest day, so the legs should be fresh.')
     else {
       const tss = yesterday.rides.reduce((s, r) => s + (r.tss || 0), 0)
       const estimated = yesterday.rides.some(r => r.tssEstimated)
       const what = `Yesterday's ${RIDE_NOUN[ride.kind] ?? 'ride'} (${formatTss(tss, estimated)} TSS)`
-      reasons.push(LEVEL[ride.kind] >= 3 ? `${what} still needs absorbing.` : `${what} left little fatigue.`)
+      add('yesterday', LEVEL[ride.kind] >= 3 ? `${what} still needs absorbing.` : `${what} left little fatigue.`)
     }
   }
   // The body: the strongest input behind the advice (the worst one when easing off).
   const factor = (easing ? factors.find(f => f.tone === 'bad') : null) ?? factors[0]
-  if (factor) reasons.push(`${factor.text}.`)
+  if (factor) add('body', `${factor.text}.`)
   // What the coach's version saves, or the week.
   if (coach.option && plan && plan.tomorrowTsb != null && coach.option.tomorrowTsb != null) {
-    reasons.push(`Tomorrow's form ${signed(coach.option.tomorrowTsb)} instead of ${signed(plan.tomorrowTsb)} with the full plan.`)
+    add('week', `Tomorrow's form ${signed(coach.option.tomorrowTsb)} instead of ${signed(plan.tomorrowTsb)} with the full plan.`)
   } else if (week?.plannedTss) {
-    reasons.push(`This week: ${week.doneTss} of ${week.plannedTss} planned TSS so far.`)
+    add('week', `This week: ${week.doneTss} of ${week.plannedTss} planned TSS so far.`)
   } else if (usualWeek && last7Tss != null) {
-    reasons.push(`${last7Tss} TSS in the last 7 days against a usual week of ${usualWeek}.`)
+    add('week', `${last7Tss} TSS in the last 7 days against a usual week of ${usualWeek}.`)
   }
-  return { sentence, reasons: reasons.slice(0, 3), option: coach.option, matches: coach.matches }
+  return { sentence, reasons: reasons.slice(0, 3), reasonKinds: reasonKinds.slice(0, 3), option: coach.option, matches: coach.matches }
 }

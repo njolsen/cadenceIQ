@@ -1,7 +1,8 @@
 // The Overview's story (CIQ-82): what the rider did yesterday, what that means for today, and
 // the call, in plain sentences. Pure and rules-based (no AI): built from recap() (yesterday),
-// dayScores() + adviceFactors() (the body and the day) and todayOptions() (the call). The AI
-// version of the same text (CIQ-71) will slot in later; this stays as its fallback.
+// dayScores() + adviceFactors() (the body and the day) and todayOptions() (the call). While the
+// coach is on, aiStory.js swaps in Claude's wording for the lines that don't come from rides
+// (CIQ-71); this stays as the fallback and for every line built from rides.
 
 import { formatTss } from '../../../lib/tss'
 import { formLabel } from './recap'
@@ -67,7 +68,8 @@ export function yesterdayStory(y, isToday = true) {
 const VERB = { rest: 'Take a rest day', easy: 'Keep it easy', endurance: 'Ride steady', hard: 'A good day to go hard', long: 'Go long' }
 
 // todayStory({ scores, options, choice, planned, factors, race, logged, saved }) →
-//   { headline, lines: [string], chips: [{ label, value, tone }] }
+//   { headline, lines: [string], kinds: [string], chips: [{ label, value, tone }] }
+// kinds: what each line is about, body | form | plan | time | race (form comes from rides).
 // scores: dayScores(); options: todayOptions() | null; choice: today's saved pick | null;
 // planned: { name, minutes, tss, kind } (plannedWorkout of today's bike workout) | null;
 // factors: adviceFactors() (strongest first); race: nextRace() | null; logged: day logged;
@@ -90,34 +92,35 @@ export function todayStory({ scores, options = null, choice = null, planned = nu
   else headline = `${VERB[call.kind]}: ${lowerFirst(call.name)}`
   if (!choice && call && call.kind !== 'rest' && logged && best && !headline.startsWith('Ease off')) headline += ` from ${toLabel(best.start)}`
 
-  const lines = []
+  const lines = [], kinds = []
+  const add = (kind, line) => { lines.push(line); kinds.push(kind) }
   // The body and the day: the strongest reasons behind the advice.
   if (factors.length) {
     const [first, ...rest] = factors.map(f => f.text)
-    lines.push(`${first}${rest.length ? `, ${rest.map(lowerFirst).join(' and ')}` : ''}.`)
+    add('body', `${first}${rest.length ? `, ${rest.map(lowerFirst).join(' and ')}` : ''}.`)
   }
   // Load.
   if (options?.form != null) {
     const heavy = options.usualWeek && options.last7Tss > options.usualWeek * 1.2
-    lines.push(`Form is ${signed(options.form)}, ${formLabel(options.form)}${heavy ? ', after a heavier week than usual' : ''}.`)
+    add('form', `Form is ${signed(options.form)}, ${formLabel(options.form)}${heavy ? ', after a heavier week than usual' : ''}.`)
   }
   // The calendar and the plan.
   if (planned) {
     const what = `${planned.name}${planned.minutes ? ` (${minutesText(planned.minutes)}${planned.tss != null ? `, ~${planned.tss} TSS` : ''})` : ''}`
-    if (call?.planned) lines.push(`Your calendar has ${what}, and it fits today.`)
-    else if (call && LEVEL[planned.kind] > LEVEL[call.kind]) lines.push(`Your calendar has ${what}; today calls for less.`)
-    else if (call?.role === 'coach') lines.push(`Your calendar has ${what}; today calls for a trimmed version.`)
-    else lines.push(`Your calendar has ${what}.`)
+    if (call?.planned) add('plan', `Your calendar has ${what}, and it fits today.`)
+    else if (call && LEVEL[planned.kind] > LEVEL[call.kind]) add('plan', `Your calendar has ${what}; today calls for less.`)
+    else if (call?.role === 'coach') add('plan', `Your calendar has ${what}; today calls for a trimmed version.`)
+    else add('plan', `Your calendar has ${what}.`)
   }
   // Time.
-  if (!logged) lines.push('Plan your day so the ride fits your free time.')
-  else if (best) lines.push(`Your longest free window is ${minutesText(Math.round(best.duration * 60))}, ${toLabel(best.start)}–${toLabel(best.end)}.`)
-  else lines.push('No free window today.')
-  if (race && race.days <= 14) lines.push(race.days === 0 ? `Race day: ${race.name}.` : `${race.name} is in ${race.days} day${race.days === 1 ? '' : 's'}.`)
+  if (!logged) add('time', 'Plan your day so the ride fits your free time.')
+  else if (best) add('time', `Your longest free window is ${minutesText(Math.round(best.duration * 60))}, ${toLabel(best.start)}–${toLabel(best.end)}.`)
+  else add('time', 'No free window today.')
+  if (race && race.days <= 14) add('race', race.days === 0 ? `Race day: ${race.name}.` : `${race.name} is in ${race.days} day${race.days === 1 ? '' : 's'}.`)
 
   // The numbers that drive it.
   const chips = []
   if (options?.form != null) chips.push({ label: 'form', value: signed(options.form), tone: options.form <= -30 ? 'bad' : options.form <= -10 ? 'medium' : 'neutral' })
   if (logged && best) chips.push({ label: 'free', value: `${toLabel(best.start)}–${toLabel(best.end)}`, tone: 'neutral' })
-  return { headline, lines, chips }
+  return { headline, lines, kinds, chips }
 }

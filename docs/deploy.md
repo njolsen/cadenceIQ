@@ -268,6 +268,16 @@ plan on Sonnet 5.5 (check prices at switch-on). The reply lands in the upload's 
 the coach is off they say "AI reading is off" / "Coming when the coach is on", and the copy-prompt
 routes keep working.
 
+**The Overview's wording (CIQ-71)** uses the same switch, caps and log (`server/coachStory.cjs`,
+`POST /api/coach/story`, `COACH_MODEL`): once today is logged, Claude rewrites 'So today' and the
+Coach's take from the facts the rules already show that don't come from rides (today's call, the
+body's reasons, the planned session, the free window, a race within 2 weeks, the coach's
+sentence). Lines built from rides (form, yesterday's ride, the week's TSS) keep the rules wording,
+so Strava data never reaches Claude. The story is saved on the day (`schedule_days.ai_story`)
+with the facts it came from: a reload reads it; changed facts (re-logging, a pick) write it again,
+within the daily cap. Roughly 2–3 cents a story on Opus 5.5. Off, at a limit or on a failure, the
+Overview shows the rules wording; the AI's words are tagged "AI coach".
+
 ## Free-tier limits to watch
 Hobby includes about 1 million function invocations a month and up to 300 s per request.
 Personal use is far below that. **The Hobby plan is for non-commercial, personal use only**:
