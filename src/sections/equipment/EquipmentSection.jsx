@@ -1,9 +1,9 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import { useProfile } from '../../context/ProfileContext'
 import { loadGarage, addBike, updateBike, addComponent, updateComponent, retireComponent, saveFit } from '../../services/garageApi'
 import { todayIso } from '../../lib/dates'
-import { BIKE_TYPES, EQUIPMENT_TYPES, defaultComponents, EXAMPLE_GARAGE } from './garageData'
+import { BIKE_TYPES, EQUIPMENT_TYPES, defaultComponents, EXAMPLE_GARAGE, gearRides } from './garageData'
 import AddBikeModal from './AddBikeModal'
 import BikeCard from './BikeCard'
 import LocalBikeShops from './LocalBikeShops'
@@ -21,7 +21,7 @@ export default function EquipmentSection() {
   const { user } = useAuth()
   const userId = user?.id ?? null
   const { profile } = useProfile()
-  const [garage, setGarage] = useState({ bikes: [], components: {}, fits: {} })
+  const [garage, setGarage] = useState({ bikes: [], components: {}, fits: {}, gearRows: [] })
   const [status, setStatus] = useState('loading') // 'loading' | 'ready' | 'error'
   const [reload, setReload] = useState(0)
   const [error, setError] = useState(null)
@@ -91,8 +91,15 @@ export default function EquipmentSection() {
     setAddingExample(false)
   }
 
-  const active = garage.bikes.filter(b => !b.retiredOn)
-  const retired = garage.bikes.filter(b => b.retiredOn)
+  // A bike linked to a Strava bike carries its rides, so componentWear() counts real miles (CIQ-22).
+  const { byGear, summary } = useMemo(() => gearRides(garage.gearRows), [garage.gearRows])
+  const bikesWithRides = garage.bikes.map(b => (b.stravaGearId ? { ...b, rides: byGear[b.stravaGearId] ?? [] } : b))
+  const gearFor = bike => summary.map(g => {
+    const other = garage.bikes.find(b => b.stravaGearId === g.id && b.id !== bike.id)
+    return other ? { ...g, linkedTo: other.name } : g
+  })
+  const active = bikesWithRides.filter(b => !b.retiredOn)
+  const retired = bikesWithRides.filter(b => b.retiredOn)
 
   return (
     <div className="max-w-6xl mx-auto px-6 py-6">
@@ -157,7 +164,8 @@ export default function EquipmentSection() {
                       onAddComponent={comp => handleAddComponent(bike.id, comp)}
                       onUpdateComponent={(id, patch) => handleUpdateComponent(bike.id, id, patch)}
                       onRetireComponent={id => handleRetireComponent(bike.id, id)}
-                      onSaveFit={fit => handleSaveFit(bike.id, fit)} />
+                      onSaveFit={fit => handleSaveFit(bike.id, fit)}
+                      gear={gearFor(bike)} />
                   ))}
                   {bikes.length === 0 && (
                     <p className="text-xs px-1" style={{ color: 'var(--color-text-muted)' }}>None yet.</p>

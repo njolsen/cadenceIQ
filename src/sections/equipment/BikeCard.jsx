@@ -3,6 +3,7 @@ import { todayIso } from '../../lib/dates'
 import { BIKE_TYPES, GROUPSET_BRANDS, GROUPSET_GROUPS, GROUPSET_ACTUATION, isAgeBased, deriveStatus, deriveAgeStatus, computeOwned, componentWear } from './garageData'
 import ComponentRow from './ComponentRow'
 import BikeFitPanel from './BikeFitPanel'
+import GearLink from './GearLink'
 
 const fieldStyle = { border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.03)', color: 'var(--color-text)' }
 const rowStyle = { borderTop: '0.5px solid rgb(var(--rgb-ink) / 0.08)', backgroundColor: 'var(--color-white)' }
@@ -20,7 +21,7 @@ function BlurInput({ value, onSave, type = 'text', className, style, placeholder
 
 // One bike or piece of equipment: header with wear summary, details, groupset/wheelset,
 // components and (bikes only) fits. Every edit is saved through the on… props.
-export default function BikeCard({ bike, components, fits, weightKg, open, onToggle, onUpdateBike, onRetire, onAddComponent, onUpdateComponent, onRetireComponent, onSaveFit }) {
+export default function BikeCard({ bike, components, fits, weightKg, open, onToggle, onUpdateBike, onRetire, onAddComponent, onUpdateComponent, onRetireComponent, onSaveFit, gear }) {
   const [openComp, setOpenComp] = useState(null)
   const [confirmRetire, setConfirmRetire] = useState(false)
   const [newComp, setNewComp] = useState(null) // { name, limit } while adding
@@ -105,6 +106,8 @@ export default function BikeCard({ bike, components, fits, weightKg, open, onTog
               className="w-full data-value text-xs rounded-lg px-2 py-1 outline-none" style={{ ...fieldStyle, cursor: 'pointer' }} />
           </label>
         </div>
+
+        {isBike && <GearLink bike={bike} gear={gear} onLink={id => onUpdateBike({ stravaGearId: id })} />}
 
         {/* ── Groupset + wheelset (bikes only) ── */}
         {isBike && (
