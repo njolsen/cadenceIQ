@@ -54,6 +54,7 @@
   /* Typography */
   --font-ui:   'DM Sans', system-ui, sans-serif;
   --font-data: 'DM Mono', 'Courier New', monospace;
+  --font-display: 'Sora', var(--font-ui);  /* landing page headings (CIQ-41 handoff) */
 
   /* Radius */
   --radius-sm:  6px;

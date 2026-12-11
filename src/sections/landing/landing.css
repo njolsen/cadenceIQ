@@ -1,0 +1,14 @@
+/* Landing page (CIQ-41): the handoff's look, in tokens. Headings use the display face. */
+.landing { font-family: var(--font-ui); font-size: 17px; line-height: 1.55; color: var(--color-text); background: var(--color-bg); }
+.landing h1, .landing h2, .landing h3, .landing .display { font-family: var(--font-display); font-weight: 700; }
+.landing a { color: var(--color-blue-text); }
+.landing a:hover { color: var(--color-text); }
+.landing a.landing-link-navy, .landing .on-navy a { color: var(--color-white); text-decoration: underline; }
+.landing input:focus-visible, .landing button:focus-visible, .landing a:focus-visible { outline: 3px solid var(--color-blue); outline-offset: 2px; }
+.landing-input { border: 1.5px solid var(--color-icon); background: rgb(var(--rgb-white) / 0.06); color: var(--color-white); }
+.landing-input::placeholder { color: var(--color-faint); }
+.landing-btn { background: var(--color-blue-text); color: var(--color-white); }
+.landing-btn:hover { filter: brightness(1.1); }
+.landing-btn:disabled { opacity: 0.6; }
+.landing-panel { background: linear-gradient(rgb(var(--rgb-white) / 0.05), rgb(var(--rgb-white) / 0.05)), var(--color-navy); border: 1px solid rgb(var(--rgb-white) / 0.12); }
+.landing a.landing-btn, .landing a.landing-btn:hover { color: var(--color-white); }

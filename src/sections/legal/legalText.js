@@ -39,6 +39,7 @@ export const PRIVACY = [
       'Your garage: bikes, parts, wear, bike fits, and any bike photos or fit reports you upload.',
       'Feedback you send, with a picture of the screen if you leave that ticked.',
       'The keys that let us read Strava, Whoop and Google Calendar for you (never your passwords for those apps). These are stored encrypted.',
+      'If you join the waitlist on the home page, without an account: your email address and when you joined. We use it only to email you when sign-up opens, and delete it when you ask.',
     ],
   },
   {
