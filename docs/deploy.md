@@ -42,6 +42,7 @@ Supabase key with that prefix is the publishable one.
 | `GOOGLE_REDIRECT_URI` | `https://<your-app>.vercel.app/auth/google/callback` | API |
 | `FRONTEND_ORIGIN` | `https://<your-app>.vercel.app` | API: where OAuth callbacks send the rider back |
 | `OAUTH_STATE_SECRET` | 32+ random characters (`openssl rand -hex 32`) | API: signs the OAuth state |
+| `TOKEN_ENCRYPTION_KEY` | 64 hex characters (`openssl rand -hex 32`), **the same** in `.env` and the GitHub Actions secret | API + nightly job: encrypts OAuth tokens in the database (see below) |
 
 Set them for **Production**. Preview deployments get their own URLs, so Whoop / Strava login
 only works on production unless you add the preview's callback URL too. Changing a `VITE_`
@@ -91,6 +92,23 @@ While the app is in Testing, Google shows an "unverified app" warning on the con
 (continue past it) and **expires the connection after 7 days**: reconnect from Settings when
 the Plan my day line says access expired. Publishing the app for beta riders needs Google's
 verification of the calendar scope (free, takes a while); that's a beta-phase step.
+
+## Encrypting the saved tokens (CIQ-29)
+
+Each rider's Whoop / Strava / Google tokens live in their own `integration_tokens` row, which
+only the service key can read. `TOKEN_ENCRYPTION_KEY` adds encryption on top (AES-256-GCM in
+`server/tokenCrypto.cjs`), so a database dump or a leaked backup holds no usable tokens.
+
+1. Make a key: `openssl rand -hex 32`. Keep a copy in your password manager.
+2. Set it in all three places **at the same time**: `.env` on your Mac, Vercel's environment
+   variables (then redeploy), and the GitHub Actions secret `TOKEN_ENCRYPTION_KEY`.
+   A place without the key can't read encrypted tokens: its Whoop / Strava calls fail with
+   "set TOKEN_ENCRYPTION_KEY" until it has it.
+3. That's all: tokens saved before are read as they are and encrypted the next time they're
+   used. The local server's start-up line says whether tokens are encrypted.
+
+Don't change or remove the key afterwards. If it's lost, delete the `integration_tokens` rows
+(or just reconnect each app) and set a new one.
 
 ## What's different when hosted
 
