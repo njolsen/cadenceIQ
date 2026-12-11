@@ -4,10 +4,13 @@ import SportIcon from './SportIcon'
 import { toIsoDate } from '../../../lib/dates'
 import { formatTss } from '../../../lib/tss'
 import { tint } from '../../../lib/colors'
+import { PHASE_COLORS } from '../season/seasonPlan'
+import SeasonWeekTag from './SeasonWeekTag'
 
 // MonthView renders only the scrollable grid content — nav/headers live in WeeklyCalendar
-export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDayAdd, onDaySelectItem, onRemoveItem, onCopyItem, onSkipSession, onPasteToDay, getDaySummary, userWorkouts, sessionOverrides, copiedItem, scheduleBlocks = [], onActivitySelect }) {
+export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDayAdd, onDaySelectItem, onRemoveItem, onCopyItem, onSkipSession, onPasteToDay, getDaySummary, userWorkouts, sessionOverrides, copiedItem, scheduleBlocks = [], seasonWeeks = [], onActivitySelect }) {
   const today = TODAY
+  const seasonWeek = Object.fromEntries(seasonWeeks.map(w => [w.start, w])) // CIQ-36: by Monday
   const [contextMenu, setContextMenu] = useState(null)
 
   useEffect(() => {
@@ -57,6 +60,7 @@ export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDay
           const actMiles = weekDays.reduce((s, d) => { const a = getDaySummary(toIsoDate(d)); return s + parseFloat(a?.totalDist ?? 0) }, 0)
 
           const isThisWeek = weekDays.some(d => toIsoDate(d) === today)
+          const season = seasonWeek[toIsoDate(weekDays[0])] ?? null
           // Primary month = month of Wednesday (middle of week)
           const primaryMonth = weekDays[2].getMonth()
           const primaryYear  = weekDays[2].getFullYear()
@@ -70,6 +74,9 @@ export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDay
               })}
               <div ref={isThisWeek ? todayRowRef : null} className="flex"
                 style={{ borderBottom: '1px solid rgb(var(--rgb-ink) / 0.20)', borderTop: wi === 0 ? '1px solid rgb(var(--rgb-ink) / 0.20)' : 'none' }}>
+                {/* The season plan's block, as a thin stripe (also on a phone, where Total is hidden) */}
+                <div className="shrink-0" style={{ width: 3, backgroundColor: season ? PHASE_COLORS[season.phase] : 'transparent' }}
+                  title={season ? `${season.label} ${season.blockWeek}${season.tss != null ? ` · ${season.tss} TSS target` : ''}` : undefined} />
                 <div className="grid flex-1" style={{ gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' }}>
                 {weekDays.map((date) => {
                   const dateStr = toIsoDate(date)
@@ -208,6 +215,7 @@ export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDay
 
                       {/* Week total (hidden on a phone, where the seven days need the width) */}
                       <div className="hidden sm:flex flex-col justify-center gap-3" style={{ width: 112, paddingLeft: 12, backgroundColor: 'rgb(var(--rgb-ink) / 0.09)' }}>
+                        {season && <SeasonWeekTag week={season} />}
                         {(planTSS > 0 || actTSS > 0 || userBikeMins > 0) && (
                           <>
                             <div>

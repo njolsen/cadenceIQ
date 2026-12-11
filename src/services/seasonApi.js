@@ -7,12 +7,17 @@ import { todayIso } from '../lib/dates'
 //
 // App race shape: { id, name, date, priority: 'A Race' | 'B Race' | 'C Race', eventType,
 //   distance, location, goal, url, registered, source: 'manual' | 'bikereg', externalId }
+// Season shape: { id, start, end, plan } — plan = the season plan's settings and week edits
+//   (CIQ-36, seasonPlan.js); {} until the rider changes something.
 
 const LOCAL_KEY = 'ciq_season'
 const LEGACY_WORKOUTS_KEY = 'ciq_user_workouts' // calendar events lived here before CIQ-8
 const RACE_COLUMNS = 'id, name, date, priority, event_type, distance, location, goal, url, registered, source, external_id'
 
+const SEASON_COLUMNS = 'id, start_date, end_date, plan'
+
 const inDb = userId => Boolean(supabase && userId)
+const seasonFromRow = s => ({ id: s.id, start: s.start_date, end: s.end_date, plan: s.plan ?? {} })
 
 function priorityLetter(priority) {
   const p = String(priority ?? '').trim().charAt(0).toUpperCase()
@@ -93,22 +98,22 @@ export async function loadSeason(userId) {
     }
   }
   const [seasons, races] = await Promise.all([
-    supabase.from('seasons').select('id, start_date, end_date').order('end_date', { ascending: false }),
+    supabase.from('seasons').select(SEASON_COLUMNS).order('end_date', { ascending: false }),
     supabase.from('races').select(RACE_COLUMNS).order('date'),
   ])
   if (seasons.error || races.error) throw new Error('Could not load your season and races')
   const s = pickSeason(seasons.data)
   return {
-    season: s ? { id: s.id, start: s.start_date, end: s.end_date } : null,
+    season: s ? seasonFromRow(s) : null,
     races: races.data.map(raceFromRow),
   }
 }
 
-// Creates the season the first time, then updates its dates. → { id, start, end }
+// Creates the season the first time, then updates its dates. → { id, start, end, plan }
 export async function saveSeasonDates(userId, season, { start, end }) {
   if (!inDb(userId)) {
     const data = readLocal()
-    data.season = { id: season?.id ?? crypto.randomUUID(), start, end }
+    data.season = { id: season?.id ?? crypto.randomUUID(), start, end, plan: season?.plan ?? {} }
     writeLocal(data)
     return data.season
   }
@@ -116,9 +121,23 @@ export async function saveSeasonDates(userId, season, { start, end }) {
   const query = season?.id
     ? supabase.from('seasons').update(row).eq('id', season.id)
     : supabase.from('seasons').insert(row)
-  const { data, error } = await query.select('id, start_date, end_date').single()
+  const { data, error } = await query.select(SEASON_COLUMNS).single()
   if (error) throw new Error('Could not save your season dates')
-  return { id: data.id, start: data.start_date, end: data.end_date }
+  return seasonFromRow(data)
+}
+
+// Saves the season plan's settings and week edits (CIQ-36). → the season
+export async function saveSeasonPlan(userId, season, plan) {
+  if (!season?.id) throw new Error('Set your season dates first')
+  if (!inDb(userId)) {
+    const data = readLocal()
+    data.season = { ...season, plan }
+    writeLocal(data)
+    return data.season
+  }
+  const { data, error } = await supabase.from('seasons').update({ plan }).eq('id', season.id).select(SEASON_COLUMNS).single()
+  if (error) throw new Error('Could not save your season plan')
+  return seasonFromRow(data)
 }
 
 // → the saved race, with its id

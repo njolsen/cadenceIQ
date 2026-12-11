@@ -3,9 +3,12 @@ import { useBikeRegEvents } from '../../../hooks/useBikeRegEvents'
 import { todayIso } from '../../../lib/dates'
 import { RACE_EVENT_TYPES, RACE_PRIORITIES } from '../../../lib/races'
 import { BIKEREG_REGIONS, bikeRegTypeOptions, filterBikeRegEvents } from '../../../services/bikeregApi'
+import SeasonPlanTab from './SeasonPlanTab'
 
-export default function SeasonViewModal({ season, races, onClose, onSaveDates, onAddRace, onRemoveRace, onUpdateRace }) {
-  const [activeTab, setActiveTab] = useState('my_races')
+// initialTab: 'my_races' | 'find_races' | 'plan'. usual: the rider's usual week (TSS) for the
+// Plan tab's suggestion; onSavePlan(plan) → true when saved.
+export default function SeasonViewModal({ season, races, initialTab = 'my_races', usual, today, onClose, onSaveDates, onAddRace, onRemoveRace, onUpdateRace, onSavePlan }) {
+  const [activeTab, setActiveTab] = useState(initialTab)
   const [start, setStart] = useState(season?.start ?? '')
   const [end,   setEnd]   = useState(season?.end   ?? '')
   const [editingDates, setEditingDates] = useState(!season?.start || !season?.end)
@@ -112,6 +115,7 @@ export default function SeasonViewModal({ season, races, onClose, onSaveDates, o
             {[
               { key: 'my_races', label: `My Races${races.length > 0 ? ` (${races.length})` : ''}` },
               { key: 'find_races', label: 'Find Races', badge: 'BR' },
+              { key: 'plan', label: 'Plan' },
             ].map(tab => (
               <button
                 key={tab.key}
@@ -134,6 +138,10 @@ export default function SeasonViewModal({ season, races, onClose, onSaveDates, o
             ))}
           </div>
         </div>
+
+        {activeTab === 'plan' && (
+          <SeasonPlanTab season={season} races={races} usual={usual} today={today} onSave={onSavePlan} />
+        )}
 
         {/* Find Races tab — BikeReg explorer */}
         {activeTab === 'find_races' && (
