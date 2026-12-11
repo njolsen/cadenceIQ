@@ -9,7 +9,8 @@ import { supabase } from './supabase'
 //                stravaGearId (the Strava bike whose rides count on it, CIQ-22) }
 //   component: { id, bikeId, name, miles (wear already on it when installed), limit (miles | null),
 //                lastReplaced (install date), installedWithBike, note }
-//   fit:       { id, bikeId, fitDate, fitter, email, phone, weightKg, measurements: [{ label, value }] }
+//   fit:       { id, bikeId, fitDate, fitter, email, phone, weightKg, measurements: [{ label, value }],
+//                report: { path, name } | null }  (the fitter's PDF, CIQ-64: services/fitReportsApi.js)
 // loadGarage → { bikes, components: { bikeId: [...] }, fits: { bikeId: [newest first] },
 //                gearRows: saved rides with a Strava bike id (for gearRides() in garageData.js) }
 // Retired components are left out; retired bikes are kept, with retiredOn set.
@@ -18,7 +19,7 @@ const LOCAL_KEY = 'ciq_garage'
 const M_PER_MI = 1609.344
 const BIKE_COLUMNS = 'id, name, category, purchased_on, base_distance_m, groupset, wheelset, retired_on, strava_gear_id'
 const COMP_COLUMNS = 'id, bike_id, name, installed_on, installed_with_bike, base_distance_m, limit_m, note'
-const FIT_COLUMNS = 'id, bike_id, fit_date, fitter, fitter_email, fitter_phone, weight_kg, measurements'
+export const FIT_COLUMNS = 'id, bike_id, fit_date, fitter, fitter_email, fitter_phone, weight_kg, measurements, report_path, report_name'
 
 const inDb = userId => Boolean(supabase && userId)
 const toM = mi => Math.round((Number(mi) || 0) * M_PER_MI * 10) / 10
@@ -58,10 +59,11 @@ function compToRow(c) {
   return row
 }
 
-const fitFromRow = r => ({
+export const fitFromRow = r => ({
   id: r.id, bikeId: r.bike_id, fitDate: r.fit_date, fitter: r.fitter ?? '', email: r.fitter_email ?? '',
   phone: r.fitter_phone ?? '', weightKg: r.weight_kg == null ? null : Number(r.weight_kg),
   measurements: Array.isArray(r.measurements) ? r.measurements : [],
+  report: r.report_path ? { path: r.report_path, name: r.report_name || 'Fit report.pdf' } : null,
 })
 const fitToRow = f => ({
   fit_date: f.fitDate, fitter: f.fitter || null, fitter_email: f.email || null, fitter_phone: f.phone || null,

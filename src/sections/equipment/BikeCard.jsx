@@ -21,7 +21,7 @@ function BlurInput({ value, onSave, type = 'text', className, style, placeholder
 
 // One bike or piece of equipment: header with wear summary, details, groupset/wheelset,
 // components and (bikes only) fits. Every edit is saved through the on… props.
-export default function BikeCard({ bike, components, fits, weightKg, open, onToggle, onUpdateBike, onRetire, onAddComponent, onUpdateComponent, onRetireComponent, onSaveFit, gear }) {
+export default function BikeCard({ bike, components, fits, weightKg, open, onToggle, onUpdateBike, onRetire, onAddComponent, onUpdateComponent, onRetireComponent, onSaveFit, fitReports, gear }) {
   const [openComp, setOpenComp] = useState(null)
   const [confirmRetire, setConfirmRetire] = useState(false)
   const [newComp, setNewComp] = useState(null) // { name, limit } while adding
@@ -179,7 +179,7 @@ export default function BikeCard({ bike, components, fits, weightKg, open, onTog
           </div>
         )}
 
-        {isBike && <BikeFitPanel fits={fits} weightKg={weightKg} onSave={onSaveFit} />}
+        {isBike && <BikeFitPanel fits={fits} weightKg={weightKg} onSave={onSaveFit} reports={fitReports} />}
       </>}
     </div>
   )
