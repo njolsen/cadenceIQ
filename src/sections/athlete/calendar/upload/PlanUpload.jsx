@@ -1,0 +1,151 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { PLAN_FILE_ACCEPT, PlanFileError, readPlanFile } from './planFiles'
+import { editSession, placePlan, readPlan, addDays, mondayOf } from './planRead'
+import PlanCheck from './PlanCheck'
+import PlanAdd from './PlanAdd'
+
+const muted = { color: 'var(--color-text-muted)' }
+const MAX_BYTES = 10 * 1024 * 1024
+const field = 'min-h-[40px] rounded-lg px-2.5 text-[14px] w-full disabled:opacity-60'
+const fieldStyle = { border: 'var(--border)', backgroundColor: 'var(--color-surface)', color: 'var(--color-text)' }
+
+function Card({ n, title, active, children }) {
+  return (
+    <section className="card p-5 flex flex-col gap-3.5 min-w-0" style={active ? undefined : { opacity: 0.55 }}>
+      <div className="flex items-center gap-2.5">
+        <span className="data-value w-7 h-7 rounded-full flex items-center justify-center text-[14px] font-bold"
+          style={{ backgroundColor: active ? 'var(--color-blue-text)' : 'var(--color-faint)', color: 'var(--color-white)' }}>{n}</span>
+        <span className="font-semibold">{title}</span>
+      </div>
+      {children}
+    </section>
+  )
+}
+
+// Upload my training plan (CIQ-87, wireframe PlanUpload): 1 choose the file, start date and
+// goal race; 2 check what was read (and fix guesses); 3 add it to the calendar. The file is
+// read in the browser (planFiles → planRead); nothing is saved before Add, and the file itself
+// is never uploaded or kept. onSave(plan, sessions) resolves to an error message or null.
+export default function PlanUpload({ races, workouts, today, onSave, onClose, onOpenGuide }) {
+  const [file, setFile] = useState(null) // { name }
+  const [status, setStatus] = useState('idle') // idle | reading | ready | error
+  const [error, setError] = useState(null)
+  const [draft, setDraft] = useState(null)
+  const nextMonday = useMemo(() => { const m = mondayOf(today); return m === today ? today : addDays(m, 7) }, [today])
+  const [startDate, setStartDate] = useState(nextMonday)
+  const upcoming = useMemo(() => races.filter(r => r.date >= today).sort((a, b) => a.date.localeCompare(b.date)), [races, today])
+  const [goalRaceId, setGoalRaceId] = useState(() => upcoming.find(r => r.priority === 'A Race')?.id ?? '')
+  const [keepExisting, setKeepExisting] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState(null)
+  const [dragging, setDragging] = useState(false)
+  const inputRef = useRef(null)
+
+  useEffect(() => {
+    const onKey = e => { if (e.key === 'Escape' && !saving) onClose() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose, saving])
+
+  async function choose(f) {
+    if (!f) return
+    setFile({ name: f.name }); setDraft(null); setError(null); setSaveError(null)
+    if (f.size > MAX_BYTES) { setStatus('error'); setError({ text: 'That file is over 10 MB: a plan table is much smaller. Is it the right file?' }); return }
+    setStatus('reading')
+    try {
+      const plan = readPlan(await readPlanFile(f.name, await f.arrayBuffer()), f.name)
+      if (!plan.ok) { setStatus('error'); setError({ text: plan.reason, format: true }); return }
+      setDraft(plan); setStatus('ready')
+    } catch (e) {
+      setStatus('error')
+      setError({ text: e instanceof PlanFileError ? e.message : 'The file could not be read.', format: true })
+    }
+  }
+
+  const placement = useMemo(() => (draft ? placePlan(draft, { startDate, today, workouts, races, keepExisting }) : null),
+    [draft, startDate, today, workouts, races, keepExisting])
+
+  async function add() {
+    setSaving(true); setSaveError(null)
+    const plan = {
+      name: draft.name.slice(0, 120), startDate: placement.planStart, weeksCount: Math.min(104, placement.weeksCount),
+      goalRaceId: goalRaceId || null, sourceFile: file.name.slice(0, 255), phases: draft.phases, weeks: draft.weeks,
+    }
+    const err = await onSave(plan, placement.toAdd)
+    if (err) { setSaveError(err); setSaving(false) }
+  }
+
+  const step = draft ? (placement?.toAdd.length ? 3 : 2) : 1
+  return (
+    <div className="fixed inset-0 z-50 overflow-y-auto" style={{ backgroundColor: 'var(--color-bg)' }} role="dialog" aria-label="Upload my training plan">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-8 flex flex-col gap-5">
+        <div className="rounded-2xl px-5 sm:px-7 py-5 flex flex-wrap items-center justify-between gap-4" style={{ backgroundColor: 'var(--color-navy)', color: 'var(--color-white)' }}>
+          <div className="min-w-0">
+            <h1 className="text-[22px] font-semibold">Upload my training plan</h1>
+            <p className="text-[14px]" style={{ color: 'rgb(var(--rgb-white) / 0.72)' }}>Its sessions go on your calendar, and the Overview measures each day against it.</p>
+          </div>
+          <div className="flex items-center gap-2 text-[13px]">
+            {['Upload', 'Check', 'Add'].map((s, i) => (
+              <span key={s} className="rounded-full px-3 py-1.5" style={i + 1 === step ? { backgroundColor: 'var(--color-blue)', fontWeight: 700 } : { backgroundColor: 'rgb(var(--rgb-white) / 0.1)' }}>{i + 1} {s}</span>
+            ))}
+            <button onClick={onClose} disabled={saving} aria-label="Close" className="ml-2 text-[24px] leading-none px-1" style={{ color: 'rgb(var(--rgb-white) / 0.8)' }}>×</button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+          <Card n={1} title="Upload" active>
+            <div className="rounded-xl flex flex-col items-center justify-center gap-2 text-center px-4 py-6 min-h-[180px]"
+              style={{ border: `2px dashed var(--color-blue)`, backgroundColor: dragging ? 'rgb(var(--rgb-blue) / 0.12)' : 'rgb(var(--rgb-blue) / 0.05)' }}
+              onDragOver={e => { e.preventDefault(); setDragging(true) }} onDragLeave={() => setDragging(false)}
+              onDrop={e => { e.preventDefault(); setDragging(false); choose(e.dataTransfer.files?.[0]) }}>
+              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="var(--color-blue-text)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 16V4" /><path d="M7 9l5-5 5 5" /><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" /></svg>
+              {file ? (
+                <p className="font-semibold text-[14px] break-all">{file.name}{status === 'reading' && <span className="font-normal" style={muted}> · reading…</span>}</p>
+              ) : (
+                <>
+                  <p className="font-semibold">Drop your plan file</p>
+                  <p className="text-[13px]" style={muted}>A spreadsheet (.xlsx, .csv), Word table or PDF in the CadenceIQ format</p>
+                </>
+              )}
+              <button onClick={() => inputRef.current?.click()} className="btn-primary min-h-[44px] mt-1">{file ? 'Choose another file' : 'Choose file'}</button>
+              <input ref={inputRef} type="file" accept={PLAN_FILE_ACCEPT} className="hidden" aria-label="Plan file"
+                onChange={e => { choose(e.target.files?.[0]); e.target.value = '' }} />
+            </div>
+            {status === 'error' && (
+              <div className="rounded-lg px-3 py-2.5 text-[13px]" style={{ border: '1px solid var(--color-medium)', backgroundColor: 'rgb(var(--rgb-medium) / 0.08)' }}>
+                <p style={{ color: 'var(--color-text)' }}>{error.text}</p>
+                {error.format && <p className="mt-1" style={muted}>Nothing was added. An AI chat can put your plan into the right format in a minute: <button onClick={onOpenGuide} className="font-semibold" style={{ color: 'var(--color-blue-text)' }}>How to make a plan file</button></p>}
+              </div>
+            )}
+            {status !== 'error' && (
+              <button onClick={onOpenGuide} className="text-[12px] font-semibold self-start" style={{ color: 'var(--color-blue-text)' }}>How to make a plan file →</button>
+            )}
+            <label className="flex flex-col gap-1.5 text-[13px]" style={{ color: 'var(--color-icon)' }}>Plan starts on
+              <input type="date" value={draft?.allDated ? draft.datedStart : startDate} disabled={draft?.allDated}
+                onChange={e => e.target.value && setStartDate(e.target.value)} className={field} style={fieldStyle} />
+              <span className="text-[12px]" style={muted}>{draft?.allDated ? 'Your file gives dates, so they\'re used as they are.' : 'Week 1 is the Monday-to-Sunday week of this date.'}</span>
+            </label>
+            <label className="flex flex-col gap-1.5 text-[13px]" style={{ color: 'var(--color-icon)' }}>Goal event
+              <select value={goalRaceId} onChange={e => setGoalRaceId(e.target.value)} className={field} style={fieldStyle}>
+                <option value="">No goal event</option>
+                {upcoming.map(r => <option key={r.id} value={r.id}>{r.name} · {r.priority?.[0] ?? ''} · {new Date(`${r.date}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</option>)}
+              </select>
+              {!upcoming.length && <span className="text-[12px]" style={muted}>Add races to your season to pick one.</span>}
+            </label>
+          </Card>
+
+          <Card n={2} title="Check what we read" active={Boolean(draft)}>
+            {draft ? <PlanCheck draft={draft} onEdit={(ref, fields) => setDraft(d => editSession(d, ref, fields))} />
+              : <p className="text-[13px]" style={muted}>Weeks, phases and sessions show here once your file is read. Nothing is saved until you add it.</p>}
+          </Card>
+
+          <Card n={3} title="Add to my calendar" active={Boolean(draft)}>
+            {placement ? (
+              <PlanAdd placement={placement} keepExisting={keepExisting} onKeepExisting={setKeepExisting} onAdd={add} saving={saving} error={saveError} />
+            ) : <p className="text-[13px]" style={muted}>Then the sessions go on your calendar from the start date, skipping days already passed.</p>}
+          </Card>
+        </div>
+      </div>
+    </div>
+  )
+}

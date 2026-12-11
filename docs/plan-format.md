@@ -4,6 +4,17 @@ CadenceIQ reads a training plan written as one table, with plain code and no AI.
 
 The format is defined in code in `src/lib/planFormat.js`. The guide, the template (`public/cadenceiq-plan-template.csv`) and this page follow it, and `planFormat.test.js` checks that the template and the examples match.
 
+## How the upload reads it
+
+The file is read in the browser and is never sent to the server. Rows above the header (a title, for example) are skipped. The upload also accepts a few common variations:
+
+- column names such as `name` / `workout` for title, or `planned tss`;
+- durations written `90`, `90 min`, `1h30m` or `1.5 h`, and spreadsheet time cells;
+- dates written `M/D/YYYY`, and spreadsheet date cells;
+- `min` / `sec`, `@`, `FTP` and `zone 2` in the structure, and `,` between steps.
+
+A ride with no structure is given one steady step at a zone guessed from its title, shown in amber for you to check or edit. A gym session with no time is given 1 hour. A session with no week and day (or date) is left out until you edit it.
+
 ## Accepted files
 
 You can upload any of these, as long as the table has the columns below with a header row:
@@ -78,7 +89,7 @@ week,1,,,,,,,,380,
 
 ## Example files
 
-`docs/plan-examples/` holds example files for the upload's tests (CIQ-87):
+`docs/plan-examples/` holds example files that the upload's tests read (`calendar/upload/planFiles.test.js`, CIQ-87):
 
 - `spring-base.csv`, `.xlsx`, `.docx` and `.pdf`: the same 4-week plan in each accepted format, with phases, weekly targets, gym days and key sessions.
 - `coach-dates.csv`: sessions given by date instead of week and day, with planned TSS, a free ride with no structure, and quoted text containing commas.

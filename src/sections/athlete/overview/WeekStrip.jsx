@@ -35,8 +35,9 @@ function DayCell({ d }) {
 
 // "Where this leaves the plan" (CIQ-84): the week around the day shown, Monday to Sunday,
 // with the next race as the screen's one pink highlight and a line on next week.
-// strip: weekStrip(); onOpenCalendar: switches to the calendar tab.
-export default function WeekStrip({ strip, onOpenCalendar }) {
+// strip: weekStrip(); onOpenCalendar: switches to the calendar tab; onUploadPlan: opens the
+// plan upload (CIQ-87), given only while there's no training plan.
+export default function WeekStrip({ strip, onOpenCalendar, onUploadPlan }) {
   const { days, planned, doneTss, plannedTss, nextWeek, race } = strip
   return (
     <div className="card px-5 py-4 flex flex-col gap-3">
@@ -60,7 +61,10 @@ export default function WeekStrip({ strip, onOpenCalendar }) {
         <p className="text-[12px]" style={{ color: 'var(--color-icon)' }}>
           {planned ? nextWeek : 'Nothing planned this week: add sessions on the calendar and they show here.'}
         </p>
-        <button onClick={onOpenCalendar} className="text-[12px] font-semibold" style={{ color: 'var(--color-blue-text)' }}>Open calendar →</button>
+        <span className="flex items-center gap-4">
+          {onUploadPlan && <button onClick={onUploadPlan} className="text-[12px] font-semibold" style={{ color: 'var(--color-blue-text)' }}>Upload my plan</button>}
+          <button onClick={onOpenCalendar} className="text-[12px] font-semibold" style={{ color: 'var(--color-blue-text)' }}>Open calendar →</button>
+        </span>
       </div>
     </div>
   )
