@@ -5,6 +5,8 @@ import { loadRecoveryDay, loadRecoveryDays } from '../../../services/recoveryApi
 import { toIsoDate } from '../../../lib/dates'
 import DayOverview from './DayOverview'
 import RecapCard from './RecapCard'
+import DayNav from './DayNav'
+import useRecap from './useRecap'
 import { loadContext } from './todayOptions'
 import { recoveryBaseline } from './adviceWhy'
 import { addDays } from '../../../lib/pmc'
@@ -16,7 +18,7 @@ const shiftDate = (iso, days) => {
 }
 
 // Today is editable; earlier days are shown as they were saved and can't be changed.
-export default function OverviewTab({ todayDate, today, todayStatus, onRetryToday, onSaveToday, calendarSync, workouts, activityByDate, races, onOpenCalendar, onAddWorkout, onRemoveWorkout, ridesStatus, onRetryRides, whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop, onConnectWhoop, onDisconnectWhoop }) {
+export default function OverviewTab({ todayDate, today, todayStatus, onRetryToday, onSaveToday, calendarSync, workouts, activityByDate, races, onOpenCalendar, onAddWorkout, onRemoveWorkout, ridesStatus, onRetryRides, whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop, onConnectWhoop }) {
   const { user } = useAuth()
   const userId = user?.id ?? null
   const [viewDate, setViewDate] = useState(todayDate)
@@ -61,35 +63,25 @@ export default function OverviewTab({ todayDate, today, todayStatus, onRetryToda
   // still be showing yesterday's recovery, which isn't today's.
   const liveRecovery = isToday && whoopLive && (!whoopLive.recoveryDate || whoopLive.recoveryDate === todayDate) ? whoopLive : null
 
-  const dateObj = new Date(viewDate + 'T12:00:00')
-  const navBtn = { color: 'var(--color-text-muted)', border: 'var(--border)', backgroundColor: 'var(--color-white)' }
+  // Yesterday and the week, relative to the day shown: the story header and the Recap card.
+  const recapState = useRecap({ userId, day: viewDate, isToday, rides, liveRecovery })
+  const nav = {
+    date: viewDate, isToday,
+    onPrev: () => setViewDate(d => shiftDate(d, -1)),
+    onNext: () => setViewDate(d => shiftDate(d, 1)),
+    onToday: () => setViewDate(todayDate),
+  }
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2">
-        <button onClick={() => setViewDate(d => shiftDate(d, -1))} aria-label="Previous day"
-          className="w-7 h-7 rounded-lg text-sm leading-none hover:opacity-80" style={navBtn}>‹</button>
-        <p className="text-base font-bold" style={{ color: 'var(--color-navy)' }}>
-          {dateObj.toLocaleDateString('en-US', { weekday: 'long' })}, {dateObj.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}
-        </p>
-        <button onClick={() => setViewDate(d => shiftDate(d, 1))} aria-label="Next day" disabled={isToday}
-          className="w-7 h-7 rounded-lg text-sm leading-none hover:opacity-80 disabled:opacity-30" style={navBtn}>›</button>
-        {!isToday && (
-          <>
-            <span className="text-[11px] px-2 py-0.5 rounded-full"
-              style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }}>Past day · view only</span>
-            <button onClick={() => setViewDate(todayDate)} className="text-[11px] font-semibold"
-              style={{ color: 'var(--color-blue-text)' }}>Back to today</button>
-          </>
-        )}
-      </div>
-
       {status === 'ready' && day ? (
         <DayOverview
           key={viewDate}
           day={day}
           readOnly={!isToday}
           onSave={onSaveToday}
+          recapState={recapState}
+          nav={nav}
           calendarSync={isToday ? calendarSync : null}
           planEvents={planEvents}
           dayItems={workouts[viewDate] ?? []}
@@ -104,21 +96,20 @@ export default function OverviewTab({ todayDate, today, todayStatus, onRetryToda
           whoopLoadFailed={whoopLoadFailed}
           onRetryWhoop={onRetryWhoop}
           onConnectWhoop={onConnectWhoop}
-          onDisconnectWhoop={onDisconnectWhoop}
         >
-          <RecapCard
-            userId={userId} day={viewDate} isToday={isToday} rides={rides} ridesStatus={ridesStatus} onRetryRides={onRetryRides}
-            liveRecovery={liveRecovery} whoopConnected={Boolean(whoopStatus?.connected)}
-          />
+          <RecapCard recapState={recapState} ridesStatus={ridesStatus} onRetryRides={onRetryRides} whoopConnected={Boolean(whoopStatus?.connected)} />
         </DayOverview>
       ) : (
-        <div className="card px-5 py-8 text-center text-sm" style={{ color: 'var(--color-text-muted)' }}>
-          {status === 'error' ? (
-            <>Couldn't load this day's schedule.{' '}
-              <button onClick={retry} className="font-semibold underline" style={{ color: 'var(--color-blue-text)' }}>Retry</button>
-            </>
-          ) : 'Loading your day…'}
-        </div>
+        <>
+          <DayNav {...nav} />
+          <div className="card px-5 py-8 text-center text-sm" style={{ color: 'var(--color-text-muted)' }}>
+            {status === 'error' ? (
+              <>Couldn't load this day's schedule.{' '}
+                <button onClick={retry} className="font-semibold underline" style={{ color: 'var(--color-blue-text)' }}>Retry</button>
+              </>
+            ) : 'Loading your day…'}
+          </div>
+        </>
       )}
     </div>
   )

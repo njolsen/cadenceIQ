@@ -9,7 +9,7 @@ import { loadWorkouts, addWorkout, updateWorkout, removeWorkout } from '../../se
 import { loadDay, saveDay } from '../../services/scheduleApi'
 import { loadRides } from '../../services/ridesApi'
 import { toIsoDate, todayIso } from '../../lib/dates'
-import { getWhoopStatus, getWhoopRecovery, connectWhoop, disconnectWhoop, WHOOP_DISCONNECTED } from '../../services/whoopApi'
+import { getWhoopStatus, getWhoopRecovery, connectWhoop, WHOOP_DISCONNECTED } from '../../services/whoopApi'
 import { syncWhoopDays } from '../../services/recoveryApi'
 import AnalyticsSection from '../analytics/AnalyticsSection'
 import ActivityDetailModal from './ActivityDetailModal'
@@ -86,10 +86,6 @@ export default function AthleteSection() {
     getWhoopRecovery()
       .then(data => setWhoopLive(data))
       .catch(() => setWhoopLoadFailed(true))
-  }
-
-  function handleDisconnectWhoop() {
-    disconnectWhoop().catch(err => setWhoopError(err.message))
   }
 
   // TSS is scored with the athlete's FTP, so a new FTP means rescoring every ride.
@@ -362,7 +358,6 @@ export default function AthleteSection() {
           whoopLoadFailed={whoopLoadFailed}
           onRetryWhoop={fetchWhoopRecovery}
           onConnectWhoop={() => connectWhoop().catch(err => setWhoopError(err.message))}
-          onDisconnectWhoop={handleDisconnectWhoop}
         />
       )}
     </div>
