@@ -21,7 +21,7 @@ function fakeDb(users) {
   const table = name => {
     const q = { filters: [], op: 'select' }
     if (name === 'app_settings') return settingsTable
-    const rows = () => (name === 'app_admins' ? admins : name === 'profiles' ? users.map(u => ({ id: u.id, first_name: u.first ?? null, last_name: null })) : [])
+    const rows = () => (name === 'app_admins' ? admins : name === 'coach_usage' ? [{ cost_usd: '0.125' }, { cost_usd: '0.2' }] : name === 'profiles' ? users.map(u => ({ id: u.id, first_name: u.first ?? null, last_name: null })) : [])
     const run = () => {
       let r = rows()
       for (const [col, vals] of q.filters) r = r.filter(x => vals.includes(x[col]))
@@ -31,6 +31,7 @@ function fakeDb(users) {
       select: () => builder,
       eq: (col, v) => { q.filters.push([col, [v]]); if (q.op === 'delete') { calls.push(`delete ${name} ${v}`); return Promise.resolve({ error: null }) } return builder },
       in: (col, v) => { q.filters.push([col, v]); return builder },
+      gte: () => builder,
       delete: () => { q.op = 'delete'; return builder },
       maybeSingle: () => Promise.resolve({ data: run()[0] ?? null, error: null }),
       then: (ok, bad) => Promise.resolve({ data: run(), error: null }).then(ok, bad),
@@ -135,5 +136,22 @@ describe('admin routes (CIQ-28)', () => {
     expect((await post('/testers/t1/restore', {})).status).toBe(200)
     expect((await post(`/testers/${OWNER}/remove`, {})).status).toBe(400)
     expect(db.calls).toEqual(['ban t1 876000h', 'delete integration_tokens t1', 'ban t1 none'])
+  })
+})
+
+describe('the AI coach switch (CIQ-70)', () => {
+  it('is off and $0 until the owner changes it, and checks what is saved', async () => {
+    expect(await (await fetch(`${base}/coach`)).json()).toEqual({ enabled: false, dailyCap: 20, monthlyLimitUsd: 0, keySet: false, model: 'claude-opus-5-5', spentUsd: 0.33 })
+    expect((await post('/coach', { enabled: 'yes', dailyCap: 5, monthlyLimitUsd: 5 })).status).toBe(400)
+    expect((await post('/coach', { enabled: true, dailyCap: 1.5, monthlyLimitUsd: 5 })).status).toBe(400)
+    expect((await post('/coach', { enabled: true, dailyCap: 5, monthlyLimitUsd: -1 })).status).toBe(400)
+    expect(await (await post('/coach', { enabled: true, dailyCap: 5, monthlyLimitUsd: 2.5 })).json()).toEqual({ enabled: true, dailyCap: 5, monthlyLimitUsd: 2.5 })
+    expect((await (await fetch(`${base}/coach`)).json())).toMatchObject({ enabled: true, dailyCap: 5, monthlyLimitUsd: 2.5 })
+  })
+
+  it('is for admins only', async () => {
+    asUser = 't1'
+    expect((await fetch(`${base}/coach`)).status).toBe(403)
+    expect((await post('/coach', { enabled: true, dailyCap: 5, monthlyLimitUsd: 5 })).status).toBe(403)
   })
 })

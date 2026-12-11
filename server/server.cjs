@@ -22,6 +22,7 @@ const { accountRouter }                                                         
 const { asRider }                                                                   = require('./riderState.cjs')
 const { adminRouter }                                                               = require('./admin.cjs')
 const { signupRouter }                                                              = require('./signup.cjs')
+const { coachRouter }                                                               = require('./coach.cjs')
 const { debugLog }                                                                  = require('./utils.cjs')
 
 const app  = express()
@@ -67,6 +68,9 @@ app.use('/api', async (req, res, next) => {
 
 // The owner's Testers card (CIQ-28): invite, list, remove / restore testers.
 app.use('/api/admin', adminRouter({ frontendOrigin: FRONTEND_ORIGIN }))
+
+// The AI coach (CIQ-70): off unless ANTHROPIC_API_KEY is set and the owner switched it on.
+app.use('/api/coach', coachRouter())
 
 // Delete my account (CIQ-35): disconnect apps, delete files, delete the account (rows cascade).
 app.use('/api/account', accountRouter({ disconnects: [disconnectStrava, disconnectGoogle, disconnectWhoop] }))
