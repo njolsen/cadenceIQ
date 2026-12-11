@@ -116,6 +116,20 @@ change, run `supabase/tests/rls_own_rows.sql` in the SQL editor: it signs in as 
 tries to read, change, delete and insert in every table, rolls everything back, and ends with
 `RLS OK` or `RLS FAILED: <what>`.
 
+### Feedback (CIQ-31)
+
+Testers press **Feedback** (bottom right of every screen): a note, and a picture of the screen
+unless they untick it, plus the page, screen size, browser and app version. Review it **weekly**:
+Settings → **Feedback** lists what's open with the screenshots (Mark done when it's handled or has
+become a CIQ story), or in the SQL editor:
+
+```sql
+select created_at, note, page, viewport, app_version, screenshot_path
+from feedback where status = 'new' order by created_at;
+```
+
+Screenshots are in Storage → `feedback`, one folder per rider. Only admins see everyone's.
+
 ## What's different when hosted
 
 The function sets `VERCEL`, which turns on hosted mode in `server/server.cjs`:

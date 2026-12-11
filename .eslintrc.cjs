@@ -1,6 +1,7 @@
 module.exports = {
   root: true,
   env: { browser: true, es2020: true },
+  globals: { __APP_VERSION__: 'readonly' }, // vite.config.js define
   extends: [
     'eslint:recommended',
     'plugin:react/recommended',
