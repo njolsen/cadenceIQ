@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { PlanFileError, parseDelimited, readPlanFile } from './planFiles'
-import { pdfPages, pdfTextToRows } from './planPdf'
+import { PlanFileError, parseDelimited, planText, readPlanFile } from './planFiles'
+import { pdfPages, pdfPagesText, pdfTextToRows } from './planPdf'
 import { readPlan } from './planRead'
 
 const example = name => { const b = readFileSync(new URL(`../../../../../docs/plan-examples/${name}`, import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length) }
@@ -77,5 +77,27 @@ describe('pdfTextToRows', () => {
       ['', '1', 'Tue', 'Sweet spot', '1:15', '10m Z2; 5m Z1'],
       ['', '1', 'Sat', 'Long', '3:00', '3h Z2'],
     ])
+  })
+})
+
+describe('a plan file as text, for AI reading (CIQ-88)', () => {
+  it('gives the text of every kind of file, tables as tab-separated rows', async () => {
+    const csv = await planText('spring-base.csv', example('spring-base.csv'))
+    expect(csv.split('\n')[0]).toMatch(/^type,week,day/)
+    const xlsx = await planText('spring-base.xlsx', example('spring-base.xlsx'))
+    expect(xlsx.split('\n')[0]).toMatch(/^type\tweek\tday/)
+    expect(xlsx).toContain('Spring base 4 weeks')
+    const docx = await planText('spring-base.docx', example('spring-base.docx'))
+    expect(docx).toMatch(/type\tweek\tday/)
+    expect(docx).toContain('Spring base 4 weeks')
+    const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
+    const pdf = pdfPagesText(await pdfPages(pdfjs, example('spring-base.pdf')))
+    expect(pdf).toContain('Spring base 4 weeks')
+    expect(pdf.split('\n').length).toBeGreaterThan(18)
+  })
+
+  it('says when a PDF has no text, and refuses old formats', async () => {
+    expect(() => pdfPagesText([[], []])).toThrow(PlanFileError)
+    await expect(planText('plan.doc', new ArrayBuffer(4))).rejects.toThrow(/\.docx/)
   })
 })

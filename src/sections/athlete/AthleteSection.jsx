@@ -54,6 +54,7 @@ export default function AthleteSection() {
   const [trainingPlan, setTrainingPlan] = useState(undefined) // the active training plan (CIQ-85) | null (none) | undefined (loading)
   const [showPlanGuide, setShowPlanGuide] = useState(false)
   const [showPlanUpload, setShowPlanUpload] = useState(false)
+  const [builtPlan, setBuiltPlan] = useState(null) // the coach's plan (CIQ-93), opened at Check
   const [showBuildPlan, setShowBuildPlan] = useState(false)
   const [seasonLoaded, setSeasonLoaded] = useState(false)
   const [legacyEvents, setLegacyEvents] = useState([]) // races found in the old workouts file
@@ -258,6 +259,7 @@ export default function AthleteSection() {
       })
       setTrainingPlan(saved.plan)
       setShowPlanUpload(false)
+      setBuiltPlan(null)
       setActiveTab('Training & Racing Calendar')
       return null
     } catch (e) {
@@ -271,11 +273,12 @@ export default function AthleteSection() {
     <>
       {showBuildPlan && (
         <BuildMyPlan races={seasonData.races ?? []} activityByDate={activityByDate} today={todayDate}
-          onClose={() => setShowBuildPlan(false)} onUpload={() => { setShowBuildPlan(false); setShowPlanUpload(true) }} />
+          onClose={() => setShowBuildPlan(false)} onUpload={() => { setShowBuildPlan(false); setBuiltPlan(null); setShowPlanUpload(true) }}
+          onBuilt={draft => { setShowBuildPlan(false); setBuiltPlan(draft); setShowPlanUpload(true) }} />
       )}
       {showPlanUpload && (
-        <PlanUpload races={seasonData.races ?? []} workouts={workouts} today={todayDate} onSave={handleCreatePlan}
-          onClose={() => setShowPlanUpload(false)} onOpenGuide={() => setShowPlanGuide(true)} onBuildPlan={openBuildPlan} />
+        <PlanUpload races={seasonData.races ?? []} workouts={workouts} today={todayDate} built={builtPlan} onSave={handleCreatePlan}
+          onClose={() => { setShowPlanUpload(false); setBuiltPlan(null) }} onOpenGuide={() => setShowPlanGuide(true)} onBuildPlan={openBuildPlan} />
       )}
       {showPlanGuide && <PlanFileGuide onClose={() => setShowPlanGuide(false)} onBuildPlan={openBuildPlan} />}
     </>

@@ -49,6 +49,7 @@ Supabase key with that prefix is the publishable one.
 | `VITE_TURNSTILE_SITE_KEY` | the same widget's **site key** | browser (build time): shows the robot test |
 | `ANTHROPIC_API_KEY` | leave unset until the owner approves AI spending (CIQ-75; see "The AI coach") | API only, **Sensitive**: the coach's key to Claude. Never a `VITE_` variable |
 | `COACH_MODEL` | optional, default `claude-opus-5-5` (also `claude-sonnet-5-5`, `claude-haiku-5-5`) | API: the coach's model; one the server has no price for keeps the coach off |
+| `PLAN_MODEL` | optional, default `claude-sonnet-5-5` | API: the model that reads plan files and builds plans (CIQ-88 / CIQ-93) |
 
 Set them for **Production**. Preview deployments get their own URLs, so Whoop / Strava login
 only works on production unless you add the preview's callback URL too. Changing a `VITE_`
@@ -258,6 +259,14 @@ never the question or answer). A question that fails half-way still counts what 
    riders' training and health data) and bump `POLICY_VERSION`, so everyone agrees again.
 
 To switch it off, set `coach_enabled = false` (immediate) or remove the key.
+
+**Plans (CIQ-88, CIQ-93)** use the same switch, caps and log (`server/planAi.cjs`, `/api/plan-ai`):
+Upload my plan offers **Let AI read it** for a file not in the plan format (the browser sends the
+file's text only), and Build my plan offers **Build it for me** (the server sends the rider's
+saved answers only, after they confirm). One call per plan, on `PLAN_MODEL`; roughly 20 cents a
+plan on Sonnet 5.5 (check prices at switch-on). The reply lands in the upload's Check step. While
+the coach is off they say "AI reading is off" / "Coming when the coach is on", and the copy-prompt
+routes keep working.
 
 ## Free-tier limits to watch
 Hobby includes about 1 million function invocations a month and up to 300 s per request.

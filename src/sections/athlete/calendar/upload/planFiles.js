@@ -107,3 +107,35 @@ export function readDocx(buffer) {
   if (!rows.length) throw new PlanFileError('No table found in the Word file. The plan has to be a table with the columns from the guide.')
   return rows.filter(r => r.some(c => c.trim()))
 }
+
+// A plan file as plain text, for AI reading (CIQ-88) when it isn't in the CadenceIQ format:
+// spreadsheet rows and Word table rows as tab-separated lines, Word paragraphs and PDF lines as
+// they are. Read in the browser; only this text is sent, and only once the rider asks.
+export async function planText(name, buffer) {
+  const type = ext(name)
+  if (['csv', 'tsv', 'txt'].includes(type)) return new TextDecoder().decode(buffer).replace(/^\uFEFF/, '').trim()
+  if (type === 'xlsx') return readXlsx(buffer).map(r => r.join('\t').trimEnd()).join('\n')
+  if (type === 'docx') return docxText(buffer)
+  if (type === 'pdf') {
+    const { readPdfText } = await import('./planPdf')
+    return readPdfText(buffer)
+  }
+  return readPlanFile(name, buffer) // throws the same message for a type we can't open
+}
+
+// Every paragraph and table of a Word document, in order.
+export function docxText(buffer) {
+  const doc = unzip(buffer)['word/document.xml']
+  if (!doc) throw new PlanFileError('The Word file has no document in it.')
+  const para = p => texts(p, 'w:t')
+  const out = []
+  for (const [block] of strFromU8(doc).matchAll(/<w:tbl>[\s\S]*?<\/w:tbl>|<w:p\b[^>]*>[\s\S]*?<\/w:p>/g)) {
+    if (block.startsWith('<w:tbl>')) {
+      for (const [, tr] of block.matchAll(/<w:tr\b[^>]*>([\s\S]*?)<\/w:tr>/g)) {
+        out.push([...tr.matchAll(/<w:tc>([\s\S]*?)<\/w:tc>/g)].map(([, tc]) =>
+          [...tc.matchAll(/<w:p\b[^>]*>([\s\S]*?)<\/w:p>/g)].map(([, p]) => para(p)).filter(Boolean).join(' ')).join('\t'))
+      }
+    } else out.push(para(block))
+  }
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim()
+}
