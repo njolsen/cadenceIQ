@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import { useProfile } from '../../context/ProfileContext'
 import { loadGarage, addBike, updateBike, addComponent, updateComponent, retireComponent, saveFit } from '../../services/garageApi'
+import { attachReport, removeReport, reportsAvailable } from '../../services/fitReportsApi'
 import { todayIso } from '../../lib/dates'
 import { BIKE_TYPES, EQUIPMENT_TYPES, defaultComponents, EXAMPLE_GARAGE } from './garageData'
 import AddBikeModal from './AddBikeModal'
@@ -75,13 +76,16 @@ export default function EquipmentSection() {
     await retireComponent(userId, id, todayIso())
     setComps(bikeId, list => list.filter(c => c.id !== id))
   })
-  const handleSaveFit = (bikeId, fit) => save(async () => {
-    const saved = await saveFit(userId, bikeId, fit)
-    setGarage(g => {
-      const others = (g.fits[bikeId] ?? []).filter(f => f.id !== saved.id)
-      return { ...g, fits: { ...g.fits, [bikeId]: [saved, ...others].sort((a, b) => b.fitDate.localeCompare(a.fitDate)) } }
-    })
+  const setFit = (bikeId, saved) => setGarage(g => {
+    const others = (g.fits[bikeId] ?? []).filter(f => f.id !== saved.id)
+    return { ...g, fits: { ...g.fits, [bikeId]: [saved, ...others].sort((a, b) => b.fitDate.localeCompare(a.fitDate)) } }
   })
+  const handleSaveFit = (bikeId, fit) => save(async () => setFit(bikeId, await saveFit(userId, bikeId, fit)))
+  const fitReports = {
+    available: reportsAvailable(userId),
+    attach: (fit, file) => save(async () => setFit(fit.bikeId, await attachReport(userId, fit, file))),
+    remove: fit => save(async () => setFit(fit.bikeId, await removeReport(fit))),
+  }
   // Saves the example bikes one by one; any already saved stay if a later one fails.
   async function handleAddExample() {
     setAddingExample(true)
@@ -157,7 +161,8 @@ export default function EquipmentSection() {
                       onAddComponent={comp => handleAddComponent(bike.id, comp)}
                       onUpdateComponent={(id, patch) => handleUpdateComponent(bike.id, id, patch)}
                       onRetireComponent={id => handleRetireComponent(bike.id, id)}
-                      onSaveFit={fit => handleSaveFit(bike.id, fit)} />
+                      onSaveFit={fit => handleSaveFit(bike.id, fit)}
+                      fitReports={fitReports} />
                   ))}
                   {bikes.length === 0 && (
                     <p className="text-xs px-1" style={{ color: 'var(--color-text-muted)' }}>None yet.</p>
