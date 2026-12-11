@@ -4,10 +4,11 @@ import { todayIso } from '../../../lib/dates'
 import { RACE_EVENT_TYPES, RACE_PRIORITIES } from '../../../lib/races'
 import { BIKEREG_REGIONS, bikeRegTypeOptions, filterBikeRegEvents } from '../../../services/bikeregApi'
 import SeasonPlanTab from './SeasonPlanTab'
+import RaceForecast from './RaceForecast'
 
 // initialTab: 'my_races' | 'find_races' | 'plan'. usual: the rider's usual week (TSS) for the
-// Plan tab's suggestion; onSavePlan(plan) → true when saved.
-export default function SeasonViewModal({ season, races, initialTab = 'my_races', usual, today, onClose, onSaveDates, onAddRace, onRemoveRace, onUpdateRace, onSavePlan }) {
+// Plan tab's suggestion; onSavePlan(plan) → true when saved. forecasts: raceForecasts() by race id.
+export default function SeasonViewModal({ season, races, forecasts = {}, initialTab = 'my_races', usual, today, onClose, onSaveDates, onAddRace, onRemoveRace, onUpdateRace, onSavePlan }) {
   const [activeTab, setActiveTab] = useState(initialTab)
   const [start, setStart] = useState(season?.start ?? '')
   const [end,   setEnd]   = useState(season?.end   ?? '')
@@ -366,6 +367,7 @@ export default function SeasonViewModal({ season, races, initialTab = 'my_races'
                         <span className="data-value text-[11px]" style={{ color: 'var(--color-text-muted)' }}>{dateLabel}</span>
                         <span className="data-value text-[11px] font-semibold" style={{ color: countdown.color }}>{countdown.text}</span>
                       </div>
+                      <RaceForecast forecast={forecasts[r.id]} />
                       {/* Registration action row */}
                       <div className="flex items-center justify-between pt-2.5" style={{ borderTop: 'var(--border)' }}>
                         <button

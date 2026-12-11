@@ -26,6 +26,7 @@ import SeasonArc from './season/SeasonArc'
 import SeasonViewModal from './season/SeasonViewModal'
 import SeasonPlanStrip from './season/SeasonPlanStrip'
 import { seasonPlan, usualWeek } from './season/seasonPlan'
+import { raceForecasts } from './season/raceForecast'
 
 const TABS = ['Overview', 'Training & Racing Calendar', 'Analytics']
 
@@ -191,7 +192,11 @@ export default function AthleteSection() {
     setSeasonData(prev => ({ ...prev, season }))
   })
   const plan = useMemo(() => seasonPlan(seasonData), [seasonData])
-  const usual = useMemo(() => usualWeek(Object.entries(activityByDate).flatMap(([date, rides]) => rides.map(r => ({ date, est_tss: r.est_tss }))), todayDate), [activityByDate, todayDate])
+  const rideLoads = useMemo(() => Object.entries(activityByDate).flatMap(([date, rides]) => rides.map(r => ({ date, est_tss: r.est_tss }))), [activityByDate])
+  const usual = useMemo(() => usualWeek(rideLoads, todayDate), [rideLoads, todayDate])
+  // Race-day form for each upcoming race (CIQ-37), from today's fitness and the planned load.
+  const forecasts = useMemo(() => raceForecasts({ races: seasonData.races, workouts, weeks: plan.weeks, rides: rideLoads, day: todayDate }),
+    [seasonData.races, workouts, plan, rideLoads, todayDate])
   // The season plan (CIQ-36) is computed from the season and races, so it re-plans whenever
   // they change; only its settings and week edits are saved. → true when saved.
   const handleSaveSeasonPlan = plan => saveData(async () => {
@@ -336,7 +341,7 @@ export default function AthleteSection() {
           )}
           <div className="card mb-4 px-6 py-3">
             <SeasonArc seasonData={seasonData} onEditDates={() => setShowSeasonDateModal('my_races')} onSetupSeason={() => setShowSeasonDateModal('my_races')} />
-            <SeasonPlanStrip plan={plan} activityByDate={activityByDate} today={todayDate}
+            <SeasonPlanStrip plan={plan} forecasts={forecasts} activityByDate={activityByDate} today={todayDate}
               onEdit={() => setShowSeasonDateModal('plan')} onOpenRaces={() => setShowSeasonDateModal('my_races')} />
           </div>
           {trainingPlan && (
@@ -379,6 +384,7 @@ export default function AthleteSection() {
             season={seasonData.season}
             races={seasonData.races ?? []}
             initialTab={showSeasonDateModal}
+            forecasts={forecasts}
             usual={usual}
             today={todayDate}
             onSavePlan={handleSaveSeasonPlan}
