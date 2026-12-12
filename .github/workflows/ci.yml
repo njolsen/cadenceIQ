@@ -1,5 +1,6 @@
 # CIQ-18: every pull request (and every push to main) must pass lint, tests and build.
 # No secrets: the app builds and the tests run without Supabase keys.
+# Third-party actions are pinned to a commit (CIQ-107); Dependabot proposes updates weekly.
 name: CI
 
 on:
@@ -19,12 +20,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
+      # CIQ-107: fail on a known high / critical hole in anything that ships (dev tools left out).
+      - run: npm audit --omit=dev --audit-level=high
       - run: npm run lint
       - run: npm test
       - run: npm run build

@@ -203,5 +203,9 @@ values and no deployment addresses.
 - 2FA ticks in section 2 (owner); Cloudflare is done.
 - Confirm DNSSEC shows Active (Cloudflare, domain → Registrations → Settings) (CIQ-105).
 - CIQ-111 send auth email through Resend + DMARC reports (before beta).
-- CIQ-106 headers + Whoop secrets off Preview, CIQ-107 repo security,
+- CIQ-107 (owner, GitHub repo Settings): Code security → secret scanning + push protection on,
+  private vulnerability reporting on, Dependabot alerts + security updates on; Branches → rule
+  for `main`: require a pull request, require the CI check, block force pushes and deletion.
+  The files are in the repo (`.github/dependabot.yml`, `SECURITY.md`, pinned actions, `npm audit` in CI).
+- CIQ-106 headers + Whoop secrets off Preview,
   CIQ-108 backups, CIQ-104 a contact address on the privacy page.
