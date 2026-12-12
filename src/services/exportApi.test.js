@@ -23,7 +23,7 @@ describe('download my data (CIQ-35)', () => {
 
   it('covers every table that holds a rider\'s data (the RLS check lists the same ones)', () => {
     const names = EXPORT_TABLES.map(t => t.table)
-    for (const t of ['profiles', 'activities', 'schedule_days', 'recovery_days', 'daily_metrics', 'workouts', 'training_plans', 'bikes', 'components', 'bike_fits', 'parts', 'bike_builds', 'seasons', 'races', 'feedback', 'sync_runs', 'coach_usage', 'coach_messages', 'coach_memory', 'coach_feedback']) {
+    for (const t of ['profiles', 'activities', 'schedule_days', 'recovery_days', 'daily_metrics', 'workouts', 'training_plans', 'bikes', 'components', 'bike_fits', 'parts', 'bike_builds', 'seasons', 'races', 'feedback', 'sync_runs', 'coach_usage', 'coach_messages', 'coach_memory', 'coach_feedback', 'coach_reviews']) {
       expect(names).toContain(t)
     }
   })

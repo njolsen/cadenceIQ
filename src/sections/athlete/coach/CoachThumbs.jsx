@@ -5,7 +5,7 @@ import { loadRatings, rate } from '../../../services/coachMemoryApi'
 
 // Thumbs up / down on something the coach wrote (CIQ-73): a chat answer or the Overview's
 // wording. Saved for the coach to read later (coach_feedback); tapping the same thumb again
-// takes it back. kind: answer | story | take; refKey: the answer's id or the day's date;
+// takes it back. kind: answer | story | take | review; refKey: the answer's id, the day's date or the week's Monday;
 // text: the words rated; onDark: on the navy panels. Hidden when it can't be saved.
 export default function CoachThumbs({ kind, refKey, text, onDark = false }) {
   const { user } = useAuth()

@@ -12,10 +12,11 @@ export function cleanFact(text) {
 }
 
 // What a thumb is on → its ref (one rating per ref): a chat answer by its saved id, or the
-// Overview's wording for a day ('story' = So today, 'take' = the coach's take). null when it
-// can't be rated (an answer that wasn't saved).
+// Overview's wording for a day ('story' = So today, 'take' = the coach's take), or a weekly
+// review by its Monday (CIQ-74). null when it can't be rated (an answer that wasn't saved).
+export const FEEDBACK_KINDS = ['answer', 'story', 'take', 'review']
 export function feedbackRef(kind, key) {
-  if (!['answer', 'story', 'take'].includes(kind)) return null
+  if (!FEEDBACK_KINDS.includes(kind)) return null
   const k = String(key ?? '')
   return /^[0-9A-Za-z-]{1,40}$/.test(k) ? `${kind}:${k}` : null
 }
