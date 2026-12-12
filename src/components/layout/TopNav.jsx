@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import { NavLink } from 'react-router-dom'
+import { Link, NavLink } from 'react-router-dom'
 import { useProfile } from '../../context/ProfileContext'
 import Avatar from '../Avatar'
 import Logo from '../Logo'
@@ -11,7 +11,7 @@ import CoachMemoryCard from './CoachMemoryCard'
 import { useAuth } from '../../context/AuthContext'
 import ConnectionsList from '../connections/ConnectionsList'
 import { useConnections } from '../../hooks/useConnections'
-import { OPEN_SETTINGS } from '../../lib/connections'
+import { OPEN_SETTINGS, SETTINGS_PARAM } from '../../lib/connections'
 
 const NAV_ITEMS = [
   { to: '/athlete',   label: 'Athlete' },
@@ -112,6 +112,15 @@ export default function TopNav() {
     const openSettings = e => { setSection(e.detail ?? null); setPanel('settings') }
     window.addEventListener(OPEN_PROFILE, open)
     window.addEventListener(OPEN_SETTINGS, openSettings)
+    // Sent here from another page (the account page's Manage connections): open, then tidy the address.
+    const params = new URLSearchParams(window.location.search)
+    if (params.has(SETTINGS_PARAM)) {
+      setSection(params.get(SETTINGS_PARAM) || null)
+      setPanel('settings')
+      params.delete(SETTINGS_PARAM)
+      const rest = params.toString()
+      window.history.replaceState(window.history.state, '', `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash}`)
+    }
     return () => { window.removeEventListener(OPEN_PROFILE, open); window.removeEventListener(OPEN_SETTINGS, openSettings) }
   }, [])
 
@@ -188,6 +197,11 @@ export default function TopNav() {
             {user && (
               <div style={{ borderTop: 'var(--border)' }} className="mt-1 pt-1">
                 <p className="px-4 pt-1.5 text-[11px] truncate" style={{ color: 'var(--color-text-muted)' }}>{user.email}</p>
+                <Link to="/account" onClick={() => setDropOpen(false)}
+                  className="block w-full text-left px-4 py-2.5 text-sm font-medium transition-colors hover:bg-black/[0.04]"
+                  style={{ color: 'var(--color-text)' }}>
+                  Account
+                </Link>
                 <button
                   onClick={() => { setDropOpen(false); signOut() }}
                   className="w-full text-left px-4 py-2.5 text-sm font-medium transition-colors hover:bg-black/[0.04]"

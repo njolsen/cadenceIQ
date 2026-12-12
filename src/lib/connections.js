@@ -73,6 +73,8 @@ export const connectedCount = rows => rows.filter(r => r.kind === 'oauth' && r.s
 
 // Opens Settings from anywhere: window.dispatchEvent(new CustomEvent(OPEN_SETTINGS, { detail: 'connections' })).
 export const OPEN_SETTINGS = 'ciq:open-settings'
+// …or from another page: /athlete?settings=connections (the account page, CIQ-96).
+export const SETTINGS_PARAM = 'settings'
 
 // The landing page's word for a source (CIQ-41): hosted, Zwift rides arrive through Strava.
 export const landingStatus = s => (s.kind === 'soon' ? 'Coming soon' : s.kind === 'local' ? 'Through Strava' : 'Available')
