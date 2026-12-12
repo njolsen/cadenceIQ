@@ -95,6 +95,27 @@ Cloudflare's proxy on, Vercel can't issue or renew the certificate.
 
 In Vercel the apex is the production domain and `www` redirects to it (308).
 
+**Hardening (CIQ-105), also in Cloudflare DNS:**
+
+| Type | Name | Content | Why |
+|---|---|---|---|
+| CAA | `@` | `0 issue "letsencrypt.org"` | only Let's Encrypt (Vercel's CA) may issue certificates; Cloudflare adds its own CAs to the answer while Universal SSL is on |
+| TXT | `@` | `v=spf1 -all` | no server may send mail for the domain |
+| TXT | `*._domainkey` | `v=DKIM1; p=` | no valid signing keys |
+| TXT | `_dmarc` | `v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s;` | receivers reject mail that fails the above |
+
+The three TXT records came from Cloudflare's Email Record Creator ("this domain doesn't send
+email"). Email on the domain (CIQ-104) replaces the SPF record, adds the sender's DKIM key (a named
+selector wins over the `*._domainkey` wildcard) and adds a report address to `_dmarc`.
+
+- **DNSSEC** is on (domain → Registrations → Settings, or DNS → Settings). Before moving the
+  domain's DNS to another provider or registrar, **turn DNSSEC off first and wait a day**, or the
+  domain stops resolving.
+- **Registrar:** auto-renew, transfer lock and WHOIS redaction on; keep the card on file valid.
+- **If Vercel can't renew the certificate** (it emails and flags the domain), check the CAA record
+  first: a new CA must be added there before Vercel can use it.
+- Keep the app's records **DNS only**: Cloudflare's "Proxying is required" banner doesn't apply.
+
 **Moving to a new address, in this order**, so connects and sign-in never break:
 1. Add the domain in Vercel and the DNS records; wait until Vercel shows it valid and HTTPS works.
 2. Add (don't replace yet) the new address everywhere that keeps a list: Supabase Auth Site URL
@@ -112,8 +133,7 @@ In Vercel the apex is the production domain and `www` redirects to it (308).
    Every allow-list keeps only the addresses in use (plus localhost for local work).
 6. Write the change in the configuration log (CIQ-103).
 
-Hardening the domain itself (DNSSEC, CAA, registrar lock, email anti-spoofing records) is CIQ-105;
-email on the domain is CIQ-104.
+Email on the domain is CIQ-104.
 
 ## Google Calendar (CIQ-20)
 

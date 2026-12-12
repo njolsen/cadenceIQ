@@ -39,7 +39,7 @@ Whoever controls these accounts controls CadenceIQ. The owner keeps the status c
 | GitHub (`njolsen`) | code, Actions secrets, the nightly sync | [ ] | |
 | Vercel (team CadenceIQ) | hosting, env vars, domains, routing rules | [ ] | review team members (CIQ-106) |
 | Supabase (org CadenceIQ) | database, auth, file storage, the secret key | [ ] | |
-| Cloudflare | the domain, DNS, Turnstile | [ ] | registrar lock + DNSSEC: CIQ-105 |
+| Cloudflare | the domain, DNS, Turnstile | [x] | security key + authenticator app; backup codes in Apple Passwords |
 | Strava (API app owner) | Strava API app, callback domain | [ ] | |
 | Whoop developer dashboard | Whoop API app, redirect URIs | n/a | no 2FA offered: unique password, protected email |
 | Google Cloud | Google Calendar OAuth client (when set up, CIQ-109) | [ ] | |
@@ -161,6 +161,10 @@ values and no deployment addresses.
 
 | Date | System | Change | Why | By |
 |---|---|---|---|---|
+| 2026-12-12 | Cloudflare DNS | TXT `v=spf1 -all`, `*._domainkey` `v=DKIM1; p=`, `_dmarc` `p=reject; sp=reject; adkim=s; aspf=s` (no report address yet) | CIQ-105: the domain sends no email, so mail claiming to be from it is rejected; replaced in CIQ-104 | owner |
+| 2026-12-12 | Cloudflare DNS | CAA `0 issue "letsencrypt.org"`; Cloudflare adds its own CAs because Universal SSL stays on (accepted: turning it off would break the site if a record were ever proxied) | CIQ-105: only Vercel's CA (and Cloudflare's) may issue certificates | owner |
+| 2026-12-12 | Cloudflare Registrar | DNSSEC enabled (Cloudflare adds the DS record at the registry); checked: auto-renew on, transfer lock on, WHOIS redaction on | CIQ-105 | owner |
+| 2026-12-12 | Cloudflare account | 2FA: security key + Microsoft Authenticator; backup codes saved | CIQ-105 | owner |
 | 2026-12-12 | Strava API app | Website → https://cadenceiqcycling.com | CIQ-68 | owner |
 | 2026-12-12 | Turnstile | removed the old .vercel.app hostname; cadenceiqcycling.com only | CIQ-68, least privilege | owner |
 | 2026-12-12 | Whoop app | removed the old .vercel.app redirect URI | CIQ-68, least privilege | owner |
@@ -185,6 +189,7 @@ values and no deployment addresses.
 
 ## Open items
 
-- 2FA ticks in section 2 (owner).
-- CIQ-105 domain hardening, CIQ-106 headers + Whoop secrets off Preview, CIQ-107 repo security,
+- 2FA ticks in section 2 (owner); Cloudflare is done.
+- Confirm DNSSEC shows Active (Cloudflare, domain → Registrations → Settings) (CIQ-105).
+- CIQ-106 headers + Whoop secrets off Preview, CIQ-107 repo security,
   CIQ-108 backups, CIQ-104 a contact address on the privacy page.
