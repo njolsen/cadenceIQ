@@ -7,6 +7,7 @@ import ProfileModal, { OPEN_PROFILE } from './ProfileModal'
 import TestersCard from './TestersCard'
 import FeedbackInbox from './FeedbackInbox'
 import YourDataCard from './YourDataCard'
+import InstallCard from './InstallCard'
 import CoachMemoryCard from './CoachMemoryCard'
 import { useAuth } from '../../context/AuthContext'
 import ConnectionsList from '../connections/ConnectionsList'
@@ -67,6 +68,8 @@ function SettingsModal({ section, onClose }) {
           <CoachMemoryCard />
 
           <YourDataCard />
+
+          <InstallCard />
 
           <LegalLinks />
         </div>

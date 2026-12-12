@@ -346,8 +346,8 @@ export default function AthleteSection() {
 
   if (activeTab === 'Training & Racing Calendar') {
     return (
-      <div className="h-full flex flex-col overflow-hidden">
-        {/* Static: header + tabs + season arc — constrained width */}
+      <div className="sm:h-full flex flex-col sm:overflow-hidden">
+        {/* Static: header + tabs + season arc — constrained width (on a phone the page scrolls past them) */}
         <div className="shrink-0 max-w-6xl w-full mx-auto px-6 pt-6">
           {pageHeader}
           {subTabs}
@@ -375,8 +375,8 @@ export default function AthleteSection() {
             </div>
           )}
         </div>
-        {/* Calendar fills all remaining height, stretches full width */}
-        <div className="flex-1 overflow-hidden px-4 pb-4">
+        {/* Calendar fills the remaining height, full width; on a phone it's one screen tall below the nav */}
+        <div className="h-[calc(100dvh-56px)] shrink-0 sm:h-auto sm:flex-1 sm:shrink overflow-hidden px-4 pb-4">
           <WeeklyCalendar
             seasonData={seasonData}
             seasonWeeks={plan.weeks}

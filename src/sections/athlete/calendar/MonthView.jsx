@@ -88,12 +88,10 @@ export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDay
                           <button
                             key={dateStr}
                             onClick={() => copiedItem ? onPasteToDay(dateStr) : onDaySelect(dateStr)}
-                            className="relative flex flex-col text-left transition-colors group"
+                            className="relative flex flex-col text-left transition-colors group min-w-0 px-1 sm:px-2.5 pt-2.5 pb-6 min-h-[110px] sm:min-h-[140px]"
                             style={{
                               backgroundColor: copiedItem ? 'rgb(var(--rgb-blue) / 0.05)' : isToday ? 'rgb(var(--rgb-pink) / 0.04)' : isSecondaryMonth ? 'rgb(var(--rgb-ink) / 0.025)' : 'var(--color-white)',
                               borderRight: '1px solid rgb(var(--rgb-ink) / 0.20)',
-                              padding: '10px 10px 26px 10px',
-                              minHeight: '140px',
                               cursor: copiedItem ? 'copy' : 'pointer',
                               overflow: 'hidden',
                             }}
@@ -113,23 +111,23 @@ export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDay
                             {/* Completed activity — mini-box */}
                             {actDay && (
                               <div
-                                className="rounded-lg px-2 py-1.5 flex-1 flex flex-col justify-between cursor-pointer"
+                                className="rounded-lg px-1 sm:px-2 py-1.5 flex-1 flex flex-col justify-between cursor-pointer min-w-0"
                                 style={{ backgroundColor: 'rgb(var(--rgb-blue) / 0.07)', border: '0.5px solid rgb(var(--rgb-good) / 0.2)' }}
                                 onClick={e => { e.stopPropagation(); onActivitySelect?.(actDay) }}
                               >
-                                <p className="text-xs font-semibold leading-tight flex items-center gap-1" style={{ color: 'var(--color-text)' }}>
+                                <p className="text-xs font-semibold leading-tight flex items-center gap-1 min-w-0" style={{ color: 'var(--color-text)' }}>
                                   <SportIcon sport={actDay.primary.sport} size={12} color="var(--color-text)" />
-                                  {actDay.primary.sport}
+                                  <span className="hidden sm:inline truncate">{actDay.primary.sport}</span>
                                 </p>
                                 {actDay.totalDuration && (
-                                  <p className="data-value text-sm font-bold leading-none mt-1" style={{ color: 'var(--color-text)' }}>{actDay.totalDuration}</p>
+                                  <p className="data-value text-[11px] sm:text-sm font-bold leading-tight sm:leading-none mt-1" style={{ color: 'var(--color-text)' }}>{actDay.totalDuration}</p>
                                 )}
                                 <div className="flex items-center gap-1 mt-1 flex-wrap">
                                   {actDay.totalDist > 0 && (
-                                    <span className="data-value text-[10px]" style={{ color: 'var(--color-text-muted)' }}>{parseFloat(actDay.totalDist).toFixed(1)} mi</span>
+                                    <span className="data-value text-[10px] hidden sm:inline" style={{ color: 'var(--color-text-muted)' }}>{parseFloat(actDay.totalDist).toFixed(1)} mi</span>
                                   )}
                                   <span className="data-value text-[10px] font-semibold" style={{ color: 'var(--color-good-text)' }}
-                                    title={actDay.tssEstimated ? 'Estimated from duration (no power data)' : undefined}>{formatTss(actDay.totalTSS, actDay.tssEstimated)} TSS</span>
+                                    title={actDay.tssEstimated ? 'Estimated from duration (no power data)' : undefined}>{formatTss(actDay.totalTSS, actDay.tssEstimated)}<span className="hidden sm:inline"> TSS</span></span>
                                 </div>
                               </div>
                             )}
@@ -175,13 +173,13 @@ export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDay
                                            : 'rgb(var(--rgb-blue) / 0.25)'
                               const label = w.name || (w.type === 'gym' ? 'Gym' : w.type === 'event' ? 'Event' : w.type === 'plan' ? 'Life Event' : 'Ride')
                               return (
-                                <div key={wi2} className="rounded-lg px-2 py-1.5 mt-1 cursor-pointer"
+                                <div key={wi2} className="rounded-lg px-1 sm:px-2 py-1.5 mt-1 cursor-pointer min-w-0"
                                   style={{ backgroundColor: bg, border: `0.5px solid ${border}` }}
                                   onClick={e => { e.stopPropagation(); onDaySelectItem(dateStr, w.id) }}
                                   onContextMenu={e => { e.preventDefault(); e.stopPropagation(); setContextMenu({ dateStr, itemId: w.id, item: w, label, x: e.clientX, y: e.clientY }) }}>
-                                  <div className="flex items-center gap-1.5">
+                                  <div className="flex items-center gap-1.5 min-w-0">
                                     <SportIcon type={w.type} size={12} color={color} />
-                                    <span className="text-xs font-medium truncate" style={{ color }}>{label}</span>
+                                    <span className="text-xs font-medium truncate min-w-0" style={{ color }}>{label}</span>
                                     {w.planId && (
                                       <span className="ml-auto shrink-0 hidden sm:inline text-[9px] font-semibold uppercase tracking-wider px-1 rounded"
                                         style={{ color: 'var(--color-text-muted)', backgroundColor: 'rgb(var(--rgb-ink) / 0.06)' }}
@@ -191,7 +189,7 @@ export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDay
                                     )}
                                   </div>
                                   {w.tss > 0 && (
-                                    <p className="data-value text-[10px] font-semibold mt-0.5" style={{ color }}>~{w.tss} TSS</p>
+                                    <p className="data-value text-[10px] font-semibold mt-0.5" style={{ color }}>~{w.tss}<span className="hidden sm:inline"> TSS</span></p>
                                   )}
                                 </div>
                               )
