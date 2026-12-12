@@ -1,0 +1,5 @@
+# Found a security problem in CadenceIQ? Please email us before sharing it anywhere else.
+Contact: mailto:hello@cadenceiqcycling.com
+Expires: 2027-12-12T00:00:00Z
+Preferred-Languages: en
+Canonical: https://cadenceiqcycling.com/.well-known/security.txt
