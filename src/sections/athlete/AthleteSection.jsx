@@ -112,12 +112,16 @@ export default function AthleteSection() {
   }, [profile.ftp]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Strava rides are read from the database, so reload once a Strava import finishes.
-  const stravaState = useStrava().sync.state
+  // A disconnect deletes the rides saved from Strava (CIQ-40), so reload then too.
+  const { state: stravaState, removedAt: stravaRemovedAt } = useStrava().sync
   const lastStravaState = useRef(stravaState)
   useEffect(() => {
     if (lastStravaState.current === 'syncing' && stravaState === 'idle') refreshActivities()
     lastStravaState.current = stravaState
   }, [stravaState]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (stravaRemovedAt) refreshActivities()
+  }, [stravaRemovedAt]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function refreshActivities() {
     const today = new Date()

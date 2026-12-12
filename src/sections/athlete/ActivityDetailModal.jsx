@@ -1,5 +1,6 @@
 import { createPortal } from 'react-dom'
 import { formatTss } from '../../lib/tss'
+import { stravaActivityUrl, VIEW_ON_STRAVA } from '../../lib/strava'
 
 function sourceLabel(src) {
   if (src === 'zwift')  return 'Zwift'
@@ -24,6 +25,18 @@ function StatRow({ label, value, unit }) {
         {value}{unit ? <span className="font-normal text-xs ml-0.5" style={{ color: 'var(--color-text-muted)' }}>{unit}</span> : null}
       </span>
     </div>
+  )
+}
+
+// Strava's terms: a ride from Strava links back to it, worded exactly "View on Strava".
+function StravaLink({ act }) {
+  const url = stravaActivityUrl(act)
+  if (!url) return null
+  return (
+    <p className="pt-2.5 pb-1 text-right">
+      <a href={url} target="_blank" rel="noopener noreferrer"
+        className="text-sm font-bold underline text-blue-text">{VIEW_ON_STRAVA}</a>
+    </p>
   )
 }
 
@@ -105,6 +118,7 @@ export default function ActivityDetailModal({ day, ftp, onClose }) {
               <StatRow label="Avg Cadence"       value={act.cadence || null} unit=" rpm" />
               <StatRow label="Calories"          value={act.calories || null} unit=" kcal" />
               <StatRow label="Whoop Strain"      value={act.strain || null} />
+              <StravaLink act={act} />
             </div>
           ))}
         </div>

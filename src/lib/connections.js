@@ -12,7 +12,7 @@ import { streakAlert } from './syncHealth'
 export const SOURCES = [
   { key: 'strava', short: 'Rides, with Garmin and Zwift ones', name: 'Strava', icon: '🔗', kind: 'oauth', brings: 'Your rides: the last 2 years, then every new one. Garmin and Zwift rides come with them.',
     note: 'Garmin and Zwift both upload to Strava, so one connection brings in every ride. A ride also read from Zwift or Garmin counts once.',
-    leaving: 'CadenceIQ stops reading Strava and gives up its access there. Rides already saved stay.' },
+    leaving: 'CadenceIQ stops reading Strava, gives up its access there and deletes the rides it saved from Strava (Strava\'s terms). Zwift, Whoop and uploaded rides stay.' },
   { key: 'whoop', short: 'Recovery, sleep and strain', name: 'Whoop', icon: '💚', kind: 'oauth', brings: 'Recovery, HRV, sleep and strain, for your daily readiness.',
     leaving: 'CadenceIQ stops reading Whoop. Recovery days already saved stay.' },
   { key: 'google', short: 'Your busy times, read only', name: 'Google Calendar', icon: '📅', kind: 'oauth', brings: 'Your busy times, so the free time for riding is worked out. Read only.',
