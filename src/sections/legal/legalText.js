@@ -64,7 +64,7 @@ export const PRIVACY = [
       'The apps you connect (Strava, Whoop, Google) receive our requests for your data, as you allowed when you connected them. We send them nothing else.',
       'Rides that came from Strava are shown only to you, as Strava’s terms require, and are never sent to an AI model.',
       'Build my plan gives you a prompt to paste into an AI chat of your choice. It holds only what you typed, and that service handles it under its own terms; we never send it anywhere ourselves.',
-      'Email: sign-in links and invitations are sent through Resend (United States), which receives your email address and the message so it can deliver it. Mail you send to an @cadenceiqcycling.com address passes through Cloudflare Email Routing on its way to the owner’s inbox.',
+      'Mail you send to an @cadenceiqcycling.com address passes through Cloudflare Email Routing on its way to the owner’s inbox.',
       'Web fonts are loaded from Google Fonts, which sees your browser’s address when a page loads.',
       'When you create an account on the home page, Cloudflare Turnstile checks that you’re not a robot. It sees your browser and its address while it checks, under Cloudflare’s privacy policy, and tells us only whether the check passed.',
     ],

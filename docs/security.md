@@ -43,7 +43,6 @@ Whoever controls these accounts controls CadenceIQ. The owner keeps the status c
 | Strava (API app owner) | Strava API app, callback domain | [ ] | |
 | Whoop developer dashboard | Whoop API app, redirect URIs | n/a | no 2FA offered: unique password, protected email |
 | Google Cloud | Google Calendar OAuth client (when set up, CIQ-109) | [ ] | |
-| Resend | sends sign-in and invite emails as the domain | [ ] | sending-only key limited to the domain (CIQ-104) |
 | Anthropic Console | the coach's API key (only once CIQ-75 is approved) | [ ] | spending limit set there too |
 
 - **Passwords:** unique per account, generated and stored in a password manager, with each
@@ -67,7 +66,6 @@ revoke the old one.
 | `GOOGLE_CLIENT_SECRET` | Google OAuth client | local `.env` only so far (CIQ-109) | Google Cloud → Credentials |
 | `TURNSTILE_SECRET_KEY` | checks the sign-up robot test | Vercel (prod) | Cloudflare → Turnstile → rotate |
 | `ANTHROPIC_API_KEY` | the coach's key to Claude | **not set** until CIQ-75 | Anthropic Console; Sensitive in Vercel |
-| Resend SMTP key | lets Supabase Auth send email as the domain | Supabase Auth SMTP settings only | Resend → API Keys: new key (Sending access, this domain only), paste in Supabase, delete the old one |
 | Supabase DB password | direct Postgres access | password manager only | Supabase → Database settings |
 
 Public by design (safe in the browser, still not committed): `VITE_SUPABASE_URL`,
@@ -120,7 +118,6 @@ class; added to `EXPORT_TABLES` / the bucket lists in `services/exportApi.js` an
 | GitHub Actions | nightly sync | data in transit; logs are **public** (outcomes only, no data) | US |
 | Cloudflare | DNS, Turnstile on sign-up | DNS lookups; browser + IP during the robot check | global |
 | Cloudflare Email Routing | forwards mail sent to hello@ / privacy@ | those messages in transit | global |
-| Resend | sends Supabase Auth's emails | the rider's email address and the sign-in / invite message | US |
 | Strava, Whoop, Google | sources the rider connects | their own data, read-only scopes | US |
 | Anthropic | the AI coach, only when switched on (CIQ-75) | the rider's question + lookups, never Strava data, names or calendar titles | US |
 
@@ -165,6 +162,8 @@ values and no deployment addresses.
 
 | Date | System | Change | Why | By |
 |---|---|---|---|---|
+| 2026-12-12 | Vercel env | `VITE_CONTACT_EMAIL` = privacy@cadenceiqcycling.com (prod + preview); redeployed | CIQ-104 | Claude |
+| 2026-12-12 | Cloudflare Email Routing | hello@ and privacy@ forward to the owner's inbox; catch-all off; MX + `cf2024-1._domainkey` added; SPF edited to `v=spf1 include:_spf.mx.cloudflare.net -all` (Email Routing's page shows `~all` as its template) | CIQ-104 | owner |
 | 2026-12-12 | Cloudflare DNS | TXT `v=spf1 -all`, `*._domainkey` `v=DKIM1; p=`, `_dmarc` `p=reject; sp=reject; adkim=s; aspf=s` (no report address yet) | CIQ-105: the domain sends no email, so mail claiming to be from it is rejected; replaced in CIQ-104 | owner |
 | 2026-12-12 | Cloudflare DNS | CAA `0 issue "letsencrypt.org"`; Cloudflare adds its own CAs because Universal SSL stays on (accepted: turning it off would break the site if a record were ever proxied) | CIQ-105: only Vercel's CA (and Cloudflare's) may issue certificates | owner |
 | 2026-12-12 | Cloudflare Registrar | DNSSEC enabled (Cloudflare adds the DS record at the registry); checked: auto-renew on, transfer lock on, WHOIS redaction on | CIQ-105 | owner |
@@ -185,8 +184,7 @@ values and no deployment addresses.
 - **Every PR:** no secrets or personal data in the diff, logs or screenshots; new data follows
   section 4's rules; CI green.
 - **Monthly:** Settings → Beta testers → Nightly sync healthy; feedback inbox read; GitHub
-  security alerts (once CIQ-107 is on) handled; Cloudflare DMARC Management shows no unknown
-  senders for the domain.
+  security alerts (once CIQ-107 is on) handled.
 - **Quarterly:** access review (section 2); allow-lists still minimal (Supabase Redirect URLs,
   OAuth redirect URIs, Turnstile hostnames); dependency updates.
 - **Yearly:** rotate the swappable secrets; re-read the privacy policy against the app; check
@@ -196,5 +194,6 @@ values and no deployment addresses.
 
 - 2FA ticks in section 2 (owner); Cloudflare is done.
 - Confirm DNSSEC shows Active (Cloudflare, domain → Registrations → Settings) (CIQ-105).
+- CIQ-111 send auth email through Resend + DMARC reports (before beta).
 - CIQ-106 headers + Whoop secrets off Preview, CIQ-107 repo security,
   CIQ-108 backups, CIQ-104 a contact address on the privacy page.

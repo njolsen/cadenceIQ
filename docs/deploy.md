@@ -142,7 +142,8 @@ address bounces instead of collecting spam. Enabling it adds Cloudflare's three 
 (`route1/2/3.mx.cloudflare.net`) and a DKIM key for forwarded mail; its SPF include is folded into
 the one SPF record below (a domain may have only one).
 
-**Sending: Resend** (free tier: 100 emails a day, 3,000 a month), used by Supabase Auth as custom
+**Sending: Resend: not set up yet (CIQ-111, before beta)**; until then Supabase's built-in sender
+handles auth email. The plan: Resend (free tier: 100 emails a day, 3,000 a month), used by Supabase Auth as custom
 SMTP for sign-in links, invites and sign-up emails. Resend's domain setup adds, all DNS only:
 `resend._domainkey` (TXT, its DKIM key: a named selector, so it wins over the `*._domainkey` null
 record) and, on the `send` subdomain, an MX and an SPF record for bounces. Nothing changes at the
@@ -154,7 +155,7 @@ apex for Resend.
 | TXT `_dmarc` | `v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s; rua=mailto:<Cloudflare's report address>` |
 
 DMARC stays at `reject`: Resend signs with the domain's own DKIM key, so its mail passes with strict
-alignment, and anything else claiming to be the domain should be refused. Reports go to
+alignment, and anything else claiming to be the domain should be refused. Reports (CIQ-111) go to
 Cloudflare's **DMARC Management** (Email → DMARC Management), which adds its own address to `rua`
 and shows who sends as the domain; check it after the first emails and monthly (section 9 of
 `docs/security.md`).
@@ -324,7 +325,7 @@ consent, the profile and the apps, as for an invited tester.
    then redeploy). Without both, the switch has no effect and Settings says so.
 2. **Email.** Supabase's built-in sender is meant for testing: it sends only a few emails an hour
    to anyone, and its sender looks generic. For more than a trickle of sign-ups, set up custom
-   SMTP: done in CIQ-104 (Resend; see "Email on the domain"). When a limit is hit, the page tells
+   SMTP: Resend, CIQ-111 (see "Email on the domain"). When a limit is hit, the page tells
    the rider to try again later.
 3. Payment isn't part of sign-up yet (CIQ-42).
 
