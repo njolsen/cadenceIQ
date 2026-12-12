@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useProfile } from '../../context/ProfileContext'
 import { useStrava } from '../../context/StravaContext'
 import { loadGarage } from '../../services/garageApi'
+import { getGarminStatus } from '../../services/garminApi'
 import { OPEN_PROFILE } from '../../components/layout/ProfileModal'
 import { OPEN_SETTINGS } from '../../lib/connections'
 import { gettingStartedSteps, showGettingStarted, skipStep, hideGettingStarted } from './gettingStarted'
@@ -19,6 +20,7 @@ export default function GettingStarted({ whoop, season, races, seasonLoaded, onS
   const { status: strava } = useStrava()
   const navigate = useNavigate()
   const [bikes, setBikes] = useState(null)
+  const [garmin, setGarmin] = useState(undefined)
   const [error, setError] = useState(null)
   const onboarding = profile.onboarding ?? {}
   const hidden = Boolean(onboarding.hiddenAt)
@@ -29,10 +31,13 @@ export default function GettingStarted({ whoop, season, races, seasonLoaded, onS
     loadGarage(user?.id ?? null)
       .then(g => { if (current) setBikes(g.bikes.filter(b => !b.retiredOn).length) })
       .catch(() => { if (current) setBikes(0) })
+    getGarminStatus()
+      .then(g => { if (current) setGarmin(g) })
+      .catch(() => { if (current) setGarmin({ connected: false, configured: false }) })
     return () => { current = false }
   }, [user?.id, hidden])
 
-  const steps = gettingStartedSteps({ ftp: profile.ftp, strava: strava ?? (strava === null ? { connected: false, configured: false } : undefined), whoop, season, races, bikes, seasonLoaded }, onboarding)
+  const steps = gettingStartedSteps({ ftp: profile.ftp, strava: strava ?? (strava === null ? { connected: false, configured: false } : undefined), whoop, garmin, season, races, bikes, seasonLoaded }, onboarding)
   if (!showGettingStarted(steps, onboarding)) return null
 
   const save = next => updateProfile({ onboarding: next }).then(() => setError(null)).catch(err => setError(err.message))
