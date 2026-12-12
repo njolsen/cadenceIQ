@@ -14,6 +14,8 @@
 // (Google Calendar event titles are personal).
 
 const MAX_DAYS = 366
+const MAX_MEMORIES = 50 // the Settings list's limit too (CIQ-73)
+const MAX_FEEDBACK = 30
 const PAGE = 1000
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 
@@ -151,6 +153,29 @@ const LOOKUPS = {
       return { today, races: data.map(r => ({ name: r.name, date: r.date, priority: r.priority, event_type: r.event_type, distance: r.distance })) }
     },
   },
+
+  // CIQ-73: what the rider asked the coach to remember, and their thumbs on its words.
+  get_memories: {
+    description: "Things the rider wants the coach to remember about them (their own words, e.g. 'long rides on Saturdays', 'knee niggle, avoid big gears'), oldest first, with when each was added or last edited. Take them into account in every answer.",
+    input_schema: { type: 'object', properties: {}, additionalProperties: false },
+    run: async ({ db, userId }) => {
+      const { data, error } = await db.from('coach_memory').select('fact, source, created_at, updated_at')
+        .eq('user_id', userId).order('id').limit(MAX_MEMORIES)
+      if (error) throw new Error('Could not read memories')
+      return { memories: data.map(m => ({ fact: m.fact, from: m.source === 'you' ? 'the rider' : 'the coach', added: m.created_at.slice(0, 10), edited: m.updated_at.slice(0, 10) })) }
+    },
+  },
+
+  get_feedback: {
+    description: "The rider's thumbs up / down on what the coach wrote before, newest first (at most 30): chat answers and the Overview's daily wording (story = 'So today', take = the coach's take), with the words they rated. Do more of what got a thumbs up and less of what got a thumbs down.",
+    input_schema: { type: 'object', properties: {}, additionalProperties: false },
+    run: async ({ db, userId }) => {
+      const { data, error } = await db.from('coach_feedback').select('created_at, kind, rating, excerpt')
+        .eq('user_id', userId).order('created_at', { ascending: false }).limit(MAX_FEEDBACK)
+      if (error) throw new Error('Could not read feedback')
+      return { feedback: data.map(f => ({ date: f.created_at.slice(0, 10), on: f.kind, rating: f.rating > 0 ? 'up' : 'down', words: String(f.excerpt ?? '').slice(0, 300) })) }
+    },
+  },
 }
 
 function dateSchema() {
@@ -178,6 +203,8 @@ function spanLabel(start, end) {
 function lookupLabel(name, input, today) {
   if (name === 'get_profile') return 'your profile'
   if (name === 'get_upcoming_races') return 'upcoming races'
+  if (name === 'get_memories') return 'what you asked it to remember'
+  if (name === 'get_feedback') return 'your thumbs up / down'
   if (!LABEL[name]) return null
   try {
     const { start, end } = dateRange(input ?? {}, today)

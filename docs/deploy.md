@@ -274,6 +274,11 @@ the last 6 messages go with the next question, so each question costs a little m
 conversation grows (they count against the same daily cap and monthly limit). The privacy update
 at switch-on should say conversations are kept until the rider clears them.
 
+**Memory and feedback (CIQ-73)**: riders keep short notes for the coach in Settings → What the
+coach remembers, and rate its answers and daily wording with thumbs up / down. Both are stored now
+(free); the coach reads them through the `get_memories` / `get_feedback` lookups once it's on. The
+privacy update at switch-on should list them.
+
 **The Overview's wording (CIQ-71)** uses the same switch, caps and log (`server/coachStory.cjs`,
 `POST /api/coach/story`, `COACH_MODEL`): once today is logged, Claude rewrites 'So today' and the
 Coach's take from the facts the rules already show that don't come from rides (today's call, the

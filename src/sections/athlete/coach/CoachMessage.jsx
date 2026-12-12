@@ -1,7 +1,8 @@
 import { answerBlocks, seenLine } from './coachText'
+import CoachThumbs from './CoachThumbs'
 
 // One message in the coach chat (CIQ-72): the rider's question on the right, the coach's
-// answer on the left with what it looked at.
+// answer on the left with what it looked at and thumbs up / down (CIQ-73).
 export default function CoachMessage({ message }) {
   if (message.role === 'rider') {
     return (
@@ -19,9 +20,12 @@ export default function CoachMessage({ message }) {
           ? <ul key={i} className="list-disc pl-5 flex flex-col gap-1">{b.items.map((parts, j) => <li key={j}><Parts parts={parts} /></li>)}</ul>
           : <p key={i}><Parts parts={b.parts} /></p>))}
       </div>
-      <p className="text-[11px] px-1" style={{ color: 'var(--color-text-muted)' }}>
-        <span aria-hidden="true">⌕ </span>{seenLine(message.seen)}
-      </p>
+      <div className="flex items-center justify-between gap-2 px-1">
+        <p className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
+          <span aria-hidden="true">⌕ </span>{seenLine(message.seen)}
+        </p>
+        <CoachThumbs kind="answer" refKey={message.id} text={message.body} />
+      </div>
     </div>
   )
 }

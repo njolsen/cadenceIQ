@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import CoachThumbs from '../coach/CoachThumbs'
 import MiniTimeline from './MiniTimeline'
 import DayNav from './DayNav'
 import { scoreColor, readinessLabel } from './readiness'
@@ -155,7 +156,7 @@ export default function StoryHeader({ day, scores, whoopState, readOnly, wake, e
               </>
             )}
           </Panel>
-          <Panel title={readOnly ? 'That day' : 'So today'} badge={today.ai ? <AiTag /> : null}>
+          <Panel title={readOnly ? 'That day' : 'So today'} badge={today.ai ? <span className="flex items-center gap-2"><CoachThumbs kind="story" refKey={day.date} text={today.lines[0]} onDark /><AiTag /></span> : null}>
             {today.lines.length
               ? <div className="flex flex-col gap-1.5">{today.lines.map(l => <p key={l} className="text-[15px] leading-relaxed">{l}</p>)}</div>
               : <p className="text-[14px]" style={{ color: soft(0.75) }}>Nothing more to go on yet.</p>}

@@ -67,7 +67,8 @@ export default function DayOverview({ children, day, readOnly, onSave, recapStat
   // (nothing from rides: those lines keep the rules wording), once per day, saved with it.
   const facts = storyFacts({ story: rulesStory, take: rulesTake, factors, planned, logged: Boolean(day.loggedAt), best: scores.windows?.[0] ?? null, race })
   const ai = useAiStory({ day, facts, ready: !readOnly && Boolean(day.loggedAt) && whoopState !== 'loading' })
-  const { story, take } = withAiStory(rulesStory, rulesTake, ai)
+  const { story, take: aiTake } = withAiStory(rulesStory, rulesTake, ai)
+  const take = aiTake?.ai ? { ...aiTake, date: day.date } : aiTake // the day the thumbs rate (CIQ-73)
   const yesterday = { status: recapState.status, story: recapState.status === 'ready' ? yesterdayStory(recapState.recap.yesterday, !readOnly) : null, onRetry: recapState.retry }
 
   // The workout an earlier pick added, while it's still on the calendar.
