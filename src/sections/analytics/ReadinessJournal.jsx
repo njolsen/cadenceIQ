@@ -5,6 +5,7 @@ import { addDays } from '../../lib/pmc'
 import { formatTss } from '../../lib/tss'
 import { scoreColor } from '../athlete/overview/readiness'
 import { ROLE_LABEL } from '../athlete/overview/todayOptions'
+import WeeklyReview from './WeeklyReview'
 import { buildJournal, journalStats, JOURNAL_DAYS, KIND_LABEL, ADHERENCE_STYLE as ADHERENCE } from './journal'
 
 const MIN_OUTCOME_DAYS = 5 // fewer next-morning readings than this and the averages say little
@@ -63,6 +64,7 @@ export default function ReadinessJournal({ userId, activities, today }) {
   const enoughOutcomes = stats.outcomeDays >= MIN_OUTCOME_DAYS
   return (
     <div className="space-y-4">
+      <WeeklyReview userId={userId} rows={rows} activities={activities} today={today} earliest={start} />
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <Stat label="Days logged" sub={`last ${JOURNAL_DAYS} days, before today`}>
           <span className="data-value font-semibold">{stats.logged}</span>

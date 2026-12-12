@@ -64,3 +64,34 @@ export async function askCoach(question) {
   }
   return { answer: json.answer, seen: Array.isArray(json.seen) ? json.seen : [], stopped: json.stopped ?? null, ids: json.ids ?? null }
 }
+
+// CIQ-74: the coach's weekly reviews. Saved ones are read through RLS (they stay readable
+// with the coach off); a new one is written by the server, at most once per week.
+const fromReview = r => ({ week: r.week_start, summary: r.summary, wentWell: r.went_well ?? null, watch: r.watch ?? null, nextWeek: r.next_week ?? null, at: r.created_at })
+
+// → { [Monday]: { week, summary, wentWell, watch, nextWeek, at } }, the last 20 weeks.
+export async function loadReviews(userId) {
+  if (!supabase || !userId) return {}
+  const { data, error } = await supabase.from('coach_reviews').select('week_start, summary, went_well, watch, next_week, created_at')
+    .order('week_start', { ascending: false }).limit(20)
+  if (error) throw new Error("Couldn't load the coach's reviews")
+  return Object.fromEntries(data.map(r => [r.week_start, fromReview(r)]))
+}
+
+// A finished week's Monday → its review. Throws with the server's reason (err.off when the
+// coach is off or at a limit).
+export async function requestReview(week) {
+  let res
+  try {
+    res = await apiFetch('/api/coach/review', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ week }) })
+  } catch {
+    throw new Error("Can't reach CadenceIQ just now. Try again in a minute.")
+  }
+  const json = await res.json().catch(() => ({}))
+  if (!res.ok || !json.review?.summary) {
+    const err = new Error(json.error || "The coach couldn't write this review just now. Try again later.")
+    err.off = Boolean(json.off)
+    throw err
+  }
+  return fromReview(json.review)
+}

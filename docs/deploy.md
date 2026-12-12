@@ -279,6 +279,15 @@ coach remembers, and rate its answers and daily wording with thumbs up / down. B
 (free); the coach reads them through the `get_memories` / `get_feedback` lookups once it's on. The
 privacy update at switch-on should list them.
 
+**Weekly review (CIQ-74)**: Analytics › Journal opens with the week's numbers (free, always).
+While the coach is on, a finished week in the last 8 gets "Write this week's review": the server
+(`server/coachReview.cjs`, `POST /api/coach/review`) reads that week through the coach's own
+lookups (logged days, Whoop recovery, rides not from Strava, fitness, races, memories, thumbs),
+asks Claude once and saves the review in `coach_reviews`, one per rider per week, never rewritten
+(a rider can read theirs but not delete it). It counts against the same daily cap and monthly
+limit; roughly 3–5 cents a review on Opus 5.5. The privacy update at switch-on should mention
+saved reviews.
+
 **The Overview's wording (CIQ-71)** uses the same switch, caps and log (`server/coachStory.cjs`,
 `POST /api/coach/story`, `COACH_MODEL`): once today is logged, Claude rewrites 'So today' and the
 Coach's take from the facts the rules already show that don't come from rides (today's call, the

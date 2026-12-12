@@ -12,6 +12,7 @@ describe('coach memory (CIQ-73)', () => {
     expect(feedbackRef('answer', 42)).toBe('answer:42')
     expect(feedbackRef('story', '2026-12-12')).toBe('story:2026-12-12')
     expect(feedbackRef('take', '2026-12-12')).toBe('take:2026-12-12')
+    expect(feedbackRef('review', '2026-12-07')).toBe('review:2026-12-07')
     expect(feedbackRef('answer', null)).toBeNull()
     expect(feedbackRef('answer', 'a-2026-12-12T10:00:00.000Z')).toBeNull()
     expect(feedbackRef('other', 1)).toBeNull()

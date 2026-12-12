@@ -48,7 +48,7 @@ export function loadRatings(userId) {
 }
 
 // Thumbs up (1) / down (-1) on what the coach wrote, or null to take it back.
-// ref: feedbackRef(); kind: answer | story | take; text: the rated words.
+// ref: feedbackRef(); kind: answer | story | take | review; text: the rated words.
 export async function rate(userId, { ref, kind, rating, text }) {
   const { error } = rating
     // user_id comes from the session (column default): an upsert may only update the columns

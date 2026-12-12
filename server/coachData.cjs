@@ -167,7 +167,7 @@ const LOOKUPS = {
   },
 
   get_feedback: {
-    description: "The rider's thumbs up / down on what the coach wrote before, newest first (at most 30): chat answers and the Overview's daily wording (story = 'So today', take = the coach's take), with the words they rated. Do more of what got a thumbs up and less of what got a thumbs down.",
+    description: "The rider's thumbs up / down on what the coach wrote before, newest first (at most 30): chat answers, the Overview's daily wording (story = 'So today', take = the coach's take) and weekly reviews (review), with the words they rated. Do more of what got a thumbs up and less of what got a thumbs down.",
     input_schema: { type: 'object', properties: {}, additionalProperties: false },
     run: async ({ db, userId }) => {
       const { data, error } = await db.from('coach_feedback').select('created_at, kind, rating, excerpt')
