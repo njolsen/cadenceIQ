@@ -2,6 +2,7 @@ import { strToU8, zipSync } from 'fflate'
 import { supabase } from './supabase'
 import { toCsv } from '../lib/csv'
 import { todayIso } from '../lib/dates'
+import { exportRow } from '../lib/garmin'
 
 // Download my data (CIQ-35): everything CadenceIQ keeps about the signed-in rider, read in the
 // browser with their own session (row-level security limits it to their rows; the filter on
@@ -73,6 +74,7 @@ data.json        everything CadenceIQ keeps about you, one key per table, as sto
 csv/             the same rows as spreadsheets, one per table (lists and settings as JSON)
 files/           your bike photos, bike-fit reports and feedback screenshots
 
+Rides from Garmin carry an attribution column naming the Garmin device that recorded them.
 Units are metric (metres, kilograms, seconds). Times are UTC unless a column is a local date.
 Not included: the keys for your connected apps (Strava, Whoop, Google), which are encrypted
 and never leave the server.
@@ -99,7 +101,9 @@ export async function exportMyData(userId, onProgress = () => {}) {
   let done = 0
   const tables = {}
   for (const t of EXPORT_TABLES) {
-    tables[t.table] = await readTable(userId, t)
+    const rows = await readTable(userId, t)
+    // Garmin's brand rules (CIQ-114): a Garmin ride keeps 'Garmin <device>' beside it.
+    tables[t.table] = t.table === 'activities' ? rows.map(exportRow) : rows
     onProgress(++done, total)
   }
   const files = {}

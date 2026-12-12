@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { useProfile } from '../../context/ProfileContext'
 import RidesStatus from '../../components/RidesStatus'
+import GarminNotice from '../../components/GarminNotice'
 import { loadRides } from '../../services/ridesApi'
 import { getWhoopHistory } from '../../services/whoopApi'
 import { useAuth } from '../../context/AuthContext'
@@ -492,6 +493,7 @@ export default function AnalyticsSection({ embedded = false, initialTab = 'Load'
           {activeTab === 'Performance' && <PerformanceTab activities={activities} range={range} profile={profile} />}
           {activeTab === 'Health'      && <HealthTab      whoopHistory={whoopHistory} range={range} />}
           {activeTab === 'Journal'     && <ReadinessJournal userId={userId} activities={activities} today={today} />}
+          {activeTab !== 'Health' && <GarminNotice rides={activities} className="mt-3" />}
         </>
       )}
     </div>

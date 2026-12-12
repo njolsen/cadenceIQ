@@ -27,6 +27,11 @@ describe('yesterdayStory', () => {
     expect(s.stats).toEqual([{ label: 'TSS', value: '~60' }, { label: 'avg HR', value: '141' }])
   })
 
+  it("names the Garmin device that recorded yesterday's ride (CIQ-114)", () => {
+    expect(yesterdayStory(yesterday({ rides: [ride({ garmin: 'Garmin Edge 840' })] })).garmin).toBe('Garmin Edge 840')
+    expect(yesterdayStory(yesterday()).garmin).toBeNull()
+  })
+
   it('describes a ride known only from Strava from our own numbers, like any other', () => {
     const s = yesterdayStory(yesterday({ rides: [ride({ sources: ['strava'] })] }))
     expect(s.text).toMatch(/^You rode 1h 40m of endurance/)

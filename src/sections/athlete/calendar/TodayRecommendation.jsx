@@ -6,6 +6,7 @@ import { minutesText } from '../overview/todayPlan'
 import { ZONE_LEGEND } from './workout-builder/workoutMath'
 import { tint } from '../../../lib/colors'
 import { nextRace } from '../../../lib/races'
+import { garminLabel, fromGarmin } from '../../../lib/garmin'
 
 const KIND_COLOR = { rest: 'var(--color-faint)', easy: 'var(--zone-1)', endurance: 'var(--zone-2)', hard: 'var(--zone-4)', long: 'var(--zone-2)' }
 const ZONE_COLOR = Object.fromEntries(ZONE_LEGEND.map(([color, name]) => [name, color]))
@@ -33,7 +34,8 @@ export default function TodayRecommendation({ today, whoopLive, activityByDate, 
     const h = Math.floor(mins / 60), m = mins % 60
     const durStr = h ? (m ? `${h}h ${m}m` : `${h}h`) : (m ? `${m}m` : '')
     const name = stravaYest[0]?.name || userYest.find(w => w.type !== 'event')?.name || 'Workout'
-    yesterdayLabel = [name, durStr && `· ${durStr}`, yesterdayTSS && `· ${yesterdayTSS} TSS`].filter(Boolean).join(' ')
+    const garmin = garminLabel(stravaYest.find(fromGarmin)) // Garmin's attribution (CIQ-114)
+    yesterdayLabel = [name, garmin && `· ${garmin}`, durStr && `· ${durStr}`, yesterdayTSS && `· ${yesterdayTSS} TSS`].filter(Boolean).join(' ')
   }
 
   // Today: the choice picked on the Overview, or the coach's call, from the same scores and
