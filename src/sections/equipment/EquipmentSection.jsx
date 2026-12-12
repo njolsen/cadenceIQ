@@ -2,10 +2,11 @@ import { useState, useEffect, useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { useProfile } from '../../context/ProfileContext'
-import { loadGarage, addBike, updateBike, addComponent, updateComponent, retireComponent, saveFit } from '../../services/garageApi'
+import { loadGarage, addBike, updateBike, setDefaultBike, addComponent, updateComponent, retireComponent, saveFit } from '../../services/garageApi'
 import { photosAvailable, attachPhoto, removePhoto, photoUrls } from '../../services/bikePhotosApi'
 import { attachReport, removeReport, reportsAvailable } from '../../services/fitReportsApi'
 import { todayIso } from '../../lib/dates'
+import { assignRides, ridesByBike, bikeLinked } from '../../lib/rideBikes'
 import { BIKE_TYPES, EQUIPMENT_TYPES, defaultComponents, EXAMPLE_GARAGE, gearRides } from './garageData'
 import AddBikeModal from './AddBikeModal'
 import BikeCard from './BikeCard'
@@ -28,7 +29,7 @@ export default function EquipmentSection() {
   const { user } = useAuth()
   const userId = user?.id ?? null
   const { profile } = useProfile()
-  const [garage, setGarage] = useState({ bikes: [], components: {}, fits: {}, gearRows: [] })
+  const [garage, setGarage] = useState({ bikes: [], components: {}, fits: {}, rideRows: [] })
   const [status, setStatus] = useState('loading') // 'loading' | 'ready' | 'error'
   const [reload, setReload] = useState(0)
   const [error, setError] = useState(null)
@@ -76,6 +77,10 @@ export default function EquipmentSection() {
     setOpenBike(saved.bike.id)
   })
   const handleUpdateBike = (id, patch) => save(async () => setBike(await updateBike(userId, id, patch)))
+  const handleDefaultBike = (id, kind, on) => save(async () => {
+    const changed = await setDefaultBike(userId, id, kind, on)
+    setGarage(g => ({ ...g, bikes: g.bikes.map(b => changed.find(c => c.id === b.id) ?? b) }))
+  })
   const handleRetireBike = id => save(async () => {
     setBike(await updateBike(userId, id, { retiredOn: todayIso() }))
     if (openBike === id) setOpenBike(null)
@@ -132,9 +137,11 @@ export default function EquipmentSection() {
     requestAnimationFrame(() => document.getElementById(`bike-${r.bikeId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
   }
 
-  // A bike linked to a Strava bike carries its rides, so componentWear() counts real miles (CIQ-22).
-  const { byGear, summary } = useMemo(() => gearRides(garage.gearRows), [garage.gearRows])
-  const bikesWithRides = garage.bikes.map(b => (b.stravaGearId ? { ...b, rides: byGear[b.stravaGearId] ?? [] } : b))
+  // A bike whose rides are counted (Strava gear, CIQ-22, or a default bike, CIQ-118) carries
+  // them, so componentWear() counts real miles; each ride is on one bike (lib/rideBikes.js).
+  const { summary } = useMemo(() => gearRides(garage.rideRows), [garage.rideRows])
+  const byBike = useMemo(() => ridesByBike(assignRides(garage.rideRows, garage.bikes)), [garage.rideRows, garage.bikes])
+  const bikesWithRides = garage.bikes.map(b => (bikeLinked(b) ? { ...b, rides: byBike[b.id] ?? [] } : b))
   const gearFor = bike => summary.map(g => {
     const other = garage.bikes.find(b => b.stravaGearId === g.id && b.id !== bike.id)
     return other ? { ...g, linkedTo: other.name } : g
@@ -203,6 +210,7 @@ export default function EquipmentSection() {
                       photo={{ url: photos[bike.photoPath] ?? null, available: photosAvailable(userId), onAttach: handleAttachPhoto(bike), onRemove: handleRemovePhoto(bike) }}
                       onToggle={() => setOpenBike(prev => (prev === bike.id ? null : bike.id))}
                       onUpdateBike={patch => handleUpdateBike(bike.id, patch)}
+                      onDefault={(kind, on) => handleDefaultBike(bike.id, kind, on)}
                       onRetire={() => handleRetireBike(bike.id)}
                       onAddComponent={comp => handleAddComponent(bike.id, comp)}
                       onUpdateComponent={(id, patch) => handleUpdateComponent(bike.id, id, patch)}

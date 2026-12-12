@@ -1,11 +1,12 @@
 import { todayIso } from '../../lib/dates'
 import { addDays } from '../../lib/pmc'
+import { bikeLinked, isIndoor } from '../../lib/rideBikes'
 
 // Did that upgrade make me faster? (CIQ-38) An equipment change (a part's install date, a
 // bike fit, a new bike) splits the rides on that bike into the weeks before and after it;
 // each side's average speed (outdoor rides), average power and power per heartbeat are
 // compared, with how sure we can be and what else changed (fitness, terrain, days so far).
-// Rides come from loadGarage's gearRows (saved rides that carry a Strava bike id).
+// Rides come from assignRides() (lib/rideBikes.js, CIQ-118): each ride once, on the bike it was on.
 
 export const WINDOW_DAYS = 56     // 8 weeks either side
 export const MIN_RIDES = 3        // per side, for any verdict
@@ -18,7 +19,7 @@ const KM_PER_MI = 1.609344
 export function equipmentChanges({ bikes = [], components = {}, fits = {} }) {
   const out = []
   for (const bike of bikes) {
-    const linked = Boolean(bike.stravaGearId)
+    const linked = bikeLinked(bike)
     const base = { bikeId: bike.id, bikeName: bike.name, linked }
     if (bike.purchasedOn) out.push({ ...base, id: `bike:${bike.id}`, kind: 'bike', date: bike.purchasedOn, label: `New bike: ${bike.name}` })
     for (const c of components[bike.id] ?? []) {
@@ -34,7 +35,7 @@ export function equipmentChanges({ bikes = [], components = {}, fits = {} }) {
 }
 
 const num = v => (v == null || v === '' ? null : Number(v))
-const indoor = r => r.trainer === true || r.sport_type === 'virtual_ride'
+const indoor = r => r.indoor ?? isIndoor(r)
 
 // One saved row → what the comparison reads, or null for a ride too short or without a time.
 export function rideNumbers(r) {
@@ -82,22 +83,23 @@ function meanCtl(series, from, to) {
   return avg((series ?? []).filter(d => d.date >= from && d.date <= to).map(d => d.ctl))
 }
 
-// The comparison for one change. rows: loadGarage's gearRows; series: daily_metrics points
-// ([{ date, ctl }], optional); garage: for the bike's Strava gear id.
+// The comparison for one change. rows: assignRides() of loadGarage's rideRows (each with
+// bikeId); series: daily_metrics points ([{ date, ctl }], optional); garage: the bikes.
 // → { status: 'unlinked' | 'future' | 'ready', window, sides, metrics: { speed, power, ef }, context, caveats }
 export function compareChange(change, { garage, rows = [], series = null, today = todayIso() }) {
   const bike = garage.bikes.find(b => b.id === change.bikeId)
-  const gear = bike?.stravaGearId
-  if (!gear) return { status: 'unlinked' }
+  if (!bikeLinked(bike)) return { status: 'unlinked' }
+  const on = r => r.bikeId === bike.id
   if (change.date >= today) return { status: 'future' }
 
   const beforeFrom = addDays(change.date, -WINDOW_DAYS)
   const afterTo = [addDays(change.date, WINDOW_DAYS), today].sort()[0]
   // A new bike: before = your other bikes' rides, after = this one's. Otherwise this bike both sides.
-  const onBefore = r => (change.kind === 'bike' ? r.gear_external_id !== gear : r.gear_external_id === gear)
+  // (A ride on no bike of yours, e.g. Strava gear you haven't linked, is still another bike's.)
+  const onBefore = r => (change.kind === 'bike' ? (r.bikeId ? !on(r) : r.sport === 'cycling') : on(r))
   const rides = rows.map(r => ({ r, x: rideNumbers(r) })).filter(({ x }) => x)
   const before = rides.filter(({ r, x }) => x.date >= beforeFrom && x.date < change.date && onBefore(r)).map(({ x }) => x)
-  const after = rides.filter(({ r, x }) => x.date > change.date && x.date <= afterTo && r.gear_external_id === gear).map(({ x }) => x)
+  const after = rides.filter(({ r, x }) => x.date > change.date && x.date <= afterTo && on(r)).map(({ x }) => x)
 
   const pick = (list, key) => list.map(x => x[key]).filter(v => v != null)
   const metrics = {

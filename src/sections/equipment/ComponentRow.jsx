@@ -11,7 +11,7 @@ const pctOf = (miles, limit) => (limit ? Math.min(Math.round((miles / limit) * 1
 function wearExplainer(w, comp) {
   if (w.missing) return `Set the ${w.missing === 'odometer' ? "bike's odometer" : w.missing === 'purchase date' ? "bike's purchase date" : 'install date'} to count miles ridden since it went on.`
   return `${w.base.toLocaleString()} at install + ${w.estimated ? '~' : ''}${w.ridden.toLocaleString()} ridden since ${fmtDate(w.installedOn)} = ${w.miles.toLocaleString()} mi`
-    + (w.estimated ? " · estimated from the bike's odometer: link this bike to its Strava rides above for real miles" : '')
+    + (w.estimated ? " · estimated from the bike's odometer: make it your bike for outdoor or indoor rides, or link its Strava bike, above for real miles" : '')
     + (w.linked ? ' · from the rides on this bike' : '')
     + (w.linked && w.indoor > 0 ? (outdoorOnly(comp) ? ` (${w.indoor.toLocaleString()} indoor mi left out)` : ` (incl. ${w.indoor.toLocaleString()} indoor mi)`) : '')
 }
