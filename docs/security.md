@@ -37,7 +37,7 @@ Whoever controls these accounts controls CadenceIQ. The owner keeps the status c
 |---|---|---|---|
 | Email account used for the logins below | password resets for everything else | [ ] | the master key: protect it first |
 | GitHub (`njolsen`) | code, Actions secrets, the nightly sync | [ ] | |
-| Vercel (team CadenceIQ) | hosting, env vars, domains, routing rules | [ ] | review team members (CIQ-106) |
+| Vercel (team CadenceIQ) | hosting, env vars, domains, routing rules | [x] | one member (the owner), checked 2026-12-12 (CIQ-106) |
 | Supabase (org CadenceIQ) | database, auth, file storage, the secret key | [ ] | |
 | Cloudflare | the domain, DNS, Turnstile | [x] | security key + authenticator app; backup codes in Apple Passwords |
 | Strava (API app owner) | Strava API app, callback domain | [ ] | |
@@ -64,7 +64,7 @@ revoke the old one.
 | `OAUTH_STATE_SECRET` | signs OAuth state | Vercel (prod), local `.env` | swap freely; logins in progress at that moment fail once |
 | `STRAVA_CLIENT_SECRET` | the Strava API app | Vercel (prod), Actions, local `.env` | strava.com/settings/api; riders' tokens keep working |
 | `GARMIN_CLIENT_SECRET` | the Garmin Connect app (CIQ-39) | Vercel (prod only, Sensitive), local `.env` | Garmin developer portal → Apps; riders' tokens keep working. Never in browser code (Garmin's rule too) |
-| `WHOOP_CLIENT_SECRET` | the Whoop API app | Vercel (prod + preview, see CIQ-106), Actions, local `.env` | Whoop developer dashboard |
+| `WHOOP_CLIENT_SECRET` | the Whoop API app | Vercel (prod only), Actions, local `.env` | Whoop developer dashboard |
 | `GOOGLE_CLIENT_SECRET` | Google OAuth client | local `.env` only so far (CIQ-109) | Google Cloud → Credentials |
 | `TURNSTILE_SECRET_KEY` | checks the sign-up robot test | Vercel (prod) | Cloudflare → Turnstile → rotate |
 | `ANTHROPIC_API_KEY` | the coach's key to Claude | **not set** until CIQ-75 | Anthropic Console; Sensitive in Vercel |
@@ -181,6 +181,7 @@ values and no deployment addresses.
 
 | Date | System | Change | Why | By |
 |---|---|---|---|---|
+| 2026-12-12 | Vercel project | `WHOOP_CLIENT_ID` / `WHOOP_CLIENT_SECRET` (and `VITE_CONTACT_EMAIL`) now Production only, so no env var reaches previews; Deployment Protection → Vercel Authentication, Standard Protection (every deployment except the custom domain needs a team login); team reviewed: one member, the owner, with 2FA | CIQ-106, least privilege | owner, Claude checked |
 | 2026-12-12 | Garmin + Vercel env | Garmin app created (Activity API only, identifiable users, no data sale, redirect → /auth/garmin/callback); `GARMIN_CLIENT_ID` / `GARMIN_CLIENT_SECRET` / `GARMIN_REDIRECT_URI` set (Production, Sensitive); redeployed | CIQ-39 | owner, Claude checked |
 | 2026-12-12 | Supabase schema | `integration_tokens` provider `garmin` + one rider per Garmin account; `activities.device` | CIQ-39 | Claude |
 | 2026-12-12 | Supabase schema | `integration_tokens.account_id` (the Strava athlete id, Credential class with the tokens) for webhook events | CIQ-97 | Claude |
@@ -222,7 +223,4 @@ values and no deployment addresses.
   private vulnerability reporting on, Dependabot alerts + security updates on; Branches → rule
   for `main`: require a pull request, require the CI check, block force pushes and deletion.
   The files are in the repo (`.github/dependabot.yml`, `SECURITY.md`, pinned actions, `npm audit` in CI).
-- CIQ-106 (owner, Vercel): delete `WHOOP_CLIENT_ID` / `WHOOP_CLIENT_SECRET` from Preview (Settings →
-  Environment Variables; keep Production); Settings → Deployment Protection → Vercel Authentication
-  on for previews ("Standard Protection"); review team members and that each has 2FA. Log each in section 8.
 - CIQ-108 backups, CIQ-104 a contact address on the privacy page.
