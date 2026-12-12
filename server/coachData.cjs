@@ -164,6 +164,29 @@ function dateSchema() {
   }
 }
 
+// What a lookup read, in the rider's words, for the chat (CIQ-72): 'rides 1–7 Dec',
+// 'recovery 14 Nov–11 Dec', 'your profile'. null when Claude's dates were refused.
+const LABEL = { get_rides: 'rides', get_fitness: 'fitness / fatigue / form', get_recovery: 'recovery', get_readiness_journal: 'readiness journal' }
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+function dayMonth(iso) { const [, m, d] = iso.split('-').map(Number); return { d, m: MONTHS[m - 1] } }
+function spanLabel(start, end) {
+  const a = dayMonth(start), b = dayMonth(end)
+  if (start === end) return `${b.d} ${b.m}`
+  if (start.slice(0, 7) === end.slice(0, 7)) return `${a.d}–${b.d} ${b.m}`
+  return `${a.d} ${a.m}–${b.d} ${b.m}` + (start.slice(0, 4) === end.slice(0, 4) ? '' : ` ${end.slice(0, 4)}`)
+}
+function lookupLabel(name, input, today) {
+  if (name === 'get_profile') return 'your profile'
+  if (name === 'get_upcoming_races') return 'upcoming races'
+  if (!LABEL[name]) return null
+  try {
+    const { start, end } = dateRange(input ?? {}, today)
+    return `${LABEL[name]} ${spanLabel(start, end)}`
+  } catch {
+    return null
+  }
+}
+
 // The tool list for Claude.
 const COACH_TOOLS = Object.entries(LOOKUPS).map(([name, { description, input_schema }]) => ({ name, description, input_schema }))
 
@@ -179,4 +202,4 @@ async function runLookup(ctx, name, input) {
   }
 }
 
-module.exports = { COACH_TOOLS, LOOKUPS, runLookup, dateRange, withoutStrava, LookupError }
+module.exports = { COACH_TOOLS, LOOKUPS, runLookup, lookupLabel, dateRange, withoutStrava, LookupError }

@@ -3,9 +3,9 @@ import { createRequire } from 'module'
 
 const require = createRequire(import.meta.url)
 const express = require('express')
-const { coachRouter } = require('./coach.cjs')
+const { coachRouter, historyTurns } = require('./coach.cjs')
 const { costUsd, periodStarts } = require('./coachLimits.cjs')
-const { runLookup, COACH_TOOLS, dateRange } = require('./coachData.cjs')
+const { runLookup, COACH_TOOLS, dateRange, lookupLabel } = require('./coachData.cjs')
 
 const ME = 'rider-1'
 const OTHER = 'rider-2'
@@ -19,8 +19,10 @@ function fakeDb(tables, { ignoreNeq = false } = {}) {
     let opts = {}
     let limit = Infinity
     let range = null
+    let sort = null
     const rows = () => {
       let out = (tables[name] ?? []).filter(r => filters.every(f => f(r)))
+      if (sort) out = [...out].sort((a, z) => (a[sort.k] < z[sort.k] ? -1 : 1) * (sort.asc ? 1 : -1))
       if (range) out = out.slice(range[0], range[1] + 1)
       return out.slice(0, limit)
     }
@@ -30,11 +32,14 @@ function fakeDb(tables, { ignoreNeq = false } = {}) {
       neq: (k, v) => { if (!ignoreNeq) filters.push(r => r[k] !== v); return b },
       gte: (k, v) => { filters.push(r => r[k] >= v); return b },
       lte: (k, v) => { filters.push(r => r[k] <= v); return b },
-      order: () => b,
+      order: (k, o = {}) => { if (k === 'id') sort = { k, asc: o.ascending !== false }; return b },
       limit: n => { limit = n; return b },
       range: (a, z) => { range = [a, z]; return b },
       maybeSingle: () => Promise.resolve({ data: rows()[0] ?? null, error: null }),
-      insert: row => { (tables[name] ??= []).push({ created_at: new Date().toISOString(), ...row }); return Promise.resolve({ error: null }) },
+      insert: row => {
+        for (const r of [row].flat()) { tables[name] ??= []; tables[name].push({ id: tables[name].length + 1, created_at: new Date().toISOString(), ...r }) }
+        return Promise.resolve({ error: null })
+      },
       upsert: row => { tables[name] = [{ ...(tables[name]?.[0] ?? {}), ...row }]; return Promise.resolve({ error: null }) },
       then: (ok, bad) => Promise.resolve(opts.head ? { count: rows().length, data: null, error: null } : { data: rows(), error: null }).then(ok, bad),
     }
@@ -71,6 +76,7 @@ function data() {
       ],
       races: [{ user_id: ME, name: 'Spring Crit', date: '2999-04-01', priority: 'A', event_type: 'Crit', distance: '40 km' }],
       coach_usage: [],
+      coach_messages: [],
     },
   }
 }
@@ -190,7 +196,7 @@ describe('asking the coach', () => {
   it('runs the lookups Claude asks for, answers, and records the tokens and cost', async () => {
     client = fakeClient([toolUse('get_rides', { start: fixture.d(7), end: fixture.today }), answer('Ride easy today.')])
     const r = await ask('  Should I ride hard today?  ')
-    expect(await r.json()).toEqual({ answer: 'Ride easy today.', lookups: ['get_rides'], stopped: 'end_turn' })
+    expect(await r.json()).toEqual({ answer: 'Ride easy today.', lookups: ['get_rides'], seen: [lookupLabel('get_rides', { start: fixture.d(7), end: fixture.today })], stopped: 'end_turn', saved: true })
 
     const [first, second] = client.requests
     expect(first.model).toBe('claude-opus-5-5')
@@ -222,6 +228,53 @@ describe('asking the coach', () => {
     client = fakeClient(Array.from({ length: 6 }, () => toolUse('get_profile')))
     expect(await (await ask('Loop')).json()).toMatchObject({ stopped: 'turns', lookups: Array(6).fill('get_profile') })
     expect(client.requests).toHaveLength(6)
+  })
+
+  it('saves the conversation and sends the last few messages with the next question (CIQ-72)', async () => {
+    client = fakeClient([toolUse('get_recovery', { start: '2026-12-01', end: '2026-12-07' }), answer('Recovery dipped mid-week.'), answer('Yes: keep Saturday easy.')])
+    await ask('Why was readiness low this week?')
+    expect(fixture.tables.coach_messages.map(m => [m.user_id, m.role, m.body])).toEqual([
+      [ME, 'rider', 'Why was readiness low this week?'],
+      [ME, 'coach', 'Recovery dipped mid-week.'],
+    ])
+    expect(fixture.tables.coach_messages[1]).toMatchObject({ seen: ['recovery 1–7 Dec'], stopped: 'end_turn' })
+    fixture.tables.coach_messages.push({ id: 99, user_id: OTHER, role: 'rider', body: 'Not mine' })
+    await ask('Should I ease off then?')
+    const last = client.requests.at(-1).messages
+    expect(last.map(m => m.role)).toEqual(['user', 'assistant', 'user'])
+    expect(last[0].content).toBe('Why was readiness low this week?')
+    expect(last[1].content).toBe('Recovery dipped mid-week.')
+    expect(last[2].content).toContain('Should I ease off then?')
+    expect(JSON.stringify(last)).not.toContain('Not mine')
+    expect(fixture.tables.coach_messages.filter(m => m.user_id === ME)).toHaveLength(4)
+  })
+
+  it("doesn't save a question the coach couldn't answer", async () => {
+    client = fakeClient([Object.assign(new Error('overloaded'), { status: 529 })])
+    expect((await ask('Anything?')).status).toBe(502)
+    expect(fixture.tables.coach_messages).toHaveLength(0)
+  })
+
+  it('lookupLabel says what was read in plain words', () => {
+    expect(lookupLabel('get_rides', { start: '2026-12-01', end: '2026-12-07' })).toBe('rides 1–7 Dec')
+    expect(lookupLabel('get_recovery', {}, '2026-12-11')).toBe('recovery 14 Nov–11 Dec')
+    expect(lookupLabel('get_fitness', { start: '2025-12-20', end: '2026-01-05' })).toBe('fitness / fatigue / form 20 Dec–5 Jan 2026')
+    expect(lookupLabel('get_readiness_journal', { start: '2026-12-05', end: '2026-12-05' })).toBe('readiness journal 5 Dec')
+    expect(lookupLabel('get_profile')).toBe('your profile')
+    expect(lookupLabel('get_upcoming_races')).toBe('upcoming races')
+    expect(lookupLabel('get_rides', { start: 'nope' })).toBeNull()
+    expect(lookupLabel('get_secrets')).toBeNull()
+  })
+
+  it('historyTurns starts with a question, alternates and keeps at most the cut text', () => {
+    const turns = historyTurns([
+      { role: 'coach', body: 'orphan answer' },
+      { role: 'rider', body: 'q1' }, { role: 'coach', body: 'a'.repeat(5000) },
+      { role: 'rider', body: 'q2 lost' }, { role: 'rider', body: 'q3' }, { role: 'coach', body: 'a3' },
+      { role: 'rider', body: 'unanswered' },
+    ])
+    expect(turns.map(t => [t.role, t.content.slice(0, 3)])).toEqual([['user', 'q1'], ['assistant', 'aaa'], ['user', 'q3'], ['assistant', 'a3']])
+    expect(turns[1].content).toHaveLength(4000)
   })
 
   it('refuses an empty or very long question', async () => {

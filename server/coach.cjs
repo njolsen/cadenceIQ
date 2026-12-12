@@ -7,22 +7,31 @@
 // the server: the Anthropic client isn't even created.
 //
 //   GET  /api/coach/status → { on, reason, message }   reason: off | model | daily | monthly
-//   POST /api/coach/ask { question } → { answer, lookups, stopped }
+//   POST /api/coach/ask { question } → { answer, lookups, seen, stopped }
+//
+// The chat (CIQ-72): each answered question and its answer are saved in coach_messages (the
+// rider reads and clears their own through RLS; only the server writes), and the last few
+// messages go back to Claude with the next question, so a follow-up has its context. seen:
+// what the lookups read, in the rider's words ('rides 1–7 Dec'), shown under the answer.
 //
 // Claude answers with the lookups in coachData.cjs (the rider's own data, never Strava's);
 // every asked question is written to coach_usage with its tokens and cost, which the daily
 // cap and the monthly limit are checked against before the next one.
 //
 // Never log questions, answers or lookup results: they hold the rider's health data.
+// The saved conversation holds only what the rider typed and Claude's answers, which come
+// from the lookups below (never Strava's data).
 
 const express = require('express')
 const { getAdmin } = require('./supabaseAdmin.cjs')
 const { COACH_OFF, DEFAULT_MODEL, coachGate, recordUsage } = require('./coachLimits.cjs')
-const { COACH_TOOLS, runLookup } = require('./coachData.cjs')
+const { COACH_TOOLS, runLookup, lookupLabel } = require('./coachData.cjs')
 
 const MAX_QUESTION = 2000
 const MAX_TURNS = 6 // Claude's requests per question, lookups included
 const MAX_TOKENS = 8000
+const HISTORY = 6 // earlier messages sent with a question (3 questions and their answers)
+const HISTORY_CHARS = 4000 // of each
 
 const SYSTEM = `You are CadenceIQ's cycling coach, talking to one self-coached rider about their own training.
 Answer from their data: use the lookups to read their rides, fitness / fatigue / form, recovery, readiness journal, races and profile before giving advice, and quote the numbers you used. Never invent a number; when data is missing, say what is missing.
@@ -43,12 +52,28 @@ function addUsage(total, u = {}) {
   for (const k of ['input_tokens', 'output_tokens', 'cache_read_input_tokens', 'cache_creation_input_tokens']) total[k] = (total[k] ?? 0) + (u[k] ?? 0)
 }
 
-// One question → { answer, lookups, stopped }. stopped: end_turn | refusal | max_tokens | turns.
+// Saved messages (oldest first) → Claude's turns: rider → user, coach → assistant, starting
+// with a question and alternating, each cut to HISTORY_CHARS.
+function historyTurns(rows = []) {
+  const turns = []
+  for (const r of rows) {
+    const role = r.role === 'rider' ? 'user' : 'assistant'
+    if (!turns.length && role !== 'user') continue
+    if (turns.length && turns[turns.length - 1].role === role) turns.pop()
+    turns.push({ role, content: String(r.body ?? '').slice(0, HISTORY_CHARS) })
+  }
+  if (turns.length && turns[turns.length - 1].role === 'user') turns.pop()
+  return turns
+}
+
+// One question → { answer, lookups, seen, stopped }. stopped: end_turn | refusal | max_tokens | turns.
 // Tokens and lookups are added to `usage` and `lookups` as they happen, so a question that
 // fails half-way still counts what it spent. The tools and system prompt are cached, so the
 // loop's follow-up requests read them back.
-async function askClaude({ client, model, question, ctx, usage = {}, lookups = [] }) {
-  const messages = [{ role: 'user', content: `Today is ${ctx.today}.\n\n${question}` }]
+// history: historyTurns() of the conversation so far.
+async function askClaude({ client, model, question, ctx, history = [], usage = {}, lookups = [] }) {
+  const messages = [...history, { role: 'user', content: `Today is ${ctx.today}.\n\n${question}` }]
+  const seen = []
   for (let turn = 0; turn < MAX_TURNS; turn++) {
     const res = await client.messages.create({
       model,
@@ -60,20 +85,22 @@ async function askClaude({ client, model, question, ctx, usage = {}, lookups = [
     })
     addUsage(usage, res.usage)
     const text = res.content.filter(b => b.type === 'text').map(b => b.text).join('\n').trim()
-    if (res.stop_reason === 'refusal') return { answer: "The coach can't help with that one.", lookups, stopped: 'refusal' }
-    if (res.stop_reason === 'max_tokens') return { answer: text || "The coach's answer was too long. Try a narrower question.", lookups, stopped: 'max_tokens' }
-    if (res.stop_reason !== 'tool_use') return { answer: text, lookups, stopped: 'end_turn' }
+    if (res.stop_reason === 'refusal') return { answer: "The coach can't help with that one.", lookups, seen, stopped: 'refusal' }
+    if (res.stop_reason === 'max_tokens') return { answer: text || "The coach's answer was too long. Try a narrower question.", lookups, seen, stopped: 'max_tokens' }
+    if (res.stop_reason !== 'tool_use') return { answer: text, lookups, seen, stopped: 'end_turn' }
 
     messages.push({ role: 'assistant', content: res.content })
     const results = []
     for (const block of res.content.filter(b => b.type === 'tool_use')) {
       lookups.push(block.name)
+      const label = lookupLabel(block.name, block.input, ctx.today)
+      if (label && !seen.includes(label)) seen.push(label)
       const { content, isError } = await runLookup(ctx, block.name, block.input)
       results.push({ type: 'tool_result', tool_use_id: block.id, content, ...(isError ? { is_error: true } : {}) })
     }
     messages.push({ role: 'user', content: results })
   }
-  return { answer: 'The coach needed too many lookups for that one. Try a narrower question.', lookups, stopped: 'turns' }
+  return { answer: 'The coach needed too many lookups for that one. Try a narrower question.', lookups, seen, stopped: 'turns' }
 }
 
 // getDb: the service-key client; apiKey: ANTHROPIC_API_KEY; makeClient(apiKey) for tests.
@@ -118,7 +145,11 @@ function coachRouter({
     const lookups = []
     let result = null
     try {
-      result = await askClaude({ client, model, question, ctx: { db, userId: req.userId, today: today() }, usage, lookups })
+      const { data: earlier, error } = await db.from('coach_messages').select('role, body')
+        .eq('user_id', req.userId).order('id', { ascending: false }).limit(HISTORY)
+      if (error) throw new Error('Could not read the conversation')
+      const history = historyTurns([...earlier].reverse())
+      result = await askClaude({ client, model, question, ctx: { db, userId: req.userId, today: today() }, history, usage, lookups })
     } catch (err) {
       console.error('Coach failed:', err.status ?? '', err.name)
     }
@@ -129,10 +160,16 @@ function coachRouter({
       console.error('Coach usage not saved:', err.message)
     }
     if (!result) return res.status(502).json({ error: "The coach couldn't answer just now. Try again in a minute" })
-    res.json({ answer: result.answer, lookups: result.lookups, stopped: result.stopped })
+    // The conversation: the question, then the answer (ids keep the order).
+    const { error: saveError } = await db.from('coach_messages').insert([
+      { user_id: req.userId, role: 'rider', body: question },
+      { user_id: req.userId, role: 'coach', body: result.answer.slice(0, 20000), seen: result.seen, stopped: result.stopped },
+    ])
+    if (saveError) console.error('Coach conversation not saved:', saveError.message)
+    res.json({ answer: result.answer, lookups: result.lookups, seen: result.seen, stopped: result.stopped, saved: !saveError })
   })
 
   return router
 }
 
-module.exports = { coachRouter, askClaude, SYSTEM }
+module.exports = { coachRouter, askClaude, historyTurns, SYSTEM }
