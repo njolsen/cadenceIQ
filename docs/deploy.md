@@ -43,7 +43,7 @@ Supabase key with that prefix is the publishable one.
 | `FRONTEND_ORIGIN` | `https://<your-domain>` | API: where OAuth callbacks send the rider back |
 | `OAUTH_STATE_SECRET` | 32+ random characters (`openssl rand -hex 32`) | API: signs the OAuth state |
 | `TOKEN_ENCRYPTION_KEY` | 64 hex characters (`openssl rand -hex 32`), **the same** in `.env` and the GitHub Actions secret | API + nightly job: encrypts OAuth tokens in the database (see below) |
-| `VITE_CONTACT_EMAIL` | optional: the address shown on /privacy and /terms for questions and data requests (without it they point to the Feedback button) | frontend |
+| `VITE_CONTACT_EMAIL` | `privacy@<your-domain>` (CIQ-104): the address shown on /privacy and /terms for questions and data requests (without it they point to the Feedback button) | frontend |
 | `MAX_TESTERS` | optional, default `10` | API: the rider limit before the sign-up switch is first saved (CIQ-28; after that, Settings → Beta testers) |
 | `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile widget's **secret key** (see "Sign-up from the landing page") | API only: checks the robot test; without it sign-up stays closed |
 | `VITE_TURNSTILE_SITE_KEY` | the same widget's **site key** | browser (build time): shows the robot test |
@@ -133,7 +133,43 @@ selector wins over the `*._domainkey` wildcard) and adds a report address to `_d
    Every allow-list keeps only the addresses in use (plus localhost for local work).
 6. Write the change in the configuration log (CIQ-103).
 
-Email on the domain is CIQ-104.
+## Email on the domain (CIQ-104)
+
+**Receiving: Cloudflare Email Routing** (free; Email → Email Routing). Two addresses forward to the
+owner's own inbox: `hello@` (general, the security.txt contact) and `privacy@` (data requests, shown
+on /privacy and /terms through `VITE_CONTACT_EMAIL`). **Catch-all stays off**, so mail to any other
+address bounces instead of collecting spam. Enabling it adds Cloudflare's three MX records
+(`route1/2/3.mx.cloudflare.net`) and a DKIM key for forwarded mail; its SPF include is folded into
+the one SPF record below (a domain may have only one).
+
+**Sending: Resend: not set up yet (CIQ-111, before beta)**; until then Supabase's built-in sender
+handles auth email. The plan: Resend (free tier: 100 emails a day, 3,000 a month), used by Supabase Auth as custom
+SMTP for sign-in links, invites and sign-up emails. Resend's domain setup adds, all DNS only:
+`resend._domainkey` (TXT, its DKIM key: a named selector, so it wins over the `*._domainkey` null
+record) and, on the `send` subdomain, an MX and an SPF record for bounces. Nothing changes at the
+apex for Resend.
+
+| Record | Value after CIQ-104 |
+|---|---|
+| TXT `@` (SPF) | `v=spf1 include:_spf.mx.cloudflare.net -all` (Email Routing's include, still hard fail) |
+| TXT `_dmarc` | `v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s; rua=mailto:<Cloudflare's report address>` |
+
+DMARC stays at `reject`: Resend signs with the domain's own DKIM key, so its mail passes with strict
+alignment, and anything else claiming to be the domain should be refused. Reports (CIQ-111) go to
+Cloudflare's **DMARC Management** (Email → DMARC Management), which adds its own address to `rua`
+and shows who sends as the domain; check it after the first emails and monthly (section 9 of
+`docs/security.md`).
+
+**Supabase → Authentication → Emails → SMTP settings:** enable custom SMTP; host `smtp.resend.com`,
+port `465`, username `resend`, password = a Resend API key with **Sending access only, limited to
+cadenceiqcycling.com** (typed straight into Supabase, kept nowhere else; to rotate, make a new key,
+paste it in Supabase, delete the old one in Resend); sender `no-reply@cadenceiqcycling.com`, name
+`CadenceIQ`. Then Authentication → Rate limits: emails per hour can rise above the built-in
+sender's few (keep it well under Resend's 100 a day).
+
+**Test after any change:** a sign-in link, a tester invite and (with sign-up on) a landing-page
+sign-up, each to an outside inbox (Gmail is strict): it arrives, isn't in spam, and the message's
+"show original" says SPF, DKIM and DMARC **pass**.
 
 ## Google Calendar (CIQ-20)
 
@@ -289,8 +325,8 @@ consent, the profile and the apps, as for an invited tester.
    then redeploy). Without both, the switch has no effect and Settings says so.
 2. **Email.** Supabase's built-in sender is meant for testing: it sends only a few emails an hour
    to anyone, and its sender looks generic. For more than a trickle of sign-ups, set up custom
-   SMTP (Supabase → Authentication → Emails → SMTP; a sender such as Resend or Postmark, also
-   needed for CIQ-91). When the limit is hit, the page tells the rider to try again later.
+   SMTP: Resend, CIQ-111 (see "Email on the domain"). When a limit is hit, the page tells
+   the rider to try again later.
 3. Payment isn't part of sign-up yet (CIQ-42).
 
 ## The AI coach (CIQ-70, switched on in CIQ-75)
