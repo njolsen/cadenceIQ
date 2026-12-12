@@ -37,7 +37,7 @@ Whoever controls these accounts controls CadenceIQ. The owner keeps the status c
 |---|---|---|---|
 | Email account used for the logins below | password resets for everything else | [ ] | the master key: protect it first |
 | GitHub (`njolsen`) | code, Actions secrets, the nightly sync | [ ] | |
-| Vercel (team CadenceIQ) | hosting, env vars, domains, routing rules | [ ] | review team members (CIQ-106) |
+| Vercel (team CadenceIQ) | hosting, env vars, domains, routing rules | [x] | one member (the owner), checked 2026-12-12 (CIQ-106) |
 | Supabase (org CadenceIQ) | database, auth, file storage, the secret key | [ ] | |
 | Cloudflare | the domain, DNS, Turnstile | [x] | security key + authenticator app; backup codes in Apple Passwords |
 | Strava (API app owner) | Strava API app, callback domain | [ ] | |
@@ -64,7 +64,7 @@ revoke the old one.
 | `OAUTH_STATE_SECRET` | signs OAuth state | Vercel (prod), local `.env` | swap freely; logins in progress at that moment fail once |
 | `STRAVA_CLIENT_SECRET` | the Strava API app | Vercel (prod), Actions, local `.env` | strava.com/settings/api; riders' tokens keep working |
 | `GARMIN_CLIENT_SECRET` | the Garmin Connect app (CIQ-39) | Vercel (prod only, Sensitive), local `.env` | Garmin developer portal → Apps; riders' tokens keep working. Never in browser code (Garmin's rule too) |
-| `WHOOP_CLIENT_SECRET` | the Whoop API app | Vercel (prod + preview, see CIQ-106), Actions, local `.env` | Whoop developer dashboard |
+| `WHOOP_CLIENT_SECRET` | the Whoop API app | Vercel (prod only), Actions, local `.env` | Whoop developer dashboard |
 | `GOOGLE_CLIENT_SECRET` | Google OAuth client | local `.env` only so far (CIQ-109) | Google Cloud → Credentials |
 | `TURNSTILE_SECRET_KEY` | checks the sign-up robot test | Vercel (prod) | Cloudflare → Turnstile → rotate |
 | `ANTHROPIC_API_KEY` | the coach's key to Claude | **not set** until CIQ-75 | Anthropic Console; Sensitive in Vercel |
@@ -122,10 +122,25 @@ class; added to `EXPORT_TABLES` / the bucket lists in `services/exportApi.js` an
 | Cloudflare Email Routing | forwards mail sent to hello@ / privacy@ | those messages in transit | global |
 | Strava, Whoop, Google | sources the rider connects | their own data, read-only scopes | US |
 | Garmin | Garmin Connect, a source the rider connects (CIQ-39) | pushes the rider's activities to us; we call it only for the user id, permissions and deregistration; Garmin data is never sold, shared, sent to AI or used to train AI (our Garmin app's terms) | US |
+| Google Fonts | the app's fonts, loaded by the browser | the browser's address on page load | global |
+| OpenStreetMap (Overpass, Nominatim) | Find shops near me in My Garage, called by the browser | the rider's location, only when they click it; not saved by us | EU |
 | Anthropic | the AI coach, only when switched on (CIQ-75) | the rider's question + lookups, never Strava or Garmin data, names or calendar titles | US |
 
 A new service is added here, to the privacy policy's "Who can see it" and to the Garmin
 application's processor list (CIQ-27) before it receives any rider data.
+
+**What the browser may reach (CIQ-106).** `vercel.json` sends a Content-Security-Policy with every
+page: scripts only from the site and Turnstile; connections only to the site, Supabase, Google
+Fonts and OpenStreetMap; images from the site, Supabase (signed links), `data:` and `blob:`; no
+plugins, no framing by other sites (`frame-ancestors 'none'`, `X-Frame-Options: DENY`), forms only
+to the site. Also `nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`,
+`Cross-Origin-Opener-Policy: same-origin`, and a Permissions-Policy with camera, microphone,
+payment and USB off and location for the site only (Find shops near me). HSTS is Vercel's own.
+`style-src` keeps `'unsafe-inline'` because React draws inline styles; scripts have no such
+exception. **The policy and this table change together:** a new service the browser calls is
+added to the header's list and here (and to the privacy policy) in the same PR, or the browser
+blocks it. After a change, open the site with the browser console showing and look for
+"Content Security Policy" errors.
 
 ## 6. Retention
 
@@ -166,6 +181,7 @@ values and no deployment addresses.
 
 | Date | System | Change | Why | By |
 |---|---|---|---|---|
+| 2026-12-12 | Vercel project | `WHOOP_CLIENT_ID` / `WHOOP_CLIENT_SECRET` (and `VITE_CONTACT_EMAIL`) now Production only, so no env var reaches previews; Deployment Protection → Vercel Authentication, Standard Protection (every deployment except the custom domain needs a team login); team reviewed: one member, the owner, with 2FA | CIQ-106, least privilege | owner, Claude checked |
 | 2026-12-12 | Garmin + Vercel env | Garmin app created (Activity API only, identifiable users, no data sale, redirect → /auth/garmin/callback); `GARMIN_CLIENT_ID` / `GARMIN_CLIENT_SECRET` / `GARMIN_REDIRECT_URI` set (Production, Sensitive); redeployed | CIQ-39 | owner, Claude checked |
 | 2026-12-12 | Supabase schema | `integration_tokens` provider `garmin` + one rider per Garmin account; `activities.device` | CIQ-39 | Claude |
 | 2026-12-12 | Supabase schema | `integration_tokens.account_id` (the Strava athlete id, Credential class with the tokens) for webhook events | CIQ-97 | Claude |
@@ -207,5 +223,4 @@ values and no deployment addresses.
   private vulnerability reporting on, Dependabot alerts + security updates on; Branches → rule
   for `main`: require a pull request, require the CI check, block force pushes and deletion.
   The files are in the repo (`.github/dependabot.yml`, `SECURITY.md`, pinned actions, `npm audit` in CI).
-- CIQ-106 headers + Whoop secrets off Preview,
-  CIQ-108 backups, CIQ-104 a contact address on the privacy page.
+- CIQ-108 backups, CIQ-104 a contact address on the privacy page.
