@@ -6,14 +6,20 @@ import EquipmentSection from './sections/equipment/EquipmentSection'
 import SocialSection from './sections/social/SocialSection'
 import LegalPage from './sections/legal/LegalPage'
 import LandingPage from './sections/landing/LandingPage'
+import AccountPage from './sections/account/AccountPage'
+import { cameFromEmailLink } from './lib/authLink'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { ProfileProvider } from './context/ProfileContext'
 import { StravaProvider } from './context/StravaContext'
 import ConnectAppsGate from './components/profile/ConnectAppsGate'
 import './styles/global.css'
 
-// / is the public landing page for anyone signed out (CIQ-41); /privacy and /terms are public
-// (CIQ-34); everything else is behind sign-in.
+// / is the public landing page (CIQ-41; signed in, it offers Open CadenceIQ and the account,
+// CIQ-96); /privacy and /terms are public (CIQ-34); everything else is behind sign-in,
+// /account (the portal's account home, CIQ-96) included.
+
+// Read at load, before Supabase takes the session out of the address.
+const FROM_EMAIL_LINK = cameFromEmailLink(window.location)
 export default function App() {
   return (
     <BrowserRouter>
@@ -29,12 +35,14 @@ export default function App() {
   )
 }
 
-// Signed in (or local-only, with no sign-in) → the app; signed out → the landing page.
-// The sign-in email link comes back to /, so wait for the session before choosing.
+// The landing page, for riders signed in or not; local-only mode (no accounts) and a visit
+// from a sign-in email link (which comes back to /) go straight to the app.
 function Home() {
-  const { enabled, loading, session } = useAuth()
-  if (!enabled || session) return <Navigate to="/athlete" replace />
+  const { enabled, loading } = useAuth()
+  if (!enabled) return <Navigate to="/athlete" replace />
+  // Wait for the session first: Supabase reads it from the address while loading.
   if (loading) return <div className="h-screen" style={{ backgroundColor: 'var(--color-navy)' }} />
+  if (FROM_EMAIL_LINK) return <Navigate to="/athlete" replace />
   return <LandingPage />
 }
 
@@ -45,6 +53,7 @@ function SignedInApp() {
         <StravaProvider>
           <ConnectAppsGate>
             <Routes>
+              <Route path="account" element={<AccountPage />} />
               <Route path="/" element={<AppShell />}>
                 <Route path="athlete"   element={<AthleteSection />} />
                 <Route path="equipment" element={<EquipmentSection />} />

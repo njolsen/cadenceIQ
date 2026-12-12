@@ -1,4 +1,5 @@
 import JoinForm from './JoinForm'
+import OpenAppLinks from './OpenAppLinks'
 
 const onNavyMuted = { color: 'rgb(var(--rgb-white) / 0.75)' }
 const faint = { color: 'var(--color-faint)' }
@@ -12,7 +13,8 @@ function ExampleTag({ dark }) {
 
 // The navy top of the landing page (CIQ-41): the promise, the sign-up or waitlist form (CIQ-95), and an example
 // morning as the app shows it (readiness, today's session, yesterday, the garage).
-export default function LandingHero({ signup, onClosed }) {
+// signedInAs: the rider's email when signed in (CIQ-96: Open CadenceIQ instead of the form), else null.
+export default function LandingHero({ signup, onClosed, signedInAs }) {
   return (
     <div className="max-w-[1200px] mx-auto px-5 min-[900px]:px-10 pt-6 min-[900px]:pt-12 pb-16 min-[900px]:pb-24 grid grid-cols-1 min-[900px]:grid-cols-2 gap-14 items-center">
       <div>
@@ -21,11 +23,15 @@ export default function LandingHero({ signup, onClosed }) {
           CadenceIQ reads your rides, your Whoop recovery and your calendar, and turns them into today&apos;s session,
           a season that peaks on race day, and a bike that&apos;s ready when you are.
         </p>
-        <JoinForm id="signup" signup={signup} onClosed={onClosed} />
-        <p className="mt-3 text-[15px]" style={faint}>
-          {signup.open ? 'Already have an account? ' : 'Sign-up opens soon. Invited riders can '}
-          <a href="/athlete" className="landing-link-navy">sign in</a>{signup.open ? '.' : ' now.'}
-        </p>
+        {signedInAs != null ? <OpenAppLinks email={signedInAs} /> : (
+          <>
+            <JoinForm id="signup" signup={signup} onClosed={onClosed} />
+            <p className="mt-3 text-[15px]" style={faint}>
+              {signup.open ? 'Already have an account? ' : 'Sign-up opens soon. Invited riders can '}
+              <a href="/athlete" className="landing-link-navy">sign in</a>{signup.open ? '.' : ' now.'}
+            </p>
+          </>
+        )}
       </div>
 
       <div className="relative min-[900px]:min-h-[540px]" aria-label="An example morning in CadenceIQ" role="group">
