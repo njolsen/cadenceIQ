@@ -12,7 +12,8 @@ import { supabase } from './supabase'
 //   fit:       { id, bikeId, fitDate, fitter, email, phone, weightKg, measurements: [{ label, value }],
 //                report: { path, name } | null }  (the fitter's PDF, CIQ-64: services/fitReportsApi.js)
 // loadGarage → { bikes, components: { bikeId: [...] }, fits: { bikeId: [newest first] },
-//                gearRows: saved rides with a Strava bike id (for gearRides() in garageData.js) }
+//                gearRows: saved rides with a Strava bike id (for gearRides() in garageData.js, and
+//                the before / after comparison in upgradeGains.js, CIQ-38) }
 // Retired components are left out; retired bikes are kept, with retiredOn set.
 
 const LOCAL_KEY = 'ciq_garage'
@@ -99,7 +100,7 @@ async function loadGearRows() {
   const rows = []
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supabase.from('activities')
-      .select('gear_external_id, date, distance_m, sport_type, trainer')
+      .select('gear_external_id, date, distance_m, sport_type, trainer, moving_time_s, elevation_gain_m, avg_power, normalized_power, avg_hr')
       .not('gear_external_id', 'is', null)
       .order('date').range(from, from + 999)
     if (error) fail('load the rides on your bikes')
