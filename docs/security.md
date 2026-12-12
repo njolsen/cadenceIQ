@@ -121,8 +121,8 @@ class; added to `EXPORT_TABLES` / the bucket lists in `services/exportApi.js` an
 | Cloudflare | DNS, Turnstile on sign-up | DNS lookups; browser + IP during the robot check | global |
 | Cloudflare Email Routing | forwards mail sent to hello@ / privacy@ | those messages in transit | global |
 | Strava, Whoop, Google | sources the rider connects | their own data, read-only scopes | US |
-| Garmin | Garmin Connect, a source the rider connects (CIQ-39) | pushes the rider's activities to us; we call it only for the user id, permissions and deregistration | US |
-| Anthropic | the AI coach, only when switched on (CIQ-75) | the rider's question + lookups, never Strava data, names or calendar titles | US |
+| Garmin | Garmin Connect, a source the rider connects (CIQ-39) | pushes the rider's activities to us; we call it only for the user id, permissions and deregistration; Garmin data is never sold, shared, sent to AI or used to train AI (our Garmin app's terms) | US |
+| Anthropic | the AI coach, only when switched on (CIQ-75) | the rider's question + lookups, never Strava or Garmin data, names or calendar titles | US |
 
 A new service is added here, to the privacy policy's "Who can see it" and to the Garmin
 application's processor list (CIQ-27) before it receives any rider data.
@@ -198,7 +198,7 @@ values and no deployment addresses.
 
 ## Open items
 
-- Garmin (CIQ-39): owner sets `GARMIN_CLIENT_ID` / `GARMIN_CLIENT_SECRET` in Vercel, the redirect URI and push addresses in Garmin's tools; log it in section 8. Before switching the coach on (CIQ-75): decide whether Garmin rides may go to the AI and, if so, show Garmin's attribution on AI output.
+- Garmin (CIQ-39): owner sets `GARMIN_CLIENT_ID` / `GARMIN_CLIENT_SECRET` in Vercel, the redirect URI and push addresses in Garmin's tools; log it in section 8.
 - 2FA ticks in section 2 (owner); Cloudflare is done.
 - Confirm DNSSEC shows Active (Cloudflare, domain → Registrations → Settings) (CIQ-105).
 - CIQ-111 send auth email through Resend + DMARC reports (before beta).

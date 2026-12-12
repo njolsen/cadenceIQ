@@ -8,7 +8,9 @@
 // in the query and again in code, see withoutStrava), fitness / fatigue / form is recomputed
 // from those rides only (daily_metrics includes Strava rides, so it isn't used), and rides
 // aren't merged with their Strava copies, so no field is borrowed from one. Garmin and Zwift
-// rides that reach us only through Strava are Strava's too and are left out.
+// rides that reach us only through Strava are Strava's too and are left out. Rides from
+// Garmin Connect (source 'garmin') are left out the same way: the owner's Garmin app says Garmin
+// data never goes to AI (CIQ-39).
 //
 // Also left out on purpose: names, emails, locations, ride titles and the day's schedule blocks
 // (Google Calendar event titles are personal).
@@ -22,8 +24,9 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 const RIDE_COLUMNS = 'source, sport, sport_type, start_time, date, moving_time_s, distance_m, elevation_gain_m, ' +
   'avg_cadence, avg_hr, max_hr, avg_power, normalized_power, strain, trainer'
 
-// Rows a lookup may pass on: never one from Strava, whatever the query returned.
-const withoutStrava = rows => rows.filter(r => r.source !== 'strava')
+// Rows a lookup may pass on: never one from Strava or Garmin, whatever the query returned.
+const NO_AI_SOURCES = ['strava', 'garmin'] // Strava's terms; Garmin's: never to AI (CIQ-39)
+const withoutStrava = rows => rows.filter(r => !NO_AI_SOURCES.includes(r.source))
 
 function addDays(iso, n) {
   const d = new Date(`${iso}T00:00:00Z`)
@@ -64,7 +67,7 @@ async function profile(db, userId) {
 
 async function ridesBetween(db, userId, start, end, columns = RIDE_COLUMNS) {
   return withoutStrava(await readAll(() => db.from('activities').select(columns)
-    .eq('user_id', userId).neq('source', 'strava').gte('date', start).lte('date', end).order('start_time')))
+    .eq('user_id', userId).neq('source', 'strava').neq('source', 'garmin').gte('date', start).lte('date', end).order('start_time')))
 }
 
 // Each lookup: (ctx, input) → a JSON-able result. ctx = { db, userId, today }.
@@ -80,7 +83,7 @@ const LOOKUPS = {
   },
 
   get_rides: {
-    description: 'Completed rides between two dates (inclusive, at most a year), oldest first, scored at the current FTP: duration, distance, climbing, heart rate, power, TSS and intensity factor. Only rides recorded by Zwift, Whoop, Garmin or a .fit upload; rides that came only through Strava are not available.',
+    description: 'Completed rides between two dates (inclusive, at most a year), oldest first, scored at the current FTP: duration, distance, climbing, heart rate, power, TSS and intensity factor. Only rides recorded by Zwift, Whoop or a .fit upload; rides from Strava or Garmin Connect are not available.',
     input_schema: dateSchema(),
     run: async ({ db, userId, today }, input) => {
       const { start, end } = dateRange(input, today)
