@@ -41,6 +41,7 @@ Whoever controls these accounts controls CadenceIQ. The owner keeps the status c
 | Supabase (org CadenceIQ) | database, auth, file storage, the secret key | [ ] | |
 | Cloudflare | the domain, DNS, Turnstile | [x] | security key + authenticator app; backup codes in Apple Passwords |
 | Strava (API app owner) | Strava API app, callback domain | [ ] | |
+| Garmin Connect Developer Program | Garmin app, client secret, push endpoints (CIQ-27/39) | [ ] | |
 | Whoop developer dashboard | Whoop API app, redirect URIs | n/a | no 2FA offered: unique password, protected email |
 | Google Cloud | Google Calendar OAuth client (when set up, CIQ-109) | [ ] | |
 | Anthropic Console | the coach's API key (only once CIQ-75 is approved) | [ ] | spending limit set there too |
@@ -62,6 +63,7 @@ revoke the old one.
 | `TOKEN_ENCRYPTION_KEY` | encrypts riders' OAuth tokens at rest | Vercel (prod), Actions, local `.env`, password manager | can't simply swap: a new key can't read old tokens. Set the new key everywhere and have riders reconnect (or delete `integration_tokens` rows) |
 | `OAUTH_STATE_SECRET` | signs OAuth state | Vercel (prod), local `.env` | swap freely; logins in progress at that moment fail once |
 | `STRAVA_CLIENT_SECRET` | the Strava API app | Vercel (prod), Actions, local `.env` | strava.com/settings/api; riders' tokens keep working |
+| `GARMIN_CLIENT_SECRET` | the Garmin Connect app (CIQ-39) | Vercel (prod only, Sensitive), local `.env` | Garmin developer portal → Apps; riders' tokens keep working. Never in browser code (Garmin's rule too) |
 | `WHOOP_CLIENT_SECRET` | the Whoop API app | Vercel (prod + preview, see CIQ-106), Actions, local `.env` | Whoop developer dashboard |
 | `GOOGLE_CLIENT_SECRET` | Google OAuth client | local `.env` only so far (CIQ-109) | Google Cloud → Credentials |
 | `TURNSTILE_SECRET_KEY` | checks the sign-up robot test | Vercel (prod) | Cloudflare → Turnstile → rotate |
@@ -88,7 +90,7 @@ year for the keys above that can be swapped without riders noticing.
 | Where | Holds | Class |
 |---|---|---|
 | `profiles` | name, FTP, weight, zones, units, timezone, consent, race categories, onboarding, Build my plan answers | Personal (weight: Health) |
-| `activities` | rides from every source | Personal; `source = 'strava'` rows: Strava |
+| `activities` | rides from every source; `device` = the recording device's model (Garmin) | Personal; `source = 'strava'` rows: Strava |
 | `recovery_days` | Whoop recovery, HRV, resting HR, sleep, strain | Health |
 | `schedule_days` | wake / bed, commitments, stress, injury, readiness, picks, AI wording | Health + Personal |
 | `daily_metrics` | fitness / fatigue / form | Personal |
@@ -97,7 +99,7 @@ year for the keys above that can be swapped without riders noticing.
 | `coach_messages`, `coach_memory`, `coach_feedback`, `coach_reviews` | coach chat, memories, thumbs, reviews | Personal (may contain Health) |
 | `coach_usage` | tokens and cost per question, no text | Operational |
 | `feedback` | testers' notes, page, browser, screenshot path | Personal |
-| `integration_tokens` | Whoop / Strava / Google tokens | Credential |
+| `integration_tokens` | Whoop / Strava / Google / Garmin tokens; `account_id` = Strava athlete id / Garmin user id | Credential |
 | `sync_runs`, `app_settings`, `app_admins` | job runs, switches, who's admin | Operational |
 | `waitlist` | email, consent time (no account) | Personal |
 | bucket `bike-photos` | bike photos | Personal |
@@ -119,6 +121,7 @@ class; added to `EXPORT_TABLES` / the bucket lists in `services/exportApi.js` an
 | Cloudflare | DNS, Turnstile on sign-up | DNS lookups; browser + IP during the robot check | global |
 | Cloudflare Email Routing | forwards mail sent to hello@ / privacy@ | those messages in transit | global |
 | Strava, Whoop, Google | sources the rider connects | their own data, read-only scopes | US |
+| Garmin | Garmin Connect, a source the rider connects (CIQ-39) | pushes the rider's activities to us; we call it only for the user id, permissions and deregistration | US |
 | Anthropic | the AI coach, only when switched on (CIQ-75) | the rider's question + lookups, never Strava data, names or calendar titles | US |
 
 A new service is added here, to the privacy policy's "Who can see it" and to the Garmin
@@ -130,6 +133,7 @@ application's processor list (CIQ-27) before it receives any rider data.
 |---|---|---|
 | A rider's data | while the account exists; deleted within 30 days of a request or at once via Delete my account | privacy policy, `server/account.cjs` |
 | Strava rides | until the rider disconnects Strava or revokes access in Strava | CIQ-40 |
+| Garmin rides | until the rider disconnects Garmin (deregistered at Garmin too) or removes CadenceIQ in Garmin Connect (a deregistration push, checked with Garmin) | CIQ-39 |
 | Removed testers' data | kept so they can come back, unless they ask for deletion | privacy policy |
 | Waitlist emails | until sign-up opens for them or they ask | privacy policy |
 | Feedback | until resolved and no longer needed (review yearly) | this doc |
@@ -162,6 +166,7 @@ values and no deployment addresses.
 
 | Date | System | Change | Why | By |
 |---|---|---|---|---|
+| 2026-12-12 | Supabase schema | `integration_tokens` provider `garmin` + one rider per Garmin account; `activities.device` | CIQ-39 | Claude |
 | 2026-12-12 | Supabase schema | `integration_tokens.account_id` (the Strava athlete id, Credential class with the tokens) for webhook events | CIQ-97 | Claude |
 | 2026-12-12 | Vercel env | `VITE_CONTACT_EMAIL` = privacy@cadenceiqcycling.com (prod + preview); redeployed | CIQ-104 | Claude |
 | 2026-12-12 | Cloudflare Email Routing | hello@ and privacy@ forward to the owner's inbox; catch-all off; MX + `cf2024-1._domainkey` added; SPF edited to `v=spf1 include:_spf.mx.cloudflare.net -all` (Email Routing's page shows `~all` as its template) | CIQ-104 | owner |
@@ -193,6 +198,7 @@ values and no deployment addresses.
 
 ## Open items
 
+- Garmin (CIQ-39): owner sets `GARMIN_CLIENT_ID` / `GARMIN_CLIENT_SECRET` in Vercel, the redirect URI and push addresses in Garmin's tools; log it in section 8. Before switching the coach on (CIQ-75): decide whether Garmin rides may go to the AI and, if so, show Garmin's attribution on AI output.
 - 2FA ticks in section 2 (owner); Cloudflare is done.
 - Confirm DNSSEC shows Active (Cloudflare, domain → Registrations → Settings) (CIQ-105).
 - CIQ-111 send auth email through Resend + DMARC reports (before beta).

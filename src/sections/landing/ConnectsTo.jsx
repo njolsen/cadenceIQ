@@ -10,7 +10,7 @@ export default function ConnectsTo() {
       <div className="max-w-[1200px] mx-auto px-5 min-[900px]:px-10 py-16 min-[900px]:py-20">
         <h2 className="m-0 text-[2rem] min-[900px]:text-[2.4rem] leading-[1.1] tracking-[-0.02em]">Connects to what you already use</h2>
         <p className="mt-3 max-w-[640px]" style={{ color: 'var(--color-icon)' }}>
-          Garmin and Zwift rides come in through Strava today, so one connection brings them all. Any other ride file can be uploaded.
+          Garmin rides come straight from Garmin Connect, and Zwift rides through Strava. Any other ride file can be uploaded.
         </p>
         <ul className="mt-9 grid grid-cols-2 min-[900px]:grid-cols-4 gap-x-8 gap-y-8">
           {sources.map(s => {

@@ -2,9 +2,11 @@ import { createPortal } from 'react-dom'
 import { formatTss } from '../../lib/tss'
 import { stravaActivityUrl, VIEW_ON_STRAVA } from '../../lib/strava'
 
-function sourceLabel(src) {
+// Garmin's brand rules (CIQ-39): data from a Garmin device is labelled "Garmin <device model>"
+// (just "Garmin" when the model isn't known), right under the ride's title.
+function sourceLabel(src, act) {
   if (src === 'zwift')  return 'Zwift'
-  if (src === 'garmin') return 'Garmin'
+  if (src === 'garmin') return act?.device ? `Garmin ${act.device}` : 'Garmin'
   if (src === 'whoop')  return 'Whoop'
   if (src === 'strava') return 'Strava'
   if (src === 'upload') return 'Uploaded .fit'
@@ -13,7 +15,7 @@ function sourceLabel(src) {
 
 // Every source that recorded this ride, e.g. "Zwift + Garmin + Whoop" (merged by the API).
 function sourcesLabel(act) {
-  return (act?.sources ?? [act?.source]).map(sourceLabel).join(' + ')
+  return (act?.sources ?? [act?.source]).map(src => sourceLabel(src, act)).join(' + ')
 }
 
 function StatRow({ label, value, unit }) {

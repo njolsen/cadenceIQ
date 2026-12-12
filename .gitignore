@@ -8,6 +8,7 @@
 .garmin-session.json   # retired (CIQ-16); the server deletes an old one at startup
 .strava-session.json
 .google-session.json
+.garmin-oauth-session.json   # official Garmin API (CIQ-39), local only
 
 # Logs
 logs

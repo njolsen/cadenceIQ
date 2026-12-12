@@ -20,7 +20,8 @@ describe('connectionRows', () => {
     expect(loading.strava.state).toBe('checking')
     expect(loading.zwift.state).toBe('checking')
     expect(loading.upload.state).toBe('available')
-    expect(loading.garmin.state).toBe('soon')
+    expect(loading.garmin.state).toBe('checking')
+    expect(loading.wahoo.state).toBe('soon')
 
     const rows = byKey(connectionRows({ strava: notConnected, whoop: { connected: false, configured: false }, google: null, zwift: { hosted: true } }))
     expect(rows.strava).toMatchObject({ state: 'available', canConnect: true, line: 'Not connected' })
@@ -39,6 +40,14 @@ describe('connectionRows', () => {
     expect(rows.whoop).toMatchObject({ line: 'Connected as Ada · since Nov 2, 2026', detail: 'Last nightly sync Dec 11, 2026' })
     expect(rows.zwift.line).toBe('Reading 1 ride file from Documents/Zwift/Activities')
     expect(connectedCount(Object.values(rows))).toBe(2) // Zwift's folder doesn't count as an app connected
+  })
+
+  it('Garmin says when activity sharing is off at Garmin Connect (CIQ-39)', () => {
+    const on = byKey(connectionRows({ garmin: { connected: true, name: 'Garmin Connect', activities: true } })).garmin
+    expect(on).toMatchObject({ state: 'connected', canDisconnect: true, detail: 'New rides arrive when your Garmin syncs' })
+    const off = byKey(connectionRows({ garmin: { connected: true, activities: false } })).garmin
+    expect(off.detail).toMatch(/sharing is off/)
+    expect(byKey(connectionRows({ garmin: { connected: false, configured: false } })).garmin.state).toBe('not_set_up')
   })
 
   it('says when Strava\'s first import is running, or a nightly sync failed', () => {
