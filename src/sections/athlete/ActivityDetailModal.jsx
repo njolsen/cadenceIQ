@@ -106,7 +106,7 @@ export default function ActivityDetailModal({ day, ftp, onClose, onBikeChange })
               <StatRow label="Avg Heart Rate"    value={act.heart_rate || null} unit=" bpm" />
               <StatRow label="Max Heart Rate"    value={act.max_hr || null} unit=" bpm" />
               <StatRow label="Avg Cadence"       value={act.cadence || null} unit=" rpm" />
-              <StatRow label="Calories"          value={act.calories || null} unit=" kcal" />
+              <StatRow label={act.sources?.includes('whoop') ? 'Calories (Whoop)' : 'Calories'} value={act.calories || null} unit=" kcal" />
               <StatRow label="Whoop Strain"      value={act.strain || null} />
               {supabase && act.sport === 'cycling' && <RideBike act={act} onSaved={onBikeChange} />}
               <StravaLink act={act} />

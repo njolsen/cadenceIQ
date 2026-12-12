@@ -21,7 +21,7 @@ export function sourceLabel(src, act) {
   if (src === 'zwift')  return 'Zwift'
   if (src === 'garmin') return act?.device ? `Garmin ${act.device}` : 'Garmin'
   if (src === 'whoop')  return 'Whoop'
-  if (src === 'strava') return 'Strava'
+  if (src === 'strava') return act?.sport_type === 'virtual_ride' ? 'Zwift (via Strava)' : 'Strava' // CIQ-120
   if (src === 'upload') return 'Uploaded .fit'
   return src ?? 'Unknown'
 }

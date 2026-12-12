@@ -15,6 +15,11 @@ describe('Garmin attribution (CIQ-114)', () => {
     expect(sourcesLabel(merged)).toBe('Zwift + Garmin Edge 540')
   })
 
+  it('names an indoor ride from Strava as Zwift through Strava (CIQ-120)', () => {
+    expect(sourcesLabel({ source: 'strava', sport_type: 'virtual_ride' })).toBe('Zwift (via Strava)')
+    expect(sourcesLabel({ source: 'strava', sport_type: 'ride' })).toBe('Strava')
+  })
+
   it('finds Garmin rides in a list or a day map', () => {
     expect(usesGarmin([{ source: 'zwift' }])).toBe(false)
     expect(usesGarmin({ '2026-12-01': [{ source: 'strava' }], '2026-12-02': [{ source: 'garmin' }] })).toBe(true)

@@ -10,7 +10,7 @@ const later = { id: 'zwift_b', source: 'zwift', date: '2026-12-01', start_time: 
 const gym = { id: 'whoop_g', source: 'whoop', date: '2026-12-01', start_time: T('18:05'), moving_time_s: 600, heart_rate: 110, strain: 5, est_tss: 9 }
 
 describe('mergeActivities', () => {
-  it('folds one ride from three sources into one, keeping the power source', () => {
+  it('folds one indoor ride from three sources into one, Zwift as the record and Whoop for health only', () => {
     const out = mergeActivities([wh, ga, zw])
     expect(out).toHaveLength(1)
     expect(out[0]).toMatchObject({ id: 'zwift_a', est_tss: 70, heart_rate: 145, max_hr: 170, strain: 12.3, calories: 700, elevation_ft: 900 })
@@ -30,15 +30,36 @@ describe('mergeActivities', () => {
     expect(out[0].sources).toEqual(['garmin', 'strava'])
   })
 
-  it('prefers heart rate over strain-only when nothing has power', () => {
-    const [r] = mergeActivities([wh, ga])
-    expect(r.source).toBe('garmin')
-    expect(r.strain).toBe(12.3)
+  it('a Whoop workout only lends a ride its calories and strain, never its heart rate (CIQ-120)', () => {
+    const [r] = mergeActivities([wh, { ...ga, heart_rate: 0, calories: 650 }])
+    expect(r).toMatchObject({ source: 'garmin', strain: 12.3, calories: 700, heart_rate: 0 })
+    expect(r.sources).toEqual(['garmin', 'whoop'])
   })
 
-  it("doesn't swallow a short workout that only overlaps a little", () => {
-    expect(mergeActivities([later, gym])).toHaveLength(2)
+  it('drops a Whoop workout with no ride from a ride source (CIQ-120)', () => {
+    expect(mergeActivities([gym])).toEqual([])
+    expect(mergeActivities([later, gym]).map(a => a.id)).toEqual(['zwift_b'])
   })
+
+  it('keeps the outdoor device as the record even when the Strava copy has power (CIQ-120)', () => {
+    const [r] = mergeActivities([{ ...st, avg_power: 250 }, ga])
+    expect(r.id).toBe('garmin_1')
+  })
+
+  it('treats a Strava virtual ride as Zwift: it beats a Garmin copy of the same indoor ride', () => {
+    const virtual = { ...st, sport_type: 'virtual_ride' }
+    expect(mergeActivities([{ ...ga, trainer: true }, virtual])[0].id).toBe('strava_9')
+  })
+
+  it('uses Strava for outdoor history only until the first Garmin ride (CIQ-120)', () => {
+    const old = { id: 'strava_old', source: 'strava', date: '2026-11-01', start_time: '2026-11-01T12:00:00Z', moving_time_s: 3600, est_tss: 50 }
+    const after = { id: 'strava_new', source: 'strava', date: '2026-12-05', start_time: '2026-12-05T12:00:00Z', moving_time_s: 3600, est_tss: 50 }
+    const zwiftViaStrava = { ...after, id: 'strava_zw', start_time: '2026-12-05T18:00:00Z', sport_type: 'virtual_ride' }
+    const ids = mergeActivities([old, ga, after, zwiftViaStrava]).map(a => a.id)
+    expect(ids).toEqual(['strava_old', 'garmin_1', 'strava_zw'])
+    expect(mergeActivities([old, after]).map(a => a.id)).toEqual(['strava_old', 'strava_new'])
+  })
+
 
   it('never merges same-source activities or ones without a start time', () => {
     const out = mergeActivities([zw, { ...ga, id: 'garmin_2', start_time: null }, { ...zw, id: 'zwift_c', start_time: T('12:01') }])
@@ -52,7 +73,7 @@ describe('mergeActivities', () => {
 
   it('counts training load once', () => {
     const out = mergeActivities([zw, ga, wh, st, later, gym])
-    expect(out.reduce((s, a) => s + a.est_tss, 0)).toBe(70 + 25 + 9)
+    expect(out.reduce((s, a) => s + a.est_tss, 0)).toBe(70 + 25)
   })
 
   it('sameRide needs a big enough overlap', () => {
