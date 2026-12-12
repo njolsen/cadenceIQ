@@ -86,7 +86,7 @@ API routes: `GET /api/activities` (local-only mode: Zwift+Whoop+uploads+Strava, 
 ```
 src/
   App.jsx                     AuthProvider → routes: / (landing, signed in or not; email-link visits → /athlete), /privacy, /terms, else AuthGate → ProfileProvider → /account (CIQ-96), /athlete, /equipment, /social; /analytics → /athlete
-  main.jsx                    React root
+  main.jsx                    React root; starts listening for the browser's install prompt
   components/
     Avatar.jsx                initials or photo; photos are cropped and shrunk to 160px before saving
     RaceCategoryBadges.jsx    'Cat 1 Road' badges under the name on the Athlete page
@@ -107,6 +107,7 @@ src/
     layout/SignupSettings.jsx the sign-up switch in that card: waitlist / capped / open + the rider limit (CIQ-95)
     layout/CoachMemoryCard.jsx  Settings card: What the coach remembers, add / edit / delete (CIQ-73)
     layout/YourDataCard.jsx   Settings card: Download my data (.zip) and Delete my account (CIQ-35)
+    layout/InstallCard.jsx    Settings card: Add to your home screen / Install the app (CIQ-32), hidden when running as the app
     layout/FeedbackInbox.jsx  Settings card for admins: testers' feedback with screenshots, Mark done (CIQ-31)
     profile/ConsentScreen.jsx terms + privacy + health-data consent before the app (CIQ-34)
     FeedbackButton.jsx        the Feedback pill on every screen: screenshot + note → feedback table (CIQ-31)
@@ -131,6 +132,7 @@ src/
     connections.js            every app CadenceIQ connects to (SOURCES), connectionRows(), connectedCount(), OPEN_SETTINGS (CIQ-94)
     coachMemory.js            cleanFact(), feedbackRef(), excerptOf(), MAX_MEMORIES (CIQ-73)
     authLink.js               cameFromEmailLink(): did this load come from a Supabase email link (CIQ-96)
+    install.js                installing the app (CIQ-32): isInstalled(), installPlatform(), installSteps(), the browser's install prompt (captureInstallPrompt() in main.jsx, promptInstall())
     planIntake.js             Build my plan (CIQ-92): INTAKE_SECTIONS, cleanIntake(), intakeMissing(), intakePrefill(), intakeHints(), intakePrompt()
     pmc.js                    the one CTL / ATL / TSB formula: stepLoad() (one day), pmcSeries(), pmcFromRows(), extendTo(), addDays(); used by Analytics, the nightly job and today's options
   services/                   all fetch() calls live here
@@ -258,7 +260,7 @@ scripts/brand_trace.py, brand_assets.cjs  logo artwork → src/components/brandP
 docs/deploy.md                   hosting on Vercel: env vars, callback URLs, Supabase Auth URLs, hosted limits
 .github/workflows/nightly-sync.yml  runs the sync daily; needs the repo secrets listed at its top
 .github/workflows/ci.yml            lint, tests and build on every pull request and push to main (no secrets)
-*.test.js                     Vitest tests, next to the module they cover (src/lib incl. planFormat + planIntake + connections + coachMemory + authLink, overview/readiness + dayTime + recap + todayPlan + todayOptions + coachTake + weekStrip + adviceWhy + calendarBlocks + story, analytics/journal + weeklyReview, athlete/gettingStarted, season/seasonPlan + raceForecast, calendar/planProgress + workout-builder/zwo + fitWorkout + upload/planRead + planFiles (reads docs/plan-examples in every format), equipment/garageData + partsData + bikeDiagram + serviceReminders, services/profileApi + partsApi + exportApi, overview/aiStory, athlete/coach/coachText, server/admin + signup + coach + coachStory + coachReview + planAi + tokenStore + account)
+*.test.js                     Vitest tests, next to the module they cover (src/lib incl. planFormat + planIntake + connections + coachMemory + authLink + install, overview/readiness + dayTime + recap + todayPlan + todayOptions + coachTake + weekStrip + adviceWhy + calendarBlocks + story, analytics/journal + weeklyReview, athlete/gettingStarted, season/seasonPlan + raceForecast, calendar/planProgress + workout-builder/zwo + fitWorkout + upload/planRead + planFiles (reads docs/plan-examples in every format), equipment/garageData + partsData + bikeDiagram + serviceReminders, services/profileApi + partsApi + exportApi, overview/aiStory, athlete/coach/coachText, server/admin + signup + coach + coachStory + coachReview + planAi + tokenStore + account)
 supabase/migrations/          database schema as SQL migrations (see Database)
 supabase/tests/rls_own_rows.sql  row-level security check as a stranger (rolls back; ends 'RLS OK' or 'RLS FAILED')
 ```
@@ -306,6 +308,7 @@ supabase/tests/rls_own_rows.sql  row-level security check as a stranger (rolls b
 | The account home (plan, apps, data, launch) | `sections/account/AccountPage.jsx`, `Home` in `App.jsx`, `lib/authLink.js` |
 | Sign-up: the switch, limit, captcha, emails | `server/signup.cjs`, `server/riders.cjs`, `layout/SignupSettings.jsx`, `sections/landing/SignupForm.jsx`, `app_settings` |
 | The logo, favicon, app icons, manifest | `components/Logo.jsx`, `components/brandPaths.json`, `scripts/brand_trace.py` + `scripts/brand_assets.cjs` |
+| Installing on a phone (home screen, iOS tags, the Settings card) | `index.html` (apple-mobile-web-app tags), `public/manifest.webmanifest` (via `brand_assets.cjs`), `lib/install.js`, `layout/InstallCard.jsx` |
 | The AI coach: switch, limits, lookups, prompt | `server/coach.cjs`, `server/coachData.cjs` (what Claude may read; the Strava rule), `server/coachLimits.cjs` (prices, caps), `app_settings`, `coach_usage`; switching on: `docs/deploy.md` (CIQ-75) |
 | The coach chat panel and saved conversations | `athlete/coach/`, `services/coachApi.js`, `server/coach.cjs` (`historyTurns`), `coach_messages` |
 | The weekly review (numbers, the coach's written review) | `analytics/weeklyReview.js`, `WeeklyReview.jsx`, `server/coachReview.cjs`, `coach_reviews` |
@@ -365,6 +368,7 @@ supabase/tests/rls_own_rows.sql  row-level security check as a stranger (rolls b
 - Analytics' Health charts still read Whoop live (`/api/whoop/history`), not `recovery_days`.
 - The nightly job only runs for riders whose tokens are in the database, i.e. who connected while the server had `SUPABASE_SECRET_KEY`. Tokens in the old session files are not moved: reconnect once. The server picks the rider per request from the session (CIQ-17); a request without one uses the single row per provider (local only).
 - GitHub disables scheduled workflows in public repos after 60 days without repository activity; re-enable it on the Actions tab. Actions logs are public, so the job prints only `whoop: ok` / `strava: failed: <short reason>`.
+- **Phone and home screen (CIQ-32):** the manifest + icons make the app installable (Chrome needs no service worker for that, and there is none, so nothing is cached and a deploy shows at once); iPhones use the apple-mobile-web-app tags in `index.html` (status bar `black`: content stays below it). Settings → Add to your home screen tells the rider how (iOS: Share › Add to Home Screen) or offers the browser's Install button. On a phone the calendar tab scrolls as a page and the month grid is one screen tall below the nav (`AthleteSection`), day cells drop the sport name, distance and the word TSS, and the season arc and Today strip wrap to two lines. Offline use isn't supported.
 - "Today" is fixed when the Athlete page loads; if the tab stays open past midnight, edits still go to the day shown.
 - "Skip" on the calendar only applies to `TRAINING_PLAN` sessions, which is empty, so it does nothing today; the `workouts.skipped` column is unused until plans exist.
 

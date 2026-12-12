@@ -51,11 +51,11 @@ export default function SeasonArc({ seasonData, onEditDates, onSetupSeason }) {
   }
 
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-2">
       <span className="section-title whitespace-nowrap">Season</span>
 
-      {/* Timeline bar + date labels */}
-      <div className="flex-1 min-w-0">
+      {/* Timeline bar + date labels (its own line on a phone) */}
+      <div className="order-last basis-full sm:order-none sm:basis-auto sm:flex-1 min-w-0">
         <div className="relative h-1.5 rounded-full" style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.08)' }}>
           <div className="h-1.5 rounded-full" style={{ width: `${pct}%`, backgroundColor: 'var(--color-pink)' }} />
           {/* Race dot markers */}
@@ -104,9 +104,9 @@ export default function SeasonArc({ seasonData, onEditDates, onSetupSeason }) {
         </div>
       </div>
 
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="flex items-center gap-2 ml-auto min-w-0 sm:ml-0 sm:shrink-0">
         {next && (
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 min-w-0">
             <span className="data-value text-xs font-semibold truncate max-w-[90px]" style={{ color: 'var(--color-pink-text)' }}>
               {next.name}
             </span>
@@ -122,8 +122,10 @@ export default function SeasonArc({ seasonData, onEditDates, onSetupSeason }) {
           onClick={onEditDates ?? onSetupSeason}
           className="text-[11px] px-2.5 py-1 rounded-full font-medium transition-colors shrink-0"
           style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.05)', color: 'var(--color-text-muted)', border: 'var(--border)' }}
+          aria-label="View My Season"
         >
-          View My Season
+          <span className="sm:hidden">View</span>
+          <span className="hidden sm:inline">View My Season</span>
         </button>
       </div>
     </div>

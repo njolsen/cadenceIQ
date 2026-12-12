@@ -62,29 +62,29 @@ export default function TodayRecommendation({ today, whoopLive, activityByDate, 
   const ringTitle = scores?.readiness != null ? `Readiness ${scores.readiness}` : whoop.recovery != null ? `Whoop recovery ${whoop.recovery}` : 'No readiness or Whoop recovery yet'
 
   return (
-    <div className="flex items-center gap-4 w-full min-w-0">
+    <div className="flex flex-wrap sm:flex-nowrap items-center gap-x-4 gap-y-1.5 w-full min-w-0">
 
-      {/* Yesterday */}
-      <div className="flex items-center gap-2 shrink-0">
+      {/* Yesterday (its own line on a phone) */}
+      <div className="flex items-center gap-2 min-w-0 basis-full sm:basis-auto sm:shrink-0">
         <span className="text-[9px] font-medium uppercase tracking-widest"
           style={{ color: 'rgb(var(--rgb-ink) / 0.28)' }}>Yesterday</span>
-        <span className="text-xs font-medium" style={{ color: 'var(--color-text)' }}>{yesterdayLabel}</span>
+        <span className="text-xs font-medium truncate" style={{ color: 'var(--color-text)' }}>{yesterdayLabel}</span>
       </div>
 
       {/* Thin vertical rule */}
-      <div className="shrink-0 w-px h-3.5 rounded-full" style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.13)' }} />
+      <div className="hidden sm:block shrink-0 w-px h-3.5 rounded-full" style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.13)' }} />
 
       {/* Today */}
       <div className="flex items-center gap-2.5 flex-1 min-w-0" title={shown?.why}>
         <span className="text-[9px] font-medium uppercase tracking-widest shrink-0"
           style={{ color: 'rgb(var(--rgb-ink) / 0.28)' }}>Today</span>
         <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: dot }} />
-        <span className="text-sm font-semibold shrink-0" style={{ color: 'var(--color-text)' }}>{shown?.name ?? '—'}</span>
+        <span className="text-sm font-semibold truncate sm:shrink-0" style={{ color: 'var(--color-text)' }}>{shown?.name ?? '—'}</span>
         {shown?.minutes > 0 && (
           <span className="data-value text-xs shrink-0" style={{ color: 'var(--color-text-muted)' }}>{minutesText(shown.minutes)}</span>
         )}
         {shown?.zones.map(z => (
-          <span key={z} className="data-value text-[10px] font-medium px-1.5 py-0.5 rounded shrink-0"
+          <span key={z} className="data-value text-[10px] font-medium px-1.5 py-0.5 rounded shrink-0 hidden sm:inline"
             style={{ backgroundColor: tint(ZONE_COLOR[z], 20), color: 'var(--color-text)' }}>{z}</span>
         ))}
       </div>
