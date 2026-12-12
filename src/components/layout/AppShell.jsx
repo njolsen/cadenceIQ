@@ -8,7 +8,8 @@ export default function AppShell() {
     <div className="h-screen flex flex-col overflow-hidden" style={{ backgroundColor: 'var(--color-bg)' }}>
       <TopNav />
       <FtpBanner />
-      <main className="flex-1 overflow-auto">
+      {/* A stable scrollbar gutter: pages that scroll and pages that don't line up the same (CIQ-121). */}
+      <main className="flex-1 overflow-auto" style={{ scrollbarGutter: 'stable' }}>
         <Outlet />
       </main>
       <FeedbackButton />
