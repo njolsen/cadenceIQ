@@ -39,3 +39,7 @@ export const saveSignupSettings = (mode, maxRiders) => call('/signup', { mode, m
 
 // Is the nightly sync working? (CIQ-33) → { lastRunAt, stale, connections, failing: [{ userId, provider, nights, lastError, lastOkAt }] }
 export const loadSyncHealth = () => call('/sync-health')
+
+// Strava live updates (CIQ-97): → { configured, subscribed, ours, callbackUrl }; turning on makes the subscription.
+export const loadStravaWebhook = () => call('/strava-webhook')
+export const turnOnStravaWebhook = () => call('/strava-webhook', {})

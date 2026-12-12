@@ -14,6 +14,7 @@ const express = require('express')
 const { getAdmin, forgetUser } = require('./supabaseAdmin.cjs')
 const { MODES, allUsers, isRemoved, adminIds, activeRiders, loadSignupSettings, saveSignupSettings } = require('./riders.cjs')
 const { DEFAULT_MODEL, loadCoachSettings, saveCoachSettings, periodStarts } = require('./coachLimits.cjs')
+const stravaWebhook = require('./stravaWebhook.cjs')
 
 const SYNCED = ['strava', 'whoop']    // the providers the nightly job syncs (jobs/sync.cjs)
 const SYNC_HISTORY_DAYS = 21
@@ -187,6 +188,15 @@ function adminRouter({
     } catch (err) {
       fail(res, 502, err.message)
     }
+  })
+
+  // Strava live updates (CIQ-97): is the app's one webhook subscription pointed at this site,
+  // and Turn on (Strava checks our verify token while this waits).
+  router.get('/strava-webhook', async (req, res) => {
+    try { res.json(await stravaWebhook.subscriptionStatus(frontendOrigin)) } catch (err) { fail(res, 502, err.message) }
+  })
+  router.post('/strava-webhook', async (req, res) => {
+    try { res.json(await stravaWebhook.subscribe(frontendOrigin)) } catch (err) { fail(res, 502, err.message) }
   })
 
   async function setRemoved(req, res, removed) {

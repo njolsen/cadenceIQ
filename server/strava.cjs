@@ -101,6 +101,7 @@ async function connectStrava(code, scope) {
     ...tokensFrom(data),
     profile:     data.athlete ? { first_name: data.athlete.firstname, last_name: data.athlete.lastname } : null,
     connectedAt: new Date().toISOString(),
+    accountId:   data.athlete?.id != null ? String(data.athlete.id) : null, // maps webhook events (CIQ-97)
   }
   st.readAt = Date.now()
   st.activityCache.clear()
@@ -132,6 +133,37 @@ async function getStravaStatus() {
   }
 }
 
+// The rider's Strava athlete id, for webhook events (CIQ-97). Connections made before CIQ-97
+// don't have it: read it once from /athlete and keep it. A failure only delays it to next time.
+async function ensureAccountId() {
+  const s = await getSession()
+  if (!s || s.accountId) return
+  const st = riders.current()
+  if (!st.store.setAccountId) return
+  try {
+    const me = await stravaFetch('/athlete')
+    if (me?.id == null) return
+    await st.store.setAccountId(String(me.id))
+    s.accountId = String(me.id)
+  } catch (e) {
+    debugLog('[Strava] account id not saved yet:', e.message)
+  }
+}
+
+// What Strava answers for a path as this rider: its HTTP status (200, 404, 401…), or 401 when
+// Strava refuses the refresh token (access revoked). For checking a webhook event is real.
+async function stravaStatus(pathname) {
+  let token
+  try {
+    token = await getAccessToken()
+  } catch (e) {
+    if (e.revoked) return 401
+    throw e
+  }
+  const res = await fetch(`${API_BASE}${pathname}`, { headers: { Authorization: `Bearer ${token}` } })
+  return res.status
+}
+
 // Strava's terms (CIQ-40): when a rider ends our access, everything we got from Strava goes.
 // That's their rides with source 'strava' (fitness in daily_metrics is recomputed from what's
 // left the next time the app or the nightly job runs). Throws, so the tokens stay for a retry.
@@ -139,6 +171,14 @@ async function deleteStravaRides(db, userId) {
   if (!db || !userId) return
   const { error } = await db.from('activities').delete().eq('user_id', userId).eq('source', 'strava')
   if (error) throw new Error('Could not delete the rides saved from Strava. Try again')
+}
+
+// The rider revoked CadenceIQ at Strava: their Strava rides and the dead tokens go (the
+// nightly job on a refused refresh token, the webhook on a deauthorization, CIQ-97).
+async function forgetStravaRider(db, userId) {
+  await deleteStravaRides(db, userId)
+  const { error } = await db.from('integration_tokens').delete().eq('user_id', userId).eq('provider', 'strava')
+  if (error) throw new Error('Could not remove strava tokens')
 }
 
 // Deletes the rides saved from Strava, then revokes the app's access at Strava too, so
@@ -256,6 +296,7 @@ async function getStravaActivities(start, end, ftp) {
 // For the history import: everything since a local date, mapped and scored.
 async function getStravaHistory(since, ftp) {
   if (!(await getSession())) throw new Error('Not connected to Strava')
+  await ensureAccountId()
   const { rideLoad } = await loadTss()
   return (await fetchActivities(epochOf(since) - 86400)).map(a => mapActivity(a, ftp, rideLoad))
 }
@@ -266,6 +307,8 @@ module.exports = {
   getStravaStatus,
   disconnectStrava,
   deleteStravaRides,
+  forgetStravaRider,
+  stravaStatus,
   refreshTokenRejected,
   getStravaActivities,
   getStravaHistory,

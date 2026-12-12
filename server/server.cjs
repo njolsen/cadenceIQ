@@ -22,6 +22,7 @@ const { accountRouter }                                                         
 const { asRider }                                                                   = require('./riderState.cjs')
 const { adminRouter }                                                               = require('./admin.cjs')
 const { signupRouter }                                                              = require('./signup.cjs')
+const { webhookRouter }                                                             = require('./stravaWebhook.cjs')
 const { coachRouter }                                                               = require('./coach.cjs')
 const { storyRouter }                                                               = require('./coachStory.cjs')
 const { reviewRouter }                                                              = require('./coachReview.cjs')
@@ -54,6 +55,9 @@ app.use(express.json({ limit: '512kb' })) // a plan file's text for /api/plan-ai
 
 // Sign up from the landing page (CIQ-95): public, so it comes before the sign-in check below.
 app.use('/api/signup', signupRouter({ frontendOrigin: FRONTEND_ORIGIN }))
+// Strava webhook events (CIQ-97): public too (Strava has no session); each event is checked
+// with Strava before anything is deleted.
+app.use('/api/strava/webhook', webhookRouter())
 
 // Who is asking: the rider behind "Authorization: Bearer <Supabase session>", as req.userId.
 // Hosted, every /api route needs one (BikeReg too, so it isn't an open proxy); the OAuth

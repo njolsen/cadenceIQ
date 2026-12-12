@@ -162,6 +162,7 @@ values and no deployment addresses.
 
 | Date | System | Change | Why | By |
 |---|---|---|---|---|
+| 2026-12-12 | Supabase schema | `integration_tokens.account_id` (the Strava athlete id, Credential class with the tokens) for webhook events | CIQ-97 | Claude |
 | 2026-12-12 | Vercel env | `VITE_CONTACT_EMAIL` = privacy@cadenceiqcycling.com (prod + preview); redeployed | CIQ-104 | Claude |
 | 2026-12-12 | Cloudflare Email Routing | hello@ and privacy@ forward to the owner's inbox; catch-all off; MX + `cf2024-1._domainkey` added; SPF edited to `v=spf1 include:_spf.mx.cloudflare.net -all` (Email Routing's page shows `~all` as its template) | CIQ-104 | owner |
 | 2026-12-12 | Cloudflare DNS | TXT `v=spf1 -all`, `*._domainkey` `v=DKIM1; p=`, `_dmarc` `p=reject; sp=reject; adkim=s; aspf=s` (no report address yet) | CIQ-105: the domain sends no email, so mail claiming to be from it is rejected; replaced in CIQ-104 | owner |

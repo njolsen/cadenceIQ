@@ -9,7 +9,8 @@
 //   saved before that is read as is and encrypted on the spot.
 // - File (no service key): .whoop-session.json / .strava-session.json, as before CIQ-14.
 //
-// A session is { accessToken, refreshToken, expiresAt (ms), profile, connectedAt }.
+// A session is { accessToken, refreshToken, expiresAt (ms), profile, connectedAt, accountId }
+// (accountId: the provider's id for the athlete, CIQ-97; Strava only so far).
 // Every store has: load() → session | null, save(session, { previousRefreshToken }) → true,
 // or false when previousRefreshToken no longer matches (someone else refreshed first),
 // clear(), and userId (database only).
@@ -42,6 +43,7 @@ const fromRow = (r, key) => ({
   expiresAt:    new Date(r.expires_at).getTime(),
   profile:      r.profile ?? null,
   connectedAt:  r.connected_at,
+  accountId:    r.account_id ?? null,
 })
 
 // userId null = the one user with a row for this provider (the local server, single-rider poc).
@@ -55,7 +57,7 @@ function dbStore(db, provider, userId = null, { key: fixedKey } = {}) {
     kind: 'db',
     userId,
     async load() {
-      let q = db.from('integration_tokens').select('user_id, access_token, refresh_token, expires_at, profile, connected_at').eq('provider', provider)
+      let q = db.from('integration_tokens').select('user_id, access_token, refresh_token, expires_at, profile, connected_at, account_id').eq('provider', provider)
       if (store.userId) q = q.eq('user_id', store.userId)
       const { data, error } = await q.limit(2)
       if (error) throw new Error(`Could not read ${provider} tokens`)
@@ -87,10 +89,18 @@ function dbStore(db, provider, userId = null, { key: fixedKey } = {}) {
       const { error } = await db.from('integration_tokens').upsert({
         ...row, user_id: store.userId, provider, profile: session.profile ?? null,
         connected_at: session.connectedAt ?? new Date().toISOString(),
+        ...(session.accountId ? { account_id: String(session.accountId) } : {}),
       })
       if (error) throw new Error(`Could not save ${provider} tokens`)
       stored.set(session.refreshToken, row.refresh_token)
       return true
+    },
+    // Fills in the provider's account id on a row connected before CIQ-97.
+    async setAccountId(accountId) {
+      if (!store.userId || !accountId) return
+      const { error } = await db.from('integration_tokens').update({ account_id: String(accountId) })
+        .eq('user_id', store.userId).eq('provider', provider)
+      if (error) throw new Error(`Could not save the ${provider} account id`)
     },
     async clear() {
       if (!store.userId) return
