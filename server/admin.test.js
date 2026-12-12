@@ -9,7 +9,7 @@ const OWNER = 'owner-id'
 const FUTURE = '2126-01-01T00:00:00Z'
 
 // A fake service-key client: auth admin API + the three tables the router reads or writes.
-function fakeDb(users) {
+function fakeDb(users, extra = {}) {
   const calls = []
   let settings = null
   const settingsTable = {
@@ -21,7 +21,7 @@ function fakeDb(users) {
   const table = name => {
     const q = { filters: [], op: 'select' }
     if (name === 'app_settings') return settingsTable
-    const rows = () => (name === 'app_admins' ? admins : name === 'coach_usage' ? [{ cost_usd: '0.125' }, { cost_usd: '0.2' }] : name === 'profiles' ? users.map(u => ({ id: u.id, first_name: u.first ?? null, last_name: null })) : [])
+    const rows = () => (extra[name] ?? (name === 'app_admins' ? admins : name === 'coach_usage' ? [{ cost_usd: '0.125' }, { cost_usd: '0.2' }] : name === 'profiles' ? users.map(u => ({ id: u.id, first_name: u.first ?? null, last_name: null })) : []))
     const run = () => {
       let r = rows()
       for (const [col, vals] of q.filters) r = r.filter(x => vals.includes(x[col]))
@@ -32,6 +32,8 @@ function fakeDb(users) {
       eq: (col, v) => { q.filters.push([col, [v]]); if (q.op === 'delete') { calls.push(`delete ${name} ${v}`); return Promise.resolve({ error: null }) } return builder },
       in: (col, v) => { q.filters.push([col, v]); return builder },
       gte: () => builder,
+      order: () => builder,
+      limit: () => builder,
       delete: () => { q.op = 'delete'; return builder },
       maybeSingle: () => Promise.resolve({ data: run()[0] ?? null, error: null }),
       then: (ok, bad) => Promise.resolve({ data: run(), error: null }).then(ok, bad),
@@ -153,5 +155,32 @@ describe('the AI coach switch (CIQ-70)', () => {
     asUser = 't1'
     expect((await fetch(`${base}/coach`)).status).toBe(403)
     expect((await post('/coach', { enabled: true, dailyCap: 5, monthlyLimitUsd: 5 })).status).toBe(403)
+  })
+})
+
+describe('sync health (CIQ-33)', () => {
+  const day = d => `2026-11-${String(d).padStart(2, '0')}T12:23:00Z` // weeks ago: stale by now
+  it('lists connections failing two runs or more in a row, and when the job last ran', async () => {
+    db = fakeDb(users, {
+      sync_runs: [
+        { user_id: 't1', provider: 'strava', status: 'ok', started_at: day(9) },
+        { user_id: 't1', provider: 'strava', status: 'error', started_at: day(10), error: 'old' },
+        { user_id: 't1', provider: 'strava', status: 'error', started_at: day(11), error: 'Strava 401' },
+        { user_id: OWNER, provider: 'whoop', status: 'error', started_at: day(11), error: 'x' },
+        { user_id: 't3', provider: 'whoop', status: 'error', started_at: day(10) },
+        { user_id: 't3', provider: 'whoop', status: 'error', started_at: day(11) },
+      ],
+      integration_tokens: [{ user_id: 't1', provider: 'strava' }, { user_id: OWNER, provider: 'whoop' }],
+    })
+    const r = await (await fetch(`${base}/sync-health`)).json()
+    expect(r.lastRunAt).toBe(day(11))
+    expect(r.stale).toBe(true)
+    expect(r.connections).toBe(2)
+    expect(r.failing).toEqual([{ userId: 't1', provider: 'strava', nights: 2, lastError: 'Strava 401', lastRunAt: day(11), lastOkAt: day(9) }])
+  })
+
+  it('is for admins only', async () => {
+    asUser = 't1'
+    expect((await fetch(`${base}/sync-health`)).status).toBe(403)
   })
 })

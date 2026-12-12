@@ -155,6 +155,21 @@ from feedback where status = 'new' order by created_at;
 
 Screenshots are in Storage → `feedback`, one folder per rider. Only admins see everyone's.
 
+### When the nightly sync breaks (CIQ-33)
+
+- **Email from GitHub.** The Nightly sync run turns red, and GitHub emails you, when a rider's
+  Strava or Whoop sync has failed **2 runs in a row**, or when the job itself couldn't write
+  its results. A single failed night shows only as a warning in the run: providers have bad
+  nights, and the next run picks up from the last good one. The log says which provider and how
+  many connections (`::error::strava: 1 connection failing 3 runs in a row`), never who.
+- **Who.** Settings → Beta testers → **Nightly sync**: when it last ran and each rider whose
+  sync keeps failing, with the last error. That rider also sees a red note on the app's row in
+  Settings → Connections telling them to reconnect (an expired or revoked token is the usual cause).
+- **Not running at all.** GitHub turns scheduled workflows off after 60 days without a push to
+  the repo, and then nothing runs to fail. The Nightly sync section says so after 36 hours
+  without a run: re-enable it on GitHub → Actions → Nightly sync.
+- Crashes in the app and the functions need Sentry (the rest of CIQ-33), which needs an account.
+
 ## Privacy policy and terms (CIQ-34)
 
 `https://<your-app>/privacy` and `/terms` are public, so they can go in the Whoop, Strava and

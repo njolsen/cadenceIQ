@@ -58,6 +58,7 @@ Express (server/server.cjs, CommonJS) — `npm run api` locally; on Vercel api/i
 
 GitHub Actions (daily 12:23 UTC + Run workflow) → server/jobs/sync.cjs → Supabase with the service key:
   every integration_tokens row: Strava → activities, Whoop → recovery_days, from 3 days before the last ok run; one sync_runs row per provider
+  red run (GitHub emails the owner) only when a connection failed 2+ runs in a row or the job's own writes failed (CIQ-33, src/lib/syncHealth.js)
   then every profile: saved activities → daily_metrics (CTL / ATL / TSB via src/lib/pmc.js, at the profile's FTP)
 
 Browser ──supabase-js (src/services/supabase.js)──▶ Supabase project "cadenceiq" (us-east-1, free tier)
@@ -105,6 +106,7 @@ src/
     profile/ProfileSetup.jsx  first-sign-in setup (CIQ-61)
     layout/TestersCard.jsx    Settings card for the owner only: beta testers, invite by email / link, remove / restore (CIQ-28)
     layout/SignupSettings.jsx the sign-up switch in that card: waitlist / capped / open + the rider limit (CIQ-95)
+    layout/SyncHealth.jsx     the nightly sync in that card: last run, stopped warning, riders failing 2+ runs in a row (CIQ-33)
     layout/CoachMemoryCard.jsx  Settings card: What the coach remembers, add / edit / delete (CIQ-73)
     layout/YourDataCard.jsx   Settings card: Download my data (.zip) and Delete my account (CIQ-35)
     layout/InstallCard.jsx    Settings card: Add to your home screen / Install the app (CIQ-32), hidden when running as the app
@@ -131,6 +133,7 @@ src/
     planFormat.js             the plan file format (CIQ-86): PLAN_COLUMNS, PLAN_ZONES, STRUCTURE_RULES, EXAMPLE_ROWS, formatInstructions(), AI_PROMPT, csvRow()
     connections.js            every app CadenceIQ connects to (SOURCES), connectionRows(), connectedCount(), OPEN_SETTINGS (CIQ-94)
     coachMemory.js            cleanFact(), feedbackRef(), excerptOf(), MAX_MEMORIES (CIQ-73)
+    syncHealth.js             is the nightly sync working (CIQ-33): failStreaks(), alerting(), isStale(), streakAlert(); used by the job, the admin route and the Connections row
     authLink.js               cameFromEmailLink(): did this load come from a Supabase email link (CIQ-96)
     install.js                installing the app (CIQ-32): isInstalled(), installPlatform(), installSteps(), the browser's install prompt (captureInstallPrompt() in main.jsx, promptInstall())
     planIntake.js             Build my plan (CIQ-92): INTAKE_SECTIONS, cleanIntake(), intakeMissing(), intakePrefill(), intakeHints(), intakePrompt()
@@ -159,7 +162,7 @@ src/
     feedbackApi.js            captureScreen, sendFeedback, loadFeedback (admins), setFeedbackStatus (CIQ-31)
     exportApi.js              exportMyData(): every own row + file → a .zip (data.json, csv/, files/) (CIQ-35)
     accountApi.js             deleteAccount() → DELETE /api/account (CIQ-35)
-    syncRunsApi.js            loadLastSyncs(): the nightly job's last run per provider
+    syncRunsApi.js            loadLastSyncs(): the nightly job's last run per provider, with failedNights (CIQ-33)
     waitlistApi.js            waitlistEmail(), joinWaitlist(): the landing page's waitlist (CIQ-41)
     signupApi.js              loadSignupState(), signUp(): sign-up from the landing page (CIQ-95), CAPTCHA_SITE_KEY
     coachMemoryApi.js         loadMemories / addMemory / updateMemory / removeMemory, loadRatings / rate (thumbs) (CIQ-73)
@@ -261,7 +264,7 @@ scripts/brand_trace.py, brand_assets.cjs  logo artwork → src/components/brandP
 docs/deploy.md                   hosting on Vercel: env vars, callback URLs, Supabase Auth URLs, hosted limits
 .github/workflows/nightly-sync.yml  runs the sync daily; needs the repo secrets listed at its top
 .github/workflows/ci.yml            lint, tests and build on every pull request and push to main (no secrets)
-*.test.js                     Vitest tests, next to the module they cover (src/lib incl. planFormat + planIntake + connections + coachMemory + authLink + install, overview/readiness + dayTime + recap + todayPlan + todayOptions + coachTake + weekStrip + adviceWhy + calendarBlocks + story, analytics/journal + weeklyReview, athlete/gettingStarted, season/seasonPlan + raceForecast, calendar/planProgress + workout-builder/zwo + fitWorkout + upload/planRead + planFiles (reads docs/plan-examples in every format), equipment/garageData + partsData + bikeDiagram + serviceReminders + upgradeGains, services/profileApi + partsApi + exportApi, overview/aiStory, athlete/coach/coachText, server/admin + signup + coach + coachStory + coachReview + planAi + tokenStore + account)
+*.test.js                     Vitest tests, next to the module they cover (src/lib incl. planFormat + planIntake + connections + coachMemory + authLink + install + syncHealth, overview/readiness + dayTime + recap + todayPlan + todayOptions + coachTake + weekStrip + adviceWhy + calendarBlocks + story, analytics/journal + weeklyReview, athlete/gettingStarted, season/seasonPlan + raceForecast, calendar/planProgress + workout-builder/zwo + fitWorkout + upload/planRead + planFiles (reads docs/plan-examples in every format), equipment/garageData + partsData + bikeDiagram + serviceReminders + upgradeGains, services/profileApi + partsApi + exportApi, overview/aiStory, athlete/coach/coachText, server/admin + signup + jobs/sync + coach + coachStory + coachReview + planAi + tokenStore + account)
 supabase/migrations/          database schema as SQL migrations (see Database)
 supabase/tests/rls_own_rows.sql  row-level security check as a stranger (rolls back; ends 'RLS OK' or 'RLS FAILED')
 ```
@@ -274,6 +277,7 @@ supabase/tests/rls_own_rows.sql  row-level security check as a stranger (rolls b
 | Which activities count as the same ride | `lib/mergeActivities.js` |
 | Where the screens get rides | `services/ridesApi.js`, `lib/activityRows.js` |
 | Nightly sync / token storage | `server/jobs/sync.cjs`, `server/tokenStore.cjs`, `.github/workflows/nightly-sync.yml` |
+| When the sync alerts (streaks, stale job, who sees what) | `lib/syncHealth.js`, `failingConnections()` in `server/jobs/sync.cjs`, `/sync-health` in `server/admin.cjs`, `layout/SyncHealth.jsx` |
 | Strava connect / import | `server/strava.cjs` (fetch + mapping), `services/stravaApi.js` (save to `activities`), `context/StravaContext.jsx` |
 | Readiness score / training recommendation | `sections/athlete/overview/readiness.js` (`dayScores`) |
 | What the Overview shows and in what order | `overview/DayOverview.jsx` (cards), `overview/OverviewTab.jsx` (day arrows, loading) |
@@ -369,7 +373,8 @@ supabase/tests/rls_own_rows.sql  row-level security check as a stranger (rolls b
 - Zwift, Whoop and uploaded rides reach `activities` only while the API runs on the athlete's machine and the app is open; an old Zwift file added later than 3 days after the last sync isn't picked up (clear `ciq_rides_synced_<userId>` to re-sync 2 years). Strava allows 100 requests / 15 min and 1,000 a day; a 2-year import is a few requests (200 activities each).
 - Analytics' Health charts still read Whoop live (`/api/whoop/history`), not `recovery_days`.
 - The nightly job only runs for riders whose tokens are in the database, i.e. who connected while the server had `SUPABASE_SECRET_KEY`. Tokens in the old session files are not moved: reconnect once. The server picks the rider per request from the session (CIQ-17); a request without one uses the single row per provider (local only).
-- GitHub disables scheduled workflows in public repos after 60 days without repository activity; re-enable it on the Actions tab. Actions logs are public, so the job prints only `whoop: ok` / `strava: failed: <short reason>`.
+- GitHub disables scheduled workflows in public repos after 60 days without repository activity; re-enable it on the Actions tab (Settings → Beta testers → Nightly sync says so after 36 h without a run). Actions logs are public, so the job prints only `whoop: ok` / `strava: failed: <short reason>` and, for alerts, a count per provider.
+- **Sync alerts (CIQ-33):** `lib/syncHealth.js` is the one rule: `failStreaks()` counts each rider × provider's latest failed runs in a row, `alerting()` keeps those at `ALERT_NIGHTS` (2)+, `isStale()` = no run for 36 h. The nightly job (`failingConnections()`) exits 1 on any such connection, not on a single bad night; `GET /api/admin/sync-health` (admins) feeds `layout/SyncHealth.jsx` in the Beta testers card (last run, stale warning, who is failing with the last error); `loadLastSyncs()` adds `failedNights` so a rider's Connections row shows a red reconnect note (`streakAlert()`). Sentry (the other half of CIQ-33) still needs the owner's account.
 - **Phone and home screen (CIQ-32):** the manifest + icons make the app installable (Chrome needs no service worker for that, and there is none, so nothing is cached and a deploy shows at once); iPhones use the apple-mobile-web-app tags in `index.html` (status bar `black`: content stays below it). Settings → Add to your home screen tells the rider how (iOS: Share › Add to Home Screen) or offers the browser's Install button. On a phone the calendar tab scrolls as a page and the month grid is one screen tall below the nav (`AthleteSection`), day cells drop the sport name, distance and the word TSS, and the season arc and Today strip wrap to two lines. Offline use isn't supported.
 - "Today" is fixed when the Athlete page loads; if the tab stays open past midnight, edits still go to the day shown.
 - "Skip" on the calendar only applies to `TRAINING_PLAN` sessions, which is empty, so it does nothing today; the `workouts.skipped` column is unused until plans exist.

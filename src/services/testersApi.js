@@ -36,3 +36,6 @@ export const restoreTester = id => call(`/testers/${id}/restore`, {})
 // The sign-up switch (CIQ-95): → { mode: 'waitlist' | 'capped' | 'open', maxRiders, riders, captcha }
 export const loadSignupSettings = () => call('/signup')
 export const saveSignupSettings = (mode, maxRiders) => call('/signup', { mode, maxRiders })
+
+// Is the nightly sync working? (CIQ-33) → { lastRunAt, stale, connections, failing: [{ userId, provider, nights, lastError, lastOkAt }] }
+export const loadSyncHealth = () => call('/sync-health')

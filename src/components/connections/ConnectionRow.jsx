@@ -38,6 +38,9 @@ export default function ConnectionRow({ row, error, manage, onConnect, onDisconn
         {connected && !manage && <span className="text-[11px] px-2.5 py-1 rounded-full font-semibold shrink-0" style={pill.good}>✓ Connected</span>}
       </div>
 
+      {connected && row.alert && (
+        <p role="alert" className="text-[11px] mt-2 px-2.5 py-1.5 rounded-lg" style={{ color: 'var(--color-bad-text)', backgroundColor: 'rgb(var(--rgb-bad) / 0.08)' }}>{row.alert}</p>
+      )}
       {connected && row.detail && (
         <div className="flex items-center justify-between gap-3 mt-3 pt-3" style={{ borderTop: 'var(--border)' }}>
           <p className="text-[11px] data-value" style={muted}>{row.detail}</p>

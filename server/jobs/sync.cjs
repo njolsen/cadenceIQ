@@ -4,8 +4,14 @@
 // fetch what's new since the last successful run and save it (Strava → activities,
 // Whoop → recovery_days). Each provider run is logged to sync_runs. Then (CIQ-15) every
 // rider's fitness / fatigue / form is recomputed from their saved rides into daily_metrics,
-// with the same code the app uses (src/lib/pmc.js). Exits non-zero if anything failed, so
-// the GitHub Actions run turns red and GitHub emails the owner.
+// with the same code the app uses (src/lib/pmc.js).
+//
+// Alerts (CIQ-33): the run turns red, and GitHub emails the owner, when a connection's sync
+// has failed ALERT_NIGHTS runs in a row (src/lib/syncHealth.js), or when something the job
+// itself needs failed (writing sync_runs, the metrics, reading the tables). A single failed
+// night is a warning only: providers have bad nights, and the next run catches up from the
+// last good one. The owner sees the same in Settings → Beta testers; riders on their
+// Connections row.
 //
 //   node server/jobs/sync.cjs
 // Needs SUPABASE_URL, SUPABASE_SECRET_KEY and the Whoop / Strava client id + secret.
@@ -19,6 +25,7 @@ const whoop  = require('../whoop.cjs')
 const { getAdmin } = require('../supabaseAdmin.cjs')
 const { asRider } = require('../riderState.cjs')
 
+const HISTORY_DAYS = 21                      // sync_runs read back for the failure streaks
 const OVERLAP_DAYS = 3                       // re-fetch a few days: late uploads, edits, today's strain
 const BACKFILL     = { strava: 730, whoop: 180 } // days, when nothing has been synced yet
 const CHUNK        = 500
@@ -117,6 +124,23 @@ async function refreshAllMetrics(db, end) {
   return failures
 }
 
+// The connections whose sync has failed ALERT_NIGHTS+ runs in a row, counted per provider
+// (no rider ids: Actions logs are public). connections: the integration_tokens rows synced.
+async function failingConnections(db, connections, now = Date.now()) {
+  const { failStreaks, alerting } = await import('../../src/lib/syncHealth.js')
+  const { data: runs, error } = await db.from('sync_runs').select('user_id, provider, status, started_at')
+    .gte('started_at', new Date(now - HISTORY_DAYS * DAY_MS).toISOString())
+  if (error) throw new Error('Could not read sync_runs')
+  const live = new Set(connections.map(c => `${c.user_id}|${c.provider}`))
+  const byProvider = {}
+  for (const s of alerting(failStreaks(runs)).filter(s => live.has(`${s.userId}|${s.provider}`))) {
+    const p = (byProvider[s.provider] ??= { connections: 0, nights: 0 })
+    p.connections++
+    p.nights = Math.max(p.nights, s.nights)
+  }
+  return byProvider
+}
+
 async function main() {
   const db = getAdmin()
   if (!db) throw new Error('SUPABASE_URL and SUPABASE_SECRET_KEY are required')
@@ -126,7 +150,7 @@ async function main() {
   if (error) throw new Error('Could not read integration_tokens')
   if (!connections.length) console.log('No Whoop or Strava connections to sync.')
 
-  let failures = 0
+  let failures = 0 // what the job itself needs; a provider's failed night is in sync_runs
   for (const { user_id: userId, provider } of connections) {
     const run = { user_id: userId, provider, started_at: new Date().toISOString() }
     try {
@@ -135,7 +159,6 @@ async function main() {
       run.status = 'ok'
       console.log(`${provider}: ok`)
     } catch (err) {
-      failures++
       run.status = 'error'
       run.error = String(err.message).slice(0, 200)
       console.error(`${provider}: failed: ${run.error}`)
@@ -147,13 +170,18 @@ async function main() {
   // After the syncs, so today's new rides count. The job runs mid-morning in the Americas
   // (12:23 UTC), when the UTC date is the riders' local date.
   failures += await refreshAllMetrics(db, isoDay(Date.now()))
-  return failures
+
+  const failing = await failingConnections(db, connections)
+  for (const [provider, f] of Object.entries(failing)) {
+    console.error(`::error::${provider}: ${f.connections} connection${f.connections === 1 ? '' : 's'} failing ${f.nights} runs in a row (Settings → Beta testers shows whose)`)
+  }
+  return { failures, alerts: Object.keys(failing).length }
 }
 
 if (require.main === module) {
   main()
-    .then(failures => { process.exitCode = failures ? 1 : 0 })
+    .then(({ failures, alerts }) => { process.exitCode = failures || alerts ? 1 : 0 })
     .catch(err => { console.error(`Sync failed: ${err.message}`); process.exitCode = 1 })
 }
 
-module.exports = { main, sinceFor, refreshMetrics }
+module.exports = { main, sinceFor, refreshMetrics, failingConnections }

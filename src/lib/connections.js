@@ -7,6 +7,8 @@
 //       'upload' always there: a file the rider uploads
 //       'soon'   not available yet; story = the backlog story that brings it
 // short: a few words for the landing page; note: more about it (Settings); leaving: what Disconnect does, shown before it's confirmed.
+import { streakAlert } from './syncHealth'
+
 export const SOURCES = [
   { key: 'strava', short: 'Rides, with Garmin and Zwift ones', name: 'Strava', icon: '🔗', kind: 'oauth', brings: 'Your rides: the last 2 years, then every new one. Garmin and Zwift rides come with them.',
     note: 'Garmin and Zwift both upload to Strava, so one connection brings in every ride. A ride also read from Zwift or Garmin counts once.',
@@ -30,7 +32,8 @@ const fmtDate = iso => new Date(iso).toLocaleDateString('en-US', { month: 'short
 // Each source with what to show. statuses: { strava, whoop, google } as their /status endpoints
 // give them (undefined while checking, null when the server can't be reached) and zwift
 // (getZwiftStatus()); stravaSync: StravaContext's sync; lastRuns: { provider: sync_runs row }.
-// → [{ ...source, state, line, canConnect, canDisconnect, detail }] where state is
+// → [{ ...source, state, line, canConnect, canDisconnect, detail, alert }] where alert = the nightly
+// sync failed ALERT_NIGHTS+ runs in a row (CIQ-33), and state is
 // checking | unreachable | connected | available | not_set_up | via_strava | soon.
 export function connectionRows({ strava, whoop, google, zwift }, { stravaSync, lastRuns = {} } = {}) {
   const status = { strava, whoop, google }
@@ -49,7 +52,7 @@ export function connectionRows({ strava, whoop, google, zwift }, { stravaSync, l
     if (st === null) return { ...s, state: 'unreachable', line: 'Can\'t reach the CadenceIQ server' }
     if (st.connected) {
       const since = st.connectedAt ? ` · since ${fmtDate(st.connectedAt)}` : ''
-      return { ...s, state: 'connected', line: st.name ? `Connected as ${st.name}${since}` : `Connected${since}`, canDisconnect: true, detail: detailFor(s.key, stravaSync, lastRuns[s.key]) }
+      return { ...s, state: 'connected', line: st.name ? `Connected as ${st.name}${since}` : `Connected${since}`, canDisconnect: true, detail: detailFor(s.key, stravaSync, lastRuns[s.key]), alert: streakAlert(lastRuns[s.key]?.failedNights, s.key === 'strava') }
     }
     if (st.configured === false) return { ...s, state: 'not_set_up', line: 'Not set up on this server yet' }
     return { ...s, state: 'available', line: 'Not connected', canConnect: true }
