@@ -166,6 +166,7 @@ values and no deployment addresses.
 
 | Date | System | Change | Why | By |
 |---|---|---|---|---|
+| 2026-12-12 | Garmin + Vercel env | Garmin app created (Activity API only, identifiable users, no data sale, redirect → /auth/garmin/callback); `GARMIN_CLIENT_ID` / `GARMIN_CLIENT_SECRET` / `GARMIN_REDIRECT_URI` set (Production, Sensitive); redeployed | CIQ-39 | owner, Claude checked |
 | 2026-12-12 | Supabase schema | `integration_tokens` provider `garmin` + one rider per Garmin account; `activities.device` | CIQ-39 | Claude |
 | 2026-12-12 | Supabase schema | `integration_tokens.account_id` (the Strava athlete id, Credential class with the tokens) for webhook events | CIQ-97 | Claude |
 | 2026-12-12 | Vercel env | `VITE_CONTACT_EMAIL` = privacy@cadenceiqcycling.com (prod + preview); redeployed | CIQ-104 | Claude |
@@ -198,7 +199,7 @@ values and no deployment addresses.
 
 ## Open items
 
-- Garmin (CIQ-39): owner sets `GARMIN_CLIENT_ID` / `GARMIN_CLIENT_SECRET` in Vercel, the redirect URI and push addresses in Garmin's tools; log it in section 8.
+- Garmin (CIQ-39): enter the push addresses in Garmin's endpoint configuration (24–48 h domain review); log it in section 8.
 - 2FA ticks in section 2 (owner); Cloudflare is done.
 - Confirm DNSSEC shows Active (Cloudflare, domain → Registrations → Settings) (CIQ-105).
 - CIQ-111 send auth email through Resend + DMARC reports (before beta).
