@@ -4,7 +4,7 @@ import { planProgress } from './planProgress'
 const muted = { color: 'var(--color-text-muted)' }
 const shortDate = iso => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
 
-// The active training plan above the calendar (CIQ-85): name, phase, week n of N, TSS done
+// The active training plan in the calendar header's details (CIQ-85, CIQ-101): name, phase, week n of N, TSS done
 // against the week's target, the next key session, and Remove plan (its sessions from today
 // on are deleted; earlier ones stay). plan: plansApi shape; races: for the goal race's name.
 export default function PlanBar({ plan, workouts, activityByDate, races, today, onRemove }) {
@@ -25,7 +25,7 @@ export default function PlanBar({ plan, workouts, activityByDate, races, today, 
     : p.status === 'finished' ? 'finished'
       : `week ${p.week} of ${p.weeksCount}`
   return (
-    <div className="card mb-4 px-5 py-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px]">
+    <div className="pt-2.5 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px]" style={{ borderTop: 'var(--border)' }}>
       <div className="flex items-baseline gap-2 min-w-0">
         <span className="section-title">Plan</span>
         <span className="font-semibold truncate">{plan.name}</span>

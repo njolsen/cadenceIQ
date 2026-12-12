@@ -1,0 +1,113 @@
+import { useMemo, useState } from 'react'
+import { ChevronDown, Flag } from 'lucide-react'
+import { nextRace } from '../../../lib/races'
+import { PHASE_COLORS, planWeek } from '../season/seasonPlan'
+import SeasonArc from '../season/SeasonArc'
+import SeasonPlanStrip from '../season/SeasonPlanStrip'
+import PlanBar from './PlanBar'
+import { planProgress } from './planProgress'
+
+const muted = { color: 'var(--color-text-muted)' }
+const link = { color: 'var(--color-blue-text)' }
+const OPEN_KEY = 'ciq_calendar_header_open'
+const shortDate = iso => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+
+// The calendar's header (CIQ-101): one line on the season, this week, the plan and the next race,
+// over a thin strip of the season's weeks, so the calendar starts high on the screen.
+// Details opens the full season arc, season plan and plan bar (with Edit plan, Remove plan, forecasts);
+// the choice is remembered on this browser.
+export default function CalendarHeader({ seasonData, plan, forecasts, trainingPlan, workouts, activityByDate, today,
+  onOpenSeason, onEditPlan, onRemovePlan, onBuildPlan, onUploadPlan, onPlanGuide }) {
+  const [open, setOpen] = useState(() => localStorage.getItem(OPEN_KEY) === '1')
+  const toggle = () => setOpen(o => { localStorage.setItem(OPEN_KEY, o ? '0' : '1'); return !o })
+
+  const week = planWeek(plan, today)
+  const doneTss = useMemo(() => {
+    const start = week?.start
+    if (!start) return null
+    return Math.round(Object.entries(activityByDate)
+      .filter(([d]) => d >= start && d <= today)
+      .reduce((s, [, rides]) => s + rides.reduce((t, r) => t + (r.est_tss || 0), 0), 0))
+  }, [activityByDate, week?.start, today])
+  const rides = useMemo(() => Object.values(activityByDate).flat(), [activityByDate])
+  const progress = trainingPlan ? planProgress({ plan: trainingPlan, workouts, rides, day: today }) : null
+  const race = nextRace(seasonData.races, today)
+  const season = seasonData.season
+
+  const details = (
+    <div className="flex flex-col gap-2.5 pt-3 mt-2.5" style={{ borderTop: 'var(--border)' }}>
+      <SeasonArc seasonData={seasonData} onEditDates={onOpenSeason} onSetupSeason={onOpenSeason} />
+      <SeasonPlanStrip plan={plan} forecasts={forecasts} activityByDate={activityByDate} today={today}
+        onEdit={onEditPlan} onOpenRaces={onOpenSeason} />
+      {trainingPlan === null && (
+        <p className="pt-2.5 text-[13px]" style={{ ...muted, borderTop: 'var(--border)' }}>
+          Have a plan from a coach or an app? <button onClick={onPlanGuide} className="font-semibold" style={link}>How to make a plan file</button> shows the format, a prompt for any AI chat and a template.
+        </p>
+      )}
+      {trainingPlan && (
+        <PlanBar plan={trainingPlan} workouts={workouts} activityByDate={activityByDate} races={seasonData.races ?? []} today={today} onRemove={onRemovePlan} />
+      )}
+    </div>
+  )
+
+  return (
+    <div className="card mb-3 px-5 py-2.5">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px]">
+        {season ? (
+          <span className="flex items-baseline gap-2">
+            <span className="font-semibold">{week ? week.label : 'Season'}</span>
+            {week && <span style={muted}>week {week.blockWeek} of {week.blockWeeks}{week.easeOff ? ', easier' : ''}</span>}
+            {!week && <span style={muted}>{shortDate(season.start)} – {shortDate(season.end)}</span>}
+          </span>
+        ) : (
+          <button onClick={onOpenSeason} className="font-semibold" style={link}>Set up your season</button>
+        )}
+        {doneTss != null && (
+          <span style={muted} title="Training stress this week so far, against the season plan's target">
+            <span className="data-value font-semibold" style={{ color: 'var(--color-text)' }}>{doneTss}</span>
+            {week.tss != null && <> / <span className="data-value">{week.tss}</span></>} TSS this week
+          </span>
+        )}
+        {progress ? (
+          <span className="min-w-0 truncate" style={muted}>
+            Plan <span className="font-semibold" style={{ color: 'var(--color-text)' }}>{trainingPlan.name}</span>
+            {progress.status === 'active' && <>, week <span className="data-value">{progress.week}</span> of <span className="data-value">{progress.weeksCount}</span></>}
+          </span>
+        ) : trainingPlan === null && (
+          <span className="flex items-center gap-3">
+            <span style={muted}>No training plan</span>
+            <button onClick={onBuildPlan} className="font-semibold" style={link}>Build my plan</button>
+            <button onClick={onUploadPlan} className="font-semibold" style={link}>Upload my plan</button>
+          </span>
+        )}
+        {race && (
+          <span className="flex items-center gap-1.5 font-semibold" style={{ color: 'var(--color-pink-text)' }}>
+            <Flag size={13} aria-hidden="true" />
+            <span>{race.name} {race.days === 0 ? 'today' : race.days === 1 ? 'tomorrow' : <>in <span className="data-value">{race.days}</span> days</>}</span>
+          </span>
+        )}
+        <span className="ml-auto flex items-center gap-4">
+          {season && <button onClick={onOpenSeason} className="font-semibold" style={link}>Season and races</button>}
+          <button onClick={toggle} aria-expanded={open} className="flex items-center gap-1 font-medium" style={muted}>
+            {open ? 'Less' : 'Details'}
+            <ChevronDown size={14} aria-hidden="true" style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 150ms' }} />
+          </button>
+        </span>
+      </div>
+      {!open && plan.weeks?.length > 0 && (
+        <div className="flex gap-px mt-2" role="img"
+          aria-label={plan.blocks.map(b => `${b.label} ${b.weeks} week${b.weeks === 1 ? '' : 's'}`).join(', ')}>
+          {plan.weeks.map(w => (
+            <span key={w.start} className="flex-1 h-1.5 rounded-sm"
+              title={`${w.label} ${w.blockWeek} · ${shortDate(w.start)}${w.tss != null ? ` · ${w.tss} TSS` : ''}`}
+              style={{
+                backgroundColor: PHASE_COLORS[w.phase], opacity: w.easeOff ? 0.55 : 1,
+                outline: w.start === week?.start ? '1.5px solid var(--color-navy)' : 'none', outlineOffset: 1,
+              }} />
+          ))}
+        </div>
+      )}
+      {open && details}
+    </div>
+  )
+}
