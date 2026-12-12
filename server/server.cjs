@@ -16,6 +16,8 @@ const { getAuthUrl: getStravaAuthUrl, connectStrava, getStravaStatus, disconnect
         getStravaActivities, getStravaHistory }                                      = require('./strava.cjs')
 const { getAuthUrl: getGoogleAuthUrl, connectGoogle, getGoogleStatus, disconnectGoogle,
         getBusyEvents }                                                              = require('./google.cjs')
+const { getAuthUrl: getGarminAuthUrl, connectGarmin, getGarminStatus, disconnectGarmin } = require('./garmin.cjs')
+const { pushRouter: garminPushRouter }                                              = require('./garminPush.cjs')
 const { createState, takeState }                                                    = require('./oauthState.cjs')
 const { getAdmin, userFromRequest }                                                 = require('./supabaseAdmin.cjs')
 const { accountRouter }                                                             = require('./account.cjs')
@@ -51,6 +53,9 @@ const PORT = 3001
 const FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN || 'http://localhost:5173'
 
 app.use(cors({ origin: FRONTEND_ORIGIN }))
+// Garmin pushes (CIQ-39): public (Garmin has no session) and before the app's body parser,
+// since activity details can be larger than its limit. Behind a secret path; see garminPush.cjs.
+app.use('/api/garmin/push', garminPushRouter())
 app.use(express.json({ limit: '512kb' })) // a plan file's text for /api/plan-ai/read (CIQ-88)
 
 // Sign up from the landing page (CIQ-95): public, so it comes before the sign-in check below.
@@ -84,7 +89,7 @@ app.use('/api/coach', coachRouter())
 app.use('/api/plan-ai', planAiRouter())
 
 // Delete my account (CIQ-35): disconnect apps, delete files, delete the account (rows cascade).
-app.use('/api/account', accountRouter({ disconnects: [disconnectStrava, disconnectGoogle, disconnectWhoop] }))
+app.use('/api/account', accountRouter({ disconnects: [disconnectStrava, disconnectGoogle, disconnectWhoop, disconnectGarmin] }))
 
 
 // ─── Merge helpers ─────────────────────────────────────────────────────────────
@@ -215,10 +220,11 @@ function startOAuth(provider, authUrlFor, req, res) {
   try {
     if (getAdmin() && !req.userId) return res.status(401).json({ error: 'Sign in to CadenceIQ first' })
     const { state, nonce } = createState(provider, req.userId)
+    const url = authUrlFor(state, nonce) // Garmin derives its PKCE challenge from the nonce
     res.cookie(nonceCookie(provider), nonce, {
       httpOnly: true, sameSite: 'lax', secure: HOSTED, maxAge: 10 * 60 * 1000, path: `/auth/${provider}`,
     })
-    res.json({ url: authUrlFor(state) })
+    res.json({ url })
   } catch (err) {
     res.status(500).json({ error: err.message })
   }
@@ -281,6 +287,46 @@ app.get('/api/strava/history', async (req, res) => {
   } catch (err) {
     console.error('/api/strava/history error:', err.message)
     res.status(502).json({ error: err.message })
+  }
+})
+
+// ─── Garmin Connect (official API, CIQ-39) ─────────────────────────────────────
+
+app.post('/api/garmin/connect', (req, res) => startOAuth('garmin', getGarminAuthUrl, req, res))
+
+// Garmin redirects back with ?code and ?state (or ?error). The PKCE verifier comes from the
+// login's nonce cookie, so only the browser that started the login can finish it.
+app.get('/auth/garmin/callback', async (req, res) => {
+  const { code, error } = req.query
+  debugLog('[Garmin callback] code received:', Boolean(code), 'error:', error || 'none')
+  const fail = msg => res.redirect(`${FRONTEND_ORIGIN}/athlete?garmin_error=${encodeURIComponent(msg)}`)
+  if (error || !code) return fail(error === 'access_denied' ? 'Garmin Connect access was declined' : 'Garmin Connect login failed')
+  const started = finishOAuth('garmin', req, res)
+  if (!started) return fail('Garmin Connect login expired or was not started here. Try again')
+  try {
+    await asRider(started.userId, () => connectGarmin(code, started.nonce))
+    res.redirect(`${FRONTEND_ORIGIN}/athlete?garmin=connected`)
+  } catch (err) {
+    console.error('/auth/garmin/callback error:', err.message)
+    fail(err.message)
+  }
+})
+
+app.get('/api/garmin/status', async (_req, res) => {
+  try {
+    res.json(await getGarminStatus())
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// Deletes the registration at Garmin, then the rides saved from Garmin, then the tokens.
+app.post('/api/garmin/disconnect', async (_req, res) => {
+  try {
+    await disconnectGarmin()
+    res.json({ success: true })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
   }
 })
 

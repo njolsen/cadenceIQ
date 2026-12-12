@@ -3,7 +3,7 @@
 // POLICY_VERSION whenever what riders agree to changes: everyone is asked again on next load.
 // Each section is { heading, text: [paragraphs] } or { heading, list: [items] } (or both).
 
-export const POLICY_VERSION = '2026-12-12.3'
+export const POLICY_VERSION = '2026-12-12.4'
 export const POLICY_DATE = 'December 12, 2026'
 
 // Shown on the pages when set (VITE_CONTACT_EMAIL); otherwise riders use the Feedback button.
@@ -31,14 +31,14 @@ export const PRIVACY = [
     list: [
       'Your sign-in email address.',
       'Your profile: name, location, photo, FTP, weight, power zones, units, time zone, racing categories and USA Cycling license number — whatever you choose to enter.',
-      'Your rides: time, duration, distance, climbing, power, heart rate, cadence, calories and which bike, from Strava (which also brings in Garmin rides), Zwift, Whoop and .fit files you upload. We do not keep GPS tracks or maps.',
+      'Your rides: time, duration, distance, climbing, power, heart rate, cadence, calories and which bike, from Strava, Garmin Connect, Zwift, Whoop and .fit files you upload. From Garmin Connect we also keep the name of the device that recorded the ride. We do not keep GPS tracks or maps.',
       'Health data, if you connect Whoop: daily recovery, heart-rate variability (HRV), resting heart rate, sleep and strain.',
       'Your days: wake and bed times, the commitments you add (and, if you connect Google Calendar, the times and titles of that day’s events), how stressed or injured you said you felt, and the readiness and advice the app showed you.',
       'Your plans and calendar: races, season dates and season plan, workouts and training plans.',
       'Your answers to Build my plan, if you save them: goals, fitness, the time you have, work and family, injuries and preferences.',
       'Your garage: bikes, parts, wear, bike fits, and any bike photos or fit reports you upload.',
       'Feedback you send, with a picture of the screen if you leave that ticked.',
-      'The keys that let us read Strava, Whoop and Google Calendar for you (never your passwords for those apps). These are stored encrypted.',
+      'The keys that let us read Strava, Garmin Connect, Whoop and Google Calendar for you (never your passwords for those apps). These are stored encrypted.',
       'If you join the waitlist on the home page, without an account: your email address and when you joined. We use it only to email you when sign-up opens, and delete it when you ask.',
     ],
   },
@@ -61,7 +61,7 @@ export const PRIVACY = [
       'You. Every table is locked so that each rider can read and change only their own rows; other riders cannot see your data.',
       'The owner, who runs the database, can see stored data when that’s needed to fix a problem or answer your feedback, and does not look otherwise.',
       'The services the app runs on, which store or carry the data for us and may not use it for anything else: Supabase (database, sign-in and file storage, in the United States), Vercel (hosting, United States) and GitHub (runs the nightly sync).',
-      'The apps you connect (Strava, Whoop, Google) receive our requests for your data, as you allowed when you connected them. We send them nothing else.',
+      'The apps you connect (Strava, Garmin, Whoop, Google) receive our requests for your data, as you allowed when you connected them. We send them nothing else.',
       'Rides that came from Strava are shown only to you, as Strava’s terms require, and are never sent to an AI model.',
       'Build my plan gives you a prompt to paste into an AI chat of your choice. It holds only what you typed, and that service handles it under its own terms; we never send it anywhere ourselves.',
       'Mail you send to an @cadenceiqcycling.com address passes through Cloudflare Email Routing on its way to the owner’s inbox.',
@@ -72,14 +72,14 @@ export const PRIVACY = [
   {
     heading: 'How long we keep it',
     text: [
-      'For as long as you use CadenceIQ. Rides from Strava are deleted when you disconnect Strava in Settings, or within minutes if you remove CadenceIQ’s access in Strava itself (at the latest by the next nightly sync). A ride you delete in Strava is deleted here too, usually within minutes. If your beta access ends, your data is kept so that you can come back, unless you ask us to delete it. When you ask, we delete your account, every row and every file within 30 days.',
+      'For as long as you use CadenceIQ. Rides from Strava are deleted when you disconnect Strava in Settings, or within minutes if you remove CadenceIQ’s access in Strava itself (at the latest by the next nightly sync). A ride you delete in Strava is deleted here too, usually within minutes. Rides from Garmin Connect are deleted when you disconnect Garmin in Settings or remove CadenceIQ in Garmin Connect. If your beta access ends, your data is kept so that you can come back, unless you ask us to delete it. When you ask, we delete your account, every row and every file within 30 days.',
     ],
   },
   {
     heading: 'Your choices and rights',
     list: [
       'See and correct your data in the app at any time.',
-      'Disconnect Strava, Whoop or Google Calendar in Settings: we stop collecting from them at once and delete the keys. Disconnecting Strava also deletes the rides we saved from it.',
+      'Disconnect Strava, Garmin Connect, Whoop or Google Calendar in Settings: we stop collecting from them at once and delete the keys. Disconnecting Strava or Garmin Connect also deletes the rides we saved from it, and Garmin is told to stop sending us your data.',
       'Download everything we keep about you, or delete your account and all of it, in Settings → Your data (or ask us to).',
     ],
   },
@@ -131,7 +131,7 @@ export const TERMS = [
   {
     heading: 'Connected apps',
     text: [
-      'Strava, Whoop, Google and BikeReg are separate services with their own terms. CadenceIQ is not made by or endorsed by them, and it can only show what they provide.',
+      'Strava, Garmin, Whoop, Google and BikeReg are separate services with their own terms. CadenceIQ is not made by or endorsed by them, and it can only show what they provide.',
     ],
   },
   {

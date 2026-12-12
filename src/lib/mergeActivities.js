@@ -15,7 +15,7 @@ const MIN_OVERLAP     = 0.6   // share of the longer activity's duration
 const SOURCE_ORDER = ['zwift', 'upload', 'garmin', 'strava', 'whoop']
 
 // Fields the primary takes from another source when it has no value of its own.
-const FILL_FIELDS = ['heart_rate', 'max_hr', 'distance_mi', 'elevation_ft', 'cadence', 'calories', 'strain']
+const FILL_FIELDS = ['heart_rate', 'max_hr', 'distance_mi', 'elevation_ft', 'cadence', 'calories', 'strain', 'device']
 
 function interval(act) {
   if (!act.start_time) return null

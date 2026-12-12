@@ -21,7 +21,9 @@ export const SOURCES = [
   { key: 'zwift', short: 'Indoor rides', name: 'Zwift', icon: 'bike', kind: 'local', brings: 'Your Zwift rides: through Strava online, or from the Zwift folder when CadenceIQ runs on your computer.',
     note: 'Zwift has no public API. Online, connect Zwift to Strava (Zwift settings → Connections) and your rides come in with the Strava sync.' },
   { key: 'upload', short: 'Any ride file', name: '.fit upload', icon: 'upload', kind: 'upload', brings: 'A ride file from any device: ↑ Upload .fit on the calendar.' },
-  { key: 'garmin', short: 'Direct from your Garmin', name: 'Garmin Connect', icon: 'watch', kind: 'soon', story: 'CIQ-39', brings: 'Direct from Garmin. Until then, Garmin rides come through Strava.' },
+  { key: 'garmin', short: 'Rides direct from your Garmin', name: 'Garmin Connect', icon: 'watch', kind: 'oauth', brings: 'Every new ride from your Garmin, sent by Garmin Connect as soon as it syncs.',
+    note: 'Rides from the day you connect (Garmin doesn\'t send older ones; those still come through Strava). A ride also on Strava counts once. Turn off activity sharing in Garmin Connect and new rides stop.',
+    leaving: 'CadenceIQ ends its access at Garmin Connect and deletes the rides it saved from Garmin. Rides from Strava, Zwift and uploads stay.' },
   { key: 'wahoo', short: 'Rides and workouts', name: 'Wahoo', icon: 'navigation', kind: 'soon', story: 'CIQ-56', brings: 'Rides and workouts sent to your head unit.' },
   { key: 'oura', short: 'Sleep and readiness', name: 'Oura Ring', icon: 'circle-dot', kind: 'soon', brings: 'Sleep and readiness from your ring.' },
   { key: 'apple', short: 'Workouts and heart rate', name: 'Apple Watch', icon: 'watch', kind: 'soon', brings: 'Workouts, heart rate and sleep from Apple Health.' },
@@ -29,14 +31,14 @@ export const SOURCES = [
 
 const fmtDate = iso => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 
-// Each source with what to show. statuses: { strava, whoop, google } as their /status endpoints
+// Each source with what to show. statuses: { strava, whoop, google, garmin } as their /status endpoints
 // give them (undefined while checking, null when the server can't be reached) and zwift
 // (getZwiftStatus()); stravaSync: StravaContext's sync; lastRuns: { provider: sync_runs row }.
 // → [{ ...source, state, line, canConnect, canDisconnect, detail, alert }] where alert = the nightly
 // sync failed ALERT_NIGHTS+ runs in a row (CIQ-33), and state is
 // checking | unreachable | connected | available | not_set_up | via_strava | soon.
-export function connectionRows({ strava, whoop, google, zwift }, { stravaSync, lastRuns = {} } = {}) {
-  const status = { strava, whoop, google }
+export function connectionRows({ strava, whoop, google, zwift, garmin }, { stravaSync, lastRuns = {} } = {}) {
+  const status = { strava, whoop, google, garmin }
   return SOURCES.map(s => {
     if (s.kind === 'soon') return { ...s, state: 'soon', line: 'Coming soon' }
     if (s.kind === 'upload') return { ...s, state: 'available', line: 'Always available' }
@@ -52,7 +54,7 @@ export function connectionRows({ strava, whoop, google, zwift }, { stravaSync, l
     if (st === null) return { ...s, state: 'unreachable', line: 'Can\'t reach the CadenceIQ server' }
     if (st.connected) {
       const since = st.connectedAt ? ` · since ${fmtDate(st.connectedAt)}` : ''
-      return { ...s, state: 'connected', line: st.name ? `Connected as ${st.name}${since}` : `Connected${since}`, canDisconnect: true, detail: detailFor(s.key, stravaSync, lastRuns[s.key]), alert: streakAlert(lastRuns[s.key]?.failedNights, s.key === 'strava') }
+      return { ...s, state: 'connected', line: st.name ? `Connected as ${st.name}${since}` : `Connected${since}`, canDisconnect: true, detail: detailFor(s.key, stravaSync, lastRuns[s.key], st), alert: streakAlert(lastRuns[s.key]?.failedNights, s.key === 'strava') }
     }
     if (st.configured === false) return { ...s, state: 'not_set_up', line: 'Not set up on this server yet' }
     return { ...s, state: 'available', line: 'Not connected', canConnect: true }
@@ -61,7 +63,8 @@ export function connectionRows({ strava, whoop, google, zwift }, { stravaSync, l
 
 // The line under a connected source: Strava's saved rides (or its import), else the nightly
 // job's last run.
-function detailFor(key, stravaSync, run) {
+function detailFor(key, stravaSync, run, st) {
+  if (key === 'garmin') return st?.activities === false ? 'Activity sharing is off in Garmin Connect: new rides won\'t arrive' : 'New rides arrive when your Garmin syncs'
   if (key === 'strava' && stravaSync) {
     if (stravaSync.state === 'syncing') return stravaSync.summary?.count ? `Syncing… ${stravaSync.summary.count} rides saved so far` : 'Importing the last 2 years of rides…'
     if (stravaSync.summary?.count) return `${stravaSync.summary.count} activities saved · newest ${fmtDate(stravaSync.summary.newest)}`

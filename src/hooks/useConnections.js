@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext'
 import { useStrava } from '../context/StravaContext'
 import { getWhoopStatus, connectWhoop, disconnectWhoop, WHOOP_DISCONNECTED } from '../services/whoopApi'
 import { getGoogleStatus, connectGoogle, disconnectGoogle, GOOGLE_DISCONNECTED } from '../services/googleCalendarApi'
+import { getGarminStatus, connectGarmin, disconnectGarmin } from '../services/garminApi'
 import { getZwiftStatus } from '../services/activitiesApi'
 import { loadLastSyncs } from '../services/syncRunsApi'
 import { connectionRows } from '../lib/connections'
@@ -16,6 +17,7 @@ export function useConnections() {
   const [whoop, setWhoop] = useState(undefined)
   const [google, setGoogle] = useState(undefined)
   const [zwift, setZwift] = useState(undefined)
+  const [garmin, setGarmin] = useState(undefined)
   const [lastRuns, setLastRuns] = useState({})
   const [errors, setErrors] = useState({})
 
@@ -23,6 +25,7 @@ export function useConnections() {
     getWhoopStatus().then(setWhoop).catch(() => setWhoop(null))
     getGoogleStatus().then(setGoogle).catch(() => setGoogle(null))
     getZwiftStatus().then(setZwift).catch(() => setZwift(null))
+    getGarminStatus().then(setGarmin).catch(() => setGarmin(null))
     const offWhoop = () => setWhoop(s => (s ? { ...s, connected: false, name: null, connectedAt: null } : s))
     const offGoogle = () => setGoogle(s => (s ? { ...s, connected: false, name: null } : s))
     window.addEventListener(WHOOP_DISCONNECTED, offWhoop)
@@ -38,19 +41,21 @@ export function useConnections() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     const found = {}
-    for (const key of ['whoop', 'google']) {
+    const garminBack = params.has('garmin')
+    params.delete('garmin') // ?garmin=connected: the status above already shows it
+    for (const key of ['whoop', 'google', 'garmin']) {
       if (!params.get(`${key}_error`)) continue
       found[key] = params.get(`${key}_error`)
       params.delete(`${key}_error`)
     }
-    if (!Object.keys(found).length) return
+    if (!Object.keys(found).length && !garminBack) return
     setErrors(e => ({ ...e, ...found }))
     const rest = params.toString()
     window.history.replaceState({}, '', window.location.pathname + (rest ? `?${rest}` : ''))
   }, [])
 
-  const rows = useMemo(() => connectionRows({ strava: strava.status, whoop, google, zwift }, { stravaSync: strava.sync, lastRuns }),
-    [strava.status, strava.sync, whoop, google, zwift, lastRuns])
+  const rows = useMemo(() => connectionRows({ strava: strava.status, whoop, google, zwift, garmin }, { stravaSync: strava.sync, lastRuns }),
+    [strava.status, strava.sync, whoop, google, zwift, garmin, lastRuns])
 
   const fail = (key, err) => setErrors(e => ({ ...e, [key]: err.message }))
   const connect = useCallback(key => {
@@ -58,6 +63,7 @@ export function useConnections() {
     if (key === 'strava') return strava.connect()
     if (key === 'whoop') return connectWhoop().catch(err => fail(key, err))
     if (key === 'google') return connectGoogle().catch(err => fail(key, err))
+    if (key === 'garmin') return connectGarmin().catch(err => fail(key, err))
   }, [strava])
 
   // Resolves true when disconnected; the error shows on the row otherwise.
@@ -67,6 +73,7 @@ export function useConnections() {
       if (key === 'strava') await strava.disconnect()
       if (key === 'whoop') await disconnectWhoop()
       if (key === 'google') await disconnectGoogle()
+      if (key === 'garmin') { await disconnectGarmin(); setGarmin(g => (g ? { ...g, connected: false, connectedAt: null } : g)) }
       return true
     } catch (err) {
       fail(key, err)

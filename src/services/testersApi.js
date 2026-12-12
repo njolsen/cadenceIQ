@@ -43,3 +43,4 @@ export const loadSyncHealth = () => call('/sync-health')
 // Strava live updates (CIQ-97): → { configured, subscribed, ours, callbackUrl }; turning on makes the subscription.
 export const loadStravaWebhook = () => call('/strava-webhook')
 export const turnOnStravaWebhook = () => call('/strava-webhook', {})
+export const loadGarminPush = () => call('/garmin-push')

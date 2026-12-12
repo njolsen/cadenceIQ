@@ -10,7 +10,7 @@
 // - File (no service key): .whoop-session.json / .strava-session.json, as before CIQ-14.
 //
 // A session is { accessToken, refreshToken, expiresAt (ms), profile, connectedAt, accountId }
-// (accountId: the provider's id for the athlete, CIQ-97; Strava only so far).
+// (accountId: the provider's id for the athlete: Strava CIQ-97, Garmin CIQ-39).
 // Every store has: load() → session | null, save(session, { previousRefreshToken }) → true,
 // or false when previousRefreshToken no longer matches (someone else refreshed first),
 // clear(), and userId (database only).
@@ -101,6 +101,13 @@ function dbStore(db, provider, userId = null, { key: fixedKey } = {}) {
       const { error } = await db.from('integration_tokens').update({ account_id: String(accountId) })
         .eq('user_id', store.userId).eq('provider', provider)
       if (error) throw new Error(`Could not save the ${provider} account id`)
+    },
+    // Replaces the row's profile (Garmin's permissions after a permissions push, CIQ-39).
+    async setProfile(profile) {
+      if (!store.userId) return
+      const { error } = await db.from('integration_tokens').update({ profile: profile ?? null })
+        .eq('user_id', store.userId).eq('provider', provider)
+      if (error) throw new Error(`Could not save the ${provider} profile`)
     },
     async clear() {
       if (!store.userId) return

@@ -3,6 +3,7 @@ import { useAuth } from '../../context/AuthContext'
 import SignupSettings from './SignupSettings'
 import SyncHealth from './SyncHealth'
 import StravaLiveUpdates from './StravaLiveUpdates'
+import GarminPushUrls from './GarminPushUrls'
 import { isAdmin, loadTesters, inviteTester, removeTester, restoreTester } from '../../services/testersApi'
 
 const pill = {
@@ -85,6 +86,7 @@ export default function TestersCard() {
       <SignupSettings onSaved={reload} />
       <SyncHealth testers={state.testers} />
       <StravaLiveUpdates />
+      <GarminPushUrls />
 
       <p className="text-[12px] font-semibold mt-3 pt-3" style={{ borderTop: 'var(--border)' }}>Invite a rider</p>
       <form className="flex gap-2 mt-1.5" onSubmit={e => { e.preventDefault(); if (valid) invite(true) }}>

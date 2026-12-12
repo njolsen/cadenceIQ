@@ -40,6 +40,8 @@ Supabase key with that prefix is the publishable one.
 | `STRAVA_REDIRECT_URI` | `https://<your-domain>/auth/strava/callback` | API |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google Cloud OAuth client (see "Google Calendar" below) | API |
 | `GOOGLE_REDIRECT_URI` | `https://<your-domain>/auth/google/callback` | API |
+| `GARMIN_CLIENT_ID`, `GARMIN_CLIENT_SECRET` | Garmin developer portal → Apps (see "Garmin Connect" below); Sensitive, Production only | API |
+| `GARMIN_REDIRECT_URI` | `https://<your-domain>/auth/garmin/callback` | API |
 | `FRONTEND_ORIGIN` | `https://<your-domain>` | API: where OAuth callbacks send the rider back |
 | `OAUTH_STATE_SECRET` | 32+ random characters (`openssl rand -hex 32`) | API: signs the OAuth state |
 | `TOKEN_ENCRYPTION_KEY` | 64 hex characters (`openssl rand -hex 32`), **the same** in `.env` and the GitHub Actions secret | API + nightly job: encrypts OAuth tokens in the database (see below) |
@@ -179,6 +181,29 @@ sender's few (keep it well under Resend's 100 a day).
 **Test after any change:** a sign-in link, a tester invite and (with sign-up on) a landing-page
 sign-up, each to an outside inbox (Gmail is strict): it arrives, isn't in spam, and the message's
 "show original" says SPF, DKIM and DMARC **pass**.
+
+## Garmin Connect (CIQ-39)
+
+The official Garmin Connect Developer Program API (Starter access: up to 1,000 riders, push
+only, no history). Garmin's developer documents are confidential: keep them out of the repo.
+
+1. **Developer portal → Apps**: the app's client ID and secret. Put them straight into Vercel
+   (Production, **Sensitive**) as `GARMIN_CLIENT_ID` / `GARMIN_CLIENT_SECRET`, plus
+   `GARMIN_REDIRECT_URI` = `https://<your-domain>/auth/garmin/callback`. Locally the same in
+   `.env` (redirect defaults to `http://localhost:3001/auth/garmin/callback`). Never in chat, the
+   repo or a `VITE_` variable. Redeploy.
+2. **Redirect URI** in the app's settings: the same `GARMIN_REDIRECT_URI`.
+3. **Endpoint configuration** (apis.garmin.com/tools/endpoints): Settings → Beta testers →
+   Garmin push addresses → Show addresses. Enter each address for its data type (Activities,
+   Activity details, Deregistrations, User permissions change), set to **push**; leave the rest
+   off. A new domain gets Garmin's security review (24–48 h) before pushes arrive.
+4. Settings → Connections → **Connect** on Garmin Connect, then record a ride and sync the device.
+
+How it works: `server/garmin.cjs` (OAuth 2.0 with PKCE; the verifier is derived from the login's
+nonce cookie, nothing stored), `server/garminPush.cjs` (the pushes; the address holds a key
+derived from `OAUTH_STATE_SECRET`, so changing that secret changes the addresses: re-enter them).
+Disconnect and Delete my account deregister the rider at Garmin, then delete their Garmin rides
+and tokens. Rides show "Garmin <device model>" under the title (Garmin's brand rules).
 
 ## Google Calendar (CIQ-20)
 

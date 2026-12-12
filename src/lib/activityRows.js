@@ -6,7 +6,7 @@ import { rideLoad } from './tss.js'
 // API shape (server/fit.cjs, whoop.cjs, strava.cjs): { id, source, external_id, name,
 //   sport, sport_type, date, start_time, moving_time_s, distance_mi | distance_m,
 //   elevation_ft | elevation_m, heart_rate, max_hr, cadence, calories, avg_power,
-//   normalized_power, est_tss, tss_estimated, intensity_factor, strain, gear_id, trainer, ... }
+//   normalized_power, est_tss, tss_estimated, intensity_factor, strain, gear_id, trainer, device, ... }
 
 const M_PER_MI = 1609.344
 const FT_PER_M = 3.28084
@@ -42,6 +42,7 @@ export function activityRow(userId, a) {
     gear_external_id: a.gear_id ?? null,
     trainer:          a.trainer ?? null,
     strain:           a.strain ?? null,
+    device:           a.device ?? null,
   }
 }
 
@@ -49,7 +50,7 @@ export const stravaActivityRow = (userId, a) => activityRow(userId, { ...a, sour
 
 // Columns rowToActivity needs.
 export const ACTIVITY_COLUMNS = 'id, source, external_id, name, sport, sport_type, start_time, date, moving_time_s, ' +
-  'distance_m, elevation_gain_m, calories, avg_cadence, avg_hr, max_hr, avg_power, normalized_power, strain'
+  'distance_m, elevation_gain_m, calories, avg_cadence, avg_hr, max_hr, avg_power, normalized_power, strain, device'
 
 function fmtTime(s) {
   const h = Math.floor(s / 3600)
@@ -81,6 +82,7 @@ export function rowToActivity(r, ftp) {
     avg_power:        r.avg_power ?? 0,
     normalized_power: r.normalized_power ?? 0,
     strain:           r.strain != null ? Number(r.strain) : null,
+    device:           r.device ?? null, // the recording device's model (Garmin rides, CIQ-39)
     est_tss:          load.tss,
     tss_estimated:    load.tssEstimated,
     intensity_factor: load.intensityFactor,
