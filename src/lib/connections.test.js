@@ -49,5 +49,15 @@ describe('connectionRows', () => {
     expect(rows.strava.detail).toBe('Importing the last 2 years of rides…')
     expect(rows.strava.line).toBe('Connected')
     expect(rows.whoop.detail).toBe('Last nightly sync failed Dec 11, 2026')
+    expect(rows.whoop.alert).toBeNull() // one bad night: no alert
+  })
+
+  it('warns when the nightly sync has failed two nights or more (CIQ-33)', () => {
+    const rows = byKey(connectionRows(
+      { strava: { connected: true }, whoop: { connected: true } },
+      { lastRuns: { whoop: { status: 'error', finished_at: '2026-12-11T12:30:00Z', failedNights: 3 }, strava: { status: 'error', finished_at: '2026-12-11T12:30:00Z', failedNights: 2 } } },
+    ))
+    expect(rows.whoop.alert).toBe('The nightly sync failed the last 3 nights. Disconnect and connect again.')
+    expect(rows.strava.alert).toMatch(/Try Sync now/)
   })
 })

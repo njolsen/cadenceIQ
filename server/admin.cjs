@@ -15,6 +15,8 @@ const { getAdmin, forgetUser } = require('./supabaseAdmin.cjs')
 const { MODES, allUsers, isRemoved, adminIds, activeRiders, loadSignupSettings, saveSignupSettings } = require('./riders.cjs')
 const { DEFAULT_MODEL, loadCoachSettings, saveCoachSettings, periodStarts } = require('./coachLimits.cjs')
 
+const SYNCED = ['strava', 'whoop']    // the providers the nightly job syncs (jobs/sync.cjs)
+const SYNC_HISTORY_DAYS = 21
 const FOREVER = '876000h' // Supabase bans for a duration: 100 years
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -164,6 +166,29 @@ function adminRouter({
   })
 
   // Remove / restore a tester. Admins (the owner) can't be removed here.
+  // Is the nightly sync working? (CIQ-33) When it last ran (stale after STALE_HOURS: GitHub
+  // turns scheduled runs off after 60 days without a push), and every connection whose sync
+  // has failed ALERT_NIGHTS+ runs in a row, by rider id (the card shows the tester's name).
+  router.get('/sync-health', async (req, res) => {
+    try {
+      const { failStreaks, alerting, isStale } = await import('../src/lib/syncHealth.js')
+      const since = new Date(Date.now() - SYNC_HISTORY_DAYS * 86400000).toISOString()
+      const [runs, latest, tokens] = await Promise.all([
+        req.db.from('sync_runs').select('user_id, provider, status, started_at, error').gte('started_at', since),
+        req.db.from('sync_runs').select('started_at').order('started_at', { ascending: false }).limit(1),
+        req.db.from('integration_tokens').select('user_id, provider').in('provider', SYNCED),
+      ])
+      const failed = [runs, latest, tokens].find(r => r.error)
+      if (failed) throw new Error(`Couldn't read the sync runs (${failed.error.message})`)
+      const lastRunAt = latest.data.map(r => r.started_at).sort().pop() ?? null
+      const live = new Set(tokens.data.map(t => `${t.user_id}|${t.provider}`))
+      const failing = alerting(failStreaks(runs.data)).filter(f => live.has(`${f.userId}|${f.provider}`))
+      res.json({ lastRunAt, stale: isStale(lastRunAt), connections: tokens.data.length, failing })
+    } catch (err) {
+      fail(res, 502, err.message)
+    }
+  })
+
   async function setRemoved(req, res, removed) {
     const id = req.params.id
     try {
