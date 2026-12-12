@@ -8,8 +8,8 @@ import { useStrava } from '../../context/StravaContext'
 import { loadSeason, saveSeasonDates, saveSeasonPlan, addRace, updateRace, removeRace } from '../../services/seasonApi'
 import { loadWorkouts, addWorkout, updateWorkout, removeWorkout } from '../../services/workoutsApi'
 import { createPlan, loadActivePlan, removePlan } from '../../services/plansApi'
-import PlanBar from './calendar/PlanBar'
 import PlanFileGuide from './calendar/PlanFileGuide'
+import CalendarHeader from './calendar/CalendarHeader'
 import PlanUpload from './calendar/upload/PlanUpload'
 import BuildMyPlan from './calendar/build/BuildMyPlan'
 import { loadDay, saveDay } from '../../services/scheduleApi'
@@ -24,9 +24,7 @@ import OverviewTab from './overview/OverviewTab'
 import CoachPanel from './coach/CoachPanel'
 import GettingStarted from './GettingStarted'
 import { useGoogleCalendar } from './useGoogleCalendar'
-import SeasonArc from './season/SeasonArc'
 import SeasonViewModal from './season/SeasonViewModal'
-import SeasonPlanStrip from './season/SeasonPlanStrip'
 import { seasonPlan, usualWeek } from './season/seasonPlan'
 import { raceForecasts } from './season/raceForecast'
 
@@ -290,6 +288,15 @@ export default function AthleteSection() {
     </>
   )
 
+  const coachButton = (
+    <>
+      <button onClick={() => setCoachOpen(true)} className="shrink-0 rounded px-3 sm:px-3.5 py-1.5 text-sm font-semibold" aria-label="Ask the coach"
+        style={{ border: '1px solid rgb(var(--rgb-blue) / 0.4)', color: 'var(--color-blue-text)', backgroundColor: 'var(--color-surface)' }}><span className="sm:hidden">Coach</span><span className="hidden sm:inline">Ask the coach</span></button>
+      <CoachPanel open={coachOpen} onClose={() => setCoachOpen(false)}
+        onGo={key => (key === 'overview' ? setActiveTab('Overview') : key === 'calendar' ? setActiveTab('Training & Racing Calendar') : (setAnalyticsTab(key), setActiveTab('Analytics')))} />
+    </>
+  )
+
   const pageHeader = (
     <div className="flex items-end justify-between mb-6">
       <div className="flex items-center gap-3">
@@ -300,15 +307,12 @@ export default function AthleteSection() {
           <RaceCategoryBadges categories={profile.raceCategories} />
         </div>
       </div>
-      <button onClick={() => setCoachOpen(true)} className="shrink-0 rounded px-3.5 py-1.5 text-sm font-semibold"
-        style={{ border: '1px solid rgb(var(--rgb-blue) / 0.4)', color: 'var(--color-blue-text)', backgroundColor: 'var(--color-surface)' }}>Ask the coach</button>
-      <CoachPanel open={coachOpen} onClose={() => setCoachOpen(false)}
-        onGo={key => (key === 'overview' ? setActiveTab('Overview') : key === 'calendar' ? setActiveTab('Training & Racing Calendar') : (setAnalyticsTab(key), setActiveTab('Analytics')))} />
+      {coachButton}
     </div>
   )
 
-  const subTabs = (
-    <div className="flex items-center gap-6 mb-6 overflow-x-auto" style={{ borderBottom: 'var(--border)' }} role="tablist">
+  const tabButtons = (
+    <>
       {TABS.map(tab => (
         <button
           key={tab}
@@ -317,9 +321,23 @@ export default function AthleteSection() {
           onClick={() => { setActiveTab(tab); setAnalyticsTab('Load') }}
           className={`tab-pill whitespace-nowrap -mb-px ${activeTab === tab ? 'active' : ''}`}
         >
-          {tab}
+          {tab === 'Training & Racing Calendar' ? <><span className="sm:hidden">Calendar</span><span className="hidden sm:inline">{tab}</span></> : tab}
         </button>
       ))}
+    </>
+  )
+
+  const subTabs = (
+    <div className="flex items-center gap-6 mb-6 overflow-x-auto" style={{ borderBottom: 'var(--border)' }} role="tablist">
+      {tabButtons}
+    </div>
+  )
+
+  // On the calendar the page top is one row (tabs + Ask the coach), so the calendar starts high (CIQ-101).
+  const calendarTop = (
+    <div className="flex items-end justify-between gap-4 mb-3" style={{ borderBottom: 'var(--border)' }}>
+      <div className="flex items-center gap-6 overflow-x-auto" role="tablist">{tabButtons}</div>
+      <div className="pb-1.5 shrink-0">{coachButton}</div>
     </div>
   )
 
@@ -347,32 +365,17 @@ export default function AthleteSection() {
     return (
       <div className="sm:h-full flex flex-col sm:overflow-hidden">
         {/* Static: header + tabs + season arc — constrained width (on a phone the page scrolls past them) */}
-        <div className="shrink-0 max-w-6xl w-full mx-auto px-6 pt-6">
-          {pageHeader}
-          {subTabs}
+        <div className="shrink-0 max-w-6xl w-full mx-auto px-6 pt-4">
+          {calendarTop}
           {seasonBanner}
           {ridesStatus !== 'ready' && (
             <div className="mb-4"><RidesStatus status={ridesStatus} onRetry={refreshActivities} /></div>
           )}
-          <div className="card mb-4 px-6 py-3">
-            <SeasonArc seasonData={seasonData} onEditDates={() => setShowSeasonDateModal('my_races')} onSetupSeason={() => setShowSeasonDateModal('my_races')} />
-            <SeasonPlanStrip plan={plan} forecasts={forecasts} activityByDate={activityByDate} today={todayDate}
-              onEdit={() => setShowSeasonDateModal('plan')} onOpenRaces={() => setShowSeasonDateModal('my_races')} />
-          </div>
-          {trainingPlan && (
-            <PlanBar plan={trainingPlan} workouts={workouts} activityByDate={activityByDate} races={seasonData.races ?? []} today={todayDate} onRemove={handleRemovePlan} />
-          )}
-          {trainingPlan === null && (
-            <div className="card mb-4 px-5 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
-              <span className="section-title">Plan</span>
-              <span style={{ color: 'var(--color-text-muted)' }}>No training plan yet. Have one, or want one built around you?</span>
-              <span className="flex flex-wrap items-center gap-x-4 gap-y-1 sm:ml-auto">
-                <button onClick={() => setShowPlanGuide(true)} className="text-[12px] font-semibold" style={{ color: 'var(--color-blue-text)' }}>How to make a plan file</button>
-                <button onClick={openBuildPlan} className="text-[12px] font-semibold" style={{ color: 'var(--color-blue-text)' }}>Build my plan</button>
-                <button onClick={() => setShowPlanUpload(true)} className="text-[12px] font-semibold px-3 py-1 rounded" style={{ color: 'var(--color-blue-text)', border: '1px solid rgb(var(--rgb-blue) / 0.5)' }}>Upload my plan</button>
-              </span>
-            </div>
-          )}
+          <CalendarHeader seasonData={seasonData} plan={plan} forecasts={forecasts} trainingPlan={trainingPlan}
+            workouts={workouts} activityByDate={activityByDate} today={todayDate}
+            onOpenSeason={() => setShowSeasonDateModal('my_races')} onEditPlan={() => setShowSeasonDateModal('plan')}
+            onRemovePlan={handleRemovePlan} onBuildPlan={openBuildPlan} onUploadPlan={() => setShowPlanUpload(true)}
+            onPlanGuide={() => setShowPlanGuide(true)} />
         </div>
         {/* Calendar fills the remaining height, full width; on a phone it's one screen tall below the nav */}
         <div className="h-[calc(100dvh-56px)] shrink-0 sm:h-auto sm:flex-1 sm:shrink overflow-hidden px-4 pb-4">

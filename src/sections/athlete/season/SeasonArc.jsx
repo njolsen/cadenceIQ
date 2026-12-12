@@ -122,10 +122,10 @@ export default function SeasonArc({ seasonData, onEditDates, onSetupSeason }) {
           onClick={onEditDates ?? onSetupSeason}
           className="text-[11px] px-2.5 py-1 rounded font-medium transition-colors shrink-0"
           style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.05)', color: 'var(--color-text-muted)', border: 'var(--border)' }}
-          aria-label="View My Season"
+          aria-label="View season"
         >
           <span className="sm:hidden">View</span>
-          <span className="hidden sm:inline">View My Season</span>
+          <span className="hidden sm:inline">View season</span>
         </button>
       </div>
     </div>
