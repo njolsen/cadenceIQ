@@ -9,6 +9,7 @@ const path   = require('path')
 const { fmtTime, metersToMiles, metersToFeet, loadTss, debugLog, upstreamError } = require('./utils.cjs')
 const { freshAccessToken } = require('./tokenStore.cjs')
 const { riderStates } = require('./riderState.cjs')
+const { getAdmin } = require('./supabaseAdmin.cjs')
 
 const API_BASE  = 'https://www.strava.com/api/v3'
 const AUTH_URL  = 'https://www.strava.com/oauth/authorize'
@@ -61,8 +62,24 @@ async function tokenRequest(body) {
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body:    new URLSearchParams({ client_id: getClientId(), client_secret: getClientSecret(), ...body }).toString(),
   })
-  if (!res.ok) throw upstreamError('Strava token error', res.status, await res.text())
+  if (!res.ok) {
+    const text = await res.text()
+    const err = upstreamError('Strava token error', res.status, text)
+    if (body.grant_type === 'refresh_token' && refreshTokenRejected(text)) err.revoked = true
+    throw err
+  }
   return res.json()
+}
+
+// Strava answers a refresh token the athlete revoked (strava.com → Settings → My Apps) with
+// errors: [{ resource: 'RefreshToken', field: 'refresh_token', code: 'invalid' }]. A wrong
+// client secret names the Application instead, so it never reads as a revoked rider.
+function refreshTokenRejected(text) {
+  try {
+    return (JSON.parse(text).errors ?? []).some(e => e.resource === 'RefreshToken' && e.code === 'invalid')
+  } catch {
+    return false
+  }
 }
 
 const tokensFrom = (data, previousRefresh) => ({
@@ -115,10 +132,21 @@ async function getStravaStatus() {
   }
 }
 
-// Revokes the app's access at Strava too, so disconnecting really disconnects.
+// Strava's terms (CIQ-40): when a rider ends our access, everything we got from Strava goes.
+// That's their rides with source 'strava' (fitness in daily_metrics is recomputed from what's
+// left the next time the app or the nightly job runs). Throws, so the tokens stay for a retry.
+async function deleteStravaRides(db, userId) {
+  if (!db || !userId) return
+  const { error } = await db.from('activities').delete().eq('user_id', userId).eq('source', 'strava')
+  if (error) throw new Error('Could not delete the rides saved from Strava. Try again')
+}
+
+// Deletes the rides saved from Strava, then revokes the app's access at Strava too, so
+// disconnecting really disconnects.
 async function disconnectStrava() {
   const token = (await getSession())?.accessToken
   const st = riders.current()
+  if (st.store.kind === 'db') await deleteStravaRides(getAdmin(), st.store.userId)
   await st.store.clear()
   st.session = null
   st.activityCache.clear()
@@ -237,6 +265,8 @@ module.exports = {
   connectStrava,
   getStravaStatus,
   disconnectStrava,
+  deleteStravaRides,
+  refreshTokenRejected,
   getStravaActivities,
   getStravaHistory,
   mapActivity,

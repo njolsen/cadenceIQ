@@ -3,8 +3,8 @@
 // POLICY_VERSION whenever what riders agree to changes: everyone is asked again on next load.
 // Each section is { heading, text: [paragraphs] } or { heading, list: [items] } (or both).
 
-export const POLICY_VERSION = '2026-12-11.2'
-export const POLICY_DATE = 'December 11, 2026'
+export const POLICY_VERSION = '2026-12-12'
+export const POLICY_DATE = 'December 12, 2026'
 
 // Shown on the pages when set (VITE_CONTACT_EMAIL); otherwise riders use the Feedback button.
 export const CONTACT_EMAIL = import.meta.env.VITE_CONTACT_EMAIL || ''
@@ -62,6 +62,7 @@ export const PRIVACY = [
       'The owner, who runs the database, can see stored data when that’s needed to fix a problem or answer your feedback, and does not look otherwise.',
       'The services the app runs on, which store or carry the data for us and may not use it for anything else: Supabase (database, sign-in and file storage, in the United States), Vercel (hosting, United States) and GitHub (runs the nightly sync).',
       'The apps you connect (Strava, Whoop, Google) receive our requests for your data, as you allowed when you connected them. We send them nothing else.',
+      'Rides that came from Strava are shown only to you, as Strava’s terms require, and are never sent to an AI model.',
       'Build my plan gives you a prompt to paste into an AI chat of your choice. It holds only what you typed, and that service handles it under its own terms; we never send it anywhere ourselves.',
       'Web fonts are loaded from Google Fonts, which sees your browser’s address when a page loads.',
       'When you create an account on the home page, Cloudflare Turnstile checks that you’re not a robot. It sees your browser and its address while it checks, under Cloudflare’s privacy policy, and tells us only whether the check passed.',
@@ -70,14 +71,14 @@ export const PRIVACY = [
   {
     heading: 'How long we keep it',
     text: [
-      'For as long as you use CadenceIQ. Rides you delete in Strava stay in CadenceIQ until you ask us to delete them. If your beta access ends, your data is kept so that you can come back, unless you ask us to delete it. When you ask, we delete your account, every row and every file within 30 days.',
+      'For as long as you use CadenceIQ. Rides from Strava are deleted when you disconnect Strava in Settings, or by the next nightly sync if you remove CadenceIQ’s access in Strava itself. A ride you delete in Strava stays in CadenceIQ until you disconnect or ask us to delete it. If your beta access ends, your data is kept so that you can come back, unless you ask us to delete it. When you ask, we delete your account, every row and every file within 30 days.',
     ],
   },
   {
     heading: 'Your choices and rights',
     list: [
       'See and correct your data in the app at any time.',
-      'Disconnect Strava, Whoop or Google Calendar in Settings: we stop collecting from them at once and delete the keys.',
+      'Disconnect Strava, Whoop or Google Calendar in Settings: we stop collecting from them at once and delete the keys. Disconnecting Strava also deletes the rides we saved from it.',
       'Download everything we keep about you, or delete your account and all of it, in Settings → Your data (or ask us to).',
     ],
   },

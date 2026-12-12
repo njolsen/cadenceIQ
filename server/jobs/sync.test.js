@@ -34,3 +34,25 @@ describe('nightly sync alerts (CIQ-33)', () => {
     expect(await failingConnections(fakeDb([run('a', 'strava', 'ok', 12)]), [{ user_id: 'a', provider: 'strava' }], NOW)).toEqual({})
   })
 })
+
+describe('a rider who revoked CadenceIQ at Strava (CIQ-40)', () => {
+  it('loses their Strava rides and tokens, and the run is recorded as failed', async () => {
+    const { forgetStrava } = require('./sync.cjs')
+    const deletes = []
+    const db = {
+      from: table => ({
+        delete: () => {
+          const d = { table, eq: {} }
+          deletes.push(d)
+          const q = { eq: (c, v) => { d.eq[c] = v; return q }, then: (res, rej) => Promise.resolve({ error: null }).then(res, rej) }
+          return q
+        },
+      }),
+    }
+    await expect(forgetStrava(db, 'u1')).rejects.toThrow(/revoked/)
+    expect(deletes).toEqual([
+      { table: 'activities', eq: { user_id: 'u1', source: 'strava' } },
+      { table: 'integration_tokens', eq: { user_id: 'u1', provider: 'strava' } },
+    ])
+  })
+})

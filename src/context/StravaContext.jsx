@@ -68,7 +68,8 @@ export function StravaProvider({ children }) {
   async function disconnect() {
     await disconnectStrava()
     setStatus(st => ({ ...st, connected: false, name: null }))
-    setSync(s => ({ ...s, state: 'idle', message: null }))
+    // The server deleted the rides saved from Strava (CIQ-40); removedAt tells the screens to reload.
+    setSync(s => ({ ...s, state: 'idle', message: null, summary: null, removedAt: Date.now() }))
   }
 
   return (

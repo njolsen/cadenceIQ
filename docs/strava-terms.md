@@ -1,0 +1,45 @@
+# Strava's API terms: how CadenceIQ meets them (CIQ-40)
+
+Checked on 12 December 2026 against Strava's API Agreement (effective 1 June 2026),
+API Policy and Brand Guidelines (revised 29 September 2025). The pages themselves
+(strava.com/legal/api, strava.com/legal/api_policy, developers.strava.com/guidelines)
+could not be opened from the build environment, so this was checked against what
+Strava's own announcements, support articles and developer forum quote from them.
+**Before beta (CIQ-40's Whoop half is the owner's anyway), the owner should read the
+three pages once and tick the open questions below.**
+
+## The rules and where the app meets them
+
+| Rule | How CadenceIQ meets it |
+|---|---|
+| A rider's Strava data is shown **only to that rider** (Nov 2024 update). | Every table is own-rows-only (RLS). Strava rides are never shown to other riders: the Social tab is sample data, and whatever Social becomes (CIQ-43) must leave out rides with `source = 'strava'`. The owner's views (testers, sync health) show no ride data. |
+| Strava data may **not be used in AI models** or similar (ingestion into a model's context included). | The coach's lookups drop `source = 'strava'` rides in the query and again in code, recompute fitness without them, and merge nothing with a Strava copy (`server/coachData.cjs`, proven by `server/coach.test.js`). The weekly review runs the same lookups on the server. The Overview's AI story sends only `storyFacts()`, and every line built from rides keeps the rules wording. Build my plan's prompt holds only what the rider typed (ride numbers are hints beside the questions, never in the prompt). The coach is off today (CIQ-75). |
+| **Delete** a rider's Strava data when they end the app's access. | Settings → Connections → Disconnect deletes every `activities` row with `source = 'strava'`, then the tokens, then revokes the access at Strava (`disconnectStrava()` in `server/strava.cjs`; a failed delete keeps the tokens so it can be retried). If the rider removes CadenceIQ in Strava's own settings, the next nightly sync gets the refresh token refused and does the same (`forgetStrava()` in `server/jobs/sync.cjs`). Fitness in `daily_metrics` is recomputed from what's left on the next app load or nightly run. Deleting the account deletes everything. |
+| A link back to Strava data says **"View on Strava"** exactly, legibly, and looks like a link (bold, underline or Strava orange). | A ride from Strava (or one merged with a Strava copy) has a bold, underlined **View on Strava** link to `strava.com/activities/<id>` in its ride detail (`ActivityDetailModal.jsx`, `lib/strava.js`). |
+| Attribution ("Powered by Strava" / "Compatible with Strava") is **optional**; if shown, the official logos, unmodified. | CadenceIQ shows no Strava logos. Strava is named in plain text only ("Rides from Strava", "Comes through Strava"). |
+| Don't suggest the app is **made or endorsed by Strava**; don't use Strava in the app's name. | The name is CadenceIQ; the terms page says Strava, Whoop, Google and BikeReg are separate services that don't make or endorse it. |
+| The **Connect with Strava** button, when used, links to Strava's OAuth authorize URL. | Connect goes to `https://www.strava.com/oauth/authorize` (`getAuthUrl()`). The button is the app's own "Connect" button, not Strava's artwork: see open question 2. |
+| Ask only for the access needed. | `read,activity:read_all` (private rides count toward training load); the callback refuses a connection without activity access. |
+| Stay within rate limits. | 100 requests / 15 min and 1,000 a day per app; a 2-year import is a few pages of 200, the nightly job one or two per rider. |
+| Standard-tier access needs an **active Strava subscription** for apps under 10,000 users (2026). | The owner's developer account; nothing in the code. |
+
+## Open questions for the owner
+
+1. **How long Strava data may be kept.** A developer-forum reply says the agreement
+   allows caching Strava data for only 7 days. CadenceIQ keeps 2 years of Strava rides
+   in `activities` so the calendar, Analytics and fitness load at once. If the current
+   agreement really says 7 days, Strava rides would have to be read live instead of
+   stored (or the rides come from Garmin directly, CIQ-27). Check section 6 of the
+   agreement, or ask developers@strava.com, before beta.
+2. **The Connect button.** Older guidelines required Strava's own "Connect with Strava"
+   button artwork for the OAuth flow; the current page reads as rules for when you use
+   it. If it is still required, download the official button from
+   developers.strava.com/guidelines (it couldn't be reached from here) and use it on the
+   Strava row in Connections.
+3. **Rides deleted in Strava.** A ride the rider deletes in Strava stays in CadenceIQ until
+   they disconnect (the privacy policy says so). Strava's webhooks (activity deleted,
+   athlete deauthorized) would remove it within minutes: a new story.
+4. **Feedback screenshots.** The Feedback button sends a picture of the screen to the
+   owner, which can show the rider's Strava rides. It's the rider's choice (they can untick
+   the picture), but if Strava reads "only to that rider" strictly, leave the picture out
+   on screens with rides.

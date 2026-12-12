@@ -65,7 +65,14 @@ async function upsertChunks(db, table, rows, onConflict) {
 async function syncStrava(db, userId, since) {
   const { data: profile } = await db.from('profiles').select('ftp').eq('id', userId).maybeSingle()
   const { stravaActivityRow } = await import('../../src/lib/activityRows.js')
-  const rows = (await asRider(userId, () => strava.getStravaHistory(since, profile?.ftp ?? null))).map(a => stravaActivityRow(userId, a))
+  let history
+  try {
+    history = await asRider(userId, () => strava.getStravaHistory(since, profile?.ftp ?? null))
+  } catch (err) {
+    if (err.revoked) await forgetStrava(db, userId)
+    throw err
+  }
+  const rows = history.map(a => stravaActivityRow(userId, a))
   await upsertChunks(db, 'activities', rows, 'user_id,source,external_id')
   return rows.length
 }
@@ -74,6 +81,15 @@ async function syncWhoop(db, userId, since) {
   const rows = (await asRider(userId, () => whoop.getWhoopDays(since))).map(d => ({ ...d, user_id: userId, source: 'whoop' }))
   await upsertChunks(db, 'recovery_days', rows, 'user_id,date,source')
   return rows.length
+}
+
+// The rider revoked CadenceIQ at Strava (CIQ-40): Strava's terms say its data goes too, so
+// delete their Strava rides and the dead tokens. They reconnect from Settings to bring it back.
+async function forgetStrava(db, userId) {
+  await strava.deleteStravaRides(db, userId)
+  const { error } = await db.from('integration_tokens').delete().eq('user_id', userId).eq('provider', 'strava')
+  if (error) throw new Error('Could not remove strava tokens')
+  throw new Error('Strava access was revoked by the rider; their Strava rides were deleted')
 }
 
 const SYNC = { strava: syncStrava, whoop: syncWhoop }
@@ -184,4 +200,4 @@ if (require.main === module) {
     .catch(err => { console.error(`Sync failed: ${err.message}`); process.exitCode = 1 })
 }
 
-module.exports = { main, sinceFor, refreshMetrics, failingConnections }
+module.exports = { main, sinceFor, refreshMetrics, failingConnections, forgetStrava }
