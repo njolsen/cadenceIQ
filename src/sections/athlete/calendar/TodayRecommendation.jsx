@@ -66,7 +66,7 @@ export default function TodayRecommendation({ today, whoopLive, activityByDate, 
 
       {/* Yesterday (its own line on a phone) */}
       <div className="flex items-center gap-2 min-w-0 basis-full sm:basis-auto sm:shrink-0">
-        <span className="text-[9px] font-medium uppercase tracking-widest"
+        <span className="text-[11px] font-medium"
           style={{ color: 'rgb(var(--rgb-ink) / 0.28)' }}>Yesterday</span>
         <span className="text-xs font-medium truncate" style={{ color: 'var(--color-text)' }}>{yesterdayLabel}</span>
       </div>
@@ -76,7 +76,7 @@ export default function TodayRecommendation({ today, whoopLive, activityByDate, 
 
       {/* Today */}
       <div className="flex items-center gap-2.5 flex-1 min-w-0" title={shown?.why}>
-        <span className="text-[9px] font-medium uppercase tracking-widest shrink-0"
+        <span className="text-[11px] font-medium shrink-0"
           style={{ color: 'rgb(var(--rgb-ink) / 0.28)' }}>Today</span>
         <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: dot }} />
         <span className="text-sm font-semibold truncate sm:shrink-0" style={{ color: 'var(--color-text)' }}>{shown?.name ?? '—'}</span>

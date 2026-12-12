@@ -87,7 +87,7 @@ export default function TestersCard() {
       <p className="text-[12px] font-semibold mt-3 pt-3" style={{ borderTop: 'var(--border)' }}>Invite a rider</p>
       <form className="flex gap-2 mt-1.5" onSubmit={e => { e.preventDefault(); if (valid) invite(true) }}>
         <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="rider@example.com" aria-label="Tester's email"
-          className="flex-1 min-w-0 text-[12px] px-3 py-1.5 rounded-full outline-none"
+          className="flex-1 min-w-0 text-[12px] px-3 py-1.5 rounded outline-none"
           style={{ border: 'var(--border)', backgroundColor: 'var(--color-white)' }} />
         <button type="submit" disabled={!valid || busy} className={btn} style={pill.blue}>{busy === 'send' ? 'Sending…' : 'Email invite'}</button>
       </form>

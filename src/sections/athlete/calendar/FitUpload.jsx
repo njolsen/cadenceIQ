@@ -46,7 +46,7 @@ export default function FitUpload({ ftp, onUploaded }) {
         onChange={e => handleFiles(e.target.files)} />
       <button onClick={() => inputRef.current?.click()} disabled={busy}
         title="Add rides from any bike computer or app (Garmin, Wahoo, Hammerhead, Zwift…)"
-        className="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-medium"
+        className="shrink-0 px-2.5 py-1 rounded text-[11px] font-medium"
         style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text)', opacity: busy ? 0.6 : 1 }}>
         {busy ? 'Uploading…' : '↑ Upload .fit'}
       </button>

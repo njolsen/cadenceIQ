@@ -24,7 +24,7 @@ export default function Avatar({ firstName = '', lastName = '', avatarUrl = null
   const inner = avatarUrl
     ? <img src={avatarUrl} alt={`${firstName} ${lastName}`}
         className="w-full h-full object-cover" />
-    : <span className="font-semibold select-none" style={{ fontSize, color: 'var(--color-white)', letterSpacing: '0.02em' }}>
+    : <span className="font-semibold select-none" style={{ fontSize, color: 'var(--color-white)' }}>
         {initials}
       </span>
 

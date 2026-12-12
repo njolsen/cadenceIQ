@@ -1,3 +1,4 @@
+import { TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { todayIso } from '../../lib/dates'
 import { isRefitNeeded, FIT_MEASUREMENTS } from './garageData'
@@ -37,10 +38,10 @@ export default function BikeFitPanel({ fits, weightKg, onSave, reports }) {
           {!draft && (
             <div className="flex items-center gap-1.5">
               {fit && (
-                <button onClick={startEdit} className="text-[11px] px-3 py-1 rounded-full font-medium"
+                <button onClick={startEdit} className="text-[11px] px-3 py-1 rounded font-medium"
                   style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.07)', color: 'var(--color-text-muted)' }}>Edit</button>
               )}
-              <button onClick={startNew} className="text-[11px] px-3 py-1 rounded-full font-medium"
+              <button onClick={startNew} className="text-[11px] px-3 py-1 rounded font-medium"
                 style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.07)', color: 'var(--color-text-muted)' }}>{fit ? '+ New fit' : '+ Add fit'}</button>
             </div>
           )}
@@ -91,7 +92,7 @@ export default function BikeFitPanel({ fits, weightKg, onSave, reports }) {
             {refit && (
               <div className="rounded-xl px-4 py-3 flex items-start gap-3"
                 style={{ backgroundColor: 'rgb(var(--rgb-medium) / 0.08)', border: '0.5px solid rgb(var(--rgb-medium) / 0.3)' }}>
-                <span className="text-sm mt-0.5">⚠</span>
+                <TriangleAlert size={15} className="shrink-0 mt-0.5" style={{ color: 'var(--color-medium-text)' }} />
                 <div>
                   <p className="text-sm font-medium" style={{ color: 'var(--color-medium-text)' }}>Refit recommended</p>
                   <p className="text-xs mt-0.5" style={{ color: 'var(--color-text-muted)' }}>
@@ -114,7 +115,7 @@ export default function BikeFitPanel({ fits, weightKg, onSave, reports }) {
               <div className="grid grid-cols-3 gap-2">
                 {fit.measurements.map(m => (
                   <div key={m.label} className="rounded-xl px-3 py-2.5" style={{ backgroundColor: 'var(--color-white)', border: '0.5px solid rgb(var(--rgb-ink) / 0.10)' }}>
-                    <p className="text-[11px] font-medium uppercase tracking-wider mb-1" style={{ color: 'var(--color-text-muted)' }}>{m.label}</p>
+                    <p className="text-[11px] font-medium mb-1" style={{ color: 'var(--color-text-muted)' }}>{m.label}</p>
                     <p className="data-value text-base font-semibold" style={{ color: 'var(--color-text)' }}>{m.value || '—'}</p>
                   </div>
                 ))}

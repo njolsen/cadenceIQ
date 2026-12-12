@@ -8,7 +8,7 @@ export default function SeasonArc({ seasonData, onEditDates, onSetupSeason }) {
         <div className="flex-1 h-1.5 rounded-full" style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.08)' }} />
         <button
           onClick={onSetupSeason}
-          className="text-xs font-medium px-3 py-1 rounded-full transition-colors shrink-0"
+          className="text-xs font-medium px-3 py-1 rounded transition-colors shrink-0"
           style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)', border: 'var(--border)' }}
         >
           Set up season
@@ -111,7 +111,7 @@ export default function SeasonArc({ seasonData, onEditDates, onSetupSeason }) {
               {next.name}
             </span>
             <span
-              className="data-value text-[11px] px-1.5 py-0.5 rounded-full font-medium shrink-0"
+              className="data-value text-[11px] px-1.5 py-0.5 rounded font-medium shrink-0"
               style={{ backgroundColor: 'rgb(var(--rgb-pink) / 0.10)', color: 'var(--color-pink-text)' }}
             >
               {countdownLabel(next.days)}
@@ -120,7 +120,7 @@ export default function SeasonArc({ seasonData, onEditDates, onSetupSeason }) {
         )}
         <button
           onClick={onEditDates ?? onSetupSeason}
-          className="text-[11px] px-2.5 py-1 rounded-full font-medium transition-colors shrink-0"
+          className="text-[11px] px-2.5 py-1 rounded font-medium transition-colors shrink-0"
           style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.05)', color: 'var(--color-text-muted)', border: 'var(--border)' }}
           aria-label="View My Season"
         >

@@ -1,3 +1,4 @@
+import SourceIcon from './SourceIcon'
 import { useState } from 'react'
 
 const muted = { color: 'var(--color-text-muted)' }
@@ -18,24 +19,26 @@ export default function ConnectionRow({ row, error, manage, onConnect, onDisconn
   }
 
   return (
-    <li className="rounded-2xl p-4" style={{ border: 'var(--border)', backgroundColor: connected ? 'rgb(var(--rgb-blue) / 0.03)' : 'var(--color-surface)' }}>
+    <li className="rounded-lg p-4" style={{ border: 'var(--border)', backgroundColor: connected ? 'rgb(var(--rgb-blue) / 0.03)' : 'var(--color-surface)' }}>
       <div className="flex items-start gap-3">
-        <span className="w-9 h-9 rounded-xl flex items-center justify-center text-lg shrink-0" aria-hidden="true"
-          style={{ backgroundColor: connected ? 'rgb(var(--rgb-blue) / 0.10)' : 'rgb(var(--rgb-ink) / 0.05)' }}>{row.icon}</span>
+        <span className="w-9 h-9 rounded flex items-center justify-center shrink-0" aria-hidden="true"
+          style={{ backgroundColor: connected ? 'rgb(var(--rgb-blue) / 0.10)' : 'rgb(var(--rgb-ink) / 0.05)', color: connected ? 'var(--color-blue-text)' : 'var(--color-icon)' }}>
+          <SourceIcon name={row.icon} />
+        </span>
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold">{row.name}</p>
           <p className="text-[12px] leading-snug" style={muted}>{row.brings}</p>
           <p className="text-[11px] mt-1 leading-snug" style={{ color: connected ? 'var(--color-good-text)' : 'var(--color-text-muted)' }}>{row.line}</p>
         </div>
         {row.canConnect && (
-          <button onClick={() => onConnect(row.key)} className="min-h-[36px] text-[12px] px-3 rounded-full font-semibold shrink-0" style={pill.blue}>Connect</button>
+          <button onClick={() => onConnect(row.key)} className="min-h-[36px] text-[12px] px-3 rounded font-semibold shrink-0" style={pill.blue}>Connect</button>
         )}
         {connected && row.canDisconnect && manage && (
-          <button onClick={() => setConfirming(v => !v)} className="min-h-[36px] text-[12px] px-3 rounded-full font-medium shrink-0" style={pill.bad}>
+          <button onClick={() => setConfirming(v => !v)} className="min-h-[36px] text-[12px] px-3 rounded font-medium shrink-0" style={pill.bad}>
             {confirming ? 'Cancel' : 'Disconnect'}
           </button>
         )}
-        {connected && !manage && <span className="text-[11px] px-2.5 py-1 rounded-full font-semibold shrink-0" style={pill.good}>✓ Connected</span>}
+        {connected && !manage && <span className="text-[11px] px-2.5 py-1 rounded font-semibold shrink-0" style={pill.good}>Connected</span>}
       </div>
 
       {connected && row.alert && (
@@ -45,7 +48,7 @@ export default function ConnectionRow({ row, error, manage, onConnect, onDisconn
         <div className="flex items-center justify-between gap-3 mt-3 pt-3" style={{ borderTop: 'var(--border)' }}>
           <p className="text-[11px] data-value" style={muted}>{row.detail}</p>
           {manage && onSync && (
-            <button onClick={onSync} disabled={syncing} className="text-[11px] px-2.5 py-1 rounded-full font-medium shrink-0" style={{ ...pill.blue, opacity: syncing ? 0.5 : 1 }}>
+            <button onClick={onSync} disabled={syncing} className="text-[11px] px-2.5 py-1 rounded font-medium shrink-0" style={{ ...pill.blue, opacity: syncing ? 0.5 : 1 }}>
               {syncing ? 'Syncing…' : 'Sync now'}
             </button>
           )}
@@ -57,7 +60,7 @@ export default function ConnectionRow({ row, error, manage, onConnect, onDisconn
       {confirming && (
         <div className="mt-3 pt-3 space-y-2" style={{ borderTop: 'var(--border)' }}>
           <p className="text-[11px] leading-snug" style={muted}>{row.leaving}</p>
-          <button onClick={disconnect} className="text-[11px] px-2.5 py-1 rounded-full font-medium" style={pill.bad}>Yes, disconnect</button>
+          <button onClick={disconnect} className="text-[11px] px-2.5 py-1 rounded font-medium" style={pill.bad}>Yes, disconnect</button>
         </div>
       )}
 

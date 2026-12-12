@@ -23,7 +23,7 @@ export default function PartsInventory({ parts, builds, onAdd, onUpdate, onRemov
       <div className="px-5 py-3.5 flex flex-wrap items-center gap-2" style={{ borderBottom: '0.5px solid rgb(var(--rgb-ink) / 0.07)' }}>
         <p className="section-title mr-auto">Parts</p>
         {FILTERS.map(([k, label]) => (
-          <button key={k} onClick={() => setFilter(k)} className="text-[11px] font-medium px-2.5 py-0.5 rounded-full" style={pill(filter === k)}>{label}</button>
+          <button key={k} onClick={() => setFilter(k)} className="text-[11px] font-medium px-2.5 py-0.5 rounded" style={pill(filter === k)}>{label}</button>
         ))}
         <button onClick={() => setEditing('new')} className="text-[11px] font-semibold ml-1" style={{ color: 'var(--color-blue-text)' }}>+ Add part</button>
       </div>
@@ -49,7 +49,7 @@ export default function PartsInventory({ parts, builds, onAdd, onUpdate, onRemov
               <PartForm part={p} onSave={patch => onUpdate(p.id, patch)} onCancel={() => setEditing(null)} />
             ) : (
               <div className="px-5 py-2 flex items-center gap-3 text-xs">
-                <span className="text-[10px] px-2 py-0.5 rounded-full shrink-0 w-20 sm:w-24 text-center truncate"
+                <span className="text-[10px] px-2 py-0.5 rounded shrink-0 w-20 sm:w-24 text-center truncate"
                   style={{ backgroundColor: 'rgb(var(--rgb-icon) / 0.08)', color: 'var(--color-icon)' }}>{p.type}</span>
                 <button onClick={() => setEditing(p.id)} className="min-w-0 flex-1 text-left">
                   <span className="font-medium block truncate" style={{ color: 'var(--color-text)' }}>{p.name}</span>
@@ -57,16 +57,16 @@ export default function PartsInventory({ parts, builds, onAdd, onUpdate, onRemov
                     {[p.brand, p.condition, p.buildId && buildName[p.buildId] && `for ${buildName[p.buildId]} · ${p.buildSlot}`].filter(Boolean).join(' · ') || '—'}
                   </span>
                 </button>
-                <span className="text-[10px] px-2 py-0.5 rounded-full shrink-0 hidden sm:inline"
+                <span className="text-[10px] px-2 py-0.5 rounded shrink-0 hidden sm:inline"
                   style={p.status === 'owned'
                     ? { backgroundColor: 'rgb(var(--rgb-blue) / 0.10)', color: 'var(--color-blue-text)' }
                     : { backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }}>{PART_STATUSES[p.status]}</span>
                 <span className="data-value w-16 text-right shrink-0" style={{ color: 'var(--color-text)' }}>{money(p.price)}</span>
                 {confirmRemove === p.id ? (
                   <span className="flex gap-1 shrink-0">
-                    <button onClick={async () => { if (await onRemove(p.id)) setConfirmRemove(null) }} className="text-[11px] px-2 py-0.5 rounded-full font-semibold"
+                    <button onClick={async () => { if (await onRemove(p.id)) setConfirmRemove(null) }} className="text-[11px] px-2 py-0.5 rounded font-semibold"
                       style={{ backgroundColor: 'var(--color-bad)', color: 'var(--color-white)' }}>Remove</button>
-                    <button onClick={() => setConfirmRemove(null)} className="text-[11px] px-2 py-0.5 rounded-full"
+                    <button onClick={() => setConfirmRemove(null)} className="text-[11px] px-2 py-0.5 rounded"
                       style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }}>Keep</button>
                   </span>
                 ) : (

@@ -58,7 +58,7 @@ export default function ComponentRow({ comp, bike, ageBased, open, onToggle, onU
         <span className="data-value text-xs shrink-0 text-right" style={{ width: 32, color: s.badge.text }}>
           {ageBased ? (ageYears != null ? `${Math.floor(ageYears)}y` : '—') : comp.limit ? `${pct}%` : '—'}
         </span>
-        <span className="text-[10px] px-2 py-0.5 rounded-full font-medium whitespace-nowrap shrink-0"
+        <span className="text-[10px] px-2 py-0.5 rounded font-medium whitespace-nowrap shrink-0"
           style={{ backgroundColor: s.badge.bg, color: s.badge.text, minWidth: 72, textAlign: 'center' }}>
           {s.label}
         </span>
@@ -124,9 +124,9 @@ export default function ComponentRow({ comp, bike, ageBased, open, onToggle, onU
             {confirmRetire ? (
               <div className="flex items-center gap-1.5 px-2">
                 <span className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>Remove from bike?</span>
-                <button onClick={onRetire} className="text-[11px] px-2.5 py-1 rounded-full font-semibold"
+                <button onClick={onRetire} className="text-[11px] px-2.5 py-1 rounded font-semibold"
                   style={{ backgroundColor: 'var(--color-bad)', color: 'var(--color-white)' }}>Yes, retire</button>
-                <button onClick={() => setConfirmRetire(false)} className="text-[11px] px-2.5 py-1 rounded-full font-semibold"
+                <button onClick={() => setConfirmRetire(false)} className="text-[11px] px-2.5 py-1 rounded font-semibold"
                   style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.10)', color: 'var(--color-text)' }}>Keep</button>
               </div>
             ) : (

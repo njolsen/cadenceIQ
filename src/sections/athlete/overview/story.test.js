@@ -84,7 +84,7 @@ describe('todayStory', () => {
     const s = todayStory({ scores: scores(), options: options(), planned: { name: 'Sweet spot 3×12', minutes: 75, tss: 78, kind: 'hard' }, logged: false })
     expect(s.headline).toBe('Ease off: endurance ride instead of Sweet spot 3×12')
     expect(s.lines).toContain('Your calendar has Sweet spot 3×12 (1h 15m, ~78 TSS); today calls for less.')
-    expect(s.lines).toContain('Plan your day so the ride fits your free time.')
+    expect(s.lines.some(l => /Plan your day/.test(l))).toBe(false)
   })
 
   it('shows the pick once there is one', () => {

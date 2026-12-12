@@ -60,20 +60,20 @@ export default function FitReport({ fit, reports }) {
             <button onClick={open} disabled={busy !== null}
               className="text-sm font-medium truncate max-w-[16rem] text-left" style={{ color: 'var(--color-blue-text)' }}
               title={fit.report.name}>
-              {busy === 'open' ? 'Opening…' : `📄 ${fit.report.name}`}
+              {busy === 'open' ? 'Opening…' : fit.report.name}
             </button>
             <button onClick={() => input.current.click()} disabled={busy !== null}
-              className="text-[11px] px-3 py-1 rounded-full font-medium" style={pill}>
+              className="text-[11px] px-3 py-1 rounded font-medium" style={pill}>
               {busy === 'upload' ? 'Uploading…' : 'Replace'}
             </button>
             <button onClick={remove} disabled={busy !== null}
-              className="text-[11px] px-3 py-1 rounded-full font-medium" style={pill}>
+              className="text-[11px] px-3 py-1 rounded font-medium" style={pill}>
               {busy === 'remove' ? 'Removing…' : 'Remove'}
             </button>
           </>
         ) : (
           <button onClick={() => input.current.click()} disabled={busy !== null}
-            className="text-[11px] px-3 py-1 rounded-full font-medium" style={pill}>
+            className="text-[11px] px-3 py-1 rounded font-medium" style={pill}>
             {busy === 'upload' ? 'Uploading…' : '+ Attach PDF report'}
           </button>
         )}

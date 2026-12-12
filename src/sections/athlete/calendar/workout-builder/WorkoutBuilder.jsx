@@ -72,16 +72,6 @@ export default function WorkoutBuilder({ dateStr, existing, onClose, onSave, ftp
           style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }}>✕</button>
       </div>
 
-      {/* Prior load note */}
-      <div className="rounded-xl px-3 py-2.5 mb-5 flex items-start gap-2"
-        style={{ backgroundColor: 'rgb(var(--rgb-medium) / 0.06)', border: '0.5px solid rgb(var(--rgb-medium) / 0.2)' }}>
-        <span className="text-xs mt-0.5">⚡</span>
-        <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-muted)' }}>
-          <span className="font-medium" style={{ color: 'var(--color-medium-text)' }}>Prior day load moderate.</span>
-          {' '}Yesterday's 10.5h of commitments may reduce adaptability — consider keeping intensity at the lower end of the target range.
-        </p>
-      </div>
-
       <div className="space-y-5">
 
         {/* Workout name */}
@@ -104,7 +94,7 @@ export default function WorkoutBuilder({ dateStr, existing, onClose, onSave, ftp
             {INTERVAL_TYPES.map((it, idx) => (
               <button key={it.id}
                 onClick={() => addBlock(it.id)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-all"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium transition-all"
                 style={{
                   backgroundColor: 'rgb(var(--rgb-ink) / 0.05)',
                   border: 'var(--border)',
@@ -175,7 +165,7 @@ export default function WorkoutBuilder({ dateStr, existing, onClose, onSave, ftp
                         ))}
                       </div>
                       <p className="text-xs font-semibold flex-1">{it?.label}</p>
-                      <span className="data-value text-xs font-semibold px-2 py-0.5 rounded-full flex-shrink-0"
+                      <span className="data-value text-xs font-semibold px-2 py-0.5 rounded flex-shrink-0"
                         style={{ backgroundColor: 'rgb(var(--rgb-blue) / 0.10)', color: 'var(--color-blue-text)' }}>
                         {fmtMin(dur)}
                       </span>
@@ -396,7 +386,7 @@ export default function WorkoutBuilder({ dateStr, existing, onClose, onSave, ftp
             <div className="flex items-center justify-between mb-2">
               <p className="section-title">Workout shape</p>
               {autoTSS > 0 && (
-                <span className="data-value text-[11px] font-semibold px-2 py-0.5 rounded-full"
+                <span className="data-value text-[11px] font-semibold px-2 py-0.5 rounded"
                   style={{ backgroundColor: 'rgb(var(--rgb-blue) / 0.10)', color: 'var(--color-blue-text)' }}>
                   ~{autoTSS} TSS
                 </span>

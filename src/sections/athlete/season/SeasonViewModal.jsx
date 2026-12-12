@@ -1,3 +1,4 @@
+import { MapPin } from 'lucide-react'
 import { useState } from 'react'
 import { useBikeRegEvents } from '../../../hooks/useBikeRegEvents'
 import { todayIso } from '../../../lib/dates'
@@ -75,7 +76,7 @@ export default function SeasonViewModal({ season, races, forecasts = {}, initial
             <div className="flex items-center gap-2">
               {start && end && (
                 <button onClick={() => setEditingDates(v => !v)}
-                  className="text-[11px] font-medium px-2.5 py-1 rounded-full"
+                  className="text-[11px] font-medium px-2.5 py-1 rounded"
                   style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.05)', color: 'var(--color-text-muted)', border: 'var(--border)' }}>
                   {editingDates ? 'Cancel' : 'Edit dates'}
                 </button>
@@ -114,8 +115,8 @@ export default function SeasonViewModal({ season, races, forecasts = {}, initial
           {/* Tabs */}
           <div className="flex gap-0" style={{ borderBottom: 'var(--border)' }}>
             {[
-              { key: 'my_races', label: `My Races${races.length > 0 ? ` (${races.length})` : ''}` },
-              { key: 'find_races', label: 'Find Races', badge: 'BR' },
+              { key: 'my_races', label: `My races${races.length > 0 ? ` (${races.length})` : ''}` },
+              { key: 'find_races', label: 'Find races', badge: 'BR' },
               { key: 'plan', label: 'Plan' },
             ].map(tab => (
               <button
@@ -131,7 +132,7 @@ export default function SeasonViewModal({ season, races, forecasts = {}, initial
                 {tab.label}
                 {tab.badge && (
                   <span className="text-[9px] font-bold px-1 py-px rounded"
-                    style={{ backgroundColor: 'var(--color-blue-text)', color: 'var(--color-white)', letterSpacing: '0.02em' }}>
+                    style={{ backgroundColor: 'var(--color-blue-text)', color: 'var(--color-white)' }}>
                     {tab.badge}
                   </span>
                 )}
@@ -155,7 +156,7 @@ export default function SeasonViewModal({ season, races, forecasts = {}, initial
                 <div className="flex gap-1.5 flex-wrap flex-1">
                   {['All', ...BIKEREG_REGIONS].map(r => (
                     <button key={r} onClick={() => setBrRegion(r)}
-                      className="px-2 py-0.5 rounded-full text-[10px] font-medium transition-all"
+                      className="px-2 py-0.5 rounded text-[10px] font-medium transition-all"
                       style={{ backgroundColor: brRegion === r ? 'var(--color-navy)' : 'rgb(var(--rgb-ink) / 0.06)', color: brRegion === r ? 'var(--color-white)' : 'var(--color-text-muted)' }}>
                       {r}
                     </button>
@@ -172,7 +173,7 @@ export default function SeasonViewModal({ season, races, forecasts = {}, initial
               <div className="flex gap-1.5 flex-wrap">
                 {brTypeOptions.map(t => (
                   <button key={t} onClick={() => setBrType(t)}
-                    className="px-2.5 py-1 rounded-full text-xs font-medium transition-all"
+                    className="px-2.5 py-1 rounded text-xs font-medium transition-all"
                     style={{ backgroundColor: brType === t ? 'var(--color-navy)' : 'rgb(var(--rgb-ink) / 0.06)', color: brType === t ? 'var(--color-white)' : 'var(--color-text)' }}>
                     {t}
                   </button>
@@ -209,18 +210,18 @@ export default function SeasonViewModal({ season, races, forecasts = {}, initial
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex-1 min-w-0">
                         <p className="font-semibold text-sm leading-tight truncate" style={{ color: 'var(--color-text)' }}>{e.name}</p>
-                        <p className="text-[11px] mt-0.5" style={{ color: 'var(--color-text-muted)' }}>📍 {e.location}</p>
+                        <p className="text-[11px] mt-0.5" style={{ color: 'var(--color-text-muted)' }}><MapPin size={11} className="inline -mt-px mr-0.5" />{e.location}</p>
                       </div>
                       {isAdded ? (
-                        <span className="shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold"
-                          style={{ backgroundColor: 'rgb(var(--rgb-good) / 0.1)', color: 'var(--color-good-text)' }}>✓ Added</span>
+                        <span className="shrink-0 px-3 py-1.5 rounded text-xs font-semibold"
+                          style={{ backgroundColor: 'rgb(var(--rgb-good) / 0.1)', color: 'var(--color-good-text)' }}>Added</span>
                       ) : isPending ? (
                         <button onClick={() => setPendingAddId(null)}
                           className="shrink-0 text-xs"
                           style={{ color: 'var(--color-text-muted)' }}>Cancel</button>
                       ) : (
                         <button onClick={() => { setPendingAddId(e.id); setPendingPri('B Race') }}
-                          className="shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold"
+                          className="shrink-0 px-3 py-1.5 rounded text-xs font-semibold"
                           style={{ backgroundColor: 'var(--color-navy)', color: 'var(--color-white)' }}>+ Add</button>
                       )}
                     </div>
@@ -249,7 +250,7 @@ export default function SeasonViewModal({ season, races, forecasts = {}, initial
                         }}
                           className="w-full py-2 rounded-full text-sm font-semibold"
                           style={{ backgroundColor: 'var(--color-navy)', color: 'var(--color-white)' }}>
-                          Add to My Races
+                          Add to my races
                         </button>
                       </div>
                     )}
@@ -262,7 +263,7 @@ export default function SeasonViewModal({ season, races, forecasts = {}, initial
                         <>
                           <span style={{ color: 'var(--color-text-muted)', fontSize: 10 }}>·</span>
                           <span className="text-[9px] font-semibold px-1.5 py-px rounded"
-                            style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.1)', color: 'var(--color-text-muted)', letterSpacing: '0.03em' }}>
+                            style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.1)', color: 'var(--color-text-muted)' }}>
                             SERIES
                           </span>
                         </>
@@ -271,7 +272,7 @@ export default function SeasonViewModal({ season, races, forecasts = {}, initial
                         <>
                           <span style={{ color: 'var(--color-text-muted)', fontSize: 10 }}>·</span>
                           <a href={e.url} target="_blank" rel="noopener noreferrer"
-                            className="text-[10px] font-medium" style={{ color: 'var(--color-blue-text)' }}>bikereg.com →</a>
+                            className="text-[10px] font-medium" style={{ color: 'var(--color-blue-text)' }}>bikereg.com</a>
                         </>
                       )}
                     </div>
@@ -292,7 +293,7 @@ export default function SeasonViewModal({ season, races, forecasts = {}, initial
               <div className="flex items-center gap-2">
                 {!adding && (
                   <button onClick={() => setAdding(true)}
-                    className="text-[11px] font-semibold px-2.5 py-1 rounded-full"
+                    className="text-[11px] font-semibold px-2.5 py-1 rounded"
                     style={{ backgroundColor: 'rgb(var(--rgb-pink) / 0.08)', color: 'var(--color-pink-text)' }}>
                     + Add manually
                   </button>
@@ -333,32 +334,32 @@ export default function SeasonViewModal({ season, races, forecasts = {}, initial
                       <div className="flex items-center gap-1.5 flex-wrap mb-2.5">
                         <button onClick={() => onUpdateRace(r.id, { priority: nextPri })}
                           title={`Change to ${nextPri}`}
-                          className="text-[10px] font-semibold px-2 py-0.5 rounded-full transition-opacity hover:opacity-75"
+                          className="text-[10px] font-semibold px-2 py-0.5 rounded transition-opacity hover:opacity-75"
                           style={{ backgroundColor: priBg, color: priColor }}>
-                          {r.priority} ⇄
+                          {r.priority}
                         </button>
                         {r.eventType && (
-                          <span className="text-[10px] font-medium px-2 py-0.5 rounded-full"
+                          <span className="text-[10px] font-medium px-2 py-0.5 rounded"
                             style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.05)', color: 'var(--color-text-muted)' }}>
                             {r.eventType}
                           </span>
                         )}
                         {r.location && (
-                          <span className="text-[10px] font-medium px-2 py-0.5 rounded-full"
+                          <span className="text-[10px] font-medium px-2 py-0.5 rounded"
                             style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.05)', color: 'var(--color-text-muted)' }}>
-                            📍 {r.location}
+                            <MapPin size={11} className="inline -mt-px mr-0.5" />{r.location}
                           </span>
                         )}
                         {/* Registration status badge */}
                         {r.registered ? (
-                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
+                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded"
                             style={{ backgroundColor: 'rgb(var(--rgb-good) / 0.08)', color: 'var(--color-good-text)', border: '1px solid rgb(var(--rgb-good) / 0.2)' }}>
-                            ✓ Registered
+                            Registered
                           </span>
                         ) : (
-                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
+                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded"
                             style={{ backgroundColor: 'rgb(var(--rgb-medium) / 0.12)', color: 'var(--color-medium-text)', border: '1px solid rgb(var(--rgb-medium) / 0.30)' }}>
-                            ⚠ Not Registered
+                            Not registered
                           </span>
                         )}
                       </div>
@@ -372,18 +373,18 @@ export default function SeasonViewModal({ season, races, forecasts = {}, initial
                       <div className="flex items-center justify-between pt-2.5" style={{ borderTop: 'var(--border)' }}>
                         <button
                           onClick={() => onUpdateRace(r.id, { registered: !r.registered })}
-                          className="flex items-center gap-1.5 text-[11px] font-medium rounded-full px-2.5 py-1 transition-all"
+                          className="flex items-center gap-1.5 text-[11px] font-medium rounded px-2.5 py-1 transition-all"
                           style={{
                             backgroundColor: r.registered ? 'rgb(var(--rgb-good) / 0.08)' : 'rgb(var(--rgb-medium) / 0.12)',
                             color: r.registered ? 'var(--color-good)' : 'var(--color-medium-text)',
                           }}>
-                          <span>{r.registered ? '✓ Mark unregistered' : '○ Mark as registered'}</span>
+                          <span>{r.registered ? 'Mark unregistered' : 'Mark as registered'}</span>
                         </button>
                         {r.url && !r.registered && (
                           <a href={r.url} target="_blank" rel="noopener noreferrer"
                             className="text-[11px] font-semibold"
                             style={{ color: 'var(--color-blue-text)' }}>
-                            Register on BikeReg →
+                            Register on BikeReg
                           </a>
                         )}
                       </div>
@@ -426,7 +427,7 @@ export default function SeasonViewModal({ season, races, forecasts = {}, initial
                   <div className="flex gap-1.5 flex-wrap">
                     {RACE_EVENT_TYPES.map(t => (
                       <button key={t} onClick={() => setEvtType(t)}
-                        className="px-2.5 py-1 rounded-full text-xs font-medium transition-all"
+                        className="px-2.5 py-1 rounded text-xs font-medium transition-all"
                         style={{ backgroundColor: evtType === t ? 'var(--color-navy)' : 'rgb(var(--rgb-ink) / 0.06)', color: evtType === t ? 'var(--color-white)' : 'var(--color-text)' }}>
                         {t}
                       </button>

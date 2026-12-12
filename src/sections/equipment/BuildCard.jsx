@@ -90,8 +90,8 @@ export default function BuildCard({ build, parts, onUpdate, onRemove, onPlace })
             {confirmRemove ? (
               <span className="flex items-center gap-1.5 text-[11px]">
                 <span style={{ color: 'var(--color-text-muted)' }}>Remove this build? Its parts stay in your list.</span>
-                <button onClick={onRemove} className="px-2 py-0.5 rounded-full font-semibold" style={{ backgroundColor: 'var(--color-bad)', color: 'var(--color-white)' }}>Remove</button>
-                <button onClick={() => setConfirmRemove(false)} className="px-2 py-0.5 rounded-full" style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }}>Keep</button>
+                <button onClick={onRemove} className="px-2 py-0.5 rounded font-semibold" style={{ backgroundColor: 'var(--color-bad)', color: 'var(--color-white)' }}>Remove</button>
+                <button onClick={() => setConfirmRemove(false)} className="px-2 py-0.5 rounded" style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }}>Keep</button>
               </span>
             ) : (
               <button onClick={() => setConfirmRemove(true)} className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>Remove build</button>

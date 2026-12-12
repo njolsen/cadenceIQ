@@ -85,7 +85,7 @@ export default function CoachPanel({ open, onClose, onGo }) {
                   <p className="text-sm" style={{ color: 'var(--color-text-muted)' }}>Try one of these, or ask your own:</p>
                   <div className="flex flex-wrap gap-2">
                     {STARTERS.map(q => (
-                      <button key={q} onClick={() => send(q)} className="text-[13px] rounded-full px-3 py-1.5 text-left"
+                      <button key={q} onClick={() => send(q)} className="text-[13px] rounded px-3 py-1.5 text-left"
                         style={{ border: 'var(--border)', color: 'var(--color-blue-text)' }}>{q}</button>
                     ))}
                   </div>

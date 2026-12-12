@@ -143,7 +143,7 @@ export default function ReadinessJournal({ userId, activities, today }) {
                 </span>
                 <span className="order-4 sm:order-none">
                   {a ? (
-                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full" style={{ color: a.color, backgroundColor: a.bg }}>{a.label}</span>
+                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded" style={{ color: a.color, backgroundColor: a.bg }}>{a.label}</span>
                   ) : <span style={{ color: 'var(--color-faint)' }}>—</span>}
                 </span>
                 <span className="order-5 sm:order-none text-right sm:text-left">

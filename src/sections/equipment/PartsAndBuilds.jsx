@@ -60,7 +60,7 @@ export default function PartsAndBuilds() {
       <div className="flex items-center justify-between mb-2">
         <p className="section-title">Parts &amp; builds</p>
         {status === 'ready' && !newBuild && (
-          <button onClick={() => setNewBuild({ name: '', bikeType: 'Road', budget: '' })} className="text-[11px] font-medium px-3 py-1 rounded-full"
+          <button onClick={() => setNewBuild({ name: '', bikeType: 'Road', budget: '' })} className="text-[11px] font-medium px-3 py-1 rounded"
             style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }}>+ New build</button>
         )}
       </div>

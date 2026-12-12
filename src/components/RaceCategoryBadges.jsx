@@ -7,7 +7,7 @@ export default function RaceCategoryBadges({ categories }) {
   return (
     <div className="flex flex-wrap gap-1.5 mt-1.5">
       {badges.map(b => (
-        <span key={b} className="text-[11px] font-medium px-2 py-0.5 rounded-full"
+        <span key={b} className="text-[11px] font-medium px-2 py-0.5 rounded"
           style={{ backgroundColor: 'rgb(var(--rgb-navy) / 0.06)', color: 'var(--color-icon)', border: 'var(--border)' }}>
           {b}
         </span>

@@ -51,7 +51,7 @@ function CoachReview({ review }) {
   return (
     <div className="rounded-xl px-4 py-3 space-y-2" style={{ backgroundColor: 'rgb(var(--rgb-blue) / 0.06)', borderLeft: '3px solid var(--color-blue)' }}>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[10px] uppercase tracking-widest font-semibold" style={{ color: 'var(--color-blue-text)' }} title="Written by the AI coach from the week's logged days, Whoop recovery and rides that didn't come through Strava">AI coach</span>
+        <span className="text-[11px] font-semibold" style={{ color: 'var(--color-blue-text)' }} title="Written by the AI coach from the week's logged days, Whoop recovery and rides that didn't come through Strava">AI coach</span>
         <CoachThumbs kind="review" refKey={review.week} text={review.summary} />
       </div>
       <p className="text-[13px] leading-relaxed">{review.summary}</p>
@@ -108,7 +108,7 @@ export default function WeeklyReview({ userId, rows, activities, today, earliest
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <p className="section-title">Weekly review</p>
-          {w.inProgress && <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full" style={{ color: 'var(--color-pink-text)', backgroundColor: 'rgb(var(--rgb-pink) / 0.1)' }}>in progress</span>}
+          {w.inProgress && <span className="text-[10px] font-semibold px-2 py-0.5 rounded" style={{ color: 'var(--color-pink-text)', backgroundColor: 'rgb(var(--rgb-pink) / 0.1)' }}>in progress</span>}
         </div>
         <div className="flex items-center gap-1">
           <button type="button" onClick={() => go(-1)} disabled={week <= first} aria-label="Earlier week"

@@ -15,17 +15,16 @@ import {
   Tooltip, ReferenceLine,
   CartesianGrid,
 } from 'recharts'
-import TrainingAdaptation from './TrainingAdaptation'
 import ReadinessJournal from './ReadinessJournal'
 import { tint } from '../../lib/colors'
 import { weeklyVolume } from './weeklyVolume'
 
 const TABS   = ['Load', 'Performance', 'Health', 'Journal']
 const RANGES = [
-  { label: '4W',  days: 28  },
-  { label: '12W', days: 84  },
-  { label: '6M',  days: 180 },
-  { label: '1Y',  days: 365 },
+  { label: '4W',  days: 28,  long: '4 weeks'  },
+  { label: '12W', days: 84,  long: '12 weeks' },
+  { label: '6M',  days: 180, long: '6 months' },
+  { label: '1Y',  days: 365, long: 'year'     },
 ]
 
 // ─── PMC (Performance Management Chart) ───────────────────────────────────────
@@ -97,16 +96,16 @@ function CiqTooltip({ active, payload, label, suffixes = {} }) {
 
 function RangeSelector({ range, onRange }) {
   return (
-    <div className="flex items-center gap-0.5 p-0.5 rounded-xl"
-      style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.07)' }}>
-      {RANGES.map(r => (
+    <div className="flex items-center rounded overflow-hidden" style={{ border: 'var(--border)' }}>
+      {RANGES.map((r, i) => (
         <button key={r.label}
           onClick={() => onRange(r)}
-          className="px-3 py-1 rounded-lg text-xs font-medium transition-all"
+          aria-pressed={range.label === r.label}
+          className="px-3 py-1 text-[13px] font-medium data-value transition-colors"
           style={{
-            backgroundColor: range.label === r.label ? 'var(--color-white)' : 'transparent',
-            color:            range.label === r.label ? 'var(--color-navy)' : 'var(--color-text-muted)',
-            boxShadow:        range.label === r.label ? '0 1px 3px rgb(var(--rgb-ink) / 0.10)' : 'none',
+            backgroundColor: range.label === r.label ? 'var(--color-navy)' : 'var(--color-surface)',
+            color:            range.label === r.label ? 'var(--color-white)' : 'var(--color-text-muted)',
+            borderLeft:       i ? 'var(--border)' : 'none',
           }}>
           {r.label}
         </button>
@@ -125,7 +124,7 @@ function KpiTile({ label, value, unit, change, positive }) {
           {unit && <span className="text-xs ml-1" style={{ color: 'var(--color-text-muted)' }}>{unit}</span>}
         </div>
         {change != null && (
-          <span className="text-xs font-medium data-value px-2 py-0.5 rounded-full mb-0.5 shrink-0"
+          <span className="text-xs font-medium data-value px-2 py-0.5 rounded mb-0.5 shrink-0"
             style={{
               backgroundColor: positive ? 'rgb(var(--rgb-good) / 0.12)' : 'rgb(var(--rgb-bad) / 0.10)',
               color:            positive ? 'var(--color-good-text)' : 'var(--color-bad-text)',
@@ -173,9 +172,9 @@ function LoadTab({ pmc, range }) {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-3 gap-3">
-        <KpiTile label="FITNESS"  value={today.ctl} unit="CTL" change={ctlChange} positive={ctlChange > 0} />
-        <KpiTile label="FATIGUE"  value={today.atl} unit="ATL" />
-        <KpiTile label="FORM"
+        <KpiTile label="Fitness"  value={today.ctl} unit="CTL" change={ctlChange} positive={ctlChange > 0} />
+        <KpiTile label="Fatigue"  value={today.atl} unit="ATL" />
+        <KpiTile label="Form"
           value={today.tsb != null ? (today.tsb > 0 ? `+${today.tsb}` : today.tsb) : null}
           unit="TSB"
           change={null}
@@ -185,12 +184,12 @@ function LoadTab({ pmc, range }) {
       {/* PMC chart */}
       <div className="card p-5">
         <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
-          <p className="section-title">PERFORMANCE MANAGEMENT CHART</p>
+          <p className="section-title">Performance management chart</p>
           <div className="flex items-center gap-1.5">
             {lines.map(({ key, name, color }) => (
               <button key={key}
                 onClick={() => toggle(key)}
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-all"
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium transition-all"
                 style={{
                   backgroundColor: show[key] ? `${tint(color, 9)}` : 'rgb(var(--rgb-ink) / 0.05)',
                   color:            show[key] ? 'var(--color-text)' : 'var(--color-text-muted)', // the dot carries the series color
@@ -220,7 +219,7 @@ function LoadTab({ pmc, range }) {
 
       {/* Weekly TSS */}
       <div className="card p-5">
-        <p className="section-title mb-4">WEEKLY LOAD (TSS)</p>
+        <p className="section-title mb-4">Weekly load (TSS)</p>
         {weeklyData.length === 0 ? <EmptyChart /> : (
           <ResponsiveContainer width="100%" height={180}>
             <BarChart data={weeklyData} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>
@@ -257,15 +256,15 @@ function PerformanceTab({ activities, range, profile }) {
     <div className="space-y-4">
       <div className="grid grid-cols-4 gap-3">
         <KpiTile label="FTP"              value={ftp}        unit="w"   />
-        <KpiTile label="W/KG"             value={wpkg}                  />
-        <KpiTile label={`${range.label} HOURS`} value={totalHours} unit="h" />
-        <KpiTile label={`${range.label} RIDES`} value={totalRides}       />
+        <KpiTile label="W/kg"             value={wpkg}                  />
+        <KpiTile label={`Hours, last ${range.long}`} value={totalHours} unit="h" />
+        <KpiTile label={`Rides, last ${range.long}`} value={totalRides}       />
       </div>
 
       {/* Weekly volume */}
       <div className="card p-5">
         <div className="flex items-center justify-between mb-4">
-          <p className="section-title">WEEKLY VOLUME</p>
+          <p className="section-title">Weekly volume</p>
           <div className="flex gap-1 p-0.5 rounded-lg" style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.07)' }}>
             {[{ k: 'tss', l: 'TSS' }, { k: 'hours', l: 'Hours' }].map(({ k, l }) => (
               <button key={k} onClick={() => setMetric(k)}
@@ -292,8 +291,6 @@ function PerformanceTab({ activities, range, profile }) {
         )}
       </div>
 
-      {/* Training adaptation */}
-      <TrainingAdaptation />
     </div>
   )
 }
@@ -349,15 +346,15 @@ function HealthTab({ whoopHistory, range }) {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-4 gap-3">
-        <KpiTile label="RECOVERY"              value={latestRec?.recoveryScore ?? '—'}                unit="%" />
-        <KpiTile label={`${range.label} AVG HRV`}    value={avgHRV}                                        unit="ms" />
-        <KpiTile label="LAST SLEEP"            value={latestSleep?.hoursOfSleep?.toFixed(1) ?? '—'}   unit="h"  />
-        <KpiTile label={`${range.label} AVG STRAIN`} value={avgStrain}                                      unit=""   />
+        <KpiTile label="Recovery"              value={latestRec?.recoveryScore ?? '—'}                unit="%" />
+        <KpiTile label={`Average HRV, last ${range.long}`}    value={avgHRV}                                        unit="ms" />
+        <KpiTile label="Last sleep"            value={latestSleep?.hoursOfSleep?.toFixed(1) ?? '—'}   unit="h"  />
+        <KpiTile label={`Average strain, last ${range.long}`} value={avgStrain}                                      unit=""   />
       </div>
 
       {/* Recovery + Strain */}
       <div className="card p-5">
-        <p className="section-title mb-4">RECOVERY SCORE & STRAIN</p>
+        <p className="section-title mb-4">Recovery score & strain</p>
         {recChartData.length === 0 ? <EmptyChart /> : (
           <ResponsiveContainer width="100%" height={200}>
             <LineChart data={recChartData} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>
@@ -374,7 +371,7 @@ function HealthTab({ whoopHistory, range }) {
 
       {/* Sleep */}
       <div className="card p-5">
-        <p className="section-title mb-4">SLEEP DURATION</p>
+        <p className="section-title mb-4">Sleep duration</p>
         {sleepChartData.length === 0 ? <EmptyChart /> : (
           <ResponsiveContainer width="100%" height={180}>
             <BarChart data={sleepChartData} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>
@@ -392,7 +389,7 @@ function HealthTab({ whoopHistory, range }) {
 
       {/* Daily Calories */}
       <div className="card p-5">
-        <p className="section-title mb-4">DAILY CALORIES</p>
+        <p className="section-title mb-4">Daily calories</p>
         {calChartData.length === 0 ? <EmptyChart /> : (
           <ResponsiveContainer width="100%" height={160}>
             <BarChart data={calChartData} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>
@@ -465,21 +462,16 @@ export default function AnalyticsSection({ embedded = false, initialTab = 'Load'
       {!embedded && (
         <div className="mb-6">
           <p className="section-title mb-1">Analytics</p>
-          <h1 className="text-2xl font-semibold">Training Insights</h1>
+          <h1 className="text-2xl font-semibold">Training insights</h1>
         </div>
       )}
 
       {/* Tab bar + range selector */}
       <div className="flex items-center justify-between mb-5 flex-wrap gap-3">
-        <div className="flex items-center gap-0.5 px-1.5 py-1.5 rounded-2xl w-fit"
-          style={{ backgroundColor: 'var(--color-navy)' }}>
+        <div className="flex items-center gap-5" role="tablist">
           {TABS.map(tab => (
-            <button key={tab} onClick={() => setActiveTab(tab)}
-              className="px-4 py-1.5 rounded-xl text-sm font-medium transition-all"
-              style={{
-                backgroundColor: activeTab === tab ? 'var(--color-white)' : 'transparent',
-                color:            activeTab === tab ? 'var(--color-navy)' : 'var(--color-white)',
-              }}>
+            <button key={tab} onClick={() => setActiveTab(tab)} role="tab" aria-selected={activeTab === tab}
+              className={`tab-pill ${activeTab === tab ? 'active' : ''}`}>
               {tab}
             </button>
           ))}

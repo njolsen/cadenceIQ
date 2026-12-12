@@ -140,7 +140,7 @@ export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDay
                                 <p className="text-xs font-semibold leading-none truncate" style={{ color: 'var(--color-text)' }}>{session.type}</p>
                                 <div className="flex items-center gap-1.5 shrink-0">
                                   <span className="data-value text-[10px]" style={{ color: 'var(--color-text-muted)' }}>{session.duration}</span>
-                                  {session?.adjusted && <span className="text-[9px]" style={{ color: 'var(--color-medium-text)' }}>⚡</span>}
+                                  {session?.adjusted && <span className="w-1.5 h-1.5 rounded-full" title="Adjusted" style={{ backgroundColor: 'var(--color-medium)' }} />}
                                 </div>
                               </div>
                             )}
@@ -181,7 +181,7 @@ export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDay
                                     <SportIcon type={w.type} size={12} color={color} />
                                     <span className="text-xs font-medium truncate min-w-0" style={{ color }}>{label}</span>
                                     {w.planId && (
-                                      <span className="ml-auto shrink-0 hidden sm:inline text-[9px] font-semibold uppercase tracking-wider px-1 rounded"
+                                      <span className="ml-auto shrink-0 hidden sm:inline text-[11px] font-semibold px-1 rounded"
                                         style={{ color: 'var(--color-text-muted)', backgroundColor: 'rgb(var(--rgb-ink) / 0.06)' }}
                                         title={w.keySession ? 'Key session from your training plan' : 'From your training plan'}>
                                         {w.keySession ? '★ Plan' : 'Plan'}
@@ -217,22 +217,22 @@ export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDay
                         {(planTSS > 0 || actTSS > 0 || userBikeMins > 0) && (
                           <>
                             <div>
-                              <p className="text-[10px] uppercase tracking-wide mb-1" style={{ color: 'var(--color-text-muted)', letterSpacing: '0.06em' }}>Plan</p>
+                              <p className="text-[11px] mb-1" style={{ color: 'var(--color-text-muted)' }}>Plan</p>
                               {planSecs > 0 ? (
                                 <>
                                   {planTSS > 0 && (
                                     <div className="flex items-baseline gap-0.5">
                                       <span className="data-value text-sm font-bold" style={{ color: 'var(--color-text)' }}>{planTSS}</span>
-                                      <span className="text-[10px] uppercase" style={{ color: 'var(--color-text-muted)' }}>TSS</span>
+                                      <span className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>TSS</span>
                                     </div>
                                   )}
                                   <div className="flex items-baseline gap-0.5">
                                     <span className="data-value text-sm font-bold" style={{ color: 'var(--color-text)' }}>{(planSecs / 3600).toFixed(1)}</span>
-                                    <span className="text-[10px] uppercase" style={{ color: 'var(--color-text-muted)' }}>h</span>
+                                    <span className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>h</span>
                                   </div>
                                   <div className="flex items-baseline gap-0.5">
                                     <span className="data-value text-sm font-bold" style={{ color: 'var(--color-text-muted)' }}>—</span>
-                                    <span className="text-[10px] uppercase" style={{ color: 'var(--color-text-muted)' }}>mi</span>
+                                    <span className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>mi</span>
                                   </div>
                                 </>
                               ) : (
@@ -240,18 +240,18 @@ export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDay
                               )}
                             </div>
                             <div>
-                              <p className="text-[10px] uppercase tracking-wide mb-1" style={{ color: 'var(--color-good-text)', letterSpacing: '0.06em' }}>Actual</p>
+                              <p className="text-[11px] mb-1" style={{ color: 'var(--color-good-text)' }}>Actual</p>
                               {actSecs > 0 ? (
                                 <>
                                   {actTSS > 0 && (
                                     <div className="flex items-baseline gap-0.5">
                                       <span className="data-value text-sm font-bold" style={{ color: 'var(--color-good-text)' }}>{actTSS}</span>
-                                      <span className="text-[10px] uppercase" style={{ color: 'rgb(var(--rgb-good) / 0.6)' }}>TSS</span>
+                                      <span className="text-[11px]" style={{ color: 'rgb(var(--rgb-good) / 0.6)' }}>TSS</span>
                                     </div>
                                   )}
                                   <div className="flex items-baseline gap-0.5">
                                     <span className="data-value text-sm font-bold" style={{ color: 'var(--color-good-text)' }}>{(actSecs / 3600).toFixed(1)}</span>
-                                    <span className="text-[10px] uppercase" style={{ color: 'rgb(var(--rgb-good) / 0.6)' }}>h</span>
+                                    <span className="text-[11px]" style={{ color: 'rgb(var(--rgb-good) / 0.6)' }}>h</span>
                                   </div>
                                   <div className="flex items-baseline gap-0.5">
                                     {actMiles > 0 ? (
@@ -259,7 +259,7 @@ export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDay
                                     ) : (
                                       <span className="data-value text-sm font-bold" style={{ color: 'rgb(var(--rgb-good) / 0.4)' }}>—</span>
                                     )}
-                                    <span className="text-[10px] uppercase" style={{ color: 'rgb(var(--rgb-good) / 0.6)' }}>mi</span>
+                                    <span className="text-[11px]" style={{ color: 'rgb(var(--rgb-good) / 0.6)' }}>mi</span>
                                   </div>
                                 </>
                               ) : (
@@ -282,7 +282,7 @@ export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDay
           onClick={e => e.stopPropagation()}
         >
           <div className="px-3 py-2" style={{ borderBottom: 'var(--border)' }}>
-            <p className="text-[10px] uppercase tracking-wide font-semibold" style={{ color: 'var(--color-text-muted)' }}>{contextMenu.label}</p>
+            <p className="text-[11px] font-semibold" style={{ color: 'var(--color-text-muted)' }}>{contextMenu.label}</p>
           </div>
           {contextMenu.itemId !== '__planned__' && (
             <button

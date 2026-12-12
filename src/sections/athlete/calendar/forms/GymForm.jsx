@@ -162,7 +162,7 @@ export default function GymForm({ onSave, onCancel, initial = null }) {
               style={{ border: `1px solid ${tint(GYM_ACCENT, 19)}`, backgroundColor: `${tint(GYM_ACCENT, 2)}` }}>
               {/* Block header */}
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: GYM_ACCENT }}>
+                <span className="text-[11px] font-bold" style={{ color: GYM_ACCENT }}>
                   {block.type === 'single' ? `Block ${bi + 1} · Single Set` : `Block ${bi + 1} · Superset`}
                 </span>
                 <button onClick={() => removeBlock(block.id)}
@@ -183,7 +183,7 @@ export default function GymForm({ onSave, onCancel, initial = null }) {
                     <div key={ex.id}>
                       {block.exercises.length > 1 && (
                         <div className="flex items-center justify-between mb-1">
-                          <span className="text-[10px] uppercase tracking-wider font-semibold"
+                          <span className="text-[11px] font-semibold"
                             style={{ color: 'var(--color-text-muted)' }}>Exercise {ei + 1}</span>
                           <button onClick={() => removeExerciseFromSuperset(block.id, ex.id)}
                             className="text-[10px] px-1 py-0.5 rounded"
@@ -197,14 +197,14 @@ export default function GymForm({ onSave, onCancel, initial = null }) {
                       {ei < block.exercises.length - 1 && (
                         <div className="mt-2.5 mb-1 flex items-center gap-2">
                           <div className="flex-1 h-px" style={{ backgroundColor: `${tint(GYM_ACCENT, 15)}` }} />
-                          <span className="text-[9px] font-bold uppercase tracking-widest" style={{ color: `${tint(GYM_ACCENT, 50)}` }}>then</span>
+                          <span className="text-[11px] font-bold" style={{ color: `${tint(GYM_ACCENT, 50)}` }}>then</span>
                           <div className="flex-1 h-px" style={{ backgroundColor: `${tint(GYM_ACCENT, 15)}` }} />
                         </div>
                       )}
                     </div>
                   ))}
                   <button onClick={() => addExerciseToSuperset(block.id)}
-                    className="text-[10px] font-semibold px-2.5 py-1 rounded-full"
+                    className="text-[10px] font-semibold px-2.5 py-1 rounded"
                     style={{ color: GYM_ACCENT, backgroundColor: `${tint(GYM_ACCENT, 7)}` }}>
                     + Add exercise
                   </button>

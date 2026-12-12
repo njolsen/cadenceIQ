@@ -198,11 +198,11 @@ export default function WeeklyCalendar({
           <div className="shrink-0" style={{ width: 3 }} />
           <div className="grid flex-1" style={{ gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' }}>
             {DAY_NAMES.map(d => (
-              <div key={d} className="text-center text-xs font-semibold uppercase tracking-wide py-2"
+              <div key={d} className="text-center text-xs font-semibold py-2"
                 style={{ color: 'var(--color-text-muted)', borderRight: '1px solid rgb(var(--rgb-ink) / 0.20)' }}>{d}</div>
             ))}
           </div>
-          <div className="text-center text-xs font-semibold uppercase tracking-wide py-2 hidden sm:flex items-center justify-center"
+          <div className="text-center text-xs font-semibold py-2 hidden sm:flex items-center justify-center"
             style={{ width: 112, color: 'var(--color-text-muted)', backgroundColor: 'rgb(var(--rgb-ink) / 0.09)' }}>
             Total
           </div>

@@ -62,7 +62,7 @@ export default function AccountPage() {
         <Section title="Your plan">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <span className="text-[16px] font-semibold">Beta</span>
-            <span className="text-[12px] font-semibold px-2 py-0.5 rounded-full" style={{ color: 'var(--color-good-text)', backgroundColor: 'rgb(var(--rgb-good) / 0.10)' }}>Free</span>
+            <span className="text-[12px] font-semibold px-2 py-0.5 rounded" style={{ color: 'var(--color-good-text)', backgroundColor: 'rgb(var(--rgb-good) / 0.10)' }}>Free</span>
           </div>
           <p className="mt-2 mb-0 text-[15px]" style={muted}>
             CadenceIQ is free while it&apos;s in beta. Nothing is billed and no card is on file. When paid plans start,
@@ -81,7 +81,7 @@ export default function AccountPage() {
                     <p className="m-0 text-[15px] font-semibold">{r.name}</p>
                     <p className="m-0 text-[13px] truncate" style={muted}>{r.line}</p>
                   </div>
-                  {st && <span className="text-[12px] font-semibold px-2.5 py-1 rounded-full shrink-0" style={{ color: st.color, backgroundColor: st.bg }}>{st.label}</span>}
+                  {st && <span className="text-[12px] font-semibold px-2.5 py-1 rounded shrink-0" style={{ color: st.color, backgroundColor: st.bg }}>{st.label}</span>}
                 </li>
               )
             })}

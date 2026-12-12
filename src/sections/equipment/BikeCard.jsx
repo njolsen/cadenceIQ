@@ -58,8 +58,8 @@ export default function BikeCard({ bike, components, fits, weightKg, photo, open
         </span>
         {isBike && (gs.brand || ws.brand) && (
           <div className="hidden md:flex items-center gap-1.5 min-w-0">
-            {gs.brand && <span className="text-[10px] px-2 py-0.5 rounded-full font-medium whitespace-nowrap" style={chip}>{gs.brand} {gs.group}{gs.actuation ? ` · ${gs.actuation}` : ''}</span>}
-            {ws.brand && <span className="text-[10px] px-2 py-0.5 rounded-full font-medium whitespace-nowrap" style={chip}>{ws.brand}{ws.depth ? ` ${ws.depth}` : ''}</span>}
+            {gs.brand && <span className="text-[10px] px-2 py-0.5 rounded font-medium whitespace-nowrap" style={chip}>{gs.brand} {gs.group}{gs.actuation ? ` · ${gs.actuation}` : ''}</span>}
+            {ws.brand && <span className="text-[10px] px-2 py-0.5 rounded font-medium whitespace-nowrap" style={chip}>{ws.brand}{ws.depth ? ` ${ws.depth}` : ''}</span>}
           </div>
         )}
         <div className="flex-1" />
@@ -71,14 +71,14 @@ export default function BikeCard({ bike, components, fits, weightKg, photo, open
         {confirmRetire ? (
           <div className="flex items-center gap-1.5 ml-3" onClick={e => e.stopPropagation()}>
             <span className="text-[11px]" style={{ color: open ? 'rgb(var(--rgb-white) / 0.55)' : 'var(--color-text-muted)' }}>Retire?</span>
-            <button onClick={onRetire} className="text-[11px] px-2.5 py-0.5 rounded-full font-semibold"
+            <button onClick={onRetire} className="text-[11px] px-2.5 py-0.5 rounded font-semibold"
               style={{ backgroundColor: 'var(--color-bad)', color: 'var(--color-white)' }}>Yes</button>
-            <button onClick={() => setConfirmRetire(false)} className="text-[11px] px-2.5 py-0.5 rounded-full font-semibold"
+            <button onClick={() => setConfirmRetire(false)} className="text-[11px] px-2.5 py-0.5 rounded font-semibold"
               style={{ backgroundColor: open ? 'rgb(var(--rgb-white) / 0.15)' : 'rgb(var(--rgb-ink) / 0.10)', color: open ? 'var(--color-white)' : 'var(--color-text)' }}>No</button>
           </div>
         ) : (
           <button onClick={e => { e.stopPropagation(); setConfirmRetire(true) }} title="Retire" aria-label={`Retire ${bike.name}`}
-            className="ml-3 text-[10px] px-2 py-0.5 rounded-full shrink-0 opacity-0 group-hover:opacity-100 transition-opacity"
+            className="ml-3 text-[10px] px-2 py-0.5 rounded shrink-0 opacity-0 group-hover:opacity-100 transition-opacity"
             style={{ backgroundColor: open ? 'rgb(var(--rgb-white) / 0.12)' : 'rgb(var(--rgb-ink) / 0.07)', color: open ? 'rgb(var(--rgb-white) / 0.70)' : 'var(--color-text-muted)' }}>
             Retire
           </button>

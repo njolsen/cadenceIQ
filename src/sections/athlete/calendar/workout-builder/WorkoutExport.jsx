@@ -25,9 +25,9 @@ export default function WorkoutExport({ name, blocks }) {
       <div className="flex flex-wrap items-center gap-2">
         <span>Ride it in</span>
         <button type="button" disabled={empty} onClick={() => download(workoutToZwo({ name, blocks }), workoutFileName(name, 'zwo'), 'application/xml')}
-          className="px-3 py-1 rounded-full font-semibold" style={pill}>↓ Zwift (.zwo)</button>
+          className="px-3 py-1 rounded font-semibold" style={pill}>↓ Zwift (.zwo)</button>
         <button type="button" disabled={empty} onClick={() => download(workoutToFit({ name, blocks }), workoutFileName(name, 'fit'), 'application/octet-stream')}
-          className="px-3 py-1 rounded-full font-semibold" style={pill}>↓ Garmin (.fit)</button>
+          className="px-3 py-1 rounded font-semibold" style={pill}>↓ Garmin (.fit)</button>
         <button type="button" onClick={() => setHelp(h => !h)} className="underline">{help ? 'Hide' : 'How?'}</button>
       </div>
       {help && (

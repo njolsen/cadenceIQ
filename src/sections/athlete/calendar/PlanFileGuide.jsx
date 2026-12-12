@@ -70,7 +70,7 @@ export default function PlanFileGuide({ onClose, onBuildPlan }) {
             <button onClick={onBuildPlan} className="rounded-xl px-4 py-3 text-left" style={{ border: 'var(--border)' }}>
               <span className="block text-[14px] font-semibold">I need a plan</span>
               <span className="block text-[13px] mt-0.5" style={muted}>Answer a coach&apos;s questions and get a prompt that writes one around you.</span>
-              <span className="block text-[12px] font-semibold mt-1.5" style={{ color: 'var(--color-blue-text)' }}>Build my plan →</span>
+              <span className="block text-[12px] font-semibold mt-1.5" style={{ color: 'var(--color-blue-text)' }}>Build my plan</span>
             </button>
           </div>
 
