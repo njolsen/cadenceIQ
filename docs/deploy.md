@@ -35,12 +35,12 @@ Supabase key with that prefix is the publishable one.
 | `SUPABASE_URL` | same URL as above | API |
 | `SUPABASE_SECRET_KEY` | Supabase → API Keys → **Secret** key | API only: never a `VITE_` variable |
 | `WHOOP_CLIENT_ID`, `WHOOP_CLIENT_SECRET` | developer.whoop.com app | API |
-| `WHOOP_REDIRECT_URI` | `https://<your-app>.vercel.app/auth/whoop/callback` | API |
+| `WHOOP_REDIRECT_URI` | `https://<your-domain>/auth/whoop/callback` | API |
 | `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` | strava.com/settings/api | API |
-| `STRAVA_REDIRECT_URI` | `https://<your-app>.vercel.app/auth/strava/callback` | API |
+| `STRAVA_REDIRECT_URI` | `https://<your-domain>/auth/strava/callback` | API |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google Cloud OAuth client (see "Google Calendar" below) | API |
-| `GOOGLE_REDIRECT_URI` | `https://<your-app>.vercel.app/auth/google/callback` | API |
-| `FRONTEND_ORIGIN` | `https://<your-app>.vercel.app` | API: where OAuth callbacks send the rider back |
+| `GOOGLE_REDIRECT_URI` | `https://<your-domain>/auth/google/callback` | API |
+| `FRONTEND_ORIGIN` | `https://<your-domain>` | API: where OAuth callbacks send the rider back |
 | `OAUTH_STATE_SECRET` | 32+ random characters (`openssl rand -hex 32`) | API: signs the OAuth state |
 | `TOKEN_ENCRYPTION_KEY` | 64 hex characters (`openssl rand -hex 32`), **the same** in `.env` and the GitHub Actions secret | API + nightly job: encrypts OAuth tokens in the database (see below) |
 | `VITE_CONTACT_EMAIL` | optional: the address shown on /privacy and /terms for questions and data requests (without it they point to the Feedback button) | frontend |
@@ -51,29 +51,69 @@ Supabase key with that prefix is the publishable one.
 | `COACH_MODEL` | optional, default `claude-opus-5-5` (also `claude-sonnet-5-5`, `claude-haiku-5-5`) | API: the coach's model; one the server has no price for keeps the coach off |
 | `PLAN_MODEL` | optional, default `claude-sonnet-5-5` | API: the model that reads plan files and builds plans (CIQ-88 / CIQ-93) |
 
-Set them for **Production**. Preview deployments get their own URLs, so Whoop / Strava login
+`<your-domain>` is the app's own address (ours: `cadenceiqcycling.com`, see "Custom domain"
+below); before a domain exists it's the project's `.vercel.app` address. Set them for
+**Production**. Preview deployments get their own URLs, so Whoop / Strava login
 only works on production unless you add the preview's callback URL too. Changing a `VITE_`
 variable needs a redeploy (it's baked into the build).
 
 ### 3. Register the callback URLs
 - **Whoop** (developer.whoop.com → your app → Redirect URIs): add
-  `https://<your-app>.vercel.app/auth/whoop/callback` (keep the localhost one for local work).
+  `https://<your-domain>/auth/whoop/callback` (keep the localhost one for local work).
 - **Strava** (strava.com/settings/api): set **Authorization Callback Domain** to
-  `<your-app>.vercel.app`. Strava always allows `localhost` too, so local work keeps working.
+  `<your-domain>`. Strava always allows `localhost` too, so local work keeps working.
 - **Google** (Google Cloud → APIs & Services → Credentials → your OAuth client → Authorized
-  redirect URIs): add `https://<your-app>.vercel.app/auth/google/callback` next to the localhost one.
+  redirect URIs): add `https://<your-domain>/auth/google/callback` next to the localhost one.
 
 ### 4. Supabase Auth URLs
 Supabase → Authentication → URL Configuration:
-- **Site URL**: `https://<your-app>.vercel.app`
-- **Redirect URLs**: add `https://<your-app>.vercel.app` (keep `http://localhost:5173`).
+- **Site URL**: `https://<your-domain>`
+- **Redirect URLs**: add `https://<your-domain>` and `https://<your-domain>/athlete` (keep
+  `http://localhost:5173/**` for local work).
 
-The sign-in email link returns to whichever origin asked for it.
+The sign-in email link returns to whichever origin asked for it. Use exact addresses: **no
+wildcards on a shared host** such as `https://*-<team>.vercel.app/**`, because anyone can create a
+vercel.app project whose name matches and would then receive riders' sign-in links.
 
 ### 5. Check it
-1. Open the Vercel URL on your phone, request a sign-in link, open it on the phone.
+1. Open `https://<your-domain>` on your phone, request a sign-in link, open it on the phone.
 2. Settings → connect Strava, Whoop and Google Calendar; each should come back "connected".
 3. Calendar shows rides; Overview shows today's Whoop recovery.
+
+## Custom domain (CIQ-68)
+
+The app lives at **cadenceiqcycling.com**, registered at Cloudflare (at-cost renewals) with
+Cloudflare DNS, served by Vercel. The free `.vercel.app` address only redirects there.
+
+**DNS (Cloudflare → the domain → DNS → Records).** Both records **DNS only** (grey cloud): with
+Cloudflare's proxy on, Vercel can't issue or renew the certificate.
+
+| Type | Name | Content |
+|---|---|---|
+| A | `@` | the IP Vercel shows for the domain (Project → Settings → Domains) |
+| CNAME | `www` | the per-project `…vercel-dns-0xx.com` target Vercel shows |
+
+In Vercel the apex is the production domain and `www` redirects to it (308).
+
+**Moving to a new address, in this order**, so connects and sign-in never break:
+1. Add the domain in Vercel and the DNS records; wait until Vercel shows it valid and HTTPS works.
+2. Add (don't replace yet) the new address everywhere that keeps a list: Supabase Auth Site URL
+   + Redirect URLs (step 4 above), the Whoop app's Redirect URIs, the Turnstile widget's hostnames,
+   and the Google OAuth client if Google Calendar is set up.
+3. Switch: set `FRONTEND_ORIGIN`, `WHOOP_REDIRECT_URI`, `STRAVA_REDIRECT_URI` (and
+   `GOOGLE_REDIRECT_URI`) to the new address and redeploy, and at the same time set Strava's
+   **Authorization Callback Domain** (Strava allows one domain, plus localhost). Sign in on the new
+   address and connect each app once.
+4. Redirect the old address. The `.vercel.app` address is redirected by a **project routing rule**
+   in Vercel (Project → Routing; "Old address to cadenceiqcycling.com": host = the old address →
+   `https://cadenceiqcycling.com/$1`, 308), not in `vercel.json`, so this public repo doesn't name
+   the deployment address.
+5. Trim: remove the old address from Supabase's Redirect URLs, the Whoop app, Turnstile and Google.
+   Every allow-list keeps only the addresses in use (plus localhost for local work).
+6. Write the change in the configuration log (CIQ-103).
+
+Hardening the domain itself (DNSSEC, CAA, registrar lock, email anti-spoofing records) is CIQ-105;
+email on the domain is CIQ-104.
 
 ## Google Calendar (CIQ-20)
 
@@ -89,7 +129,7 @@ Free, and nothing to verify while you're the only user. One-time, in the Google 
    and add your own Google address as a **test user**.
 4. **APIs & Services → Credentials → Create credentials → OAuth client ID**: type **Web
    application**; Authorized redirect URIs: `http://localhost:3001/auth/google/callback` and
-   `https://<your-app>.vercel.app/auth/google/callback`.
+   `https://<your-domain>/auth/google/callback`.
 5. Copy the client ID and secret into `.env` (local) and Vercel's environment variables as
    `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` (+ `GOOGLE_REDIRECT_URI` on Vercel). Never in
    chat, the repo or a `VITE_` variable.
@@ -172,7 +212,7 @@ Screenshots are in Storage → `feedback`, one folder per rider. Only admins see
 
 ## Privacy policy and terms (CIQ-34)
 
-`https://<your-app>/privacy` and `/terms` are public, so they can go in the Whoop, Strava and
+`https://<your-domain>/privacy` and `/terms` are public, so they can go in the Whoop, Strava and
 Garmin developer applications (each asks for a privacy policy URL). Riders agree to them, and
 give separate consent for health data, the first time they sign in; the date is shown in
 Settings. The text is a plain-language draft in `src/sections/legal/legalText.js`; have it
