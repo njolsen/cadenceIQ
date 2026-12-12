@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
-import Avatar from '../../components/Avatar'
 import RaceCategoryBadges from '../../components/RaceCategoryBadges'
 import RidesStatus from '../../components/RidesStatus'
 import { useProfile } from '../../context/ProfileContext'
@@ -312,20 +311,6 @@ export default function AthleteSection() {
     </>
   )
 
-  const pageHeader = (
-    <div className="flex items-end justify-between mb-6">
-      <div className="flex items-center gap-3">
-        <Avatar firstName={profile.firstName} lastName={profile.lastName} avatarUrl={profile.avatarUrl} size={52} />
-        <div>
-          <p className="section-title mb-1">Athlete</p>
-          <h1 className="text-2xl font-semibold">{`${profile.firstName} ${profile.lastName}`.trim() || 'Your profile'}</h1>
-          <RaceCategoryBadges categories={profile.raceCategories} />
-        </div>
-      </div>
-      {coachButton}
-    </div>
-  )
-
   const tabButtons = (
     <>
       {TABS.map(tab => (
@@ -342,17 +327,15 @@ export default function AthleteSection() {
     </>
   )
 
-  const subTabs = (
-    <div className="flex items-center gap-6 mb-6 overflow-x-auto" style={{ borderBottom: 'var(--border)' }} role="tablist">
-      {tabButtons}
-    </div>
-  )
-
-  // On the calendar the page top is one row (tabs + Ask the coach), so the calendar starts high (CIQ-101).
-  const calendarTop = (
-    <div className="flex items-end justify-between gap-4 mb-3" style={{ borderBottom: 'var(--border)' }}>
+  // The page top is one row on every tab (tabs, the rider's race categories, Ask the coach), in the
+  // same place, so switching tabs never moves the tabs (CIQ-121); the calendar starts high (CIQ-101).
+  const pageTop = (
+    <div className="flex items-end justify-between gap-4 mb-4" style={{ borderBottom: 'var(--border)' }}>
       <div className="flex items-center gap-6 overflow-x-auto" role="tablist">{tabButtons}</div>
-      <div className="pb-1.5 shrink-0">{coachButton}</div>
+      <div className="pb-1.5 shrink-0 flex items-center gap-3">
+        <RaceCategoryBadges categories={profile.raceCategories} className="hidden md:flex" />
+        {coachButton}
+      </div>
     </div>
   )
 
@@ -368,9 +351,8 @@ export default function AthleteSection() {
 
   if (activeTab === 'Analytics') {
     return (
-      <div className="max-w-6xl w-full mx-auto px-6 pt-6">
-        {pageHeader}
-        {subTabs}
+      <div className="max-w-6xl w-full mx-auto px-6 pt-4">
+        {pageTop}
         <AnalyticsSection key={analyticsTab} embedded initialTab={analyticsTab} />
       </div>
     )
@@ -381,7 +363,7 @@ export default function AthleteSection() {
       <div className="sm:h-full flex flex-col sm:overflow-hidden">
         {/* Static: header + tabs + season arc — constrained width (on a phone the page scrolls past them) */}
         <div className="shrink-0 max-w-6xl w-full mx-auto px-6 pt-4">
-          {calendarTop}
+          {pageTop}
           {seasonBanner}
           {ridesStatus !== 'ready' && (
             <div className="mb-4"><RidesStatus status={ridesStatus} onRetry={refreshActivities} /></div>
@@ -438,9 +420,8 @@ export default function AthleteSection() {
   }
 
   return (
-    <div className="max-w-6xl mx-auto px-6 py-6">
-      {pageHeader}
-      {subTabs}
+    <div className="max-w-6xl w-full mx-auto px-6 pt-4 pb-6">
+      {pageTop}
       {seasonBanner}
       {gcal.connectError && (
         <div
