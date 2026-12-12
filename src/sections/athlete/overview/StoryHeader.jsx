@@ -162,6 +162,7 @@ export default function StoryHeader({ day, scores, whoopState, readOnly, wake, e
             ) : (
               <>
                 <p className="text-[15px] leading-relaxed">{y.text}</p>
+                {y.garmin && <p className="text-[12px] mt-1" style={{ color: soft(0.7) }}>{y.garmin}</p>}
                 <Stats items={y.stats} />
               </>
             )}

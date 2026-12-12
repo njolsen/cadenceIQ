@@ -1,24 +1,9 @@
 import { createPortal } from 'react-dom'
 import { formatTss } from '../../lib/tss'
 import { stravaActivityUrl, VIEW_ON_STRAVA } from '../../lib/strava'
+import { sourcesLabel } from '../../lib/garmin'
 import { supabase } from '../../services/supabase'
 import RideBike from './RideBike'
-
-// Garmin's brand rules (CIQ-39): data from a Garmin device is labelled "Garmin <device model>"
-// (just "Garmin" when the model isn't known), right under the ride's title.
-function sourceLabel(src, act) {
-  if (src === 'zwift')  return 'Zwift'
-  if (src === 'garmin') return act?.device ? `Garmin ${act.device}` : 'Garmin'
-  if (src === 'whoop')  return 'Whoop'
-  if (src === 'strava') return 'Strava'
-  if (src === 'upload') return 'Uploaded .fit'
-  return src ?? 'Unknown'
-}
-
-// Every source that recorded this ride, e.g. "Zwift + Garmin + Whoop" (merged by the API).
-function sourcesLabel(act) {
-  return (act?.sources ?? [act?.source]).map(src => sourceLabel(src, act)).join(' + ')
-}
 
 function StatRow({ label, value, unit }) {
   if (value == null || value === 0 || value === '') return null
@@ -121,7 +106,7 @@ export default function ActivityDetailModal({ day, ftp, onClose, onBikeChange })
               <StatRow label="Avg Heart Rate"    value={act.heart_rate || null} unit=" bpm" />
               <StatRow label="Max Heart Rate"    value={act.max_hr || null} unit=" bpm" />
               <StatRow label="Avg Cadence"       value={act.cadence || null} unit=" rpm" />
-              <StatRow label="Calories"          value={act.calories || null} unit=" kcal" />
+              <StatRow label={act.sources?.includes('whoop') ? 'Calories (Whoop)' : 'Calories'} value={act.calories || null} unit=" kcal" />
               <StatRow label="Whoop Strain"      value={act.strain || null} />
               {supabase && act.sport === 'cycling' && <RideBike act={act} onSaved={onBikeChange} />}
               <StravaLink act={act} />

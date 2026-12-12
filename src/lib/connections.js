@@ -1,7 +1,9 @@
 // Every app CadenceIQ connects to or will (CIQ-94), defined once: the first-sign-in Connect your
 // apps step, Settings → Connections, the Getting started checklist and the landing page's
 // "Connects to" (CIQ-41) all read this list. Ride sources come first, device first (CIQ-116):
-// rides straight from where they're recorded; Strava adds extras and history.
+// rides straight from where they're recorded; Strava adds extras and history. One source of truth
+// per kind of data (CIQ-120, lib/mergeActivities.js): outdoor rides from the device, indoor rides
+// from Zwift, health (recovery, sleep, calories, strain) from the wearable.
 //
 // kind: 'oauth'  connect through the provider's login (status from /api/<key>/status)
 //       'local'  read from the computer that runs the API (Zwift's folder)
@@ -12,15 +14,16 @@ import { streakAlert } from './syncHealth'
 
 export const SOURCES = [
   { key: 'garmin', short: 'Rides direct from your Garmin', name: 'Garmin Connect', icon: 'watch', kind: 'oauth', brings: 'Every new ride from your Garmin, sent by Garmin Connect as soon as it syncs.',
-    note: 'Rides from the day you connect (Garmin doesn\'t send older ones; those still come through Strava). A ride also on Strava counts once. Turn off activity sharing in Garmin Connect and new rides stop.',
+    note: 'Your outdoor rides come from Garmin from the first one it sends; older rides come through Strava (Garmin doesn\'t send history), and from then on Strava\'s copies of outdoor rides aren\'t counted. Turn off activity sharing in Garmin Connect and new rides stop.',
     leaving: 'CadenceIQ ends its access at Garmin Connect and deletes the rides it saved from Garmin. Rides from Strava, Zwift and uploads stay.' },
   { key: 'zwift', short: 'Indoor rides', name: 'Zwift', icon: 'bike', kind: 'local', brings: 'Your Zwift rides: through Strava online, or from the Zwift folder when CadenceIQ runs on your computer.',
-    note: 'Zwift has no public API. Online, connect Zwift to Strava (Zwift settings → Connections) and your rides come in with the Strava sync.' },
+    note: 'Zwift is the record for indoor rides. It has no public API, so online, connect Zwift to Strava (Zwift settings → Connections) and your Zwift rides come in with the Strava sync; a Garmin copy of the same ride counts once, with Zwift\'s numbers.' },
   { key: 'upload', short: 'Any ride file', name: '.fit upload', icon: 'upload', kind: 'upload', brings: 'A ride file from any device: ↑ Upload .fit on the calendar.' },
   { key: 'strava', short: 'Gear mileage, segments and your ride history', name: 'Strava', icon: 'activity', kind: 'oauth', brings: 'Extras only Strava has: your bikes\' mileage and your ride history (the last 2 years), plus rides from devices CadenceIQ doesn\'t connect to yet.',
-    note: 'Rides are best straight from the device that recorded them (Garmin, Zwift, a .fit file). A ride Strava also has counts once, with the device\'s numbers. Garmin only sends rides from the day you connect, so Strava fills in the history.',
+    note: 'Rides come from the device that recorded them (Garmin outdoors, Zwift indoors). Strava fills in your outdoor history until your first Garmin ride; after that, outdoor rides come from Garmin only. Zwift rides still come through Strava.',
     leaving: 'CadenceIQ stops reading Strava, gives up its access there and deletes the rides it saved from Strava (Strava\'s terms). Garmin, Zwift, Whoop and uploaded rides stay.' },
-  { key: 'whoop', short: 'Recovery, sleep and strain', name: 'Whoop', icon: 'heart-pulse', kind: 'oauth', brings: 'Recovery, HRV, sleep and strain, for your daily readiness.',
+  { key: 'whoop', short: 'Recovery, sleep and strain', name: 'Whoop', icon: 'heart-pulse', kind: 'oauth', brings: 'Recovery, HRV, sleep and strain, for your daily readiness, plus the calories and strain of each ride.',
+    note: 'Whoop is the record for health: recovery, sleep, calories and strain. Its workouts don\'t show as rides; the ride comes from your Garmin or Zwift.',
     leaving: 'CadenceIQ stops reading Whoop. Recovery days already saved stay.' },
   { key: 'google', short: 'Your busy times, read only', name: 'Google Calendar', icon: 'calendar', kind: 'oauth', brings: 'Your busy times, so the free time for riding is worked out. Read only.',
     note: 'Today\'s meetings and events become blocks in Plan my day; edit or remove any of them. All-day events, declined invites and events marked free are left out. CadenceIQ never changes your calendar.',
