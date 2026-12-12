@@ -270,7 +270,7 @@ src/
     legal/LegalPage.jsx       public /privacy and /terms pages; legalText.js = the words, POLICY_VERSION, needsConsent() (CIQ-34)
 server/                          Express server (see Architecture); server/jobs/sync.cjs is the nightly sync
 api/index.js                     Vercel function entry: exports the Express app (every file in api/ becomes a function, so server code lives in server/)
-vercel.json                      Vercel build (Vite → dist/), /api + /auth → the function, everything else → index.html
+vercel.json                      Vercel build (Vite → dist/), /api + /auth → the function, everything else → index.html; security headers on every response (CIQ-106: a Content-Security-Policy listing every outside host the browser may reach, so a new one goes there and in docs/security.md section 5)
 docs/plan-format.md              the plan file format; docs/plan-examples/ = example plan files (read by the upload's tests)
 public/cadenceiq-plan-template.csv  the downloadable plan template (= planFormat EXAMPLE_ROWS; a test keeps them equal)
 public/.well-known/security.txt  where to report a security problem (hello@ on the domain); bump Expires yearly
