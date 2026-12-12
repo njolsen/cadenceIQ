@@ -181,7 +181,8 @@ values and no deployment addresses.
 
 ## 9. Routine
 
-- **Every PR:** no secrets or personal data in the diff, logs or screenshots; new data follows
+- **Every PR:** no secrets or personal data in the diff, logs or screenshots (personal Claude
+  settings, `.claude/settings.local.json`, stay untracked: CIQ-57); new data follows
   section 4's rules; CI green.
 - **Monthly:** Settings → Beta testers → Nightly sync healthy; feedback inbox read; GitHub
   security alerts (once CIQ-107 is on) handled.

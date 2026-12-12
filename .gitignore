@@ -39,3 +39,6 @@ data/
 
 # Vercel CLI link (vercel link / vercel env pull)
 .vercel
+
+# Personal Claude Code settings (machine paths, allowed commands): never committed (CIQ-57)
+.claude/settings.local.json
