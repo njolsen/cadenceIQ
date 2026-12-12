@@ -32,6 +32,19 @@ async function saveRows(rows) {
   }
 }
 
+// The bike one ride was on (CIQ-118): rideIds = the merged ride's '<source>_<external_id>' ids
+// (its own and merged_ids), bikeId = a bike's id, or null to go back to the default bike.
+// Every copy gets it, so it holds whichever copy becomes the primary.
+export async function setRideBike(userId, rideIds, bikeId) {
+  if (!inDb(userId)) throw new Error('Choosing a bike needs sign-in')
+  for (const id of rideIds) {
+    const cut = id.indexOf('_')
+    const { error } = await supabase.from('activities').update({ bike_id: bikeId })
+      .eq('source', id.slice(0, cut)).eq('external_id', id.slice(cut + 1))
+    if (error) throw new Error("Couldn't save the ride's bike")
+  }
+}
+
 // Saves activities in the API shape (e.g. a just-uploaded .fit ride). No-op when local-only.
 export async function saveRides(userId, activities) {
   if (!inDb(userId) || !activities.length) return

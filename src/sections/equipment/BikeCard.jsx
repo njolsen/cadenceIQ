@@ -6,7 +6,7 @@ import BikeDiagram from './BikeDiagram'
 import BikeFitPanel from './BikeFitPanel'
 import BikeThumb from './BikeThumb'
 import BikePhotoPanel from './BikePhotoPanel'
-import GearLink from './GearLink'
+import BikeRides from './BikeRides'
 
 const fieldStyle = { border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.03)', color: 'var(--color-text)' }
 const rowStyle = { borderTop: '0.5px solid rgb(var(--rgb-ink) / 0.08)', backgroundColor: 'var(--color-white)' }
@@ -25,7 +25,7 @@ function BlurInput({ value, onSave, type = 'text', className, style, placeholder
 // One bike or piece of equipment: header with wear summary, details, groupset/wheelset,
 // components and (bikes only) photo and fits. Every edit is saved through the on… props;
 // photo = { url, available, onAttach, onRemove } (CIQ-65).
-export default function BikeCard({ bike, components, fits, weightKg, photo, open, onToggle, onUpdateBike, onRetire, onAddComponent, onUpdateComponent, onRetireComponent, onSaveFit, fitReports, gear }) {
+export default function BikeCard({ bike, components, fits, weightKg, photo, open, onToggle, onUpdateBike, onDefault, onRetire, onAddComponent, onUpdateComponent, onRetireComponent, onSaveFit, fitReports, gear }) {
   const [openComp, setOpenComp] = useState(null)
   const [confirmRetire, setConfirmRetire] = useState(false)
   const [newComp, setNewComp] = useState(null) // { name, limit } while adding
@@ -113,7 +113,7 @@ export default function BikeCard({ bike, components, fits, weightKg, photo, open
         </div>
 
         {isBike && <BikePhotoPanel bike={bike} photo={photo} />}
-        {isBike && <GearLink bike={bike} gear={gear} onLink={id => onUpdateBike({ stravaGearId: id })} />}
+        {isBike && <BikeRides bike={bike} gear={gear} onLink={id => onUpdateBike({ stravaGearId: id })} onDefault={onDefault} />}
 
         {/* ── Groupset + wheelset (bikes only) ── */}
         {isBike && (

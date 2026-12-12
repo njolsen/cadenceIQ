@@ -431,7 +431,7 @@ export default function AthleteSection() {
         )}
         {planOverlays}
         {activityModal && (
-          <ActivityDetailModal day={activityModal} ftp={ridesFtp} onClose={() => setActivityModal(null)} />
+          <ActivityDetailModal day={activityModal} ftp={ridesFtp} onClose={() => setActivityModal(null)} onBikeChange={refreshActivities} />
         )}
       </div>
     )

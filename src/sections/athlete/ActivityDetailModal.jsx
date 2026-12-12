@@ -1,6 +1,8 @@
 import { createPortal } from 'react-dom'
 import { formatTss } from '../../lib/tss'
 import { stravaActivityUrl, VIEW_ON_STRAVA } from '../../lib/strava'
+import { supabase } from '../../services/supabase'
+import RideBike from './RideBike'
 
 // Garmin's brand rules (CIQ-39): data from a Garmin device is labelled "Garmin <device model>"
 // (just "Garmin" when the model isn't known), right under the ride's title.
@@ -42,7 +44,8 @@ function StravaLink({ act }) {
   )
 }
 
-export default function ActivityDetailModal({ day, ftp, onClose }) {
+// onBikeChange(): a ride's bike was changed (CIQ-118), so the rides reload.
+export default function ActivityDetailModal({ day, ftp, onClose, onBikeChange }) {
   const acts = day.all ?? [day.primary]
   const fmtDate = d => {
     if (!d) return ''
@@ -120,6 +123,7 @@ export default function ActivityDetailModal({ day, ftp, onClose }) {
               <StatRow label="Avg Cadence"       value={act.cadence || null} unit=" rpm" />
               <StatRow label="Calories"          value={act.calories || null} unit=" kcal" />
               <StatRow label="Whoop Strain"      value={act.strain || null} />
+              {supabase && act.sport === 'cycling' && <RideBike act={act} onSaved={onBikeChange} />}
               <StravaLink act={act} />
             </div>
           ))}

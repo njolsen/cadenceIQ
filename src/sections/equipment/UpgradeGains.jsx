@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { loadDailyMetrics } from '../../services/dailyMetricsApi'
+import { assignRides } from '../../lib/rideBikes'
 import { equipmentChanges, compareChange, speedIn, speedUnit, WINDOW_DAYS } from './upgradeGains'
 
 const muted = { color: 'var(--color-text-muted)' }
@@ -22,7 +23,8 @@ export default function UpgradeGains({ garage, units, userId }) {
 
   // Start on the newest change whose bike has its rides linked.
   const change = changes.find(c => c.id === pickedId) ?? changes.find(c => c.linked) ?? changes[0] ?? null
-  const result = useMemo(() => (change ? compareChange(change, { garage, rows: garage.gearRows, series }) : null), [change, garage, series])
+  const rides = useMemo(() => assignRides(garage.rideRows ?? [], garage.bikes), [garage.rideRows, garage.bikes])
+  const result = useMemo(() => (change ? compareChange(change, { garage, rows: rides, series }) : null), [change, garage, rides, series])
 
   const metricRows = [
     { key: 'speed', label: 'Average speed', note: 'outdoor rides', show: v => speedIn(v, units).toFixed(1), unit: speedUnit(units), better: 1 },
@@ -45,7 +47,7 @@ export default function UpgradeGains({ garage, units, userId }) {
           </select>
 
           {result.status === 'unlinked' && (
-            <p className="text-sm mt-3" style={muted}>Link {change.bikeName} to its rides (Rides from Strava, in the bike&apos;s card) to compare.</p>
+            <p className="text-sm mt-3" style={muted}>Count {change.bikeName}&apos;s rides (Rides on this bike, in the bike&apos;s card) to compare.</p>
           )}
           {result.status === 'future' && <p className="text-sm mt-3" style={muted}>This change is still to come.</p>}
 

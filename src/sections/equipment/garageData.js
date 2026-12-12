@@ -3,6 +3,7 @@
 // Distances here are miles, like the screen; services/garageApi.js stores metres.
 
 import { todayIso } from '../../lib/dates'
+import { bikeLinked } from '../../lib/rideBikes'
 
 export const GROUPSET_BRANDS = ['Shimano', 'SRAM', 'Campagnolo']
 export const GROUPSET_GROUPS = {
@@ -120,8 +121,9 @@ export const installDate = (comp, bike) => (comp.installedWithBike ? bike.purcha
 export const outdoorOnly = comp => /tyre|tire|brake|rim/i.test(comp.name) && !/trainer/i.test(comp.name)
 
 // Wear in miles = miles already on it when installed + miles ridden on the bike since.
-// A bike linked to a Strava bike (CIQ-22: bike.stravaGearId, bike.rides = [{ date, miles,
-// indoor }]) counts the real distance of its rides since the install date; indoor rides are
+// A bike whose rides are counted (bikeLinked(): linked to a Strava bike, CIQ-22, or a default
+// bike, CIQ-118; bike.rides = [{ date, miles, indoor }] from ridesByBike() in lib/rideBikes.js)
+// counts the real distance of its rides since the install date; indoor rides are
 // left out for outdoorOnly() parts. Otherwise "ridden since" is estimated from the bike's
 // odometer, spread evenly over the days since purchase (estimated: true, shown with ~).
 // → { miles, base, ridden, indoor, estimated, linked, installedOn, missing } where indoor is
@@ -130,7 +132,7 @@ export const outdoorOnly = comp => /tyre|tire|brake|rim/i.test(comp.name) && !/t
 export function componentWear(comp, bike, today = todayIso()) {
   const base = Number(comp.miles) || 0
   const installedOn = installDate(comp, bike)
-  const linked = Boolean(bike.stravaGearId)
+  const linked = bikeLinked(bike)
   const result = (ridden, missing, indoor = 0) =>
     ({ miles: base + ridden, base, ridden, indoor, estimated: !linked && ridden > 0, linked, installedOn, missing })
   if (!installedOn) return result(0, comp.installedWithBike ? 'purchase date' : 'install date')

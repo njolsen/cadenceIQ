@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { equipmentChanges, rideNumbers, compareMetric, compareChange, caveats, speedIn, MIN_RIDES } from './upgradeGains'
 import { addDays } from '../../lib/pmc'
+import { assignRides } from '../../lib/rideBikes'
 
 const garage = {
   bikes: [
@@ -19,8 +20,10 @@ const garage = {
 }
 
 // A ride on a gear `n` days from a date, with speed / power / HR as given.
+// Saved Strava rows; compareChange reads them through assignRides(), as the screen does.
+let nextId = 0
 const ride = (gear, date, { kmh = 30, power = 200, hr = 140, min = 60, climb = 10, trainer = false } = {}) => ({
-  gear_external_id: gear, date, moving_time_s: min * 60, distance_m: kmh * 1000 * (min / 60),
+  source: 'strava', external_id: String(++nextId), sport: 'cycling', gear_external_id: gear, date, moving_time_s: min * 60, distance_m: kmh * 1000 * (min / 60),
   elevation_gain_m: climb * kmh * (min / 60), avg_power: power, normalized_power: power, avg_hr: hr, trainer, sport_type: 'ride',
 })
 
@@ -69,7 +72,7 @@ describe('compareChange', () => {
     ride('g1', addDays('2026-10-01', -80)),          // outside the window
     ride('g9', addDays('2026-10-01', 5), { kmh: 50 }), // another bike
   ]
-  const rows = [...before, ...after, ...others]
+  const rows = assignRides([...before, ...after, ...others], garage.bikes)
 
   it('compares the 8 weeks either side on the same bike', () => {
     const out = compareChange(change, { garage, rows, today: '2026-12-12' })
@@ -84,7 +87,7 @@ describe('compareChange', () => {
 
   it('a new bike compares your other bikes before with this one after', () => {
     const bike = equipmentChanges(garage).find(c => c.id === 'bike:b1')
-    const r = [1, 2, 3].map(n => ride('g9', addDays('2025-03-01', -n * 3))).concat([1, 2, 3].map(n => ride('g1', addDays('2025-03-01', n * 3))))
+    const r = assignRides([1, 2, 3].map(n => ride('g9', addDays('2025-03-01', -n * 3))).concat([1, 2, 3].map(n => ride('g1', addDays('2025-03-01', n * 3)))), garage.bikes)
     const out = compareChange(bike, { garage, rows: r, today: '2026-12-12' })
     expect(out.context.before.rides).toBe(3)
     expect(out.context.after.rides).toBe(3)

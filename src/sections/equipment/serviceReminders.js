@@ -1,5 +1,6 @@
 import { todayIso } from '../../lib/dates'
-import { componentWear, isAgeBased, gearRides } from './garageData'
+import { componentWear, isAgeBased } from './garageData'
+import { assignRides, ridesByBike, bikeLinked } from '../../lib/rideBikes'
 
 // Service reminders (CIQ-23): parts at 80% of their limit ('near') or past it ('due'), on
 // active bikes and equipment. Helmets go by age: 5 years near, 7 due (as deriveAgeStatus).
@@ -7,14 +8,14 @@ export const NEAR = 0.8
 const HELMET_YEARS = { near: 5, due: 7 }
 const YEAR_MS = 365.25 * 86400000
 
-// garage = { bikes, components: { bikeId: [...] }, gearRows } (loadGarage's shape) →
+// garage = { bikes, components: { bikeId: [...] }, rideRows } (loadGarage's shape) →
 // [{ bikeId, bikeName, compId, name, level, pct, miles, limit, years }], due first, then most worn.
-// A bike linked to a Strava bike counts its saved rides (CIQ-22), as on its card.
-export function serviceReminders({ bikes, components, gearRows = [] }, today = todayIso()) {
-  const { byGear } = gearRides(gearRows)
+// A bike whose rides are counted (Strava gear or a default bike, CIQ-22 / CIQ-118) uses them, as on its card.
+export function serviceReminders({ bikes, components, rideRows = [] }, today = todayIso()) {
+  const byBike = ridesByBike(assignRides(rideRows, bikes))
   const out = []
-  for (const linked of bikes) {
-    const bike = linked.stravaGearId ? { ...linked, rides: byGear[linked.stravaGearId] ?? [] } : linked
+  for (const saved of bikes) {
+    const bike = bikeLinked(saved) ? { ...saved, rides: byBike[saved.id] ?? [] } : saved
     if (bike.retiredOn) continue
     for (const c of components[bike.id] ?? []) {
       const base = { bikeId: bike.id, bikeName: bike.name, compId: c.id, name: c.name }
