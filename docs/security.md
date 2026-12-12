@@ -1,0 +1,190 @@
+# Security and data governance (CIQ-103)
+
+The standard for how CadenceIQ handles accounts, secrets and riders' data. It applies to every
+change, by the owner or by Claude. This repo is **public**: nothing in it may be a secret, a
+rider's data or a personal detail, and that includes this file. Names of secrets are fine;
+values never are.
+
+**When to read it:** before a change that touches sign-in, secrets, a new table or bucket, a new
+outside service, logging, or anything that shows one rider's data to someone else.
+**When to update it:** in the same pull request as that change.
+
+## 1. Principles
+
+1. **Least privilege.** Every key, role, scope and allow-list gets the smallest access that
+   works: read-only scopes, production-only secrets, exact redirect addresses (no wildcards on
+   shared hosts), row-level security on every table.
+2. **Secrets stay where they're used.** In Vercel, GitHub Actions secrets or a local `.env`
+   (gitignored), never in the repo, a `VITE_` variable, a log, a screenshot, an issue or a chat.
+   Claude never asks for a secret's value; the owner pastes them into the service directly.
+3. **Collect only what a feature uses, keep it only as long as the privacy policy says,** and
+   let riders download and delete it (Settings → Your data).
+4. **Every rider sees only their own data.** Shared views (social, coach, admin) are designed
+   for that explicitly and checked with `supabase/tests/rls_own_rows.sql`.
+5. **The privacy policy is the contract.** A change to what's stored, who can see it or which
+   service holds it updates `src/sections/legal/legalText.js` in the same PR (bump
+   `POLICY_VERSION` when riders must agree again).
+6. **Configuration outside the repo is recorded** in the change log (section 8), so the state
+   of DNS, auth, OAuth apps and env vars is never only in someone's memory.
+7. **Spending and new permissions need the owner's yes** (e.g. the AI coach, CIQ-75; buying a
+   domain; a new outside service).
+
+## 2. Accounts and access
+
+Whoever controls these accounts controls CadenceIQ. The owner keeps the status column true.
+
+| Account | What it controls | 2FA | Notes |
+|---|---|---|---|
+| Email account used for the logins below | password resets for everything else | [ ] | the master key: protect it first |
+| GitHub (`njolsen`) | code, Actions secrets, the nightly sync | [ ] | |
+| Vercel (team CadenceIQ) | hosting, env vars, domains, routing rules | [ ] | review team members (CIQ-106) |
+| Supabase (org CadenceIQ) | database, auth, file storage, the secret key | [ ] | |
+| Cloudflare | the domain, DNS, Turnstile | [ ] | registrar lock + DNSSEC: CIQ-105 |
+| Strava (API app owner) | Strava API app, callback domain | [ ] | |
+| Whoop developer dashboard | Whoop API app, redirect URIs | n/a | no 2FA offered: unique password, protected email |
+| Google Cloud | Google Calendar OAuth client (when set up, CIQ-109) | [ ] | |
+| Anthropic Console | the coach's API key (only once CIQ-75 is approved) | [ ] | spending limit set there too |
+
+- **Passwords:** unique per account, generated and stored in a password manager, with each
+  account's 2FA backup codes.
+- **Admins in the app** are rows in `app_admins`, added only in Supabase's SQL editor.
+- **Access review, every quarter:** who is in the Vercel team, Supabase org and GitHub repo;
+  who is in `app_admins`; which testers are active (Settings → Beta testers).
+
+## 3. Secrets inventory
+
+Names and places only. "Rotate" = make a new value, put it everywhere listed, redeploy, then
+revoke the old one.
+
+| Secret | What it is | Lives in | Rotating it |
+|---|---|---|---|
+| `SUPABASE_SECRET_KEY` | full database access, bypasses RLS | Vercel (prod), Actions, local `.env` | Supabase → API Keys: create a new secret key, update all three, delete the old |
+| `TOKEN_ENCRYPTION_KEY` | encrypts riders' OAuth tokens at rest | Vercel (prod), Actions, local `.env`, password manager | can't simply swap: a new key can't read old tokens. Set the new key everywhere and have riders reconnect (or delete `integration_tokens` rows) |
+| `OAUTH_STATE_SECRET` | signs OAuth state | Vercel (prod), local `.env` | swap freely; logins in progress at that moment fail once |
+| `STRAVA_CLIENT_SECRET` | the Strava API app | Vercel (prod), Actions, local `.env` | strava.com/settings/api; riders' tokens keep working |
+| `WHOOP_CLIENT_SECRET` | the Whoop API app | Vercel (prod + preview, see CIQ-106), Actions, local `.env` | Whoop developer dashboard |
+| `GOOGLE_CLIENT_SECRET` | Google OAuth client | local `.env` only so far (CIQ-109) | Google Cloud → Credentials |
+| `TURNSTILE_SECRET_KEY` | checks the sign-up robot test | Vercel (prod) | Cloudflare → Turnstile → rotate |
+| `ANTHROPIC_API_KEY` | the coach's key to Claude | **not set** until CIQ-75 | Anthropic Console; Sensitive in Vercel |
+| Supabase DB password | direct Postgres access | password manager only | Supabase → Database settings |
+
+Public by design (safe in the browser, still not committed): `VITE_SUPABASE_URL`,
+`VITE_SUPABASE_PUBLISHABLE_KEY` (row-level security does the protecting),
+`VITE_TURNSTILE_SITE_KEY`, the Strava / Whoop / Google client IDs.
+
+**Rotate** after any suspected leak (section 7), when someone with access leaves, and once a
+year for the keys above that can be swapped without riders noticing.
+
+## 4. Data inventory and classification
+
+| Class | Meaning | Rules |
+|---|---|---|
+| **Health** | HRV, resting HR, sleep, recovery, injury and stress notes | explicit consent (CIQ-34); never shown to anyone but the rider; never to AI unless the coach is on and the rider asked |
+| **Strava** | anything that came only from Strava | only the rider sees it; never sent to AI; deleted on disconnect (CIQ-40, `docs/strava-terms.md`) |
+| **Personal** | name, email, profile, rides, calendar titles, plans, photos, coach chats | the rider's own; calendar titles and coach text never logged |
+| **Credential** | OAuth tokens | service key only, encrypted (CIQ-29), not in the export |
+| **Operational** | sync runs, usage counts, settings | no personal content |
+
+| Where | Holds | Class |
+|---|---|---|
+| `profiles` | name, FTP, weight, zones, units, timezone, consent, race categories, onboarding, Build my plan answers | Personal (weight: Health) |
+| `activities` | rides from every source | Personal; `source = 'strava'` rows: Strava |
+| `recovery_days` | Whoop recovery, HRV, resting HR, sleep, strain | Health |
+| `schedule_days` | wake / bed, commitments, stress, injury, readiness, picks, AI wording | Health + Personal |
+| `daily_metrics` | fitness / fatigue / form | Personal |
+| `seasons`, `races`, `workouts`, `training_plans` | season, races, planned sessions | Personal |
+| `bikes`, `components`, `bike_fits`, `parts`, `bike_builds` | the garage, fits | Personal |
+| `coach_messages`, `coach_memory`, `coach_feedback`, `coach_reviews` | coach chat, memories, thumbs, reviews | Personal (may contain Health) |
+| `coach_usage` | tokens and cost per question, no text | Operational |
+| `feedback` | testers' notes, page, browser, screenshot path | Personal |
+| `integration_tokens` | Whoop / Strava / Google tokens | Credential |
+| `sync_runs`, `app_settings`, `app_admins` | job runs, switches, who's admin | Operational |
+| `waitlist` | email, consent time (no account) | Personal |
+| bucket `bike-photos` | bike photos | Personal |
+| bucket `fit-reports` | fitters' PDFs (may include body measurements) | Personal |
+| bucket `feedback` | screenshots of the app (can show any of the above) | Personal / Health |
+| local `data/` (gitignored) | Zwift / uploaded .fit files, old session files on the owner's machine | Personal |
+
+**Rules for a new table or bucket:** `user_id` + RLS "own rows only"; added to this table with a
+class; added to `EXPORT_TABLES` / the bucket lists in `services/exportApi.js` and
+`server/account.cjs` (so export and delete cover it); privacy policy updated; RLS test run.
+
+## 5. Where data goes (processors)
+
+| Service | Why | What it sees | Region |
+|---|---|---|---|
+| Supabase | database, sign-in, files | everything stored | US East |
+| Vercel | hosting, the API function | requests and responses in transit; short-lived logs | US |
+| GitHub Actions | nightly sync | data in transit; logs are **public** (outcomes only, no data) | US |
+| Cloudflare | DNS, Turnstile on sign-up | DNS lookups; browser + IP during the robot check | global |
+| Strava, Whoop, Google | sources the rider connects | their own data, read-only scopes | US |
+| Anthropic | the AI coach, only when switched on (CIQ-75) | the rider's question + lookups, never Strava data, names or calendar titles | US |
+
+A new service is added here, to the privacy policy's "Who can see it" and to the Garmin
+application's processor list (CIQ-27) before it receives any rider data.
+
+## 6. Retention
+
+| Data | Kept | Source of truth |
+|---|---|---|
+| A rider's data | while the account exists; deleted within 30 days of a request or at once via Delete my account | privacy policy, `server/account.cjs` |
+| Strava rides | until the rider disconnects Strava or revokes access in Strava | CIQ-40 |
+| Removed testers' data | kept so they can come back, unless they ask for deletion | privacy policy |
+| Waitlist emails | until sign-up opens for them or they ask | privacy policy |
+| Feedback | until resolved and no longer needed (review yearly) | this doc |
+| Vercel / Actions logs | the platforms' defaults; must contain no personal data | `CLAUDE.md` logging rules |
+| Backups | none beyond Supabase's own yet: CIQ-108 | — |
+
+Open: whether Strava data may be kept beyond 7 days (CIQ-40).
+
+## 7. Incident response
+
+**An incident** is any of: a secret seen where it shouldn't be (repo, log, chat, screenshot);
+a rider seeing another rider's data; an account in section 2 accessed by someone else; data
+lost or deleted by mistake; an outside service reporting a breach that involves our data.
+
+1. **Contain (first hour).** Rotate the exposed secret (section 3). Ban a misbehaving account
+   (Settings → Beta testers → Remove). Set sign-up to Waitlist. Turn the coach off. If a deploy
+   caused it, roll back in Vercel (Deployments → Promote the previous one).
+2. **Assess.** What data, whose, since when, and is it still exposed. Keep notes with times.
+3. **Notify.** Riders whose personal or health data was exposed: by email within 72 hours of
+   knowing (our commitment, in line with GDPR's 72 hours), saying what happened, what data, what
+   we did and what they can do. If Strava, Whoop or Google data was involved, check that
+   provider's API agreement for its incident-reporting terms and tell them.
+4. **Fix and learn.** A backlog story for the cause; this doc updated if a rule was missing.
+5. **Record** in the change log below.
+
+## 8. Configuration change log
+
+Changes made outside the repo (dashboards, DNS, env vars, OAuth apps). Newest first. No secret
+values and no deployment addresses.
+
+| Date | System | Change | Why | By |
+|---|---|---|---|---|
+| 2026-12-12 | Strava API app | Website → https://cadenceiqcycling.com | CIQ-68 | owner |
+| 2026-12-12 | Turnstile | removed the old .vercel.app hostname; cadenceiqcycling.com only | CIQ-68, least privilege | owner |
+| 2026-12-12 | Whoop app | removed the old .vercel.app redirect URI | CIQ-68, least privilege | owner |
+| 2026-12-12 | Supabase Auth | removed the old .vercel.app Redirect URL | CIQ-68, least privilege | owner |
+| 2026-12-12 | Vercel routing | rule "Old address to cadenceiqcycling.com": old .vercel.app host → 308 to the domain | CIQ-68 | Claude |
+| 2026-12-12 | Vercel env + Strava | `FRONTEND_ORIGIN`, `WHOOP_REDIRECT_URI`, `STRAVA_REDIRECT_URI` → the domain; redeployed; Strava callback domain → cadenceiqcycling.com | CIQ-68 | Claude, owner |
+| 2026-12-12 | Turnstile, Whoop app | added cadenceiqcycling.com | CIQ-68 | owner |
+| 2026-12-12 | Supabase Auth | Site URL → https://cadenceiqcycling.com; Redirect URLs + the domain and /athlete; removed the wildcard `*-cadence-iq.vercel.app/**` | CIQ-68; the wildcard let any matching vercel.app project receive sign-in links | owner |
+| 2026-12-12 | Vercel domains, Cloudflare DNS | cadenceiqcycling.com added (www → apex 308); A + CNAME records, DNS only | CIQ-68 | Claude, owner |
+| 2026-12-12 | Cloudflare Registrar | bought cadenceiqcycling.com (auto-renew on) | CIQ-68 | owner |
+
+## 9. Routine
+
+- **Every PR:** no secrets or personal data in the diff, logs or screenshots; new data follows
+  section 4's rules; CI green.
+- **Monthly:** Settings → Beta testers → Nightly sync healthy; feedback inbox read; GitHub
+  security alerts (once CIQ-107 is on) handled.
+- **Quarterly:** access review (section 2); allow-lists still minimal (Supabase Redirect URLs,
+  OAuth redirect URIs, Turnstile hostnames); dependency updates.
+- **Yearly:** rotate the swappable secrets; re-read the privacy policy against the app; check
+  the domain's auto-renew and payment card.
+
+## Open items
+
+- 2FA ticks in section 2 (owner).
+- CIQ-105 domain hardening, CIQ-106 headers + Whoop secrets off Preview, CIQ-107 repo security,
+  CIQ-108 backups, CIQ-104 a contact address on the privacy page.

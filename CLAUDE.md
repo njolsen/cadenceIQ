@@ -265,7 +265,8 @@ public/cadenceiq-plan-template.csv  the downloadable plan template (= planFormat
 public/favicon.svg, favicon-32.png, apple-touch-icon.png, icon-*.png, manifest.webmanifest, brand/*.svg  the logo files and app icons (CIQ-69), generated: don't edit by hand
 scripts/brand_trace.py, brand_assets.cjs  logo artwork → src/components/brandPaths.json → the files above (colours from tokens.css; rerun both after a logo or palette change)
 docs/strava-terms.md             Strava's API agreement and brand rules, how the app meets each, open questions for the owner (CIQ-40)
-docs/deploy.md                   hosting on Vercel: env vars, callback URLs, Supabase Auth URLs, hosted limits
+docs/deploy.md                   hosting on Vercel: env vars, callback URLs, Supabase Auth URLs, the custom domain, hosted limits
+docs/security.md                 security and data governance (CIQ-103): accounts, secrets inventory, data classes, processors, retention, incidents, config change log
 .github/workflows/nightly-sync.yml  runs the sync daily; needs the repo secrets listed at its top
 .github/workflows/ci.yml            lint, tests and build on every pull request and push to main (no secrets)
 *.test.js                     Vitest tests, next to the module they cover (src/lib incl. planFormat + planIntake + connections + coachMemory + authLink + install + syncHealth + strava, overview/readiness + dayTime + recap + todayPlan + todayOptions + coachTake + weekStrip + adviceWhy + calendarBlocks + story, analytics/journal + weeklyReview + weeklyVolume, athlete/gettingStarted, season/seasonPlan + raceForecast, calendar/planProgress + workout-builder/zwo + fitWorkout + upload/planRead + planFiles (reads docs/plan-examples in every format), equipment/garageData + partsData + bikeDiagram + serviceReminders + upgradeGains, services/profileApi + partsApi + exportApi, overview/aiStory, athlete/coach/coachText, server/admin + signup + strava + jobs/sync + coach + coachStory + coachReview + planAi + tokenStore + account)
@@ -329,6 +330,10 @@ supabase/tests/rls_own_rows.sql  row-level security check as a stranger (rolls b
 | Download / delete my data | `services/exportApi.js` (`EXPORT_TABLES`), `server/account.cjs` (`BUCKETS`), `layout/YourDataCard.jsx` |
 | Tester feedback: button, screenshot, inbox | `components/FeedbackButton.jsx`, `services/feedbackApi.js`, `layout/FeedbackInbox.jsx`, `feedback` table + bucket |
 | New API endpoint | `server/server.cjs` + a function in `src/services/` |
+
+## Security and data governance
+
+`docs/security.md` (CIQ-103) is the standard; read it before touching sign-in, secrets, a new table or bucket, a new outside service, logging, or anything that shows one rider's data to someone else, and update it in the same PR. In short: least privilege everywhere (read-only scopes, production-only secrets, exact redirect URLs, RLS on every table); secrets only in Vercel / Actions / local `.env`, never in the repo, a `VITE_` variable, logs or chat (never ask the owner to paste one); every table and bucket has a data class (Health / Strava / Personal / Credential / Operational) and is covered by export and delete; the privacy policy changes with what's stored or who holds it; configuration changed outside the repo (DNS, auth URLs, OAuth apps, env vars) goes in the doc's change log; spending, new services and new permissions need the owner's yes.
 
 ## Conventions
 
