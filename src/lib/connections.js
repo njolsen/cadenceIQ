@@ -1,6 +1,7 @@
 // Every app CadenceIQ connects to or will (CIQ-94), defined once: the first-sign-in Connect your
 // apps step, Settings → Connections, the Getting started checklist and the landing page's
-// "Connects to" (CIQ-41) all read this list.
+// "Connects to" (CIQ-41) all read this list. Ride sources come first, device first (CIQ-116):
+// rides straight from where they're recorded; Strava adds extras and history.
 //
 // kind: 'oauth'  connect through the provider's login (status from /api/<key>/status)
 //       'local'  read from the computer that runs the API (Zwift's folder)
@@ -10,20 +11,20 @@
 import { streakAlert } from './syncHealth'
 
 export const SOURCES = [
-  { key: 'strava', short: 'Rides, with Garmin and Zwift ones', name: 'Strava', icon: 'activity', kind: 'oauth', brings: 'Your rides: the last 2 years, then every new one. Garmin and Zwift rides come with them.',
-    note: 'Garmin and Zwift both upload to Strava, so one connection brings in every ride. A ride also read from Zwift or Garmin counts once.',
-    leaving: 'CadenceIQ stops reading Strava, gives up its access there and deletes the rides it saved from Strava (Strava\'s terms). Zwift, Whoop and uploaded rides stay.' },
+  { key: 'garmin', short: 'Rides direct from your Garmin', name: 'Garmin Connect', icon: 'watch', kind: 'oauth', brings: 'Every new ride from your Garmin, sent by Garmin Connect as soon as it syncs.',
+    note: 'Rides from the day you connect (Garmin doesn\'t send older ones; those still come through Strava). A ride also on Strava counts once. Turn off activity sharing in Garmin Connect and new rides stop.',
+    leaving: 'CadenceIQ ends its access at Garmin Connect and deletes the rides it saved from Garmin. Rides from Strava, Zwift and uploads stay.' },
+  { key: 'zwift', short: 'Indoor rides', name: 'Zwift', icon: 'bike', kind: 'local', brings: 'Your Zwift rides: through Strava online, or from the Zwift folder when CadenceIQ runs on your computer.',
+    note: 'Zwift has no public API. Online, connect Zwift to Strava (Zwift settings → Connections) and your rides come in with the Strava sync.' },
+  { key: 'upload', short: 'Any ride file', name: '.fit upload', icon: 'upload', kind: 'upload', brings: 'A ride file from any device: ↑ Upload .fit on the calendar.' },
+  { key: 'strava', short: 'Gear mileage, segments and your ride history', name: 'Strava', icon: 'activity', kind: 'oauth', brings: 'Extras only Strava has: your bikes\' mileage and your ride history (the last 2 years), plus rides from devices CadenceIQ doesn\'t connect to yet.',
+    note: 'Rides are best straight from the device that recorded them (Garmin, Zwift, a .fit file). A ride Strava also has counts once, with the device\'s numbers. Garmin only sends rides from the day you connect, so Strava fills in the history.',
+    leaving: 'CadenceIQ stops reading Strava, gives up its access there and deletes the rides it saved from Strava (Strava\'s terms). Garmin, Zwift, Whoop and uploaded rides stay.' },
   { key: 'whoop', short: 'Recovery, sleep and strain', name: 'Whoop', icon: 'heart-pulse', kind: 'oauth', brings: 'Recovery, HRV, sleep and strain, for your daily readiness.',
     leaving: 'CadenceIQ stops reading Whoop. Recovery days already saved stay.' },
   { key: 'google', short: 'Your busy times, read only', name: 'Google Calendar', icon: 'calendar', kind: 'oauth', brings: 'Your busy times, so the free time for riding is worked out. Read only.',
     note: 'Today\'s meetings and events become blocks in Plan my day; edit or remove any of them. All-day events, declined invites and events marked free are left out. CadenceIQ never changes your calendar.',
     leaving: 'CadenceIQ stops reading your calendar and gives up its access. Blocks already on today\'s schedule stay until you remove them.' },
-  { key: 'zwift', short: 'Indoor rides', name: 'Zwift', icon: 'bike', kind: 'local', brings: 'Your Zwift rides: through Strava online, or from the Zwift folder when CadenceIQ runs on your computer.',
-    note: 'Zwift has no public API. Online, connect Zwift to Strava (Zwift settings → Connections) and your rides come in with the Strava sync.' },
-  { key: 'upload', short: 'Any ride file', name: '.fit upload', icon: 'upload', kind: 'upload', brings: 'A ride file from any device: ↑ Upload .fit on the calendar.' },
-  { key: 'garmin', short: 'Rides direct from your Garmin', name: 'Garmin Connect', icon: 'watch', kind: 'oauth', brings: 'Every new ride from your Garmin, sent by Garmin Connect as soon as it syncs.',
-    note: 'Rides from the day you connect (Garmin doesn\'t send older ones; those still come through Strava). A ride also on Strava counts once. Turn off activity sharing in Garmin Connect and new rides stop.',
-    leaving: 'CadenceIQ ends its access at Garmin Connect and deletes the rides it saved from Garmin. Rides from Strava, Zwift and uploads stay.' },
   { key: 'wahoo', short: 'Rides and workouts', name: 'Wahoo', icon: 'navigation', kind: 'soon', story: 'CIQ-56', brings: 'Rides and workouts sent to your head unit.' },
   { key: 'oura', short: 'Sleep and readiness', name: 'Oura Ring', icon: 'circle-dot', kind: 'soon', brings: 'Sleep and readiness from your ring.' },
   { key: 'apple', short: 'Workouts and heart rate', name: 'Apple Watch', icon: 'watch', kind: 'soon', brings: 'Workouts, heart rate and sleep from Apple Health.' },

@@ -2,23 +2,24 @@
 // useful on day one. A step is done when the rider's data says so (never stored), skipped when
 // they chose Skip, and the card goes away once every step is done or skipped, or when hidden.
 // Connecting is one step that opens Settings → Connections (CIQ-94), the one list of apps: done
-// once Strava or Whoop is connected, left out when the server can connect neither.
+// once Garmin, Strava or Whoop is connected, left out when the server can connect none of them.
 
 export const STEPS = [
   { key: 'ftp',    title: 'Add your FTP',           why: 'Every TSS, zone and workout target is scored with it.', action: 'Add FTP' },
-  { key: 'apps',   title: 'Connect your apps',      why: 'Strava brings your rides, Whoop your recovery, Google Calendar your busy times.', action: 'Connections' },
+  { key: 'apps',   title: 'Connect your apps',      why: 'Garmin brings your rides, Whoop your recovery, Strava your gear and ride history, Google Calendar your busy times.', action: 'Connections' },
   { key: 'season', title: 'Set up your season',     why: 'Season dates and your A, B and C races.', action: 'Set up' },
   { key: 'bike',   title: 'Add your bike',          why: 'Tracks wear on chains, tyres and the rest.', action: 'Add bike' },
 ]
 
-// state = { ftp, strava, whoop, season, races, bikes, seasonLoaded } where strava / whoop are the
+// state = { ftp, strava, whoop, garmin, season, races, bikes, seasonLoaded } where strava / whoop / garmin are the
 // connection statuses ({ connected, configured } | undefined while checking), bikes a count (or
 // null while loading) and seasonLoaded false while the season and races load → [{ ...step, done, skipped, checking }] for the steps that apply.
 export function gettingStartedSteps(state, onboarding = {}) {
   const skipped = new Set(onboarding.skipped ?? [])
   // Skips saved before CIQ-94 named Strava and Whoop separately: both skipped = apps skipped.
   if (skipped.has('strava') && skipped.has('whoop')) skipped.add('apps')
-  const apps = [state.strava, state.whoop]
+  // garmin left out of state (older callers) counts as not set up, never as still checking.
+  const apps = [state.strava, state.whoop, 'garmin' in state ? state.garmin : { connected: false, configured: false }]
   const done = {
     ftp: Boolean(state.ftp),
     apps: apps.some(a => a?.connected),

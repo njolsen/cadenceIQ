@@ -19,6 +19,8 @@ describe('Getting started (CIQ-30)', () => {
   it('shows checking while a status loads, and leaves out apps the server can\'t connect', () => {
     expect(view(gettingStartedSteps({ ...fresh, strava: undefined, bikes: null }))).toEqual(['ftp:todo', 'apps:checking', 'season:todo', 'bike:checking'])
     expect(view(gettingStartedSteps({ ...fresh, strava: undefined, whoop: { connected: true } }))[1]).toBe('apps:done')
+    expect(view(gettingStartedSteps({ ...fresh, garmin: { connected: true } }))[1]).toBe('apps:done') // CIQ-116
+    expect(view(gettingStartedSteps({ ...fresh, garmin: undefined }))[1]).toBe('apps:checking')
     expect(view(gettingStartedSteps({ ...fresh, whoop: { connected: false, configured: false } })).map(s => s.split(':')[0])).toEqual(['ftp', 'apps', 'season', 'bike'])
     const off = { connected: false, configured: false }
     expect(view(gettingStartedSteps({ ...fresh, strava: off, whoop: off })).map(s => s.split(':')[0])).toEqual(['ftp', 'season', 'bike'])
