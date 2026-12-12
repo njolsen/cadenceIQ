@@ -40,17 +40,19 @@ function comment(kind, intensityFactor, isToday) {
   return null
 }
 
-// yesterdayStory(y, isToday) → { text, adherence, stats: [{ label, value }] }
+// yesterdayStory(y, isToday) → { text, adherence, stats: [{ label, value }], garmin }
+// garmin: Garmin's attribution for rides a Garmin device recorded ('Garmin Edge 840'), or null (CIQ-114).
 // y: recap().yesterday; isToday: false when the Overview shows an earlier day. The ride is described from our own numbers (TSS, IF, NP, average HR),
 // whichever source recorded it. stats skip what wasn't measured (no IF / NP without power).
 export function yesterdayStory(y, isToday = true) {
   const rides = y.rides ?? []
+  const garmin = [...new Set(rides.map(r => r.garmin).filter(Boolean))].join(', ') || null
   const seconds = rides.reduce((s, r) => s + r.seconds, 0)
   if (!rides.length || y.actual.kind === 'rest') {
     const text = rides.length
       ? `Only ${durationText(seconds)} on the bike: a rest day${versus(y)}.`
       : `A rest day${versus(y)}.`
-    return { text, adherence: y.adherence, stats: y.recovery != null ? [{ label: 'recovery', value: `${y.recovery}%` }] : [] }
+    return { text, adherence: y.adherence, stats: y.recovery != null ? [{ label: 'recovery', value: `${y.recovery}%` }] : [], garmin }
   }
   const main = rides.reduce((a, b) => (b.tss > a.tss ? b : a))
   const kind = y.actual.kind
@@ -62,7 +64,7 @@ export function yesterdayStory(y, isToday = true) {
   if (main.intensityFactor != null) stats.push({ label: 'IF', value: main.intensityFactor.toFixed(2) })
   if (main.np != null) stats.push({ label: 'NP', value: `${main.np} W` })
   if (main.hr != null) stats.push({ label: 'avg HR', value: `${main.hr}` })
-  return { text, adherence: y.adherence, stats }
+  return { text, adherence: y.adherence, stats, garmin }
 }
 
 const VERB = { rest: 'Take a rest day', easy: 'Keep it easy', endurance: 'Ride steady', hard: 'A good day to go hard', long: 'Go long' }

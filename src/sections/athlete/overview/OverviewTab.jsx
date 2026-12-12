@@ -7,6 +7,7 @@ import DayOverview from './DayOverview'
 import WeekStrip from './WeekStrip'
 import GarageReminders from './GarageReminders'
 import RidesStatus from '../../../components/RidesStatus'
+import GarminNotice from '../../../components/GarminNotice'
 import DayNav from './DayNav'
 import useRecap from './useRecap'
 import { loadContext } from './todayOptions'
@@ -106,6 +107,7 @@ export default function OverviewTab({ todayDate, today, todayStatus, onRetryToda
           <WeekStrip strip={strip} onOpenCalendar={onOpenCalendar} />
           {ridesStatus !== 'ready' && <RidesStatus status={ridesStatus} onRetry={onRetryRides} />}
           {isToday && <GarageReminders />}
+          <GarminNotice rides={rides} className="px-1" />
           {/* The detail that used to live on the Overview (Recap, Internal Health, External Load) */}
           <p className="text-[12px] px-1" style={{ color: 'var(--color-text-muted)' }}>
             More detail:{' '}

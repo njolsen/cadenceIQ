@@ -6,6 +6,10 @@ import { formatTss } from '../../../lib/tss'
 import { tint } from '../../../lib/colors'
 import { PHASE_COLORS } from '../season/seasonPlan'
 import SeasonWeekTag from './SeasonWeekTag'
+import { garminLabel, fromGarmin } from '../../../lib/garmin'
+
+// The day's ride recorded by a Garmin device, for Garmin's attribution (CIQ-114).
+const garminAct = day => (day.all ?? [day.primary]).find(fromGarmin)
 
 // MonthView renders only the scrollable grid content — nav/headers live in WeeklyCalendar
 export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDayAdd, onDaySelectItem, onRemoveItem, onCopyItem, onSkipSession, onPasteToDay, getDaySummary, userWorkouts, sessionOverrides, copiedItem, scheduleBlocks = [], seasonWeeks = [], onActivitySelect }) {
@@ -119,6 +123,9 @@ export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDay
                                   <SportIcon sport={actDay.primary.sport} size={12} color="var(--color-text)" />
                                   <span className="hidden sm:inline truncate">{actDay.primary.sport}</span>
                                 </p>
+                                {garminAct(actDay) && (
+                                  <p className="text-[9px] sm:text-[10px] leading-tight truncate mt-0.5" style={{ color: 'var(--color-text-muted)' }}>{garminLabel(garminAct(actDay))}</p>
+                                )}
                                 {actDay.totalDuration && (
                                   <p className="data-value text-[11px] sm:text-sm font-bold leading-tight sm:leading-none mt-1" style={{ color: 'var(--color-text)' }}>{actDay.totalDuration}</p>
                                 )}
