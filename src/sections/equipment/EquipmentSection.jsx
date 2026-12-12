@@ -10,6 +10,7 @@ import { BIKE_TYPES, EQUIPMENT_TYPES, defaultComponents, EXAMPLE_GARAGE, gearRid
 import AddBikeModal from './AddBikeModal'
 import BikeCard from './BikeCard'
 import PartsAndBuilds from './PartsAndBuilds'
+import UpgradeGains from './UpgradeGains'
 import LocalBikeShops from './LocalBikeShops'
 import DIYMaintenance from './DIYMaintenance'
 import ServiceReminders from '../../components/ServiceReminders'
@@ -229,6 +230,10 @@ export default function EquipmentSection() {
             )
           })}
         </div>
+      )}
+
+      {status === 'ready' && garage.bikes.length > 0 && (
+        <div className="mt-5"><UpgradeGains garage={garage} units={profile.units} userId={userId} /></div>
       )}
 
       <PartsAndBuilds />
