@@ -34,7 +34,8 @@ export function useCoachChat(open) {
     try {
       const a = await askCoach(q)
       const at = new Date().toISOString()
-      setMessages(ms => [...ms, { id: `q-${at}`, at, role: 'rider', body: q, seen: [], stopped: null }, { id: `a-${at}`, at, role: 'coach', body: a.answer, seen: a.seen, stopped: a.stopped }])
+      // The saved ids when the server has them (thumbs need the answer's), else temporary ones.
+      setMessages(ms => [...ms, { id: a.ids?.question ?? `q-${at}`, at, role: 'rider', body: q, seen: [], stopped: null }, { id: a.ids?.answer ?? `a-${at}`, at, role: 'coach', body: a.answer, seen: a.seen, stopped: a.stopped }])
       return true
     } catch (err) {
       setError(err.message)

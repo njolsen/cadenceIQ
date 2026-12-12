@@ -32,13 +32,15 @@ function fakeDb(tables, { ignoreNeq = false } = {}) {
       neq: (k, v) => { if (!ignoreNeq) filters.push(r => r[k] !== v); return b },
       gte: (k, v) => { filters.push(r => r[k] >= v); return b },
       lte: (k, v) => { filters.push(r => r[k] <= v); return b },
-      order: (k, o = {}) => { if (k === 'id') sort = { k, asc: o.ascending !== false }; return b },
+      order: (k, o = {}) => { if (k === 'id' || k === 'created_at') sort = { k, asc: o.ascending !== false }; return b },
       limit: n => { limit = n; return b },
       range: (a, z) => { range = [a, z]; return b },
       maybeSingle: () => Promise.resolve({ data: rows()[0] ?? null, error: null }),
       insert: row => {
-        for (const r of [row].flat()) { tables[name] ??= []; tables[name].push({ id: tables[name].length + 1, created_at: new Date().toISOString(), ...r }) }
-        return Promise.resolve({ error: null })
+        const added = []
+        for (const r of [row].flat()) { tables[name] ??= []; const x = { id: tables[name].length + 1, created_at: new Date().toISOString(), ...r }; tables[name].push(x); added.push(x) }
+        const done = Promise.resolve({ error: null })
+        return { select: () => Promise.resolve({ data: added, error: null }), then: (ok, bad) => done.then(ok, bad) }
       },
       upsert: row => { tables[name] = [{ ...(tables[name]?.[0] ?? {}), ...row }]; return Promise.resolve({ error: null }) },
       then: (ok, bad) => Promise.resolve(opts.head ? { count: rows().length, data: null, error: null } : { data: rows(), error: null }).then(ok, bad),
@@ -77,6 +79,16 @@ function data() {
       races: [{ user_id: ME, name: 'Spring Crit', date: '2999-04-01', priority: 'A', event_type: 'Crit', distance: '40 km' }],
       coach_usage: [],
       coach_messages: [],
+      coach_memory: [
+        { id: 1, user_id: ME, fact: 'Long rides on Saturdays', source: 'you', created_at: '2026-12-01T10:00:00Z', updated_at: '2026-12-03T10:00:00Z' },
+        { id: 2, user_id: OTHER, fact: 'Not mine', source: 'you', created_at: '2026-12-01T10:00:00Z', updated_at: '2026-12-01T10:00:00Z' },
+        { id: 3, user_id: ME, fact: 'Knee niggle, avoid big gears', source: 'you', created_at: '2026-12-05T10:00:00Z', updated_at: '2026-12-05T10:00:00Z' },
+      ],
+      coach_feedback: [
+        { user_id: ME, created_at: '2026-12-02T10:00:00Z', kind: 'answer', rating: -1, excerpt: 'Too long an answer' },
+        { user_id: ME, created_at: '2026-12-06T10:00:00Z', kind: 'story', rating: 1, excerpt: 'Short and clear' },
+        { user_id: OTHER, created_at: '2026-12-07T10:00:00Z', kind: 'take', rating: 1, excerpt: 'Someone else' },
+      ],
     },
   }
 }
@@ -196,7 +208,7 @@ describe('asking the coach', () => {
   it('runs the lookups Claude asks for, answers, and records the tokens and cost', async () => {
     client = fakeClient([toolUse('get_rides', { start: fixture.d(7), end: fixture.today }), answer('Ride easy today.')])
     const r = await ask('  Should I ride hard today?  ')
-    expect(await r.json()).toEqual({ answer: 'Ride easy today.', lookups: ['get_rides'], seen: [lookupLabel('get_rides', { start: fixture.d(7), end: fixture.today })], stopped: 'end_turn', saved: true })
+    expect(await r.json()).toEqual({ answer: 'Ride easy today.', lookups: ['get_rides'], seen: [lookupLabel('get_rides', { start: fixture.d(7), end: fixture.today })], stopped: 'end_turn', saved: true, ids: { question: 1, answer: 2 } })
 
     const [first, second] = client.requests
     expect(first.model).toBe('claude-opus-5-5')
@@ -319,6 +331,19 @@ describe('the lookups', () => {
 
     expect((await run('get_recovery', { start: fixture.d(30) })).days[0]).toMatchObject({ recovery_score: 70, sleep_hours: 7.5, strain: 12.1 })
     expect((await run('get_upcoming_races')).races).toEqual([{ name: 'Spring Crit', date: '2999-04-01', priority: 'A', event_type: 'Crit', distance: '40 km' }])
+  })
+
+  it('read the rider\'s own memories and thumbs, nobody else\'s (CIQ-73)', async () => {
+    expect(await run('get_memories')).toEqual({ memories: [
+      { fact: 'Long rides on Saturdays', from: 'the rider', added: '2026-12-01', edited: '2026-12-03' },
+      { fact: 'Knee niggle, avoid big gears', from: 'the rider', added: '2026-12-05', edited: '2026-12-05' },
+    ] })
+    expect(await run('get_feedback')).toEqual({ feedback: [
+      { date: '2026-12-06', on: 'story', rating: 'up', words: 'Short and clear' },
+      { date: '2026-12-02', on: 'answer', rating: 'down', words: 'Too long an answer' },
+    ] })
+    expect(lookupLabel('get_memories')).toBe('what you asked it to remember')
+    expect(COACH_TOOLS.map(t => t.name)).toEqual(expect.arrayContaining(['get_memories', 'get_feedback']))
   })
 
   it('send a bad date range back to Claude as an error', async () => {

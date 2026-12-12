@@ -1,3 +1,4 @@
+import CoachThumbs from '../coach/CoachThumbs'
 import { minutesText } from './todayPlan'
 import { ROLE_LABEL } from './todayOptions'
 import WorkoutShape from './WorkoutShape'
@@ -7,10 +8,13 @@ const soft = { color: 'rgb(var(--rgb-white) / 0.7)' }
 // The coach's take beside today's choices (CIQ-83): a sentence, up to three reasons, and the
 // coach's own version of the day when it differs from the three choices (Use coach's version).
 export default function CoachTakePanel({ take, picked, busy, onPick, onUndo }) {
-  const { sentence, reasons, option, matches, ai } = take
+  const { sentence, reasons, option, matches, ai, date } = take
   return (
     <div className="rounded-xl p-4 flex flex-col gap-2.5" style={{ backgroundColor: 'var(--color-navy)', color: 'var(--color-surface)' }}>
-      <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: 'var(--color-blue)' }}>Coach's take{ai ? ' · AI coach' : ''}</p>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: 'var(--color-blue)' }}>Coach's take{ai ? ' · AI coach' : ''}</p>
+        {ai && <CoachThumbs kind="take" refKey={date} text={sentence} onDark />}
+      </div>
       <p className="text-sm font-semibold leading-snug">{sentence}</p>
       {reasons.length > 0 && (
         <ul className="flex flex-col gap-1.5">

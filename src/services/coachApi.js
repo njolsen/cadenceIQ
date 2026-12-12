@@ -47,7 +47,7 @@ export async function clearMessages(userId) {
   if (error) throw new Error("Couldn't clear the conversation")
 }
 
-// A question → { answer, seen, stopped }. Throws with the server's reason; err.off when the
+// A question → { answer, seen, stopped, ids: { question, answer } | null }. Throws with the server's reason; err.off when the
 // coach is off or at a limit.
 export async function askCoach(question) {
   let res
@@ -62,5 +62,5 @@ export async function askCoach(question) {
     err.off = Boolean(json.off)
     throw err
   }
-  return { answer: json.answer, seen: Array.isArray(json.seen) ? json.seen : [], stopped: json.stopped ?? null }
+  return { answer: json.answer, seen: Array.isArray(json.seen) ? json.seen : [], stopped: json.stopped ?? null, ids: json.ids ?? null }
 }
