@@ -86,9 +86,7 @@ async function syncWhoop(db, userId, since) {
 // The rider revoked CadenceIQ at Strava (CIQ-40): Strava's terms say its data goes too, so
 // delete their Strava rides and the dead tokens. They reconnect from Settings to bring it back.
 async function forgetStrava(db, userId) {
-  await strava.deleteStravaRides(db, userId)
-  const { error } = await db.from('integration_tokens').delete().eq('user_id', userId).eq('provider', 'strava')
-  if (error) throw new Error('Could not remove strava tokens')
+  await strava.forgetStravaRider(db, userId)
   throw new Error('Strava access was revoked by the rider; their Strava rides were deleted')
 }
 

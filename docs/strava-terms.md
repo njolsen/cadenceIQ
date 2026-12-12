@@ -36,9 +36,11 @@ three pages once and tick the open questions below.**
    it. If it is still required, download the official button from
    developers.strava.com/guidelines (it couldn't be reached from here) and use it on the
    Strava row in Connections.
-3. **Rides deleted in Strava.** A ride the rider deletes in Strava stays in CadenceIQ until
-   they disconnect (the privacy policy says so). Strava's webhooks (activity deleted,
-   athlete deauthorized) would remove it within minutes: a new story.
+3. **Rides deleted in Strava.** Done in CIQ-97: Strava's webhooks (activity deleted, athlete
+   deauthorized) remove the ride, or all the rider's Strava rides and tokens, within minutes,
+   once the owner turns on Strava live updates (Settings → Beta testers). Each event is
+   checked with Strava first, since Strava doesn't sign them. The nightly job stays the
+   backstop for a revoked rider.
 4. **Feedback screenshots.** The Feedback button sends a picture of the screen to the
    owner, which can show the rider's Strava rides. It's the rider's choice (they can untick
    the picture), but if Strava reads "only to that rider" strictly, leave the picture out

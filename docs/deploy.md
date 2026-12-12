@@ -62,6 +62,15 @@ variable needs a redeploy (it's baked into the build).
   `https://<your-domain>/auth/whoop/callback` (keep the localhost one for local work).
 - **Strava** (strava.com/settings/api): set **Authorization Callback Domain** to
   `<your-domain>`. Strava always allows `localhost` too, so local work keeps working.
+  Then, signed in on the hosted site as the owner, **Settings → Beta testers → Strava live
+  updates → Turn on** (CIQ-97): it makes the Strava app's one webhook subscription, pointed at
+  `https://<your-domain>/api/strava/webhook`, so a ride deleted in Strava or access removed
+  there leaves CadenceIQ within minutes. No new secret: the verify token is derived from
+  `OAUTH_STATE_SECRET`. Each event is checked with Strava before anything is deleted (events
+  aren't signed). Moving to a new domain: delete the subscription at Strava
+  (`DELETE /push_subscriptions/<id>` with the app's client id and secret) and turn it on again
+  from the new address. Connections made before CIQ-97 get their Strava athlete id on the next
+  Strava sync (one extra request, once).
 - **Google** (Google Cloud → APIs & Services → Credentials → your OAuth client → Authorized
   redirect URIs): add `https://<your-domain>/auth/google/callback` next to the localhost one.
 
