@@ -31,7 +31,7 @@ import { raceForecasts } from './season/raceForecast'
 const TABS = ['Overview', 'Training & Racing Calendar', 'Analytics']
 
 export default function AthleteSection() {
-  const { profile } = useProfile()
+  const { profile, updateProfile } = useProfile()
   const { user } = useAuth()
   const userId = user?.id ?? null
   const [activeTab, setActiveTab]       = useState('Overview')
@@ -273,6 +273,21 @@ export default function AthleteSection() {
 
   // Build my plan (CIQ-92), the plan upload and the plan-file guide (the guide opens on top).
   const openBuildPlan = () => { setShowPlanGuide(false); setShowPlanUpload(false); setShowBuildPlan(true) }
+
+  // The flow the rider picked at first sign-in (CIQ-102: Build my plan / Upload my plan), opened
+  // once the plan has loaded and there isn't one, then cleared so it doesn't open again.
+  const planStart = profile.onboarding?.planStart ?? null
+  const planStartHandled = useRef(false)
+  useEffect(() => {
+    if (!planStart || trainingPlan === undefined || planStartHandled.current) return
+    planStartHandled.current = true
+    if (trainingPlan === null) {
+      setActiveTab('Training & Racing Calendar')
+      if (planStart === 'build') setShowBuildPlan(true)
+      else setShowPlanUpload(true)
+    }
+    updateProfile({ onboarding: { ...profile.onboarding, planStart: null } }).catch(() => {})
+  }, [planStart, trainingPlan, profile.onboarding, updateProfile])
   const planOverlays = (
     <>
       {showBuildPlan && (
@@ -476,8 +491,6 @@ export default function AthleteSection() {
           whoopLoadFailed={whoopLoadFailed}
           onRetryWhoop={fetchWhoopRecovery}
           onConnectWhoop={() => connectWhoop().catch(err => setWhoopError(err.message))}
-          onUploadPlan={trainingPlan === null ? () => setShowPlanUpload(true) : null}
-          onBuildPlan={trainingPlan === null ? openBuildPlan : null}
         />
       )}
       {planOverlays}

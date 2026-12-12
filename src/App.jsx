@@ -12,6 +12,7 @@ import { AuthProvider, useAuth } from './context/AuthContext'
 import { ProfileProvider } from './context/ProfileContext'
 import { StravaProvider } from './context/StravaContext'
 import ConnectAppsGate from './components/profile/ConnectAppsGate'
+import PlanSetupGate from './components/profile/PlanSetupGate'
 import './styles/global.css'
 
 // / is the public landing page (CIQ-41; signed in, it offers Open CadenceIQ and the account,
@@ -52,15 +53,17 @@ function SignedInApp() {
       <ProfileProvider>
         <StravaProvider>
           <ConnectAppsGate>
-            <Routes>
-              <Route path="account" element={<AccountPage />} />
-              <Route path="/" element={<AppShell />}>
-                <Route path="athlete"   element={<AthleteSection />} />
-                <Route path="equipment" element={<EquipmentSection />} />
-                <Route path="social"    element={<SocialSection />} />
-                <Route path="analytics" element={<Navigate to="/athlete" replace />} />
-              </Route>
-            </Routes>
+            <PlanSetupGate>
+              <Routes>
+                <Route path="account" element={<AccountPage />} />
+                <Route path="/" element={<AppShell />}>
+                  <Route path="athlete"   element={<AthleteSection />} />
+                  <Route path="equipment" element={<EquipmentSection />} />
+                  <Route path="social"    element={<SocialSection />} />
+                  <Route path="analytics" element={<Navigate to="/athlete" replace />} />
+                </Route>
+              </Routes>
+            </PlanSetupGate>
           </ConnectAppsGate>
         </StravaProvider>
       </ProfileProvider>
