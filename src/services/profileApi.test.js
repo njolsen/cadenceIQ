@@ -68,3 +68,25 @@ describe('consent (CIQ-34)', () => {
     expect(needsConsent({ consentVersion: null }, null)).toBe(false)
   })
 })
+
+describe('the first-sign-in plan step (CIQ-102)', () => {
+  beforeEach(() => { for (const k of Object.keys(store)) delete store[k] })
+
+  it('starts unanswered', async () => {
+    const p = await loadProfile(null)
+    expect(p.onboarding.planSeenAt).toBeNull()
+    expect(p.onboarding.planStart).toBeNull()
+  })
+
+  it('keeps the answer and the flow asked for, and drops anything else', async () => {
+    const p = await loadProfile(null)
+    await saveProfile(null, { ...p, onboarding: { ...p.onboarding, planSeenAt: '2026-12-12T10:00:00.000Z', planStart: 'build' } })
+    let again = await loadProfile(null)
+    expect(again.onboarding.planSeenAt).toBe('2026-12-12T10:00:00.000Z')
+    expect(again.onboarding.planStart).toBe('build')
+    await saveProfile(null, { ...again, onboarding: { ...again.onboarding, planStart: 'buy' } })
+    again = await loadProfile(null)
+    expect(again.onboarding.planStart).toBeNull()
+    expect(again.onboarding.planSeenAt).toBe('2026-12-12T10:00:00.000Z')
+  })
+})

@@ -39,9 +39,9 @@ function DayCell({ d }) {
 
 // "Where this leaves the plan" (CIQ-84): the week around the day shown, Monday to Sunday,
 // with the next race as the screen's one pink highlight and a line on next week.
-// strip: weekStrip(); onOpenCalendar: switches to the calendar tab; onUploadPlan: opens the
-// plan upload (CIQ-87) and onBuildPlan Build my plan (CIQ-92), given only while there's no training plan.
-export default function WeekStrip({ strip, onOpenCalendar, onUploadPlan, onBuildPlan }) {
+// strip: weekStrip(); onOpenCalendar: switches to the calendar tab, where a plan is built or
+// uploaded (its header, CIQ-101; first offered at sign-in, CIQ-102).
+export default function WeekStrip({ strip, onOpenCalendar }) {
   const { days, planned, doneTss, plannedTss, nextWeek, race } = strip
   const link = { color: 'var(--color-blue-text)' }
   return (
@@ -67,11 +67,7 @@ export default function WeekStrip({ strip, onOpenCalendar, onUploadPlan, onBuild
         <p className="text-[13px]" style={muted}>
           {planned ? nextWeek : 'Nothing planned this week. Add sessions on the calendar and they show here.'}
         </p>
-        <span className="flex items-center gap-4">
-          {onBuildPlan && <button onClick={onBuildPlan} className="text-[13px] font-semibold" style={link}>Build my plan</button>}
-          {onUploadPlan && <button onClick={onUploadPlan} className="text-[13px] font-semibold" style={link}>Upload my plan</button>}
-          <button onClick={onOpenCalendar} className="text-[13px] font-semibold" style={link}>Open calendar</button>
-        </span>
+        <button onClick={onOpenCalendar} className="text-[13px] font-semibold" style={link}>Open calendar</button>
       </div>
     </div>
   )

@@ -21,7 +21,7 @@ const shiftDate = (iso, days) => {
 }
 
 // Today is editable; earlier days are shown as they were saved and can't be changed.
-export default function OverviewTab({ todayDate, today, todayStatus, onRetryToday, onSaveToday, calendarSync, workouts, activityByDate, races, onOpenCalendar, onOpenAnalytics, onAddWorkout, onRemoveWorkout, ridesStatus, onRetryRides, whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop, onConnectWhoop, onUploadPlan, onBuildPlan }) {
+export default function OverviewTab({ todayDate, today, todayStatus, onRetryToday, onSaveToday, calendarSync, workouts, activityByDate, races, onOpenCalendar, onOpenAnalytics, onAddWorkout, onRemoveWorkout, ridesStatus, onRetryRides, whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop, onConnectWhoop }) {
   const { user } = useAuth()
   const userId = user?.id ?? null
   const [viewDate, setViewDate] = useState(todayDate)
@@ -103,7 +103,7 @@ export default function OverviewTab({ todayDate, today, todayStatus, onRetryToda
           onRetryWhoop={onRetryWhoop}
           onConnectWhoop={onConnectWhoop}
         >
-          <WeekStrip strip={strip} onOpenCalendar={onOpenCalendar} onUploadPlan={onUploadPlan} onBuildPlan={onBuildPlan} />
+          <WeekStrip strip={strip} onOpenCalendar={onOpenCalendar} />
           {ridesStatus !== 'ready' && <RidesStatus status={ridesStatus} onRetry={onRetryRides} />}
           {isToday && <GarageReminders />}
           {/* The detail that used to live on the Overview (Recap, Internal Health, External Load) */}
