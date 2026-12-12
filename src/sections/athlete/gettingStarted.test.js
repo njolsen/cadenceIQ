@@ -24,6 +24,15 @@ describe('Getting started (CIQ-30)', () => {
     expect(view(gettingStartedSteps({ ...fresh, strava: off, whoop: off })).map(s => s.split(':')[0])).toEqual(['ftp', 'season', 'bike'])
   })
 
+  it('stays hidden until every step is known, so done steps never flash up as to-do', () => {
+    const loading = gettingStartedSteps({ ...fresh, ftp: 250, season: null, races: [], bikes: null, seasonLoaded: false, strava: undefined })
+    expect(view(loading)).toEqual(['ftp:done', 'apps:checking', 'season:checking', 'bike:checking'])
+    expect(showGettingStarted(loading)).toBe(false)
+    const loaded = gettingStartedSteps({ ...fresh, ftp: 250, seasonLoaded: true, strava: { connected: true }, races: [{ id: 'r' }], bikes: 1 })
+    expect(showGettingStarted(loaded)).toBe(false)
+    expect(showGettingStarted(gettingStartedSteps({ ...fresh, seasonLoaded: true }))).toBe(true)
+  })
+
   it('goes away when every step is done or skipped, or once hidden', () => {
     let onboarding = { skipped: [], hiddenAt: null }
     for (const key of ['ftp', 'season', 'bike']) onboarding = skipStep(onboarding, key)

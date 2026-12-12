@@ -11,9 +11,9 @@ export const STEPS = [
   { key: 'bike',   title: 'Add your bike',          why: 'Tracks wear on chains, tyres and the rest.', action: 'Add bike' },
 ]
 
-// state = { ftp, strava, whoop, season, races, bikes } where strava / whoop are the connection
-// statuses ({ connected, configured } | undefined while checking) and bikes a count (or null
-// while loading) → [{ ...step, done, skipped, checking }] for the steps that apply.
+// state = { ftp, strava, whoop, season, races, bikes, seasonLoaded } where strava / whoop are the
+// connection statuses ({ connected, configured } | undefined while checking), bikes a count (or
+// null while loading) and seasonLoaded false while the season and races load → [{ ...step, done, skipped, checking }] for the steps that apply.
 export function gettingStartedSteps(state, onboarding = {}) {
   const skipped = new Set(onboarding.skipped ?? [])
   // Skips saved before CIQ-94 named Strava and Whoop separately: both skipped = apps skipped.
@@ -25,16 +25,18 @@ export function gettingStartedSteps(state, onboarding = {}) {
     season: Boolean(state.season) || (state.races?.length ?? 0) > 0,
     bike: (state.bikes ?? 0) > 0,
   }
-  const checking = { apps: apps.some(a => a === undefined), bike: state.bikes == null }
+  const checking = { apps: apps.some(a => a === undefined), bike: state.bikes == null, season: state.seasonLoaded === false }
   const noApps = apps.every(a => a && a.configured === false && !a.connected)
   return STEPS
     .filter(s => !(s.key === 'apps' && noApps))
     .map(s => ({ ...s, done: done[s.key], skipped: !done[s.key] && skipped.has(s.key), checking: Boolean(checking[s.key]) && !done[s.key] }))
 }
 
-// Show the card? Not once hidden, and not when nothing is left to do.
+// Show the card? Not once hidden, not when nothing is left to do, and not while anything is
+// still loading: a step that's done but not yet known would flash up as to-do and vanish.
 export function showGettingStarted(steps, onboarding = {}) {
   if (onboarding.hiddenAt) return false
+  if (steps.some(s => s.checking)) return false
   return steps.some(s => !s.done && !s.skipped)
 }
 
