@@ -1,3 +1,4 @@
+import { Heart, MessageCircle } from 'lucide-react'
 import { useState } from 'react'
 import { useProfile } from '../../context/ProfileContext'
 import Avatar from '../../components/Avatar'
@@ -248,7 +249,7 @@ function ActivityCard({ post, following, onToggleFollow, onToggleLike, onAddComm
         </div>
         <button
           onClick={() => onToggleFollow(athlete.id)}
-          className="text-xs font-medium px-3 py-1.5 rounded-full transition-colors shrink-0"
+          className="text-xs font-medium px-3 py-1.5 rounded transition-colors shrink-0"
           style={following
             ? { backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)', border: 'var(--border)' }
             : { backgroundColor: 'var(--color-blue-text)', color: 'var(--color-white)' }
@@ -261,7 +262,7 @@ function ActivityCard({ post, following, onToggleFollow, onToggleLike, onAddComm
       {/* Title */}
       <div className="px-5 pb-3 flex items-center gap-2">
         <h3 className="font-semibold text-base">{post.title}</h3>
-        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full uppercase tracking-wide"
+        <span className="text-[11px] font-semibold px-2 py-0.5 rounded"
           style={{ backgroundColor: 'rgb(var(--rgb-blue) / 0.10)', color: 'var(--color-blue-text)' }}>
           {post.type}
         </span>
@@ -300,21 +301,21 @@ function ActivityCard({ post, following, onToggleFollow, onToggleLike, onAddComm
       <div className="flex items-center gap-1 px-4 py-2.5">
         <button
           onClick={() => onToggleLike(post.id)}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-colors"
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium transition-colors"
           style={post.liked
             ? { backgroundColor: 'rgb(var(--rgb-bad) / 0.08)', color: 'var(--color-bad-text)' }
             : { backgroundColor: 'rgb(var(--rgb-ink) / 0.04)', color: 'var(--color-text-muted)' }
           }
         >
-          <span style={{ fontSize: 13 }}>{post.liked ? '♥' : '♡'}</span>
+          <Heart size={14} fill={post.liked ? 'currentColor' : 'none'} />
           {post.likes}
         </button>
         <button
           onClick={() => setShowComments(v => !v)}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-colors"
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium transition-colors"
           style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.04)', color: 'var(--color-text-muted)' }}
         >
-          <span style={{ fontSize: 13 }}>💬</span>
+          <MessageCircle size={14} />
           {post.comments.length}
         </button>
       </div>
@@ -327,7 +328,7 @@ function ActivityCard({ post, following, onToggleFollow, onToggleLike, onAddComm
           {/* Add comment */}
           <form onSubmit={submitComment} className="flex items-center gap-2 mt-1">
             <Avatar firstName={profile.firstName} lastName={profile.lastName} avatarUrl={profile.avatarUrl} size={28} bgColor="var(--color-navy)" />
-            <div className="flex-1 flex items-center gap-2 rounded-full px-3 py-1.5"
+            <div className="flex-1 flex items-center gap-2 rounded px-3 py-1.5"
               style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.03)' }}>
               <input
                 className="flex-1 text-xs outline-none bg-transparent"
@@ -363,7 +364,7 @@ function SuggestedAthlete({ athlete, following, onToggle }) {
       </div>
       <button
         onClick={() => onToggle(athlete.id)}
-        className="text-xs font-medium px-3 py-1 rounded-full transition-colors shrink-0"
+        className="text-xs font-medium px-3 py-1 rounded transition-colors shrink-0"
         style={following
           ? { backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)', border: 'var(--border)' }
           : { backgroundColor: 'var(--color-blue-text)', color: 'var(--color-white)' }
@@ -430,7 +431,7 @@ export default function SocialSection() {
                 firstName={profile.firstName} lastName={profile.lastName}
                 avatarUrl={profile.avatarUrl} size={40} bgColor="var(--color-navy)"
               />
-              <div className="flex-1 rounded-full px-4 py-2.5 cursor-pointer text-sm select-none"
+              <div className="flex-1 rounded px-4 py-2.5 cursor-pointer text-sm select-none"
                 style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.03)', color: 'var(--color-text-muted)' }}>
                 Share a ride or thought…
               </div>
@@ -448,7 +449,7 @@ export default function SocialSection() {
                 </p>
               </div>
               <button
-                className="text-xs font-semibold px-4 py-2 rounded-full shrink-0 transition-opacity hover:opacity-85"
+                className="text-xs font-semibold px-4 py-2 rounded shrink-0 transition-opacity hover:opacity-85"
                 style={{ backgroundColor: 'var(--color-blue-text)', color: 'var(--color-white)' }}>
                 Sync now
               </button>

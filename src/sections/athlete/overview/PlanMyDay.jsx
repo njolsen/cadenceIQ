@@ -1,3 +1,4 @@
+import { CalendarDays } from 'lucide-react'
 import { useEffect } from 'react'
 import { toDec, toLabel } from './dayTime'
 import MiniTimeline from './MiniTimeline'
@@ -14,7 +15,7 @@ function CalendarSyncLine({ sync, count }) {
   const when = sync.syncedAt ? sync.syncedAt.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).toLowerCase() : null
   return (
     <div className="flex items-center gap-2 text-[11px] rounded-xl px-3 py-2" style={{ backgroundColor: 'rgb(var(--rgb-blue) / 0.05)', border: '0.5px solid rgb(var(--rgb-blue) / 0.18)' }}>
-      <span>📅</span>
+      <CalendarDays size={14} className="shrink-0" style={{ color: 'var(--color-blue-text)' }} />
       {sync.state === 'error' ? (
         <span className="flex-1" style={{ color: 'var(--color-bad-text)' }}>Couldn't read Google Calendar: {sync.error}</span>
       ) : (
@@ -220,7 +221,7 @@ export default function PlanMyDay({ day, scores, whoop, wake, effectiveBed, read
                 </div>
                 <button
                   onClick={() => save({ loggedAt: null })}
-                  className="text-[11px] px-2.5 py-1 rounded-full transition-colors"
+                  className="text-[11px] px-2.5 py-1 rounded transition-colors"
                   style={{ border: 'var(--border)', color: 'var(--color-text-muted)' }}
                 >
                   Update
@@ -232,7 +233,7 @@ export default function PlanMyDay({ day, scores, whoop, wake, effectiveBed, read
                 className="w-full py-2.5 rounded-xl text-sm font-semibold transition-colors hover:opacity-90"
                 style={{ backgroundColor: 'var(--color-blue-text)', color: 'var(--color-white)' }}
               >
-                Log today's readiness →
+                Log today's readiness
               </button>
             )}
           </div>

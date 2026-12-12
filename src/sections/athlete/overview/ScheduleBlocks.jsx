@@ -62,7 +62,7 @@ export default function ScheduleBlocks({ blocks, bed, planEvents, readOnly, onCh
                   <button
                     key={p.key}
                     onClick={() => { setAddForm({ ...p.block }); setShowAddForm(true) }}
-                    className="flex items-center gap-2 px-3 py-1.5 rounded-full text-[11px] font-medium transition-colors hover:opacity-80"
+                    className="flex items-center gap-2 px-3 py-1.5 rounded text-[11px] font-medium transition-colors hover:opacity-80"
                     style={{
                       backgroundColor: BLOCK_COLOR[p.block.type] ? `${tint(BLOCK_COLOR[p.block.type], 9)}` : 'rgb(var(--rgb-ink) / 0.06)',
                       border: `0.5px solid ${tint(BLOCK_COLOR[p.block.type] ?? 'rgb(var(--rgb-ink) / 0.15)', 25)}`,
@@ -89,8 +89,8 @@ export default function ScheduleBlocks({ blocks, bed, planEvents, readOnly, onCh
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-1.5 flex-wrap">
               <p className="text-xs font-semibold">{e.name}</p>
-              <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full shrink-0"
-                style={{ backgroundColor: 'rgb(var(--rgb-faint) / 0.15)', color: 'var(--color-text-muted)', letterSpacing: '0.02em' }}>
+              <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded shrink-0"
+                style={{ backgroundColor: 'rgb(var(--rgb-faint) / 0.15)', color: 'var(--color-text-muted)' }}>
                 From calendar
               </span>
             </div>
@@ -114,7 +114,7 @@ export default function ScheduleBlocks({ blocks, bed, planEvents, readOnly, onCh
                   return (
                     <button key={t}
                       onClick={() => setEditForm(f => ({ ...f, type: t }))}
-                      className="px-2.5 py-0.5 rounded-full text-[11px] capitalize transition-colors"
+                      className="px-2.5 py-0.5 rounded text-[11px] capitalize transition-colors"
                       style={active
                         ? { backgroundColor: 'var(--color-navy)', color: 'var(--color-white)', fontWeight: 600 }
                         : { backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }
@@ -168,9 +168,9 @@ export default function ScheduleBlocks({ blocks, bed, planEvents, readOnly, onCh
               <div className="flex items-center gap-1.5 flex-wrap">
                 <p className="text-xs font-semibold">{b.label}</p>
                 {b.source === 'google' && (
-                  <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full shrink-0"
+                  <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded shrink-0"
                     title={b.edited ? 'Edited here, so the calendar no longer updates it' : 'Kept in step with your calendar until you edit it'}
-                    style={{ backgroundColor: 'rgb(var(--rgb-blue) / 0.10)', color: 'var(--color-blue-text)', letterSpacing: '0.02em' }}>
+                    style={{ backgroundColor: 'rgb(var(--rgb-blue) / 0.10)', color: 'var(--color-blue-text)' }}>
                     Google Calendar{b.edited ? ' · edited' : ''}
                   </span>
                 )}
@@ -223,7 +223,7 @@ export default function ScheduleBlocks({ blocks, bed, planEvents, readOnly, onCh
               return (
                 <button key={t}
                   onClick={() => setAddForm(f => ({ ...f, type: t }))}
-                  className="px-2.5 py-0.5 rounded-full text-[11px] capitalize transition-colors"
+                  className="px-2.5 py-0.5 rounded text-[11px] capitalize transition-colors"
                   style={active
                     ? { backgroundColor: 'var(--color-navy)', color: 'var(--color-white)', fontWeight: 600 }
                     : { backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }

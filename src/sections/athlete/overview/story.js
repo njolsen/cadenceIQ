@@ -112,10 +112,9 @@ export function todayStory({ scores, options = null, choice = null, planned = nu
     else if (call?.role === 'coach') add('plan', `Your calendar has ${what}; today calls for a trimmed version.`)
     else add('plan', `Your calendar has ${what}.`)
   }
-  // Time.
-  if (!logged) add('time', 'Plan your day so the ride fits your free time.')
-  else if (best) add('time', `Your longest free window is ${minutesText(Math.round(best.duration * 60))}, ${toLabel(best.start)}–${toLabel(best.end)}.`)
-  else add('time', 'No free window today.')
+  // Time, once the day is planned (until then the header's subline asks for that, CIQ-100).
+  if (logged && best) add('time', `Your longest free window is ${minutesText(Math.round(best.duration * 60))}, ${toLabel(best.start)}–${toLabel(best.end)}.`)
+  else if (logged) add('time', 'No free window today.')
   if (race && race.days <= 14) add('race', race.days === 0 ? `Race day: ${race.name}.` : `${race.name} is in ${race.days} day${race.days === 1 ? '' : 's'}.`)
 
   // The numbers that drive it.

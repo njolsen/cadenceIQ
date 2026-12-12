@@ -14,7 +14,7 @@ export default function DayNav({ date, isToday, onPrev, onNext, onToday, dark = 
       <button onClick={onNext} aria-label="Next day" disabled={isToday} className="w-9 h-9 rounded-lg text-base leading-none hover:opacity-80 disabled:opacity-30" style={btn}>›</button>
       {!isToday && (
         <>
-          <span className="text-[11px] px-2 py-0.5 rounded-full ml-1"
+          <span className="text-[11px] px-2 py-0.5 rounded ml-1"
             style={dark ? { backgroundColor: 'rgb(var(--rgb-white) / 0.1)', color: 'rgb(var(--rgb-white) / 0.8)' } : { backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }}>
             Past day · view only
           </span>

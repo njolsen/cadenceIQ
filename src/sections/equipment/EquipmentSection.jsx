@@ -17,8 +17,8 @@ import ServiceReminders from '../../components/ServiceReminders'
 import { serviceReminders } from './serviceReminders'
 
 const GROUPS = [
-  { label: 'My Bikes', types: BIKE_TYPES, add: '+ Add bike' },
-  { label: 'My Equipment', types: EQUIPMENT_TYPES, add: '+ Add equipment' },
+  { label: 'Bikes', types: BIKE_TYPES, add: '+ Add bike' },
+  { label: 'Equipment', types: EQUIPMENT_TYPES, add: '+ Add equipment' },
 ]
 const monthYear = iso => new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
 
@@ -145,7 +145,7 @@ export default function EquipmentSection() {
   return (
     <div className="max-w-6xl mx-auto px-6 py-6">
       <div className="mb-6">
-        <p className="section-title mb-1">Bikes and Equipment</p>
+        <p className="section-title mb-1">Bikes and equipment</p>
         <h1 className="text-2xl font-semibold mb-1">My Garage</h1>
         <p className="text-sm" style={{ color: 'var(--color-text-muted)' }}>
           All your bikes in one place — expand any bike to check component wear and fit measurements.
@@ -180,7 +180,7 @@ export default function EquipmentSection() {
               <p className="text-sm" style={{ color: 'var(--color-text-muted)' }}>
                 Your garage is empty. Add your bikes below, or start from an example garage you can edit.
               </p>
-              <button onClick={handleAddExample} disabled={addingExample} className="text-[11px] font-semibold px-3 py-1.5 rounded-full shrink-0"
+              <button onClick={handleAddExample} disabled={addingExample} className="text-[11px] font-semibold px-3 py-1.5 rounded shrink-0"
                 style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text)', opacity: addingExample ? 0.5 : 1 }}>
                 {addingExample ? 'Adding…' : 'Use example garage'}
               </button>
@@ -193,7 +193,7 @@ export default function EquipmentSection() {
               <div key={group.label}>
                 <div className="flex items-center justify-between mb-2">
                   <p className="section-title">{group.label}</p>
-                  <button onClick={() => setAddingTo(group.label)} className="text-[11px] font-medium px-3 py-1 rounded-full transition-colors"
+                  <button onClick={() => setAddingTo(group.label)} className="text-[11px] font-medium px-3 py-1 rounded transition-colors"
                     style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }}>{group.add}</button>
                 </div>
                 <div className="space-y-2">

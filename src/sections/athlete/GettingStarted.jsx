@@ -71,7 +71,7 @@ export default function GettingStarted({ whoop, season, races, seasonLoaded, onS
               </p>
               {!s.done && !s.skipped && !s.checking && (
                 <div className="flex items-center gap-3 mt-1.5">
-                  <button onClick={actions[s.key]} className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full"
+                  <button onClick={actions[s.key]} className="text-[11px] font-semibold px-2.5 py-0.5 rounded"
                     style={{ backgroundColor: 'rgb(var(--rgb-blue) / 0.10)', color: 'var(--color-blue-text)' }}>{s.action}</button>
                   <button onClick={() => save(skipStep(onboarding, s.key))} className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>Skip</button>
                 </div>

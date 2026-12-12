@@ -1,4 +1,7 @@
+import { CalendarHeart, Moon, Palmtree, Plane } from 'lucide-react'
 import { useState } from 'react'
+
+const PLAN_ICON = { Travel: Plane, Vacation: Palmtree, Event: CalendarHeart }
 
 const PLAN_ACCENT   = 'var(--color-faint)'
 
@@ -22,9 +25,7 @@ export default function PlanForm({ onSave, onCancel }) {
               border: name === p ? `1.5px solid ${PLAN_ACCENT}` : '1px solid rgb(var(--rgb-ink) / 0.10)',
               color: name === p ? 'var(--color-white)' : 'var(--color-text)',
             }}>
-            <span className="text-base leading-none">
-              {p === 'Travel' ? '✈️' : p === 'Vacation' ? '🌴' : p === 'Event' ? '🎉' : '😴'}
-            </span>
+            {(() => { const Icon = PLAN_ICON[p] ?? Moon; return <Icon size={16} className="shrink-0" /> })()}
             <span className="font-semibold text-sm">{p}</span>
           </button>
         ))}

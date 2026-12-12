@@ -1,3 +1,4 @@
+import { Bike, CalendarDays, ClipboardList, Dumbbell, Flag, MapPin, Pin } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { RACE_EVENT_TYPES, RACE_PRIORITIES } from '../../../lib/races'
 import { ITEM_TYPE_COLOR } from './calendarData'
@@ -7,7 +8,12 @@ import PlanForm from './forms/PlanForm'
 import WorkoutBuilder from './workout-builder/WorkoutBuilder'
 import { tint } from '../../../lib/colors'
 
-const ITEM_TYPE_ICON  = { bike: '🚴', gym: '🏋️', event: '🏁', plan: '📅' }
+const ITEM_TYPE_ICON  = { bike: Bike, gym: Dumbbell, event: Flag, plan: CalendarDays }
+
+function TypeIcon({ type }) {
+  const Icon = ITEM_TYPE_ICON[type] ?? Pin
+  return <Icon size={16} className="shrink-0" style={{ color: 'var(--color-icon)' }} />
+}
 
 export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, athleteFtp, dayWorkouts = [], onRemoveWorkout, onUpdateWorkout, plannedSession = null, sessionOverride = null, onUpdateSession, addMode = true, selectedItemId = null, onCopyItem, seasonRaces = [] }) {
   const [editingId, setEditingId] = useState(null)
@@ -80,7 +86,7 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
                 <div className="space-y-2">
                   {dayWorkouts.filter(w => !selectedItemId || w.id === selectedItemId).map(w => {
                     const color = ITEM_TYPE_COLOR[w.type] ?? 'var(--color-text-muted)'
-                    const displayName = w.name || (w.type === 'bike' ? 'Bike Workout' : w.type === 'gym' ? 'Gym / Strength' : 'Event')
+                    const displayName = w.name || (w.type === 'bike' ? 'Bike workout' : w.type === 'gym' ? 'Gym or strength' : 'Event')
                     const isEditing = editingId === w.id
                     return (
                       <div key={w.id} className="rounded-xl overflow-hidden"
@@ -89,7 +95,7 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
 
                         {/* Header row — always visible */}
                         <div className="flex items-center gap-3 px-3 py-2.5">
-                          <span className="text-sm">{ITEM_TYPE_ICON[w.type] ?? '📌'}</span>
+                          <TypeIcon type={w.type} />
                           <div className="flex-1 min-w-0">
                             <p className="text-xs font-semibold truncate" style={{ color: 'var(--color-text)' }}>{displayName}</p>
                             {w.type === 'gym' && !isEditing && (
@@ -126,7 +132,7 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
                                   {w.blocks.map((block, bi) => (
                                     block.type === 'single' ? (
                                       <div key={block.id}>
-                                        <p className="text-[10px] font-bold uppercase tracking-wider mb-1" style={{ color: GYM_ACCENT }}>{block.exercise?.name || 'Exercise'}</p>
+                                        <p className="text-[11px] font-bold mb-1" style={{ color: GYM_ACCENT }}>{block.exercise?.name || 'Exercise'}</p>
                                         {(block.exercise?.sets ?? []).map((s, si) => (
                                           <p key={s.id} className="data-value text-[10px]" style={{ color: 'var(--color-text-muted)' }}>
                                             Set {si + 1}: {s.reps} reps{s.weight ? ` × ${s.weight} lbs` : ''}
@@ -135,7 +141,7 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
                                       </div>
                                     ) : (
                                       <div key={block.id}>
-                                        <p className="text-[10px] font-bold uppercase tracking-wider mb-1" style={{ color: GYM_ACCENT }}>
+                                        <p className="text-[11px] font-bold mb-1" style={{ color: GYM_ACCENT }}>
                                           Superset {bi + 1}
                                         </p>
                                         {(block.exercises ?? []).map((ex, ei) => (
@@ -158,7 +164,7 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
                             )}
                             {w.type === 'event' && (
                               <div className="mt-2 space-y-1">
-                                {w.location && <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>📍 {w.location}</p>}
+                                {w.location && <p className="text-xs flex items-center gap-1" style={{ color: 'var(--color-text-muted)' }}><MapPin size={12} />{w.location}</p>}
                               </div>
                             )}
                             {w.type === 'bike' && (
@@ -173,12 +179,12 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
                             {w.type === 'bike' && (
                               <div className="space-y-2 pt-2">
                                 <div>
-                                  <label className="text-[10px] uppercase tracking-wide mb-1 block" style={{ color: 'var(--color-text-muted)' }}>Name</label>
+                                  <label className="text-[11px] mb-1 block" style={{ color: 'var(--color-text-muted)' }}>Name</label>
                                   <input className="w-full text-xs rounded-lg px-2.5 py-1.5 outline-none" style={{ border: 'var(--border)', backgroundColor: 'var(--color-white)' }}
                                     value={editDraft.name || ''} onChange={e => setEditDraft({ ...editDraft, name: e.target.value })} />
                                 </div>
                                 <div>
-                                  <label className="text-[10px] uppercase tracking-wide mb-1 block" style={{ color: 'var(--color-text-muted)' }}>Notes</label>
+                                  <label className="text-[11px] mb-1 block" style={{ color: 'var(--color-text-muted)' }}>Notes</label>
                                   <textarea className="w-full text-xs rounded-lg px-2.5 py-1.5 outline-none resize-none" rows={2} style={{ border: 'var(--border)', backgroundColor: 'var(--color-white)' }}
                                     value={editDraft.notes || ''} onChange={e => setEditDraft({ ...editDraft, notes: e.target.value })} />
                                 </div>
@@ -194,7 +200,7 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
                             {w.type === 'plan' && (
                               <div className="space-y-2 pt-2">
                                 <div>
-                                  <label className="text-[10px] uppercase tracking-wide mb-1 block" style={{ color: 'var(--color-text-muted)' }}>Name</label>
+                                  <label className="text-[11px] mb-1 block" style={{ color: 'var(--color-text-muted)' }}>Name</label>
                                   <input className="w-full text-xs rounded-lg px-2.5 py-1.5 outline-none" style={{ border: 'var(--border)', backgroundColor: 'var(--color-white)' }}
                                     value={editDraft.name || ''} onChange={e => setEditDraft({ ...editDraft, name: e.target.value })} />
                                 </div>
@@ -203,25 +209,25 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
                             {w.type === 'event' && (
                               <div className="space-y-2 pt-2">
                                 <div>
-                                  <label className="text-[10px] uppercase tracking-wide mb-1 block" style={{ color: 'var(--color-text-muted)' }}>Name</label>
+                                  <label className="text-[11px] mb-1 block" style={{ color: 'var(--color-text-muted)' }}>Name</label>
                                   <input className="w-full text-xs rounded-lg px-2.5 py-1.5 outline-none" style={{ border: 'var(--border)', backgroundColor: 'var(--color-white)' }}
                                     value={editDraft.name || ''} onChange={e => setEditDraft({ ...editDraft, name: e.target.value })} />
                                 </div>
                                 <div>
-                                  <label className="text-[10px] uppercase tracking-wide mb-1 block" style={{ color: 'var(--color-text-muted)' }}>Location</label>
+                                  <label className="text-[11px] mb-1 block" style={{ color: 'var(--color-text-muted)' }}>Location</label>
                                   <input className="w-full text-xs rounded-lg px-2.5 py-1.5 outline-none" style={{ border: 'var(--border)', backgroundColor: 'var(--color-white)' }}
                                     value={editDraft.location || ''} onChange={e => setEditDraft({ ...editDraft, location: e.target.value })} />
                                 </div>
                                 <div className="grid grid-cols-2 gap-2">
                                   <div>
-                                    <label className="text-[10px] uppercase tracking-wide mb-1 block" style={{ color: 'var(--color-text-muted)' }}>Type</label>
+                                    <label className="text-[11px] mb-1 block" style={{ color: 'var(--color-text-muted)' }}>Type</label>
                                     <select className="w-full text-xs rounded-lg px-2 py-1.5 outline-none" style={{ border: 'var(--border)', backgroundColor: 'var(--color-white)' }}
                                       value={editDraft.eventType || ''} onChange={e => setEditDraft({ ...editDraft, eventType: e.target.value })}>
                                       {RACE_EVENT_TYPES.map(t => <option key={t}>{t}</option>)}
                                     </select>
                                   </div>
                                   <div>
-                                    <label className="text-[10px] uppercase tracking-wide mb-1 block" style={{ color: 'var(--color-text-muted)' }}>Priority</label>
+                                    <label className="text-[11px] mb-1 block" style={{ color: 'var(--color-text-muted)' }}>Priority</label>
                                     <select className="w-full text-xs rounded-lg px-2 py-1.5 outline-none" style={{ border: 'var(--border)', backgroundColor: 'var(--color-white)' }}
                                       value={editDraft.priority || ''} onChange={e => setEditDraft({ ...editDraft, priority: e.target.value })}>
                                       {RACE_PRIORITIES.map(p => <option key={p}>{p}</option>)}
@@ -253,12 +259,12 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
                 {dayWorkouts.length > 0 && <p className="section-title mb-3">Planned</p>}
                 <div className="rounded-xl overflow-hidden" style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.02)' }}>
                   <div className="flex items-center gap-3 px-3 py-2.5">
-                    <span className="text-sm">📋</span>
+                    <ClipboardList size={16} className="shrink-0" style={{ color: 'var(--color-icon)' }} />
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-semibold truncate" style={{ color: 'var(--color-text)' }}>{effectiveSession.type}</p>
                       <p className="text-[10px]" style={{ color: 'var(--color-text-muted)' }}>
                         {effectiveSession.duration}{effectiveSession.tss ? ` · ${effectiveSession.tss} TSS` : ''}
-                        {effectiveSession.adjusted && <span style={{ color: 'var(--color-medium-text)' }}> ⚡ Adjusted</span>}
+                        {effectiveSession.adjusted && <span style={{ color: 'var(--color-medium-text)' }}> · Adjusted</span>}
                       </p>
                     </div>
                     <button className="text-[10px] font-medium px-2 py-1 rounded-lg"
@@ -276,36 +282,36 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
                   <button onClick={() => onSetMode('bike')}
                     className="w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-left"
                     style={{ border: '1px solid var(--color-navy)', backgroundColor: 'var(--color-white)' }}>
-                    <span className="text-base">🚴</span>
+                    <Bike size={18} className="shrink-0" style={{ color: 'var(--color-icon)' }} />
                     <div>
-                      <p className="font-semibold text-sm">Bike Workout</p>
+                      <p className="font-semibold text-sm">Bike workout</p>
                       <p className="text-[11px] mt-0.5" style={{ color: 'var(--color-text-muted)' }}>Opens the workout builder</p>
                     </div>
                   </button>
                   <button onClick={() => onSetMode('gym')}
                     className="w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-left"
                     style={{ border: '1px solid var(--color-navy)', backgroundColor: 'var(--color-white)' }}>
-                    <span className="text-base">🏋️</span>
+                    <Dumbbell size={18} className="shrink-0" style={{ color: 'var(--color-icon)' }} />
                     <div>
-                      <p className="font-semibold text-sm">Gym / Strength</p>
+                      <p className="font-semibold text-sm">Gym or strength</p>
                       <p className="text-[11px] mt-0.5" style={{ color: 'var(--color-text-muted)' }}>Log a strength session</p>
                     </div>
                   </button>
                   <button onClick={() => onSetMode('event')}
                     className="w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-left"
                     style={{ border: '1px solid var(--color-navy)', backgroundColor: 'var(--color-white)' }}>
-                    <span className="text-base">🏁</span>
+                    <Flag size={18} className="shrink-0" style={{ color: 'var(--color-icon)' }} />
                     <div>
-                      <p className="font-semibold text-sm">New Event</p>
+                      <p className="font-semibold text-sm">Race or event</p>
                       <p className="text-[11px] mt-0.5" style={{ color: 'var(--color-text-muted)' }}>Add a race or event</p>
                     </div>
                   </button>
                   <button onClick={() => onSetMode('plan')}
                     className="w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-left"
                     style={{ border: '1px solid var(--color-navy)', backgroundColor: 'var(--color-white)' }}>
-                    <span className="text-base">📅</span>
+                    <CalendarDays size={18} className="shrink-0" style={{ color: 'var(--color-icon)' }} />
                     <div>
-                      <p className="font-semibold text-sm">Life Event</p>
+                      <p className="font-semibold text-sm">Life event</p>
                       <p className="text-[11px] mt-0.5" style={{ color: 'var(--color-text-muted)' }}>Travel, vacation, schedule block</p>
                     </div>
                   </button>
@@ -323,7 +329,7 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
               existing={null}
               ftp={athleteFtp}
               onClose={() => onSetMode('pick')}
-              onSave={w => onSave({ ...w, type: 'bike', name: w.name || 'Bike Workout' })}
+              onSave={w => onSave({ ...w, type: 'bike', name: w.name || 'Bike workout' })}
             />
           </div>
         )}

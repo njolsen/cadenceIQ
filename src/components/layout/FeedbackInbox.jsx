@@ -74,7 +74,7 @@ export default function FeedbackInbox() {
               </div>
             </div>
             <div className="flex justify-end mt-1.5">
-              <button onClick={() => mark(f, f.status === 'done' ? 'seen' : 'done')} className="text-[11px] px-2.5 py-0.5 rounded-full font-medium" style={pill}>
+              <button onClick={() => mark(f, f.status === 'done' ? 'seen' : 'done')} className="text-[11px] px-2.5 py-0.5 rounded font-medium" style={pill}>
                 {f.status === 'done' ? 'Reopen' : 'Mark done'}
               </button>
             </div>

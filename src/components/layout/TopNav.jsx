@@ -38,7 +38,7 @@ function SettingsModal({ section, onClose }) {
     >
       <div
         role="dialog" aria-label="Settings"
-        className="w-full max-w-md rounded-2xl max-h-[92vh] flex flex-col"
+        className="w-full max-w-md rounded-xl max-h-[92vh] flex flex-col"
         style={{ backgroundColor: 'var(--color-white)', boxShadow: '0 20px 60px rgb(var(--rgb-black) / 0.2)' }}
       >
         {/* Header */}
@@ -143,19 +143,16 @@ export default function TopNav() {
       <Logo onDark height={24} className="hidden sm:block" />
 
       {/* Primary nav */}
-      <nav className="flex items-center gap-1">
+      <nav className="flex items-stretch self-stretch gap-1 sm:gap-4">
         {NAV_ITEMS.map(({ to, label }) => (
           <NavLink
             key={to}
             to={to}
-            className={({ isActive }) =>
-              `px-3 sm:px-4 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition-colors ${
-                isActive ? '' : 'text-white hover:bg-white/10'
-              }`
-            }
-            style={({ isActive }) =>
-              isActive ? { backgroundColor: 'var(--color-white)', color: 'var(--color-navy)' } : {}
-            }
+            className="px-2 sm:px-1 flex items-center text-sm font-medium whitespace-nowrap transition-colors"
+            style={({ isActive }) => ({
+              color: isActive ? 'var(--color-white)' : 'rgb(var(--rgb-white) / 0.62)',
+              boxShadow: isActive ? 'inset 0 -2px 0 var(--color-pink)' : 'none',
+            })}
           >
             {label}
           </NavLink>
@@ -177,10 +174,10 @@ export default function TopNav() {
 
         {dropOpen && (
           <div
-            className="absolute right-0 top-10 w-52 rounded-2xl overflow-hidden z-50 py-1"
+            className="absolute right-0 top-10 w-52 rounded-lg overflow-hidden z-50 py-1"
             style={{
               backgroundColor: 'var(--color-white)',
-              boxShadow: '0 8px 32px rgb(var(--rgb-black) / 0.18)',
+              boxShadow: '0 4px 16px rgb(var(--rgb-black) / 0.12)',
               border: 'var(--border)',
             }}
           >

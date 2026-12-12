@@ -52,7 +52,7 @@ export default function SignupSettings({ onSaved }) {
       <div role="radiogroup" aria-label="Sign-up" className="flex gap-1.5 mt-1.5">
         {MODES.map(m => (
           <button key={m.key} type="button" role="radio" aria-checked={mode === m.key} onClick={() => { setMode(m.key); setNote(null) }}
-            className="text-[11px] px-2.5 py-1 rounded-full font-medium"
+            className="text-[11px] px-2.5 py-1 rounded font-medium"
             style={mode === m.key
               ? { backgroundColor: 'var(--color-navy)', color: 'var(--color-white)', border: '0.5px solid var(--color-navy)' }
               : { color: 'var(--color-icon)', border: 'var(--border)' }}>
@@ -74,7 +74,7 @@ export default function SignupSettings({ onSaved }) {
       )}
       <div className="flex items-center gap-2 mt-2">
         <button type="button" onClick={save} disabled={!dirty || !validLimit || status === 'saving'}
-          className="text-[11px] px-2.5 py-1 rounded-full font-medium disabled:opacity-50"
+          className="text-[11px] px-2.5 py-1 rounded font-medium disabled:opacity-50"
           style={{ backgroundColor: 'rgb(var(--rgb-blue) / 0.10)', color: 'var(--color-blue-text)', border: '0.5px solid rgb(var(--rgb-blue) / 0.25)' }}>
           {status === 'saving' ? 'Saving…' : 'Save'}
         </button>

@@ -17,15 +17,18 @@ export default {
         bad:     { DEFAULT: 'var(--color-bad)', text: 'var(--color-bad-text)' },
       },
       fontFamily: {
-        ui:   ['DM Sans', 'system-ui', 'sans-serif'],
-        data: ['DM Mono', 'Courier New', 'monospace'],
+        ui:   ['Barlow', 'system-ui', 'sans-serif'],
+        data: ['Barlow Semi Condensed', 'Barlow', 'system-ui', 'sans-serif'],
       },
+      // Instrument (CIQ-99): small, consistent corners. Controls 4px, panels 6px, overlays 8px.
       borderRadius: {
-        sm: '6px',
-        md: '12px',
-        lg: '18px',
-        xl: '24px',
-        '2xl': '24px',
+        sm: '3px',
+        DEFAULT: '4px',
+        md: '4px',
+        lg: '4px',
+        xl: '6px',
+        '2xl': '6px',
+        '3xl': '8px',
         full: '9999px',
       },
       borderWidth: {

@@ -44,11 +44,11 @@ export default function LocalBikeShops() {
     <div className="card p-5 flex-1 min-w-0">
       <div className="flex items-end justify-between mb-4">
         <div>
-          <p className="section-title mb-0.5">Local Bike Shops</p>
+          <p className="section-title mb-0.5">Local bike shops</p>
           {state.city && <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>Near {state.city}</p>}
         </div>
         {state.status !== 'loading' && state.status !== 'locating' && (
-          <button onClick={findShops} className="btn-ghost text-xs px-3 py-1.5 rounded-full flex items-center gap-1.5">
+          <button onClick={findShops} className="btn-ghost text-xs px-3 py-1.5 rounded flex items-center gap-1.5">
             <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
               <circle cx="6" cy="6" r="4.5" stroke="currentColor" strokeWidth="1.3"/>
               <circle cx="6" cy="6" r="1.5" fill="currentColor"/>

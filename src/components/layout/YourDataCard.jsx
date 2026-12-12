@@ -80,7 +80,7 @@ export default function YourDataCard() {
             <div className="flex gap-2 mt-3">
               <button onClick={() => setDel(d => ({ ...d, open: false }))} disabled={del.status === 'working'} className="btn-ghost text-[12px]">Cancel</button>
               <button onClick={remove} disabled={del.typed.trim() !== CONFIRM_WORD || del.status === 'working'}
-                className="text-[12px] font-semibold px-4 py-1.5 rounded-full disabled:opacity-40"
+                className="text-[12px] font-semibold px-4 py-1.5 rounded disabled:opacity-40"
                 style={{ backgroundColor: 'var(--color-bad-deep)', color: 'var(--color-white)' }}>
                 {del.status === 'working' ? 'Deleting…' : 'Delete my account'}
               </button>

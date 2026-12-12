@@ -38,10 +38,38 @@ function buildSegs(wake, bed, blocks, windows, ride) {
   return { segs, span }
 }
 
-// height: the bar's height in px; below 30 the free-time labels are left off (a thin day line).
+// The Overview's day line (CIQ-100): a thin bar, free time as a calm green tint, commitments
+// grey, the picked ride solid blue, and an hour scale under it.
+function DayLine({ segs, wD, bD, span, height }) {
+  const first = Math.ceil(wD / 3) * 3
+  const ticks = []
+  for (let h = first; h < bD - 0.5; h += 3) if (h - wD > 0.5) ticks.push(h)
+  const pct = h => `${((h - wD) / span) * 100}%`
+  const color = s => (s.kind === 'gap' ? 'rgb(var(--rgb-good) / 0.35)' : s.kind === 'filler' ? 'rgb(var(--rgb-ink) / 0.06)' : s.color)
+  return (
+    <div className="flex-1 min-w-0">
+      <div className="rounded-sm overflow-hidden flex gap-px" style={{ height }} role="img"
+        aria-label={segs.filter(s => s.kind !== 'filler').map(s => `${s.kind === 'gap' ? 'free' : s.kind === 'ride' ? 'ride' : s.label} ${toLabel(s.start)}–${toLabel(s.end)}`).join(', ') || 'No times yet'}>
+        {segs.map((s, i) => (
+          <div key={i} title={`${s.kind === 'gap' ? 'Free' : s.kind === 'ride' ? 'Ride' : s.label ?? ''} ${toLabel(s.start)}–${toLabel(s.end)}`}
+            style={{ flex: Math.max((s.end - s.start) / span, 0.01), backgroundColor: color(s) }} />
+        ))}
+      </div>
+      <div className="relative h-4 mt-1 data-value text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
+        <span className="absolute left-0">{toLabel(wD)}</span>
+        {ticks.map(h => <span key={h} className="absolute hidden sm:block" style={{ left: pct(h), transform: 'translateX(-50%)' }}>{toLabel(h)}</span>)}
+        <span className="absolute right-0">{toLabel(bD)}</span>
+      </div>
+    </div>
+  )
+}
+
+// height: the bar's height in px; below 30 it's the thin day line with an hour scale.
 export default function MiniTimeline({ wake, bed, blocks, windows, ride = null, height = 36, dark = false }) {
   const wD = toDec(wake), bD = toDec(bed)
   const { segs: rawSegs, span } = buildSegs(wake, bed, blocks, windows, ride)
+  const [hoveredIdx, setHoveredIdx] = useState(null)
+  if (height < 30 && !dark) return <DayLine segs={rawSegs} wD={wD} bD={bD} span={span} height={height} />
 
   // On dark backgrounds swap the near-black committed/filler colors to white-tinted
   const segs = dark ? rawSegs.map(s => ({
@@ -52,7 +80,6 @@ export default function MiniTimeline({ wake, bed, blocks, windows, ride = null, 
   })) : rawSegs
 
   const labelSegs = height < 30 ? [] : segs.filter(s => s.kind === 'gap' && s.label)
-  const [hoveredIdx, setHoveredIdx] = useState(null)
 
   const labelColor     = dark ? 'rgb(var(--rgb-white) / 0.90)' : 'var(--color-good-text)'
   const subLabelColor  = dark ? 'rgb(var(--rgb-white) / 0.60)' : 'var(--color-text-muted)'

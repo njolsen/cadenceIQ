@@ -78,16 +78,16 @@ export default function ActivityDetailModal({ day, ftp, onClose }) {
           </div>
           {/* Summary pills */}
           <div className="flex gap-2 mt-3 flex-wrap">
-            <span className="data-value text-xs font-bold px-2.5 py-1 rounded-full"
+            <span className="data-value text-xs font-bold px-2.5 py-1 rounded"
               style={{ backgroundColor: 'rgb(var(--rgb-good) / 0.1)', color: 'var(--color-good-text)' }}>
               {formatTss(day.totalTSS, day.tssEstimated)} TSS
             </span>
-            <span className="data-value text-xs px-2.5 py-1 rounded-full"
+            <span className="data-value text-xs px-2.5 py-1 rounded"
               style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.05)', color: 'var(--color-text)' }}>
               {day.totalDuration}
             </span>
             {day.totalDist > 0 && (
-              <span className="data-value text-xs px-2.5 py-1 rounded-full"
+              <span className="data-value text-xs px-2.5 py-1 rounded"
                 style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.05)', color: 'var(--color-text)' }}>
                 {parseFloat(day.totalDist).toFixed(1)} mi
               </span>
@@ -100,7 +100,7 @@ export default function ActivityDetailModal({ day, ftp, onClose }) {
           {acts.map((act, i) => (
             <div key={act.id ?? i}>
               {acts.length > 1 && (
-                <p className="text-[10px] uppercase tracking-widest font-semibold mt-3 mb-1"
+                <p className="text-[11px] font-semibold mt-3 mb-1"
                   style={{ color: 'var(--color-text-muted)' }}>
                   Activity {i + 1} — {act.name} · {sourcesLabel(act)}
                 </p>

@@ -300,7 +300,7 @@ export default function AthleteSection() {
           <RaceCategoryBadges categories={profile.raceCategories} />
         </div>
       </div>
-      <button onClick={() => setCoachOpen(true)} className="shrink-0 rounded-full px-3.5 py-1.5 text-sm font-semibold"
+      <button onClick={() => setCoachOpen(true)} className="shrink-0 rounded px-3.5 py-1.5 text-sm font-semibold"
         style={{ border: '1px solid rgb(var(--rgb-blue) / 0.4)', color: 'var(--color-blue-text)', backgroundColor: 'var(--color-surface)' }}>Ask the coach</button>
       <CoachPanel open={coachOpen} onClose={() => setCoachOpen(false)}
         onGo={key => (key === 'overview' ? setActiveTab('Overview') : key === 'calendar' ? setActiveTab('Training & Racing Calendar') : (setAnalyticsTab(key), setActiveTab('Analytics')))} />
@@ -308,19 +308,14 @@ export default function AthleteSection() {
   )
 
   const subTabs = (
-    <div
-      className="flex items-center gap-0.5 px-1.5 py-1.5 rounded-2xl mb-6"
-      style={{ backgroundColor: 'var(--color-navy)' }}
-    >
+    <div className="flex items-center gap-6 mb-6 overflow-x-auto" style={{ borderBottom: 'var(--border)' }} role="tablist">
       {TABS.map(tab => (
         <button
           key={tab}
+          role="tab"
+          aria-selected={activeTab === tab}
           onClick={() => { setActiveTab(tab); setAnalyticsTab('Load') }}
-          className="px-4 py-1.5 rounded-xl text-sm font-medium transition-all"
-          style={{
-            backgroundColor: activeTab === tab ? 'var(--color-white)' : 'transparent',
-            color:            activeTab === tab ? 'var(--color-navy)' : 'var(--color-white)',
-          }}
+          className={`tab-pill whitespace-nowrap -mb-px ${activeTab === tab ? 'active' : ''}`}
         >
           {tab}
         </button>
@@ -374,7 +369,7 @@ export default function AthleteSection() {
               <span className="flex flex-wrap items-center gap-x-4 gap-y-1 sm:ml-auto">
                 <button onClick={() => setShowPlanGuide(true)} className="text-[12px] font-semibold" style={{ color: 'var(--color-blue-text)' }}>How to make a plan file</button>
                 <button onClick={openBuildPlan} className="text-[12px] font-semibold" style={{ color: 'var(--color-blue-text)' }}>Build my plan</button>
-                <button onClick={() => setShowPlanUpload(true)} className="text-[12px] font-semibold px-3 py-1 rounded-full" style={{ color: 'var(--color-blue-text)', border: '1px solid rgb(var(--rgb-blue) / 0.5)' }}>Upload my plan</button>
+                <button onClick={() => setShowPlanUpload(true)} className="text-[12px] font-semibold px-3 py-1 rounded" style={{ color: 'var(--color-blue-text)', border: '1px solid rgb(var(--rgb-blue) / 0.5)' }}>Upload my plan</button>
               </span>
             </div>
           )}

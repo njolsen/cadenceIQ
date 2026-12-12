@@ -12,6 +12,7 @@
 
   body {
     font-family: var(--font-ui);
+    font-size: 15px;
     background-color: var(--color-bg);
     color: var(--color-text);
     -webkit-font-smoothing: antialiased;
@@ -24,14 +25,14 @@
 }
 
 @layer components {
+  /* A flat panel: white, one hairline, no shadow (CIQ-99). */
   .card {
-    @apply bg-white rounded-2xl;
+    @apply bg-white rounded-xl;
     border: var(--border);
-    box-shadow: var(--shadow-sm);
   }
 
   .btn-primary {
-    @apply inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-medium transition-colors;
+    @apply inline-flex items-center gap-2 px-4 py-2 rounded text-sm font-semibold transition-colors;
     background-color: var(--color-blue-text);
     color: var(--color-white);
   }
@@ -40,32 +41,43 @@
   }
 
   .btn-ghost {
-    @apply inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium transition-colors;
+    @apply inline-flex items-center gap-2 px-3 py-2 rounded text-sm font-medium transition-colors;
     color: var(--color-text-muted);
   }
   .btn-ghost:hover {
     background-color: rgb(var(--rgb-ink) / 0.06);
   }
 
+  /* Underline tabs (CIQ-99) */
   .tab-pill {
-    @apply px-4 py-1.5 rounded-full text-sm font-medium cursor-pointer transition-colors;
+    @apply py-2 text-sm font-semibold cursor-pointer transition-colors;
     color: var(--color-text-muted);
+    border-bottom: 2px solid transparent;
   }
   .tab-pill.active {
-    background-color: var(--color-navy);
-    color: var(--color-white);
+    color: var(--color-text);
+    border-bottom-color: var(--color-navy);
   }
   .tab-pill:not(.active):hover {
-    background-color: rgb(var(--rgb-ink) / 0.06);
     color: var(--color-text);
   }
 
+  /* Every number: the condensed readout face, figures that line up. */
   .data-value {
     font-family: var(--font-data);
+    font-variant-numeric: tabular-nums;
   }
 
+  /* A panel's name: sentence case, plain (CIQ-99). Write the text in sentence case too. */
   .section-title {
-    @apply text-xs font-medium uppercase tracking-widest;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--color-text);
+    letter-spacing: 0;
+  }
+  .label {
+    font-size: 12px;
+    font-weight: 500;
     color: var(--color-text-muted);
   }
 }

@@ -98,7 +98,7 @@ export default function BuildMyPlan({ races, activityByDate, today, onClose, onU
           </div>
           <div className="flex items-center gap-2 text-[13px]">
             {['Answer', 'Copy', 'Upload'].map((s, i) => (
-              <span key={s} className="rounded-full px-3 py-1.5" style={i + 1 === step ? { backgroundColor: 'var(--color-blue)', fontWeight: 700 } : { backgroundColor: 'rgb(var(--rgb-white) / 0.1)' }}>{i + 1} {s}</span>
+              <span key={s} className="rounded px-3 py-1.5" style={i + 1 === step ? { backgroundColor: 'var(--color-blue)', fontWeight: 700 } : { backgroundColor: 'rgb(var(--rgb-white) / 0.1)' }}>{i + 1} {s}</span>
             ))}
             <button onClick={close} aria-label="Close" className="ml-2 text-[24px] leading-none px-1" style={{ color: 'rgb(var(--rgb-white) / 0.8)' }}>×</button>
           </div>

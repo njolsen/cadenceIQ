@@ -1,3 +1,4 @@
+import { MapPin } from 'lucide-react'
 import { useState } from 'react'
 import { useBikeRegEvents } from '../../../../hooks/useBikeRegEvents'
 import { RACE_EVENT_TYPES, RACE_PRIORITIES } from '../../../../lib/races'
@@ -77,7 +78,7 @@ export default function EventForm({ onSave, onCancel, seasonRaces = [] }) {
           <div className="flex gap-1 flex-wrap">
             {['All', ...BIKEREG_REGIONS].map(r => (
               <button key={r} onClick={() => setBrRegion(r)}
-                className="px-2 py-0.5 rounded-full text-[9px] font-medium transition-all"
+                className="px-2 py-0.5 rounded text-[9px] font-medium transition-all"
                 style={{ backgroundColor: brRegion === r ? 'var(--color-navy)' : 'rgb(var(--rgb-ink) / 0.06)', color: brRegion === r ? 'var(--color-white)' : 'var(--color-text-muted)' }}>
                 {r}
               </button>
@@ -95,7 +96,7 @@ export default function EventForm({ onSave, onCancel, seasonRaces = [] }) {
             <div className="flex gap-1 flex-wrap">
               {brTypeOptions.map(t => (
                 <button key={t} onClick={() => setBrType(t)}
-                  className="px-2 py-0.5 rounded-full text-[9px] font-medium transition-all"
+                  className="px-2 py-0.5 rounded text-[9px] font-medium transition-all"
                   style={{ backgroundColor: brType === t ? 'var(--color-navy)' : 'rgb(var(--rgb-ink) / 0.06)', color: brType === t ? 'var(--color-white)' : 'var(--color-text-muted)' }}>
                   {t}
                 </button>
@@ -128,14 +129,14 @@ export default function EventForm({ onSave, onCancel, seasonRaces = [] }) {
                     <p className="text-[10px] mt-0.5" style={{ color: 'var(--color-text-muted)' }}>
                       {d} · {e.eventType}
                     </p>
-                    <p className="text-[10px]" style={{ color: 'var(--color-text-muted)' }}>📍 {e.location}</p>
+                    <p className="text-[10px]" style={{ color: 'var(--color-text-muted)' }}><MapPin size={11} className="inline -mt-px mr-0.5" />{e.location}</p>
                   </div>
                   {isAdded ? (
-                    <span className="shrink-0 text-[10px] font-semibold px-2 py-1 rounded-full"
-                      style={{ backgroundColor: 'rgb(var(--rgb-good) / 0.1)', color: 'var(--color-good-text)' }}>✓ In season</span>
+                    <span className="shrink-0 text-[10px] font-semibold px-2 py-1 rounded"
+                      style={{ backgroundColor: 'rgb(var(--rgb-good) / 0.1)', color: 'var(--color-good-text)' }}>In season</span>
                   ) : (
                     <button onClick={ev => { ev.stopPropagation(); fillFromBikeReg(e) }}
-                      className="shrink-0 text-[10px] font-semibold px-2.5 py-1 rounded-full"
+                      className="shrink-0 text-[10px] font-semibold px-2.5 py-1 rounded"
                       style={{ backgroundColor: 'var(--color-navy)', color: 'var(--color-white)' }}>Select</button>
                   )}
                 </div>
@@ -179,7 +180,7 @@ export default function EventForm({ onSave, onCancel, seasonRaces = [] }) {
             <div className="flex gap-2 flex-wrap">
               {RACE_EVENT_TYPES.map(t => (
                 <button key={t} onClick={() => setEventType(t)}
-                  className="px-3 py-1.5 rounded-full text-xs font-medium transition-all"
+                  className="px-3 py-1.5 rounded text-xs font-medium transition-all"
                   style={{
                     backgroundColor: eventType === t ? 'var(--color-navy)' : 'rgb(var(--rgb-ink) / 0.05)',
                     color: eventType === t ? 'var(--color-white)' : 'var(--color-text)',

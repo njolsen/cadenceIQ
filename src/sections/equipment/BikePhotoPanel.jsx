@@ -37,18 +37,18 @@ export default function BikePhotoPanel({ bike, photo }) {
           <>
             <input ref={input} type="file" accept="image/*" className="hidden" onChange={choose} aria-label={`Photo of ${bike.name}`} />
             <div className="flex flex-wrap gap-2">
-              <button onClick={() => input.current?.click()} disabled={Boolean(busy)} className="px-3 py-1 rounded-full font-semibold"
+              <button onClick={() => input.current?.click()} disabled={Boolean(busy)} className="px-3 py-1 rounded font-semibold"
                 style={{ ...pill, color: 'var(--color-blue-text)', opacity: busy ? 0.5 : 1 }}>
                 {busy === 'upload' ? 'Uploading…' : has ? 'Change photo' : '+ Add a photo'}
               </button>
               {has && !confirmRemove && (
-                <button onClick={() => setConfirmRemove(true)} disabled={Boolean(busy)} className="px-3 py-1 rounded-full" style={{ ...pill, color: 'var(--color-text-muted)' }}>Remove</button>
+                <button onClick={() => setConfirmRemove(true)} disabled={Boolean(busy)} className="px-3 py-1 rounded" style={{ ...pill, color: 'var(--color-text-muted)' }}>Remove</button>
               )}
               {confirmRemove && (
                 <>
-                  <button onClick={() => run('remove', photo.onRemove)} disabled={Boolean(busy)} className="px-3 py-1 rounded-full font-semibold"
+                  <button onClick={() => run('remove', photo.onRemove)} disabled={Boolean(busy)} className="px-3 py-1 rounded font-semibold"
                     style={{ backgroundColor: 'var(--color-bad)', color: 'var(--color-white)' }}>{busy === 'remove' ? 'Removing…' : 'Remove photo'}</button>
-                  <button onClick={() => setConfirmRemove(false)} className="px-3 py-1 rounded-full" style={{ ...pill, color: 'var(--color-text-muted)' }}>Keep</button>
+                  <button onClick={() => setConfirmRemove(false)} className="px-3 py-1 rounded" style={{ ...pill, color: 'var(--color-text-muted)' }}>Keep</button>
                 </>
               )}
             </div>

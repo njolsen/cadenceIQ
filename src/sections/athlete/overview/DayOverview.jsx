@@ -108,7 +108,7 @@ export default function DayOverview({ children, day, readOnly, onSave, recapStat
         yesterday={yesterday} today={story} why={why} nav={nav}
         onConnectWhoop={onConnectWhoop} onRetryWhoop={onRetryWhoop} onOpenPlan={() => setPlanOpen(true)}
       />
-      <TodayOptions result={options} take={take} saved={day.readiness} choice={day.choice ?? null} readOnly={readOnly} logged={Boolean(day.loggedAt)}
+      <TodayOptions result={options} take={take} saved={day.readiness} choice={day.choice ?? null} readOnly={readOnly}
         busy={picking} onPick={pick} onUndo={undoPick} />
       {children}
       {/* Rendered on <body> so the page's spacing and stacking don't apply to the overlay */}

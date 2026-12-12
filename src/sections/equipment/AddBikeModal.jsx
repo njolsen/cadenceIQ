@@ -4,7 +4,7 @@ import { BIKE_TYPES, EQUIPMENT_TYPES, TYPE_COLORS, TYPE_PLACEHOLDERS, TYPE_DESCS
 
 // Pick a type, name and starting mileage for a new bike or piece of equipment.
 export default function AddBikeModal({ group, onAdd, onClose }) {
-  const types = group === 'My Bikes' ? BIKE_TYPES : EQUIPMENT_TYPES
+  const types = group === 'Bikes' ? BIKE_TYPES : EQUIPMENT_TYPES
   const [type,  setType]  = useState(types[0])
   const [name,  setName]  = useState('')
   const [miles, setMiles] = useState('')
@@ -26,7 +26,7 @@ export default function AddBikeModal({ group, onAdd, onClose }) {
         <div className="flex items-start justify-between mb-5">
           <div>
             <p className="section-title mb-0.5">Add to {group}</p>
-            <p className="font-semibold text-base">{group === 'My Bikes' ? 'New bike' : 'New item'}</p>
+            <p className="font-semibold text-base">{group === 'Bikes' ? 'New bike' : 'New item'}</p>
           </div>
           <button onClick={onClose} className="w-7 h-7 rounded-full flex items-center justify-center text-sm shrink-0 mt-0.5"
             style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }}>✕</button>
@@ -34,7 +34,7 @@ export default function AddBikeModal({ group, onAdd, onClose }) {
 
         {/* Type selector */}
         <div className="mb-4">
-          <p className="section-title mb-2">{group === 'My Bikes' ? 'Bike type' : 'Equipment type'}</p>
+          <p className="section-title mb-2">{group === 'Bikes' ? 'Bike type' : 'Equipment type'}</p>
           <div className="space-y-2">
             {types.map(t => (
               <button key={t} onClick={() => setType(t)}
@@ -61,7 +61,7 @@ export default function AddBikeModal({ group, onAdd, onClose }) {
 
         {/* Name */}
         <div className="mb-4">
-          <p className="section-title mb-2">{group === 'My Bikes' ? 'Bike name' : 'Item name'}</p>
+          <p className="section-title mb-2">{group === 'Bikes' ? 'Bike name' : 'Item name'}</p>
           <input
             autoFocus
             className="w-full rounded-xl px-3 py-2.5 text-sm outline-none"

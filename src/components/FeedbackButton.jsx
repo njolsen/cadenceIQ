@@ -56,7 +56,7 @@ export default function FeedbackButton() {
     <div data-feedback-ui="">
       {!open && (
         <button onClick={start} disabled={taking}
-          className="fixed bottom-4 right-4 z-40 text-[12px] font-semibold px-3.5 py-2 rounded-full"
+          className="fixed bottom-4 right-4 z-40 text-[12px] font-semibold px-3.5 py-2 rounded"
           style={{ backgroundColor: 'var(--color-navy)', color: 'var(--color-white)', boxShadow: '0 4px 14px rgb(var(--rgb-navy) / 0.3)', opacity: taking ? 0.7 : 1 }}>
           {taking ? 'One moment…' : 'Feedback'}
         </button>

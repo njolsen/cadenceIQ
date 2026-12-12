@@ -13,7 +13,7 @@ export default function ModifierRow({ label, options, value, onChange, disabled 
       <div className="flex items-center gap-1">
         {options.map(opt => (
           <button key={opt.value} onClick={() => onChange(opt.value)} disabled={disabled}
-            className="text-[11px] px-2 py-0.5 rounded-full transition-colors disabled:cursor-default"
+            className="text-[11px] px-2 py-0.5 rounded transition-colors disabled:cursor-default"
             style={{ fontWeight: value === opt.value ? 600 : 400, ...optStyle(opt) }}>
             {opt.label}
           </button>

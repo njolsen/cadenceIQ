@@ -220,7 +220,7 @@ export default function ProfileModal({ onClose }) {
                 </p>
               </div>
               {form.zones && <button onClick={resetZones}
-                className="text-[11px] px-2.5 py-1 rounded-full font-medium transition-colors shrink-0 mt-0.5"
+                className="text-[11px] px-2.5 py-1 rounded font-medium transition-colors shrink-0 mt-0.5"
                 style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.05)', color: 'var(--color-text-muted)', border: 'var(--border)' }}>
                 Reset to FTP
               </button>}

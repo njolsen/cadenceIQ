@@ -6,7 +6,7 @@ const inputStyle = { border: 'var(--border)', backgroundColor: 'var(--color-surf
 
 function Chip({ on, onClick, children }) {
   return (
-    <button type="button" onClick={onClick} aria-pressed={on} className="min-h-[40px] px-3 rounded-full text-[13px] font-semibold"
+    <button type="button" onClick={onClick} aria-pressed={on} className="min-h-[40px] px-3 rounded text-[13px] font-semibold"
       style={on ? { backgroundColor: 'var(--color-navy)', color: 'var(--color-white)', border: '1px solid var(--color-navy)' }
         : { color: 'var(--color-text)', border: 'var(--border)', backgroundColor: 'var(--color-surface)' }}>
       {children}
