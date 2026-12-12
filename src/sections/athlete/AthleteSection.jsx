@@ -21,6 +21,7 @@ import AnalyticsSection from '../analytics/AnalyticsSection'
 import ActivityDetailModal from './ActivityDetailModal'
 import WeeklyCalendar from './calendar/WeeklyCalendar'
 import OverviewTab from './overview/OverviewTab'
+import CoachPanel from './coach/CoachPanel'
 import GettingStarted from './GettingStarted'
 import { useGoogleCalendar } from './useGoogleCalendar'
 import SeasonArc from './season/SeasonArc'
@@ -37,6 +38,7 @@ export default function AthleteSection() {
   const userId = user?.id ?? null
   const [activeTab, setActiveTab]       = useState('Overview')
   const [analyticsTab, setAnalyticsTab] = useState('Load')     // the Analytics tab to open on
+  const [coachOpen, setCoachOpen]       = useState(false)      // the coach chat (CIQ-72)
   const [seasonData, setSeasonData]     = useState({ season: null, races: [] }) // season: { id, start, end } | null
   const [dataError, setDataError]   = useState(null)
   const [showSeasonDateModal, setShowSeasonDateModal] = useState(false) // false | the tab to open on
@@ -294,6 +296,10 @@ export default function AthleteSection() {
           <RaceCategoryBadges categories={profile.raceCategories} />
         </div>
       </div>
+      <button onClick={() => setCoachOpen(true)} className="shrink-0 rounded-full px-3.5 py-1.5 text-sm font-semibold"
+        style={{ border: '1px solid rgb(var(--rgb-blue) / 0.4)', color: 'var(--color-blue-text)', backgroundColor: 'var(--color-surface)' }}>Ask the coach</button>
+      <CoachPanel open={coachOpen} onClose={() => setCoachOpen(false)}
+        onGo={key => (key === 'overview' ? setActiveTab('Overview') : key === 'calendar' ? setActiveTab('Training & Racing Calendar') : (setAnalyticsTab(key), setActiveTab('Analytics')))} />
     </div>
   )
 
@@ -333,7 +339,7 @@ export default function AthleteSection() {
       <div className="max-w-6xl w-full mx-auto px-6 pt-6">
         {pageHeader}
         {subTabs}
-        <AnalyticsSection embedded initialTab={analyticsTab} />
+        <AnalyticsSection key={analyticsTab} embedded initialTab={analyticsTab} />
       </div>
     )
   }

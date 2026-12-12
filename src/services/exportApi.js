@@ -33,6 +33,7 @@ export const EXPORT_TABLES = [
   { table: 'feedback', order: ['id'] },
   { table: 'sync_runs', order: ['id'] },
   { table: 'coach_usage', order: ['id'] },
+  { table: 'coach_messages', order: ['id'] },
 ]
 const BUCKETS = ['bike-photos', 'fit-reports', 'feedback']
 

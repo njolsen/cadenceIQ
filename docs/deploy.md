@@ -268,6 +268,12 @@ plan on Sonnet 5.5 (check prices at switch-on). The reply lands in the upload's 
 the coach is off they say "AI reading is off" / "Coming when the coach is on", and the copy-prompt
 routes keep working.
 
+**The chat (CIQ-72)**: Ask the coach on the Athlete page. Each answered question and its answer are
+saved in `coach_messages` (the rider sees and clears their own; Download my data includes it), and
+the last 6 messages go with the next question, so each question costs a little more as a
+conversation grows (they count against the same daily cap and monthly limit). The privacy update
+at switch-on should say conversations are kept until the rider clears them.
+
 **The Overview's wording (CIQ-71)** uses the same switch, caps and log (`server/coachStory.cjs`,
 `POST /api/coach/story`, `COACH_MODEL`): once today is logged, Claude rewrites 'So today' and the
 Coach's take from the facts the rules already show that don't come from rides (today's call, the
