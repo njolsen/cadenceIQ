@@ -11,8 +11,9 @@ import { gettingStartedSteps, showGettingStarted, skipStep, hideGettingStarted }
 // "Getting started" on the Athlete page (CIQ-30): FTP, your apps, season and a bike, each with
 // its button and Skip, ticked from the rider's own data. Connect your apps opens Settings →
 // Connections (CIQ-94), the one list of apps, rather than repeating it here.
-// whoop: the Whoop status, undefined while it's being checked.
-export default function GettingStarted({ whoop, season, races, onSetUpSeason }) {
+// whoop: the Whoop status, undefined while it's being checked; seasonLoaded: false until the
+// season and races have loaded. Nothing shows until every step is known (no flash).
+export default function GettingStarted({ whoop, season, races, seasonLoaded, onSetUpSeason }) {
   const { user } = useAuth()
   const { profile, updateProfile } = useProfile()
   const { status: strava } = useStrava()
@@ -31,7 +32,7 @@ export default function GettingStarted({ whoop, season, races, onSetUpSeason }) 
     return () => { current = false }
   }, [user?.id, hidden])
 
-  const steps = gettingStartedSteps({ ftp: profile.ftp, strava: strava ?? (strava === null ? { connected: false, configured: false } : undefined), whoop, season, races, bikes }, onboarding)
+  const steps = gettingStartedSteps({ ftp: profile.ftp, strava: strava ?? (strava === null ? { connected: false, configured: false } : undefined), whoop, season, races, bikes, seasonLoaded }, onboarding)
   if (!showGettingStarted(steps, onboarding)) return null
 
   const save = next => updateProfile({ onboarding: next }).then(() => setError(null)).catch(err => setError(err.message))

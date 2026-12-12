@@ -18,6 +18,7 @@ import {
 import TrainingAdaptation from './TrainingAdaptation'
 import ReadinessJournal from './ReadinessJournal'
 import { tint } from '../../lib/colors'
+import { weeklyVolume } from './weeklyVolume'
 
 const TABS   = ['Load', 'Performance', 'Health', 'Journal']
 const RANGES = [
@@ -241,7 +242,7 @@ function LoadTab({ pmc, range }) {
 function PerformanceTab({ activities, range, profile }) {
   const [metric, setMetric] = useState('tss')
 
-  const weeklyData = useMemo(() => groupByWeek(activities, range.days), [activities, range.days])
+  const weeklyData = useMemo(() => weeklyVolume(activities, range.days), [activities, range.days])
 
   const { ftp, weight } = profile
   const wpkg = ftp && weight ? +(ftp / weight).toFixed(1) : null
@@ -278,14 +279,14 @@ function PerformanceTab({ activities, range, profile }) {
             ))}
           </div>
         </div>
-        {weeklyData.length === 0 ? <EmptyChart /> : (
+        {weeklyData.every(w => w.rides === 0) ? <EmptyChart /> : (
           <ResponsiveContainer width="100%" height={180}>
             <BarChart data={weeklyData} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>
               <CartesianGrid {...GRID_PROPS} />
               <XAxis dataKey="label" tick={AXIS_STYLE} tickLine={false} axisLine={false} interval="preserveStartEnd" />
               <YAxis tick={AXIS_STYLE} tickLine={false} axisLine={false} />
               <Tooltip content={p => <CiqTooltip {...p} suffixes={{ tss: ' TSS', hours: 'h' }} />} />
-              <Bar dataKey={metric} name={metric === 'tss' ? 'TSS' : 'Hours'} fill="var(--color-navy)" fillOpacity={0.75} radius={[3, 3, 0, 0]} />
+              <Bar dataKey={metric} name={metric === 'tss' ? 'TSS' : 'Hours'} fill="var(--color-blue)" radius={[3, 3, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         )}
