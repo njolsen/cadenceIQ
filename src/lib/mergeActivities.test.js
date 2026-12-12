@@ -22,6 +22,14 @@ describe('mergeActivities', () => {
     expect(mergeActivities([st, zw])[0].id).toBe('zwift_a')
   })
 
+  it('prefers the Garmin device ride over its Strava copy when both have power (CIQ-116)', () => {
+    const gaPower = { ...ga, avg_power: 210, est_tss: 66, tss_estimated: false, device: 'Edge 840' }
+    const out = mergeActivities([st, gaPower])
+    expect(out).toHaveLength(1)
+    expect(out[0]).toMatchObject({ id: 'garmin_1', device: 'Edge 840' })
+    expect(out[0].sources).toEqual(['garmin', 'strava'])
+  })
+
   it('prefers heart rate over strain-only when nothing has power', () => {
     const [r] = mergeActivities([wh, ga])
     expect(r.source).toBe('garmin')
