@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { adviceFactors, adviceChanges, recoveryBaseline } from './adviceWhy'
-import { dayScores } from './readiness'
+import { dayScores, dayOutlook } from './readiness'
 import { toHHMM } from './dayTime'
 
 const DAY = '2026-12-09'
@@ -10,7 +10,8 @@ const day = (hours, extra = {}) => {
   const wake = 22 - hours - 4
   return { wake: toHHMM(wake), bed: '22:00', blocks: [{ id: 'b', type: 'work', label: 'Work', start: toHHMM(wake), end: toHHMM(wake + 4) }], stress: 'none', injury: 'none', ...extra }
 }
-const scoresFor = (d, recovery, yesterday = null) => dayScores({ ...d, recovery, yesterday })
+// The wearable is read against a typical 60 here (no usual): +0.5 per point above, −0.5 below.
+const scoresFor = (d, recovery, context = {}) => dayScores({ ...d, recovery, ...context })
 
 describe('recoveryBaseline', () => {
   it('averages the week before the day, from 3 days with a value', () => {
@@ -24,26 +25,32 @@ describe('adviceFactors', () => {
   it('names the window when it held the advice back, and the HRV drop against the week', () => {
     const d = day(1)
     const f = adviceFactors({ scores: scoresFor(d, 80), whoop: { recovery: 80, hrv: 53, sleep: 7.5 }, baseline: { hrv: 60, rhr: null, sleep: null } })
-    expect(f.map(x => x.text)).toEqual(['Only a 1h free window', 'Readiness 80', 'HRV down 12% on your 7-day average'])
+    expect(f.map(x => x.text)).toEqual(['Only a 1h free window', 'Readiness 85', 'HRV down 12% on your 7-day average'])
     expect(f.map(x => x.tone)).toEqual(['bad', 'good', 'bad'])
   })
-  it('readiness, the body and what took the score down, strongest first', () => {
+  it('readiness, the body and what moved the score, strongest first', () => {
     const d = day(2, { stress: 'severe' })
     const f = adviceFactors({ scores: scoresFor(d, 40), whoop: { recovery: 40, sleep: 5.5, rhr: 58 }, baseline: { hrv: null, rhr: 52, sleep: null }, limit: 5 })
-    expect(f.map(x => x.text)).toEqual(['Readiness 20', 'Only 5.5 h of sleep', 'Resting HR up 6 bpm on your average', 'Severe stress: −20'])
+    expect(f.map(x => x.text)).toEqual(['Readiness 45', 'Only 5.5 h of sleep', 'Resting HR up 6 bpm on your average', 'Severe stress: −20', 'Recovery 40, below a typical 60: −10'])
+  })
+  it('names a race close by and what it was judged as', () => {
+    const outlook = dayOutlook({ day: DAY, races: [{ name: 'Crit', priority: 'A Race', date: '2026-12-14' }] })
+    expect(adviceFactors({ scores: scoresFor(day(4), 60, { outlook }), limit: 5 }).map(x => x.text)).toContain('Race week: an A race in 5 days')
   })
   it('names a cap', () => {
     const f = adviceFactors({ scores: scoresFor(day(4, { illness: 'sick' }), 90) })
     expect(f[0]).toEqual({ text: 'Sick: readiness capped at 30', tone: 'bad' })
   })
-  it('without a wearable says where the score started; a roomy window counts in favour', () => {
+  it('without a wearable says so; a roomy window counts in favour', () => {
     const f = adviceFactors({ scores: scoresFor(day(4), null) })
-    expect(f[1]).toEqual({ text: 'No wearable recovery: the score starts from 70', tone: 'neutral' })
+    expect(f[1]).toEqual({ text: 'No wearable recovery this morning', tone: 'neutral' })
     expect(f.map(x => x.text)).toContain('4h free window')
   })
   it('marks what holds ride numbers, so it never goes to the AI coach', () => {
-    const f = adviceFactors({ scores: scoresFor(day(4), 80, { tss: 150, intensity: 0.92, ctl: 50 }), limit: 5 })
-    expect(f.filter(x => x.ride).map(x => x.text)).toEqual(['Readiness 66', "Yesterday's ride, 150 TSS · IF 0.92: −14"])
+    const outlook = dayOutlook({ day: DAY, seasonWeeks: [{ start: '2026-12-07', end: '2026-12-13', phase: 'base' }] })
+    const f = adviceFactors({ scores: scoresFor(day(4), 80, { load: { ctl: 50, atl: 60, hardStreak: 2 }, outlook }), limit: 6 })
+    expect(f.filter(x => x.ride).map(x => x.text)).toEqual(['Readiness 75', 'Form -20% of fitness, more fatigue than base accepts (-15%): −5', '2 hard days in a row: −5'])
+    expect(f.map(x => x.text)).toContain('Base phase') // the plan, not rides
     expect(adviceFactors({ scores: scoresFor(day(4), 80) }).some(x => x.ride)).toBe(false)
   })
   it('falls back to the direction since yesterday when there is no baseline', () => {
@@ -55,7 +62,7 @@ describe('adviceFactors', () => {
 
 describe('adviceChanges', () => {
   it('the nearest readiness and window changes, up and down', () => {
-    expect(adviceChanges({ scores: scoresFor(day(2.5), 68) })).toEqual([
+    expect(adviceChanges({ scores: scoresFor(day(2.5), 46) })).toEqual([
       'Readiness 75+ (now 68): Threshold / tempo · 90–120 min',
       'A 3h window (now 2h 30m): Endurance · 2–3h',
       'Readiness under 45: Rest day',
@@ -68,7 +75,7 @@ describe('adviceChanges', () => {
       'Readiness under 45: Rest day',
     ])
   })
-  it('without a wearable, works from the assumed start', () => {
-    expect(adviceChanges({ scores: scoresFor(day(2.5), null) })[0]).toBe('Readiness 75+ (now 70): Threshold / tempo · 90–120 min')
+  it('without a wearable, works from the start of 75', () => {
+    expect(adviceChanges({ scores: scoresFor(day(2.5), null) })[0]).toBe('A 3h window (now 2h 30m): Long ride · 3h+')
   })
 })

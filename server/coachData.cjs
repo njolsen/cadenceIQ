@@ -71,19 +71,25 @@ async function ridesBetween(db, userId, start, end, columns = RIDE_COLUMNS) {
 }
 
 // Each lookup: (ctx, input) → a JSON-able result. ctx = { db, userId, today }.
-// A saved readiness snapshot without what came from rides (CIQ-122): yesterday's ride is
-// part of the score and may be Strava's or Garmin's, so the coach gets the score before it,
-// the wearable recovery and the day's own deductions, and no advice that counted it.
+// A saved readiness snapshot without what came from rides: the past's parts (form, a fitness
+// climb, hard days in a row; CIQ-123) and, in snapshots from CIQ-122, yesterday's ride may
+// all be Strava's or Garmin's, so the coach gets the score without them (a capped score
+// stays the cap), the wearable recovery, the day's own parts, the phase, and no advice that
+// counted rides.
 function readinessForCoach(r) {
   if (!r) return null
-  const parts = Array.isArray(r.deductions) ? r.deductions : []
-  const ride = parts.find(p => p.key === 'yesterday')?.points ?? 0
+  const parts = Array.isArray(r.parts) ? r.parts
+    : (Array.isArray(r.deductions) ? r.deductions : []).map(d => ({ group: d.key === 'yesterday' ? 'past' : 'present', key: d.key, points: -d.points }))
+  const past = parts.filter(p => p.group === 'past')
+  const fromRides = past.reduce((s, p) => s + (p.points ?? 0), 0)
+  const counted = past.some(p => p.points)
   return {
-    score: ride ? Math.min(100, r.score + ride) : r.score,
+    score: r.cap ? r.score : Math.max(0, Math.min(100, r.score - fromRides)),
     recovery: r.recovery ?? null,
-    deductions: parts.filter(p => p.key !== 'yesterday'),
+    parts: parts.filter(p => p.group !== 'past').map(({ key, points }) => ({ key, points })),
+    phase: r.phase ?? null,
     available_hours: r.availHours ?? null,
-    advice: ride ? null : r.rec?.label ?? null,
+    advice: counted ? null : r.rec?.label ?? null,
   }
 }
 
@@ -149,7 +155,7 @@ const LOOKUPS = {
   },
 
   get_readiness_journal: {
-    description: "The rider's scored days between two dates: the readiness the app showed, leaving out yesterday's ride (score 0-100, the wearable recovery it started from, the points taken off for the calendar, stress, injury and illness, longest free window in hours, the advice when no ride counted), the stress, injury and illness they reported, and the option they picked (easier / plan / pick / push / coach) with its workout name, minutes and planned TSS.",
+    description: "The rider's scored days between two dates: the readiness the app showed, leaving out everything worked out from rides (score 0-100 without the training-load part, the wearable recovery, the points each of this morning's inputs added or took off: wearable recovery against the rider's usual, calendar, stress, injury, illness; the training phase it was judged in; longest free window in hours; the advice when no ride counted), the stress, injury and illness they reported, and the option they picked (easier / plan / pick / push / coach) with its workout name, minutes and planned TSS.",
     input_schema: dateSchema(),
     run: async ({ db, userId, today }, input) => {
       const { start, end } = dateRange(input, today)

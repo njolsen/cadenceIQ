@@ -15,11 +15,13 @@ import { loadDay, saveDay } from '../../services/scheduleApi'
 import { loadRides } from '../../services/ridesApi'
 import { toIsoDate, todayIso } from '../../lib/dates'
 import { getWhoopStatus, getWhoopRecovery, connectWhoop, WHOOP_DISCONNECTED } from '../../services/whoopApi'
-import { syncWhoopDays } from '../../services/recoveryApi'
+import { syncWhoopDays, loadRecoveryDays } from '../../services/recoveryApi'
 import AnalyticsSection from '../analytics/AnalyticsSection'
 import ActivityDetailModal from './ActivityDetailModal'
 import WeeklyCalendar from './calendar/WeeklyCalendar'
 import OverviewTab from './overview/OverviewTab'
+import { BASELINE_DAYS } from './overview/readiness'
+import { addDays } from '../../lib/pmc'
 import CoachPanel from './coach/CoachPanel'
 import GettingStarted from './GettingStarted'
 import { useCalendars } from './useCalendars'
@@ -154,6 +156,18 @@ export default function AthleteSection() {
       .catch(err => { if (current) setDataError(err.message) })
     return () => { current = false }
   }, [userId])
+
+  // The last 30 days of saved wearable recovery: readiness reads this morning's recovery
+  // against the rider's own usual (CIQ-123), Why? reads HRV / resting HR / sleep against it.
+  // Optional: without it the wearable is read against a typical recovery.
+  const [recoveryHistory, setRecoveryHistory] = useState(null)
+  useEffect(() => {
+    let current = true
+    loadRecoveryDays(userId, addDays(todayDate, -BASELINE_DAYS), addDays(todayDate, -1))
+      .then(days => { if (current) setRecoveryHistory(days) })
+      .catch(() => {})
+    return () => { current = false }
+  }, [userId, todayDate])
 
   // Today's schedule, bedtime and modifiers.
   useEffect(() => {
@@ -379,6 +393,8 @@ export default function AthleteSection() {
           <WeeklyCalendar
             seasonData={seasonData}
             seasonWeeks={plan.weeks}
+            trainingPlan={trainingPlan}
+            recoveryHistory={recoveryHistory}
             activityByDate={activityByDate}
             athleteFtp={profile.ftp}
             today={today}
@@ -461,6 +477,9 @@ export default function AthleteSection() {
           workouts={workouts}
           activityByDate={activityByDate}
           races={seasonData.races ?? []}
+          trainingPlan={trainingPlan}
+          seasonWeeks={plan.weeks}
+          recoveryHistory={recoveryHistory}
           onOpenCalendar={() => setActiveTab('Training & Racing Calendar')}
           onOpenAnalytics={tab => { setAnalyticsTab(tab); setActiveTab('Analytics') }}
           onAddWorkout={handleAddWorkout}

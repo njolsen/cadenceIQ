@@ -3,7 +3,7 @@
 // POLICY_VERSION whenever what riders agree to changes: everyone is asked again on next load.
 // Each section is { heading, text: [paragraphs] } or { heading, list: [items] } (or both).
 
-export const POLICY_VERSION = '2026-12-13.1'
+export const POLICY_VERSION = '2026-12-13.2'
 export const POLICY_DATE = 'December 13, 2026'
 
 // Shown on the pages when set (VITE_CONTACT_EMAIL); otherwise riders use the Feedback button.
@@ -33,7 +33,7 @@ export const PRIVACY = [
       'Your profile: name, location, photo, FTP, weight, power zones, units, time zone, racing categories and USA Cycling license number — whatever you choose to enter.',
       'Your rides: time, duration, distance, climbing, power, heart rate, cadence, calories and which bike, from Strava, Garmin Connect, Zwift, Whoop and .fit files you upload. From Garmin Connect we also keep the name of the device that recorded the ride. We do not keep GPS tracks or maps.',
       'Health data, if you connect Whoop: daily recovery, heart-rate variability (HRV), resting heart rate, sleep and strain.',
-      'Your days: wake and bed times, the commitments you add (and, if you connect Google Calendar or add a calendar by its link, the times and titles of that day’s events), how stressed, injured or ill you said you felt, and the readiness and advice the app showed you (worked out from your wearable’s recovery, yesterday’s rides, your calendar and what you said you felt).',
+      'Your days: wake and bed times, the commitments you add (and, if you connect Google Calendar or add a calendar by its link, the times and titles of that day’s events), how stressed, injured or ill you said you felt, and the readiness and advice the app showed you (worked out from your training history, your wearable’s recovery against your usual, your calendar, your season plan, training plan and races, and what you said you felt).',
       'Your plans and calendar: races, season dates and season plan, workouts and training plans.',
       'Your answers to Build my plan, if you save them: goals, fitness, the time you have, work and family, injuries and preferences.',
       'Your garage: bikes, parts, wear, bike fits, and any bike photos or fit reports you upload.',

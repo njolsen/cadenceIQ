@@ -82,7 +82,7 @@ year for the keys above that can be swapped without riders noticing.
 | Class | Meaning | Rules |
 |---|---|---|
 | **Health** | HRV, resting HR, sleep, recovery, injury, illness and stress notes | explicit consent (CIQ-34); never shown to anyone but the rider; never to AI unless the coach is on and the rider asked |
-| **Strava** | anything that came only from Strava | only the rider sees it; never sent to AI (readiness counts yesterday's rides, so that part is left out of what the coach sees, CIQ-122); deleted on disconnect (CIQ-40, `docs/strava-terms.md`) |
+| **Strava** | anything that came only from Strava | only the rider sees it; never sent to AI (readiness counts the training load from rides, so that part is left out of what the coach sees, CIQ-122 / CIQ-123); deleted on disconnect (CIQ-40, `docs/strava-terms.md`) |
 | **Personal** | name, email, profile, rides, calendar titles, plans, photos, coach chats | the rider's own; calendar titles and coach text never logged |
 | **Credential** | OAuth tokens | service key only, encrypted (CIQ-29), not in the export |
 | **Operational** | sync runs, usage counts, settings | no personal content |

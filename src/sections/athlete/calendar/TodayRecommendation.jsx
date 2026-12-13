@@ -1,7 +1,8 @@
 import { TODAY } from './calendarData'
 import { toIsoDate } from '../../../lib/dates'
-import { scoreColor, scoreDay, internalHealth, yesterdayLoad } from '../overview/readiness'
-import { todayOptions, loadContext, coachCall, ROLE_LABEL } from '../overview/todayOptions'
+import { scoreColor, scoreDay, internalHealth } from '../overview/readiness'
+import { todayOptions, coachCall, ROLE_LABEL } from '../overview/todayOptions'
+import { readinessContext } from '../overview/readinessContext'
 import { minutesText } from '../overview/todayPlan'
 import { ZONE_LEGEND } from './workout-builder/workoutMath'
 import { tint } from '../../../lib/colors'
@@ -12,8 +13,9 @@ const KIND_COLOR = { rest: 'var(--color-faint)', easy: 'var(--zone-1)', enduranc
 const ZONE_COLOR = Object.fromEntries(ZONE_LEGEND.map(([color, name]) => [name, color]))
 
 // Yesterday's training → today's advice, at the top of the calendar. today: today's saved
-// day (null until loaded); whoopLive: today's live Whoop values.
-export default function TodayRecommendation({ today, whoopLive, activityByDate, userWorkouts, seasonData }) {
+// day (null until loaded); whoopLive: today's live Whoop values; seasonWeeks, trainingPlan and
+// recoveryHistory: what readiness weighs beyond the day (CIQ-123, readinessContext()).
+export default function TodayRecommendation({ today, whoopLive, activityByDate, userWorkouts, seasonData, seasonWeeks, trainingPlan, recoveryHistory }) {
   const d = new Date(TODAY + 'T12:00:00')
   d.setDate(d.getDate() - 1)
   const yesterdayStr = toIsoDate(d)
@@ -42,9 +44,9 @@ export default function TodayRecommendation({ today, whoopLive, activityByDate, 
   // choices as the Overview (readiness.js scoreDay, overview/todayOptions.js).
   const whoop = internalHealth(whoopLive)
   const rides = Object.values(activityByDate).flat()
-  const load = loadContext(rides, TODAY)
-  const yLoad = yesterdayLoad(stravaYest.map(a => ({ tss: a.est_tss, intensityFactor: !a.tss_estimated ? a.intensity_factor ?? null : null })), load.ctl)
-  const scores = today ? scoreDay(today, whoop, false, yLoad).scores : null
+  const context = readinessContext({ day: TODAY, rides, trainingPlan, seasonWeeks, races: seasonData?.races ?? [], recoveries: recoveryHistory })
+  const { load } = context
+  const scores = today ? scoreDay(today, whoop, false, context).scores : null
   let shown = null
   if (today?.choice) {
     shown = { name: today.choice.label, minutes: today.choice.minutes, zones: today.choice.zones ?? [], why: `Picked on the Overview (${ROLE_LABEL[today.choice.option] ?? today.choice.option}).`, kind: today.choice.kind }
