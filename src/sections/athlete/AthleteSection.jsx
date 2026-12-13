@@ -22,7 +22,7 @@ import WeeklyCalendar from './calendar/WeeklyCalendar'
 import OverviewTab from './overview/OverviewTab'
 import CoachPanel from './coach/CoachPanel'
 import GettingStarted from './GettingStarted'
-import { useGoogleCalendar } from './useGoogleCalendar'
+import { useCalendars } from './useCalendars'
 import SeasonViewModal from './season/SeasonViewModal'
 import { seasonPlan, usualWeek } from './season/seasonPlan'
 import { raceForecasts } from './season/raceForecast'
@@ -179,7 +179,7 @@ export default function AthleteSection() {
     return daySaves.current
   }
 
-  const gcal = useGoogleCalendar({ todayDate, todayReady: todayStatus === 'ready', saveToday: handleSaveToday })
+  const calendars = useCalendars({ todayDate, todayReady: todayStatus === 'ready', saveToday: handleSaveToday, timezone: profile?.timezone })
 
   // Races from the old workouts file join the race list once, unless already there.
   useEffect(() => {
@@ -423,13 +423,13 @@ export default function AthleteSection() {
     <div className="max-w-6xl w-full mx-auto px-6 pt-4 pb-6">
       {pageTop}
       {seasonBanner}
-      {gcal.connectError && (
+      {calendars.connectError && (
         <div
           className="mb-4 px-4 py-3 rounded-xl text-sm flex items-center justify-between"
           style={{ backgroundColor: 'rgb(var(--rgb-bad) / 0.1)', color: 'var(--color-bad-text)', border: '0.5px solid rgb(var(--rgb-bad) / 0.25)' }}
         >
-          <span><strong>Google Calendar connection failed:</strong> {gcal.connectError}</span>
-          <button onClick={gcal.clearConnectError} className="ml-4 opacity-60 hover:opacity-100">✕</button>
+          <span><strong>Google Calendar connection failed:</strong> {calendars.connectError}</span>
+          <button onClick={calendars.clearConnectError} className="ml-4 opacity-60 hover:opacity-100">✕</button>
         </div>
       )}
       {whoopError && (
@@ -457,7 +457,7 @@ export default function AthleteSection() {
           todayStatus={todayStatus}
           onRetryToday={() => setTodayReload(n => n + 1)}
           onSaveToday={handleSaveToday}
-          calendarSync={gcal.connected ? gcal : null}
+          calendarSync={calendars.connected ? calendars : null}
           workouts={workouts}
           activityByDate={activityByDate}
           races={seasonData.races ?? []}

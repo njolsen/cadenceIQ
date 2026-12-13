@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { toDec, toLabel } from './dayTime'
 import { BLOCK_DEFAULTS } from './readiness'
+import { isCalendarBlock } from './calendarBlocks'
 import TimeInput from './TimeInput'
 import { tint } from '../../../lib/colors'
 
@@ -167,11 +168,11 @@ export default function ScheduleBlocks({ blocks, bed, planEvents, readOnly, onCh
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-1.5 flex-wrap">
                 <p className="text-xs font-semibold">{b.label}</p>
-                {b.source === 'google' && (
+                {isCalendarBlock(b) && (
                   <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded shrink-0"
                     title={b.edited ? 'Edited here, so the calendar no longer updates it' : 'Kept in step with your calendar until you edit it'}
                     style={{ backgroundColor: 'rgb(var(--rgb-blue) / 0.10)', color: 'var(--color-blue-text)' }}>
-                    Google Calendar{b.edited ? ' · edited' : ''}
+                    {b.calName ?? 'Google Calendar'}{b.edited ? ' · edited' : ''}
                   </span>
                 )}
               </div>
