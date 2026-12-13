@@ -1,0 +1,87 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Lock } from 'lucide-react'
+import Avatar from '../../components/Avatar'
+import RaceCategoryBadges from '../../components/RaceCategoryBadges'
+import { OPEN_PROFILE } from '../../components/layout/ProfileModal'
+import { useProfile } from '../../context/ProfileContext'
+import { toIsoDate, todayIso } from '../../lib/dates'
+import { wattsPerKg } from '../../lib/rideRecords'
+import { weightToDisplay, weightUnit } from '../../lib/units'
+import { loadRides } from '../../services/ridesApi'
+import { loadSeason, updateRace } from '../../services/seasonApi'
+import ProfileRaces from './ProfileRaces'
+import RideRecords from './RideRecords'
+
+// My profile (CIQ-55): the rider's own page. Who they are, their races and results, and their
+// best rides. Seen only by them: groups see first name, last initial and photo, nothing else.
+export default function ProfileTab({ userId }) {
+  const { profile } = useProfile()
+  const [races, setRaces] = useState({ list: [], status: 'loading' })
+  const [rides, setRides] = useState({ list: [], status: 'loading' })
+
+  const loadRaces = useCallback(() => {
+    setRaces(r => ({ ...r, status: 'loading' }))
+    loadSeason(userId)
+      .then(data => setRaces({ list: data.races ?? [], status: 'ready' }))
+      .catch(() => setRaces({ list: [], status: 'error' }))
+  }, [userId])
+
+  const loadAllRides = useCallback(() => {
+    const end = new Date()
+    const start = new Date(end)
+    start.setFullYear(end.getFullYear() - 2)
+    setRides(r => ({ ...r, status: 'loading' }))
+    loadRides(userId, toIsoDate(start), toIsoDate(end), profile.ftp)
+      .then(data => setRides({ list: Object.values(data.byDate ?? {}).flat(), status: data.status }))
+      .catch(() => setRides({ list: [], status: 'error' }))
+  }, [userId, profile.ftp])
+
+  useEffect(() => { loadRaces() }, [loadRaces])
+  useEffect(() => { loadAllRides() }, [loadAllRides])
+
+  async function saveResult(id, result) {
+    const saved = await updateRace(userId, id, { result })
+    setRaces(r => ({ ...r, list: r.list.map(x => (x.id === id ? saved : x)) }))
+  }
+
+  const name = [profile.firstName, profile.lastName].filter(Boolean).join(' ') || 'Your name'
+  const wkg = wattsPerKg(profile.ftp, profile.weight)
+  const stats = [
+    { label: 'FTP', value: profile.ftp ? `${profile.ftp} W` : '—' },
+    { label: 'Weight', value: profile.weight ? `${weightToDisplay(profile.weight, profile.units)} ${weightUnit(profile.units)}` : '—' },
+    { label: 'W/kg', value: wkg ? wkg.toFixed(2) : '—' },
+  ]
+
+  return (
+    <div className="space-y-4">
+      <section className="card px-5 py-4">
+        <div className="flex items-start gap-4">
+          <Avatar firstName={profile.firstName} lastName={profile.lastName} avatarUrl={profile.avatarUrl} size={56} />
+          <div className="flex-1 min-w-0">
+            <h2 className="text-lg font-semibold leading-tight">{name}</h2>
+            {profile.location && <p className="text-sm" style={{ color: 'var(--color-text-muted)' }}>{profile.location}</p>}
+            <RaceCategoryBadges categories={profile.raceCategories} className="mt-2" />
+          </div>
+          <button className="btn-ghost text-xs shrink-0" onClick={() => window.dispatchEvent(new Event(OPEN_PROFILE))}>Edit profile</button>
+        </div>
+        <div className="grid grid-cols-3 mt-4 pt-3" style={{ borderTop: 'var(--border)' }}>
+          {stats.map(s => (
+            <div key={s.label}>
+              <p className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>{s.label}</p>
+              <p className="data-value text-base font-semibold">{s.value}</p>
+            </div>
+          ))}
+        </div>
+        <p className="text-[11px] mt-3 flex items-center gap-1.5" style={{ color: 'var(--color-text-muted)' }}>
+          <Lock size={12} strokeWidth={1.75} />
+          Only you see this page. In a group, members see your first name, last initial and photo.
+        </p>
+      </section>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+        <ProfileRaces races={races.list} status={races.status} today={todayIso()} onRetry={loadRaces} onSaveResult={saveResult} />
+        <RideRecords rides={rides.list} status={rides.status} units={profile.units} onRetry={loadAllRides} />
+      </div>
+    </div>
+  )
+}
