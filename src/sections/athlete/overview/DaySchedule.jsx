@@ -2,8 +2,7 @@ import { CalendarDays } from 'lucide-react'
 import { useEffect } from 'react'
 import { toDec, toLabel } from './dayTime'
 import MiniTimeline from './MiniTimeline'
-import ModifierRow from './ModifierRow'
-import { scoreColor } from './readiness'
+import { calendarPoints } from './readiness'
 import TimeInput from './TimeInput'
 import ScheduleBlocks from './ScheduleBlocks'
 import { applyBlockEdits, isCalendarBlock } from './calendarBlocks'
@@ -34,16 +33,16 @@ function CalendarSyncLine({ sync, count }) {
   )
 }
 
-// The day's inputs (bedtime, schedule blocks, modifiers, Log): a drawer on desktop, a full
-// screen on a phone. Every change goes through save(patch); readOnly shows a past day as saved.
+// The day's schedule (bedtime, schedule blocks from the calendars or added by hand), behind the
+// calendar's part of readiness (CIQ-122): a drawer on desktop, a full screen on a phone.
+// Every change goes through save(patch); readOnly shows a past day as saved.
 // calendarSync: the calendars' sync state for today (useCalendars: { names, state, failed, syncedAt, refresh }),
 // null when it isn't connected or the day is read-only.
-export default function PlanMyDay({ day, scores, whoop, wake, effectiveBed, readOnly, planEvents, calendarSync, save, onClose }) {
-  const { blocks, bed, stress, injury } = day
-  const hasCheckedIn = Boolean(day.loggedAt)
-  const { windows, freeHours: totalFreeHours, modPenalty, externalScore } = scores
+export default function DaySchedule({ day, scores, whoop, wake, effectiveBed, readOnly, planEvents, calendarSync, save, onClose }) {
+  const { blocks, bed } = day
+  const { windows, freeHours: totalFreeHours, bookedHours } = scores
   const bestWindow = windows[0] ?? { duration: 0 }
-  const extScoreColor = scoreColor(externalScore)
+  const points = Math.round(calendarPoints(bookedHours))
   const dateLabel = new Date(day.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
 
   useEffect(() => {
@@ -60,15 +59,15 @@ export default function PlanMyDay({ day, scores, whoop, wake, effectiveBed, read
       style={{ backgroundColor: 'rgb(var(--rgb-navy) / 0.4)', backdropFilter: 'blur(4px)' }}
       onClick={e => { if (e.target === e.currentTarget) onClose() }}
     >
-      <div role="dialog" aria-modal="true" aria-labelledby="plan-my-day-title"
+      <div role="dialog" aria-modal="true" aria-labelledby="day-schedule-title"
         className="h-full w-full sm:max-w-[520px] flex flex-col"
         style={{ backgroundColor: 'var(--color-white)', boxShadow: '-12px 0 48px rgb(var(--rgb-black) / 0.18)' }}>
 
-        {/* Header: title, close, and the day's timeline + external load as it changes */}
+        {/* Header: title, close, and the day's timeline + what the calendar costs readiness */}
         <div className="px-6 pt-5 pb-4 shrink-0" style={{ borderBottom: 'var(--border)' }}>
           <div className="flex items-start justify-between gap-3 mb-3">
             <div>
-              <h2 id="plan-my-day-title" className="font-semibold text-base">{readOnly ? 'Day as saved' : 'Plan my day'}</h2>
+              <h2 id="day-schedule-title" className="font-semibold text-base">{readOnly ? 'Schedule as saved' : 'Your schedule'}</h2>
               <p className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>{dateLabel}</p>
             </div>
             <button onClick={onClose} aria-label="Close"
@@ -79,9 +78,9 @@ export default function PlanMyDay({ day, scores, whoop, wake, effectiveBed, read
           </div>
           <div className="flex items-center gap-3">
             <MiniTimeline wake={wake} bed={effectiveBed} blocks={blocks} windows={windows} dark={false} />
-            <div className="flex items-baseline shrink-0" title="External load score">
-              <span className="data-value text-xl font-bold leading-none" style={{ color: extScoreColor.text }}>{externalScore}</span>
-              <span className="text-[10px] ml-1" style={{ color: 'var(--color-text-muted)' }}>/ 100</span>
+            <div className="flex items-baseline shrink-0" title="What the calendar takes off readiness">
+              <span className="data-value text-xl font-bold leading-none" style={{ color: points ? 'var(--color-medium-text)' : 'var(--color-good-text)' }}>{points ? `−${points}` : '0'}</span>
+              <span className="text-[10px] ml-1" style={{ color: 'var(--color-text-muted)' }}>readiness</span>
             </div>
           </div>
         </div>
@@ -155,90 +154,12 @@ export default function PlanMyDay({ day, scores, whoop, wake, effectiveBed, read
 
           </div>
 
-          {/* ── Step 3: Modifiers ── */}
-          <div className="mb-5 pt-5" style={{ borderTop: 'var(--border)' }}>
-            <div className="flex items-center gap-2.5 mb-3">
-              <span className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 text-xs font-bold"
-                style={{ backgroundColor: 'var(--color-blue-text)', color: 'var(--color-white)' }}>3</span>
-              <p className="section-title">Enter Modifiers</p>
-            </div>
-            <div className="pl-7 space-y-1.5">
-              <ModifierRow
-                label="Stress"
-                options={[
-                  { value: 'none', label: 'None' },
-                  { value: 'mild', label: 'Mild' },
-                  { value: 'moderate', label: 'Moderate' },
-                  { value: 'severe', label: 'Severe' },
-                ]}
-                value={stress}
-                onChange={v => save({ stress: v })}
-                disabled={readOnly}
-              />
-              <ModifierRow
-                label="Injury"
-                options={[
-                  { value: 'none', label: 'None' },
-                  { value: 'minor', label: 'Minor' },
-                  { value: 'major', label: 'Major' },
-                ]}
-                value={injury}
-                onChange={v => save({ injury: v })}
-                disabled={readOnly}
-              />
-            </div>
-          </div>
-
-          {/* ── Score breakdown + Log ── */}
-          <div className="pt-4" style={{ borderTop: 'var(--border)' }}>
-            <div className="flex items-center gap-2 mb-4 text-[11px] flex-wrap">
-              <div className="flex items-baseline gap-0.5 px-2.5 py-1.5 rounded-lg" style={{ backgroundColor: 'rgb(var(--rgb-good) / 0.08)' }}>
-                <span style={{ color: 'var(--color-good-text)' }}>Free time</span>
-                <span className="data-value font-bold ml-1" style={{ color: 'var(--color-good-text)' }}>{totalFreeHours.toFixed(1)}h</span>
-              </div>
-              {modPenalty > 0 && <>
-                <span style={{ color: 'var(--color-text-muted)' }}>−</span>
-                <div className="flex items-baseline gap-0.5 px-2.5 py-1.5 rounded-lg" style={{ backgroundColor: 'rgb(var(--rgb-bad) / 0.06)' }}>
-                  <span style={{ color: 'var(--color-bad-text)' }}>Modifiers</span>
-                  <span className="data-value font-bold ml-1" style={{ color: 'var(--color-bad-text)' }}>{modPenalty}</span>
-                </div>
-              </>}
-              <span style={{ color: 'var(--color-text-muted)' }}>=</span>
-              <div className="flex items-baseline gap-0.5 px-2.5 py-1.5 rounded-lg" style={{ backgroundColor: extScoreColor.bg }}>
-                <span className="data-value font-bold" style={{ color: extScoreColor.text }}>{externalScore}</span>
-                <span style={{ color: 'var(--color-text-muted)' }}>/100</span>
-              </div>
-            </div>
-
-            {readOnly ? (
-              <p className="text-[11px]" style={{ color: hasCheckedIn ? 'var(--color-good-text)' : 'var(--color-text-muted)' }}>
-                {hasCheckedIn
-                  ? `Day logged at ${new Date(day.loggedAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`
-                  : 'This day was not logged.'}
-              </p>
-            ) : hasCheckedIn ? (
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 text-[11px]" style={{ color: 'var(--color-good-text)' }}>
-                  <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: 'var(--color-good)' }} />
-                  Day logged · readiness active
-                </div>
-                <button
-                  onClick={() => save({ loggedAt: null })}
-                  className="text-[11px] px-2.5 py-1 rounded transition-colors"
-                  style={{ border: 'var(--border)', color: 'var(--color-text-muted)' }}
-                >
-                  Update
-                </button>
-              </div>
-            ) : (
-              <button
-                onClick={() => { save({ loggedAt: new Date().toISOString() }); onClose() }}
-                className="w-full py-2.5 rounded-xl text-sm font-semibold transition-colors hover:opacity-90"
-                style={{ backgroundColor: 'var(--color-blue-text)', color: 'var(--color-white)' }}
-              >
-                Log today's readiness
-              </button>
-            )}
+          {/* ── What it means for readiness ── */}
+          <div className="pt-4 text-[12px]" style={{ borderTop: 'var(--border)', color: 'var(--color-text-muted)' }}>
+            <span className="data-value font-semibold" style={{ color: 'var(--color-text)' }}>{bookedHours} h</span> booked,{' '}
+            <span className="data-value font-semibold" style={{ color: 'var(--color-text)' }}>{totalFreeHours.toFixed(1)} h</span> free.
+            {' '}{points ? `Booked time beyond a normal day takes ${points} off readiness.` : 'Nothing taken off readiness for the calendar.'}
+            {' '}Stress, injury and illness are set on the Overview.
           </div>
           </div>
         </div>

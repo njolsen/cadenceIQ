@@ -69,15 +69,15 @@ export function yesterdayStory(y, isToday = true) {
 
 const VERB = { rest: 'Take a rest day', easy: 'Keep it easy', endurance: 'Ride steady', hard: 'A good day to go hard', long: 'Go long' }
 
-// todayStory({ scores, options, choice, planned, factors, race, logged, saved }) →
+// todayStory({ scores, options, choice, planned, factors, race, saved }) →
 //   { headline, lines: [string], kinds: [string], chips: [{ label, value, tone }] }
 // kinds: what each line is about, body | form | plan | time | race (form comes from rides).
 // scores: dayScores(); options: todayOptions() | null; choice: today's saved pick | null;
 // planned: { name, minutes, tss, kind } (plannedWorkout of today's bike workout) | null;
-// factors: adviceFactors() (strongest first); race: nextRace() | null; logged: day logged;
+// factors: adviceFactors() (strongest first); race: nextRace() | null;
 // saved: the readiness snapshot saved with a past day (its advice wins over a recompute).
 // tone is 'good' | 'medium' | 'bad' | 'neutral' (only what hurts gets a colour).
-export function todayStory({ scores, options = null, choice = null, planned = null, factors = [], race = null, logged = false, saved = null }) {
+export function todayStory({ scores, options = null, choice = null, planned = null, factors = [], race = null, saved = null }) {
   const best = scores.windows?.[0] ?? null
   const call = coachCall(options)
 
@@ -92,7 +92,7 @@ export function todayStory({ scores, options = null, choice = null, planned = nu
   else if (planned && call.role === 'coach' && LEVEL[planned.kind] === LEVEL[call.kind]) headline = `Trim your plan: ${call.name}`
   else if (planned && LEVEL[planned.kind] > LEVEL[call.kind]) headline = `Ease off: ${lowerFirst(call.name)} instead of ${planned.name}`
   else headline = `${VERB[call.kind]}: ${lowerFirst(call.name)}`
-  if (!choice && call && call.kind !== 'rest' && logged && best && !headline.startsWith('Ease off')) headline += ` from ${toLabel(best.start)}`
+  if (!choice && call && call.kind !== 'rest' && best && !headline.startsWith('Ease off')) headline += ` from ${toLabel(best.start)}`
 
   const lines = [], kinds = []
   const add = (kind, line) => { lines.push(line); kinds.push(kind) }
@@ -114,14 +114,14 @@ export function todayStory({ scores, options = null, choice = null, planned = nu
     else if (call?.role === 'coach') add('plan', `Your calendar has ${what}; today calls for a trimmed version.`)
     else add('plan', `Your calendar has ${what}.`)
   }
-  // Time, once the day is planned (until then the header's subline asks for that, CIQ-100).
-  if (logged && best) add('time', `Your longest free window is ${minutesText(Math.round(best.duration * 60))}, ${toLabel(best.start)}–${toLabel(best.end)}.`)
-  else if (logged) add('time', 'No free window today.')
+  // Time: the calendar's free window.
+  if (best) add('time', `Your longest free window is ${minutesText(Math.round(best.duration * 60))}, ${toLabel(best.start)}–${toLabel(best.end)}.`)
+  else add('time', 'No free window today.')
   if (race && race.days <= 14) add('race', race.days === 0 ? `Race day: ${race.name}.` : `${race.name} is in ${race.days} day${race.days === 1 ? '' : 's'}.`)
 
   // The numbers that drive it.
   const chips = []
   if (options?.form != null) chips.push({ label: 'form', value: signed(options.form), tone: options.form <= -30 ? 'bad' : options.form <= -10 ? 'medium' : 'neutral' })
-  if (logged && best) chips.push({ label: 'free', value: `${toLabel(best.start)}–${toLabel(best.end)}`, tone: 'neutral' })
+  if (best) chips.push({ label: 'free', value: `${toLabel(best.start)}–${toLabel(best.end)}`, tone: 'neutral' })
   return { headline, lines, kinds, chips }
 }

@@ -1,13 +1,12 @@
 // Why today's advice is what it is (CIQ-21): the inputs that drove it, strongest first, and
 // what would change it. Pure; TodayOptions.jsx shows both under the options.
 
-import { trainingRec, STRESS_PENALTY, INJURY_PENALTY, SCORE_GOOD, SCORE_MEDIUM } from './readiness'
+import { trainingRec, NO_WEARABLE_BASE, SCORE_GOOD, SCORE_MEDIUM } from './readiness'
 import { minutesText } from './todayPlan'
 import { addDays } from '../../../lib/pmc'
 
 const READINESS_CUTS = [45, 75]          // where trainingRec changes with readiness
 const WINDOW_CUTS = [0.75, 1.25, 2, 3]   // …and with the best window (hours)
-const ASSUMED = 60                       // trainingRec's moderate guess without a reading
 const BASELINE_DAYS = 7
 const MIN_BASELINE_DAYS = 3
 
@@ -25,18 +24,20 @@ export function recoveryBaseline(recoveries, day) {
 const tone = score => (score >= SCORE_GOOD ? 'good' : score >= SCORE_MEDIUM ? 'medium' : 'bad')
 const level = kind => ({ rest: 0, easy: 1, endurance: 2, hard: 3, long: 3 }[kind])
 
-// adviceFactors({ scores, day, whoop, baseline }) → up to 3 of [{ text, tone: 'good' |
-// 'medium' | 'bad' | 'neutral' }], the inputs that weighed most on today's advice.
-// scores: dayScores(); day: the saved day (its stress / injury); whoop: internalHealth();
-// baseline: recoveryBaseline() | null.
-export function adviceFactors({ scores, day = {}, whoop = {}, baseline = null, limit = 3 }) {
+// adviceFactors({ scores, whoop, baseline }) → up to 3 of [{ text, tone: 'good' |
+// 'medium' | 'bad' | 'neutral', ride? }], the inputs that weighed most on today's advice.
+// ride: true when the text holds numbers from rides (yesterday's ride, or a readiness that
+// counts it): those never go to the AI coach (storyFacts()), so no Strava or Garmin data does.
+// scores: dayScores() (its deductions: yesterday, calendar, stress, injury, illness);
+// whoop: internalHealth(); baseline: recoveryBaseline() | null.
+export function adviceFactors({ scores, whoop = {}, baseline = null, limit = 3 }) {
   const out = []
-  const add = (weight, text, t) => out.push({ weight, text, tone: t })
+  const add = (weight, text, t, ride = false) => out.push({ weight, text, tone: t, ride })
   const r = scores.adviceReadiness
-  const logged = scores.readiness != null
+  const fromRides = (scores.deductions ?? []).some(d => d.key === 'yesterday')
 
-  if (r == null) add(100, 'No recovery reading: the advice assumes moderate readiness', 'neutral')
-  else add(80, logged ? `Readiness ${r}${scores.partial ? ' (external load only)' : ''}` : `Recovery ${r}%`, tone(r))
+  add(80, `Readiness ${r}`, tone(r), fromRides)
+  if (scores.partial) add(60, `No wearable recovery: the score starts from ${NO_WEARABLE_BASE}`, 'neutral')
 
   // The window: limiting when more time would have meant a bigger day.
   const avail = scores.availHours ?? 0
@@ -66,14 +67,18 @@ export function adviceFactors({ scores, day = {}, whoop = {}, baseline = null, l
     }
   }
 
-  // The day's own load, once logged.
-  if (logged) {
-    if (scores.externalScore < SCORE_MEDIUM) add(55, `A full day: external load ${scores.externalScore}`, 'bad')
-    if (STRESS_PENALTY[day.stress]) add(40 + STRESS_PENALTY[day.stress], `${cap(day.stress)} stress (−${STRESS_PENALTY[day.stress]})`, 'bad')
-    if (INJURY_PENALTY[day.injury]) add(40 + INJURY_PENALTY[day.injury], `${cap(day.injury)} injury (−${INJURY_PENALTY[day.injury]})`, 'bad')
+  // What took the score down: yesterday's ride, the calendar, what the rider reported.
+  const TEXT = {
+    yesterday: d => `Yesterday's ride, ${d.detail}`,
+    calendar: d => `Full calendar, ${d.detail}`,
+    stress: d => `${cap(d.detail)} stress`,
+    injury: d => `${cap(d.detail)} injury`,
+    illness: d => (d.detail === 'sick' ? 'Feeling sick' : 'Head cold'),
   }
+  for (const d of scores.deductions ?? []) add(40 + d.points, `${TEXT[d.key](d)}: −${d.points}`, 'bad', d.key === 'yesterday')
+  if (scores.cap) add(95, `${scores.cap.key === 'illness' ? 'Sick' : 'A major injury'}: readiness capped at ${scores.cap.max}`, 'bad')
 
-  return out.sort((a, b) => b.weight - a.weight).slice(0, limit).map(({ text, tone: t }) => ({ text, tone: t }))
+  return out.sort((a, b) => b.weight - a.weight).slice(0, limit).map(({ text, tone: t, ride }) => (ride ? { text, tone: t, ride } : { text, tone: t }))
 }
 
 const cap = s => s[0].toUpperCase() + s.slice(1)
@@ -83,19 +88,16 @@ const cap = s => s[0].toUpperCase() + s.slice(1)
 export function adviceChanges({ scores }) {
   const out = []
   const r = scores.adviceReadiness
-  const used = r ?? ASSUMED
   const avail = scores.availHours ?? 0
-  const label = scores.readiness != null ? 'Readiness' : 'Recovery'
   const rec = scores.rec
-  if (r == null) out.push(`A recovery reading: today assumes ${ASSUMED}, so a real score could move the advice either way`)
 
-  const up = READINESS_CUTS.find(c => c > used && trainingRec(avail, c).label !== rec.label)
-  if (up != null && r != null) out.push(`${label} ${up}+ (now ${r}): ${trainingRec(avail, up).label}`)
+  const up = READINESS_CUTS.find(c => c > r && trainingRec(avail, c).label !== rec.label)
+  if (up != null) out.push(`Readiness ${up}+ (now ${r}): ${trainingRec(avail, up).label}`)
 
-  const wider = WINDOW_CUTS.find(c => c > avail && trainingRec(c, used).label !== rec.label)
-  if (wider != null) out.push(`A ${minutesText(wider * 60)} window (now ${minutesText(Math.round(avail * 60))}): ${trainingRec(wider, used).label}`)
+  const wider = WINDOW_CUTS.find(c => c > avail && trainingRec(c, r).label !== rec.label)
+  if (wider != null) out.push(`A ${minutesText(wider * 60)} window (now ${minutesText(Math.round(avail * 60))}): ${trainingRec(wider, r).label}`)
 
-  const down = [...READINESS_CUTS].reverse().find(c => c <= used && trainingRec(avail, c - 1).label !== rec.label)
-  if (down != null && r != null) out.push(`${label} under ${down}: ${trainingRec(avail, down - 1).label}`)
+  const down = [...READINESS_CUTS].reverse().find(c => c <= r && trainingRec(avail, c - 1).label !== rec.label)
+  if (down != null) out.push(`Readiness under ${down}: ${trainingRec(avail, down - 1).label}`)
   return out
 }

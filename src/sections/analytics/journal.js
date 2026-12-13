@@ -45,15 +45,15 @@ export function adherence(recKind, actualKind) {
   return diff === 0 ? 'followed' : diff < 0 ? 'easier' : 'harder'
 }
 
-// The day's readiness as the Overview showed it: the snapshot saved when it was logged, or,
-// for days logged before snapshots existed, recomputed from the saved inputs.
+// The day's readiness as the Overview showed it: the snapshot it saved, or, for days logged
+// before snapshots existed, recomputed from the saved inputs (without yesterday's load).
 function readinessFor(day, recovery) {
+  if (day?.readiness) return { ...day.readiness, source: 'saved' }
   if (!day?.loggedAt) return null
-  if (day.readiness) return { ...day.readiness, source: 'saved' }
   const scores = dayScores({
     wake: day.wake ?? recovery?.wakeTime ?? '06:00', bed: day.bed ?? '22:00',
-    blocks: day.blocks, stress: day.stress, injury: day.injury,
-    recovery: recovery?.recovery ?? null, loggedAt: day.loggedAt,
+    blocks: day.blocks, stress: day.stress, injury: day.injury, illness: day.illness,
+    recovery: recovery?.recovery ?? null,
   })
   return {
     score: scores.readiness, partial: scores.partial, recovery: recovery?.recovery ?? null,
@@ -62,7 +62,7 @@ function readinessFor(day, recovery) {
   }
 }
 
-// What a logged day is judged against: the choice picked on the Overview (CIQ-79 / CIQ-83:
+// What a day is judged against: the choice picked on the Overview (CIQ-79 / CIQ-83:
 // easier / plan / pick / push / coach, or a pre-CIQ-83 conservative / balanced / ambitious),
 // or the advice when nothing was picked. → { kind, label, option } | null
 export function dayTarget(readiness, choice) {

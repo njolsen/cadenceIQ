@@ -76,7 +76,7 @@ const restart = async () => { server.close(); await start() }
 beforeEach(async () => {
   tables = {
     app_settings: [{ id: true, coach_enabled: true, coach_daily_cap: 5, coach_monthly_limit_usd: 5 }],
-    schedule_days: [{ user_id: ME, date: TODAY, logged_at: new Date().toISOString(), ai_story: null }],
+    schedule_days: [{ user_id: ME, date: TODAY, readiness: { score: 70 }, ai_story: null }],
     coach_usage: [],
   }
   db = fakeDb(tables)
@@ -104,7 +104,7 @@ describe("the coach's wording for the Overview (CIQ-71)", () => {
 
   it('needs a rider, today and a logged day', async () => {
     expect((await ask({ date: '2020-01-01', facts: FACTS })).status).toBe(400)
-    tables.schedule_days[0].logged_at = null
+    tables.schedule_days[0].readiness = null
     expect((await ask()).status).toBe(409)
     userId = undefined
     expect((await ask()).status).toBe(401)

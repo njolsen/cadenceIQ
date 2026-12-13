@@ -66,10 +66,10 @@ export default function ReadinessJournal({ userId, activities, today }) {
     <div className="space-y-4">
       <WeeklyReview userId={userId} rows={rows} activities={activities} today={today} earliest={start} />
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <Stat label="Days logged" sub={`last ${JOURNAL_DAYS} days, before today`}>
+        <Stat label="Days scored" sub={`last ${JOURNAL_DAYS} days, before today`}>
           <span className="data-value font-semibold">{stats.logged}</span>
         </Stat>
-        <Stat label="Followed advice" sub={stats.logged ? `${stats.followed} of ${stats.logged} days` : 'no logged days yet'}>
+        <Stat label="Followed advice" sub={stats.logged ? `${stats.followed} of ${stats.logged} days` : 'no scored days yet'}>
           <span className="data-value font-semibold">{stats.followedPct == null ? '—' : `${stats.followedPct}%`}</span>
         </Stat>
         <Stat label="Went easier / harder" sub="than advised">
@@ -77,7 +77,7 @@ export default function ReadinessJournal({ userId, activities, today }) {
           <span className="text-sm mx-1.5" style={{ color: 'var(--color-faint)' }}>/</span>
           <span className="data-value font-semibold" style={{ color: ADHERENCE.harder.color }}>{stats.harder}</span>
         </Stat>
-        <Stat label="Avg readiness" sub="on logged days">
+        <Stat label="Avg readiness" sub="on scored days">
           <Score value={stats.avgReadiness} />
         </Stat>
       </div>
@@ -97,7 +97,7 @@ export default function ReadinessJournal({ userId, activities, today }) {
         ) : (
           <p className="text-[12px]" style={{ color: 'var(--color-text-muted)' }}>
             Shows Whoop recovery the morning after days you followed the advice, went easier or went harder.
-            Needs {MIN_OUTCOME_DAYS} logged days with a Whoop recovery the next morning ({stats.outcomeDays} so far).
+            Needs {MIN_OUTCOME_DAYS} scored days with a Whoop recovery the next morning ({stats.outcomeDays} so far).
           </p>
         )}
       </div>
@@ -120,14 +120,14 @@ export default function ReadinessJournal({ userId, activities, today }) {
                 style={{ borderBottom: 'var(--border)' }}>
                 <span className="font-medium">{dayLabel(r.date)}{r.date === today && <span className="ml-1.5 text-[10px]" style={{ color: 'var(--color-pink-text)' }}>today</span>}</span>
                 <span className="sm:order-none order-1 text-right sm:text-left"
-                  title={recomputed ? 'Recomputed from the saved day: logged before the journal saved scores' : r.readiness?.partial ? 'External load only (no Whoop recovery)' : undefined}>
+                  title={recomputed ? 'Recomputed from the saved day: logged before the journal saved scores' : r.readiness?.partial ? 'No wearable recovery: started from an assumed score' : undefined}>
                   <span className="sm:hidden text-[11px] mr-1" style={{ color: 'var(--color-text-muted)' }}>Ready</span>
                   <Score value={r.readiness?.score} prefix={recomputed ? '~' : ''} />
                 </span>
                 <span className="hidden sm:inline"><Score value={r.recovery} /></span>
                 <span className="col-span-2 sm:col-span-1 order-2 sm:order-none truncate" style={{ color: r.readiness ? 'var(--color-text)' : 'var(--color-faint)' }}>
                   <span className="sm:hidden text-[11px] mr-1" style={{ color: 'var(--color-text-muted)' }}>Advised</span>
-                  {r.target ? r.target.label : 'Not logged'}
+                  {r.target ? r.target.label : 'Not scored'}
                   {r.target?.option && (
                     <span className="text-[10px] ml-1.5" style={{ color: 'var(--color-text-muted)' }}>picked · {(ROLE_LABEL[r.target.option] ?? r.target.option).toLowerCase()}</span>
                   )}

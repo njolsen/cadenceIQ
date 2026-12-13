@@ -26,7 +26,7 @@ export const SOURCES = [
     note: 'Whoop is the record for health: recovery, sleep, calories and strain. Its workouts don\'t show as rides; the ride comes from your Garmin or Zwift.',
     leaving: 'CadenceIQ stops reading Whoop. Recovery days already saved stay.' },
   { key: 'google', short: 'Your busy times, read only', name: 'Google Calendar', icon: 'calendar', kind: 'oauth', brings: 'Your busy times, so the free time for riding is worked out. Read only.',
-    note: 'Today\'s meetings and events become blocks in Plan my day; edit or remove any of them. All-day events, declined invites and events marked free are left out. CadenceIQ never changes your calendar.',
+    note: 'Today\'s meetings and events become blocks in your day on the Overview (Schedule), where they count toward readiness; edit or remove any of them. All-day events, declined invites and events marked free are left out. CadenceIQ never changes your calendar.',
     leaving: 'CadenceIQ stops reading your calendar and gives up its access. Blocks already on today\'s schedule stay until you remove them.' },
   { key: 'wahoo', short: 'Rides and workouts', name: 'Wahoo', icon: 'navigation', kind: 'soon', story: 'CIQ-56', brings: 'Rides and workouts sent to your head unit.' },
   { key: 'oura', short: 'Sleep and readiness', name: 'Oura Ring', icon: 'circle-dot', kind: 'soon', brings: 'Sleep and readiness from your ring.' },

@@ -6,9 +6,9 @@
 //
 // facts are what the browser's rules already show that doesn't come from rides (aiStory.js
 // storyFacts()); only the fields below are kept, so nothing from rides, Strava's included, can
-// reach Claude. Generated once per rider per day, only once the day is logged, and saved on
+// reach Claude. Generated once per rider per day, only once the app has saved the day's score, and saved on
 // that day's row (schedule_days.ai_story, with the facts it was written from): a request with
-// the same facts returns it without calling Claude; changed facts (the day re-logged, a pick)
+// the same facts returns it without calling Claude; changed facts (a reported item, a pick)
 // write it again, within the daily cap.
 // Off → "Coach is off" and the app keeps the rules wording. Never log the facts or the text.
 
@@ -87,14 +87,14 @@ function storyRouter({
 
     const date = String(req.body?.date ?? '')
     if (!nearToday(date)) return res.status(400).json({ error: 'Only today can be written' })
-    const { data: row, error } = await db.from('schedule_days').select('logged_at, ai_story').eq('user_id', req.userId).eq('date', date).maybeSingle()
+    const { data: row, error } = await db.from('schedule_days').select('readiness, ai_story').eq('user_id', req.userId).eq('date', date).maybeSingle()
     if (error) { console.error('Coach story read failed:', error.message); return res.status(502).json({ error: "Couldn't read your day" }) }
     const facts = cleanFacts(req.body?.facts)
     if (!facts) return res.status(400).json({ error: 'Nothing to word yet' })
     const saved = row?.ai_story
     if (saved?.today && JSON.stringify(saved.facts) === JSON.stringify(facts)) return res.json({ story: saved, saved: true })
     if (!g.on) return res.status(429).json({ error: 'The coach has reached its limit for now', off: true, reason: g.reason })
-    if (!row?.logged_at) return res.status(409).json({ error: 'Log your day first' })
+    if (!row?.readiness) return res.status(409).json({ error: 'Today has no score yet' })
 
     client ??= makeClient(apiKey)
     const usage = {}
