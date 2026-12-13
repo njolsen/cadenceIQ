@@ -25,6 +25,7 @@ const { asRider }                                                               
 const { adminRouter }                                                               = require('./admin.cjs')
 const { calendarFeedsRouter }                                                       = require('./calendarFeeds.cjs')
 const { signupRouter }                                                              = require('./signup.cjs')
+const { getSegments }                                                               = require('./stravaSegments.cjs')
 const { webhookRouter }                                                             = require('./stravaWebhook.cjs')
 const { coachRouter }                                                               = require('./coach.cjs')
 const { storyRouter }                                                               = require('./coachStory.cjs')
@@ -288,6 +289,18 @@ app.get('/api/strava/history', async (req, res) => {
     res.json({ activities: await getStravaHistory(since, ftp) })
   } catch (err) {
     console.error('/api/strava/history error:', err.message)
+    res.status(502).json({ error: err.message })
+  }
+})
+
+// A Strava ride's notable segment efforts (CIQ-117), fetched once when its detail is opened.
+app.get('/api/strava/segments/:id', async (req, res) => {
+  if (!/^\d{1,20}$/.test(req.params.id)) return res.status(400).json({ error: 'Strava activity id required' })
+  try {
+    res.json(await getSegments(req.params.id))
+  } catch (err) {
+    if (err.status === 404 || err.status === 409) return res.status(err.status).json({ error: err.message })
+    console.error('/api/strava/segments error:', err.message)
     res.status(502).json({ error: err.message })
   }
 })

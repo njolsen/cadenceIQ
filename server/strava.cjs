@@ -200,15 +200,26 @@ async function disconnectStrava() {
 
 // ─── Activities ────────────────────────────────────────────────────────────────
 
+// Errors carry .status (429 = Strava's rate limit, 404 = gone at Strava) for callers that care.
 async function stravaFetch(pathname, params = {}) {
   const token = await getAccessToken()
   const url = new URL(`${API_BASE}${pathname}`)
   Object.entries(params).forEach(([k, v]) => v != null && url.searchParams.set(k, v))
-  debugLog('[Strava fetch]', pathname)
+  debugLog('[Strava fetch]', pathname.replace(/\d+/g, ':id'))
   const res = await fetch(url.toString(), { headers: { Authorization: `Bearer ${token}` } })
-  if (res.status === 429) throw new Error('Strava rate limit reached (100 requests per 15 min). Try again later')
-  if (!res.ok) throw upstreamError('Strava API', res.status, await res.text())
+  if (res.status === 429) {
+    throw Object.assign(new Error('Strava rate limit reached (100 requests per 15 min). Try again later'), { status: 429 })
+  }
+  if (!res.ok) throw Object.assign(upstreamError('Strava API', res.status, await res.text()), { status: res.status })
   return res.json()
+}
+
+// The rider whose Strava this request uses: { connected, userId } (userId null for the
+// session file). Loading the session first fills in the local server's single rider.
+async function currentRider() {
+  const session = await getSession()
+  const { store } = riders.current()
+  return { connected: Boolean(session), userId: store.kind === 'db' ? store.userId : null }
 }
 
 // Every activity that started between two epoch seconds (end optional), oldest first.
@@ -313,4 +324,6 @@ module.exports = {
   getStravaActivities,
   getStravaHistory,
   mapActivity,
+  stravaFetch,
+  currentRider,
 }

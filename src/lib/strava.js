@@ -11,3 +11,61 @@ export function stravaActivityUrl(act) {
   const id = ids.map(String).find(x => /^strava_\d+$/.test(x))
   return id ? `https://www.strava.com/activities/${id.slice('strava_'.length)}` : null
 }
+
+// The Strava activity id behind a ride (its own or a folded copy's), for the segments call.
+export function stravaActivityId(act) {
+  return stravaActivityUrl(act)?.split('/').pop() ?? null
+}
+
+export const segmentUrl = effort => (effort?.segmentId ? `https://www.strava.com/segments/${effort.segmentId}` : null)
+
+const RANK_WORDS = ['', 'PR', '2nd best', '3rd best']
+const place = n => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`
+
+// A notable segment effort's badges (CIQ-117), most important first: the best overall
+// (KOM / QOM, as Strava names it for the rider), a top 10 overall, the rider's own top 3,
+// a Local Legend. kind: 'crown' | 'top' | 'pr' | 'legend'.
+export function effortBadges(effort, crown) {
+  const out = []
+  if (effort?.komRank === 1) out.push({ kind: 'crown', label: crown || 'KOM / QOM' })
+  else if (effort?.komRank) out.push({ kind: 'top', label: `${place(effort.komRank)} overall` })
+  if (effort?.prRank) out.push({ kind: 'pr', label: RANK_WORDS[effort.prRank] })
+  if (effort?.localLegend) out.push({ kind: 'legend', label: 'Local Legend' })
+  return out
+}
+
+// 75 → '1:15', 3725 → '1:02:05'
+export function segmentTime(seconds) {
+  if (!Number.isFinite(seconds) || seconds < 0) return ''
+  const h = Math.floor(seconds / 3600)
+  const m = Math.floor((seconds % 3600) / 60)
+  const s = String(Math.round(seconds % 60)).padStart(2, '0')
+  return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`
+}
+
+// A segment's length and grade in the profile's units: '1.2 km · 5.1%' / '0.75 mi · 5.1%'.
+export function segmentLine(effort, units) {
+  const bits = []
+  if (Number.isFinite(effort?.distanceM)) {
+    bits.push(units === 'metric'
+      ? `${(effort.distanceM / 1000).toFixed(1)} km`
+      : `${(effort.distanceM / 1609.344).toFixed(2)} mi`)
+  }
+  if (Number.isFinite(effort?.grade)) bits.push(`${effort.grade.toFixed(1)}%`)
+  return bits.join(' · ')
+}
+
+// The line under a ride's segments: '2 PRs and 1 top 10 of 14 segments'.
+export function segmentsSummary(extras) {
+  const efforts = extras?.efforts ?? []
+  if (!efforts.length) {
+    return extras?.segmentCount ? `No PRs or top 10s on ${extras.segmentCount} segment${extras.segmentCount === 1 ? '' : 's'}` : 'No segments on this ride'
+  }
+  const prs = efforts.filter(e => e.prRank === 1).length
+  const tops = efforts.filter(e => e.komRank).length
+  const bits = []
+  if (prs) bits.push(`${prs} PR${prs === 1 ? '' : 's'}`)
+  if (tops) bits.push(`${tops} top 10${tops === 1 ? '' : 's'}`)
+  const head = bits.length ? bits.join(' and ') : `${efforts.length} notable effort${efforts.length === 1 ? '' : 's'}`
+  return extras.segmentCount ? `${head} of ${extras.segmentCount} segment${extras.segmentCount === 1 ? '' : 's'}` : head
+}

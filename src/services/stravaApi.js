@@ -69,3 +69,13 @@ export async function importStravaHistory(userId, ftp) {
   }
   return { saved: rows.length, summary: await stravaImportSummary(userId) }
 }
+
+// A Strava ride's notable segment efforts (CIQ-117): { status: 'ok' | 'old' | 'limited' | 'gone', efforts, … }.
+// The server asks Strava once per ride and keeps the answer on the ride's Strava row.
+export async function loadSegments(stravaId) {
+  const r = await apiFetch(`/api/strava/segments/${encodeURIComponent(stravaId)}`)
+  if (r.status === 404) return { status: 'none' } // not a saved Strava ride of this rider
+  if (r.status === 409) return { status: 'disconnected' }
+  if (!r.ok) throw new Error("Couldn't load Strava segments")
+  return r.json()
+}
