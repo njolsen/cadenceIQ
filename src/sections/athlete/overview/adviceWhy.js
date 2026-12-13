@@ -1,7 +1,7 @@
 // Why today's advice is what it is (CIQ-21): the inputs that drove it, strongest first, and
 // what would change it. Pure; TodayOptions.jsx shows both under the options.
 
-import { trainingRec, partText, SCORE_GOOD, SCORE_MEDIUM } from './readiness'
+import { trainingRec, partText, lifeText, ORDINARY_DAY, SCORE_GOOD, SCORE_MEDIUM } from './readiness'
 import { minutesText } from './todayPlan'
 import { addDays } from '../../../lib/pmc'
 
@@ -26,18 +26,18 @@ const level = kind => ({ rest: 0, easy: 1, endurance: 2, hard: 3, long: 3 }[kind
 
 // adviceFactors({ scores, whoop, baseline }) → up to 3 of [{ text, tone: 'good' |
 // 'medium' | 'bad' | 'neutral', ride? }], the inputs that weighed most on today's advice.
-// ride: true when the text holds numbers from rides (the past's parts: form, a fitness climb,
-// hard days in a row, or a readiness that counts them): those never go to the AI coach
-// (storyFacts()), so no Strava or Garmin data does.
-// scores: dayScores() (its parts: past form / ramp / streak, present wearable / calendar /
-// stress / injury / illness; its outlook);
+// ride: true when the text holds numbers from rides (the past's parts: fresh and form, or a
+// readiness that counts them): those never go to the AI coach (storyFacts()), so no Strava or
+// Garmin data does.
+// scores: dayScores() (its parts: past fresh / form, present recovery / life with its items;
+// its outlook);
 // whoop: internalHealth(); baseline: recoveryBaseline() | null.
 export function adviceFactors({ scores, whoop = {}, baseline = null, limit = 3 }) {
   const out = []
   const add = (weight, text, t, ride = false) => out.push({ weight, text, tone: t, ride })
   const r = scores.adviceReadiness
   const parts = scores.parts ?? []
-  const fromRides = parts.some(p => p.group === 'past' && p.points !== 0)
+  const fromRides = parts.some(p => p.group === 'past')
 
   add(80, `Readiness ${r}`, tone(r), fromRides)
   if (scores.partial) add(60, 'No wearable recovery this morning', 'neutral')
@@ -70,16 +70,22 @@ export function adviceFactors({ scores, whoop = {}, baseline = null, limit = 3 }
     }
   }
 
-  // What moved the score: the training behind it (past) and this morning (present).
+  // What moved the score: each part well above or below an ordinary day (70), and each thing
+  // that took the life score down.
   for (const p of parts) {
-    if (p.points === 0) continue
-    add(40 + Math.abs(p.points), `${partText(p, scores.outlook)}: ${p.points > 0 ? '+' : '−'}${Math.abs(p.points)}`, p.points > 0 ? 'good' : 'bad', p.group === 'past')
+    if (p.key === 'life') {
+      for (const i of p.items) add(40 + (-i.points * p.weight), `${lifeText(i)}: life −${-i.points}`, 'bad')
+      continue
+    }
+    const off = p.score - ORDINARY_DAY
+    if (Math.abs(off) < 10) continue
+    add(40 + Math.abs(off) * p.weight, `${partText(p, scores.outlook)}: ${p.score}/100`, off > 0 ? 'good' : 'bad', p.group === 'past')
   }
   // What it was judged against: the phase and a race close by (from the plan, not from rides).
   const o = scores.outlook
   if (o?.race && o.race.days <= 14) add(70, `${o.label}: an ${o.race.priority[0]} race in ${o.race.days} ${o.race.days === 1 ? 'day' : 'days'}`, 'neutral')
   else if (o && o.phase !== 'none') add(30, `${o.label} phase`, 'neutral')
-  const CAP = { illness: 'Sick', injury: 'A major injury', recovery: 'A red recovery' }
+  const CAP = { illness: 'Sick', injury: 'A major injury', recovery: 'A red recovery', noData: 'No rides or wearable to go on' }
   if (scores.cap) add(95, `${CAP[scores.cap.key]}: readiness capped at ${scores.cap.max}`, 'bad')
 
   return out.sort((a, b) => b.weight - a.weight).slice(0, limit).map(({ text, tone: t, ride }) => (ride ? { text, tone: t, ride } : { text, tone: t }))

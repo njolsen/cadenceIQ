@@ -9,7 +9,6 @@
 // "Do this" puts on the calendar what the choice shows.
 
 import { stepLoad, pmcSeries, addDays } from '../../../lib/pmc'
-import { isHardRide } from '../../../lib/tss'
 import { plannedWorkout, minutesText } from './todayPlan'
 import { SCORE_MEDIUM } from './readiness'
 import { biggerPlan, trimmedPlan, asWorkout } from './planVariants'
@@ -94,25 +93,21 @@ const PUSH_WHY = {
 
 // What the rider's recent load looks like, from their rides: yesterday's fitness and fatigue
 // (lib/pmc.js), the last 7 days' TSS and what today's rides have added so far.
-// → { ctl, atl, ctlWeekAgo, hardStreak (hard days in a row up to yesterday), last7Tss, doneTss }
-// (ctl / atl / ctlWeekAgo null without ride history).
+// → { ctl, atl, yesterdayTss (readiness' fresh score, CIQ-124), last7Tss, doneTss }
+// (ctl / atl null without ride history).
 export function loadContext(rides, day) {
   const series = pmcSeries(rides, addDays(day, -1))
   const last = series[series.length - 1] ?? null
-  const weekAgo = series.length > 7 ? series[series.length - 8] : null
   const weekStart = addDays(day, -7)
-  let last7 = 0, done = 0
-  const hardDays = new Set()
+  const yesterday = addDays(day, -1)
+  let last7 = 0, done = 0, yTss = 0
   for (const r of rides) {
     if (r.date >= weekStart && r.date < day) last7 += r.est_tss || 0
     else if (r.date === day) done += r.est_tss || 0
-    if (r.date < day && isHardRide(r)) hardDays.add(r.date)
+    if (r.date === yesterday) yTss += r.est_tss || 0
   }
-  // Hard days in a row, ending yesterday (readiness, CIQ-123).
-  let hardStreak = 0
-  while (hardDays.has(addDays(day, -(hardStreak + 1)))) hardStreak += 1
   return {
-    ctl: last?.ctl ?? null, atl: last?.atl ?? null, ctlWeekAgo: weekAgo?.ctl ?? null, hardStreak,
+    ctl: last?.ctl ?? null, atl: last?.atl ?? null, yesterdayTss: Math.round(yTss),
     last7Tss: Math.round(last7), doneTss: Math.round(done),
   }
 }

@@ -1,47 +1,47 @@
+import { useState } from 'react'
 import { partText } from './readiness'
+import ReadinessFormula from './ReadinessFormula'
 
 const soft = a => `rgb(var(--rgb-white) / ${a})`
-const signed = n => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0')
-const tone = n => (n > 0 ? 'var(--color-good)' : n < 0 ? 'var(--color-medium)' : 'var(--color-white)')
-const CAP_LABEL = { illness: 'Sick, capped at', injury: 'Injured, capped at', recovery: 'Red recovery, capped at' }
+const NAMES = { fresh: 'Fresh', form: 'Form', recovery: 'Recovery', life: 'Life' }
+const CAP_LABEL = { illness: 'sick', injury: 'injured', recovery: 'red recovery', noData: 'no rides or wearable' }
+const tone = score => (score >= 80 ? 'var(--color-good)' : score < 60 ? 'var(--color-medium)' : 'var(--color-white)')
 
-// How today's readiness is built (CIQ-123), on the navy header: the start, what the past
-// (training load) and the present (this morning) add or take, a cap, the score; then the
-// future it was judged against (the phase and the next race). Each group lists its parts
-// on hover and below for screen readers. scores: dayScores().
+// How today's readiness is built (CIQ-124), on the navy header: each part's score and weight,
+// the weighted average, a cap; then the phase and race it was judged against, and the full
+// formula one tap away (ReadinessFormula). scores: dayScores().
 export default function ScoreBuild({ scores }) {
+  const [open, setOpen] = useState(false)
   const { outlook } = scores
-  const lines = group => scores.parts.filter(p => p.group === group).map(p => `${partText(p, outlook)}: ${signed(p.points)}`)
-  const group = (label, key, empty) => {
-    const items = lines(key)
-    const value = scores.groups[key]
-    const title = items.length ? items.join('\n') : empty
-    return (
-      <span className="flex items-baseline gap-2" title={title}>
-        {op(value < 0 ? '−' : '+')}
-        <span className="whitespace-nowrap">{label} <span className="data-value font-semibold" style={{ color: tone(value) }}>{Math.abs(value)}</span></span>
-        <span className="sr-only">({title})</span>
-      </span>
-    )
-  }
   const race = outlook.race
-  const future = [
+  const ahead = [
     outlook.phase !== 'none' ? `${outlook.label}${outlook.phase === 'race' ? '' : ' phase'}` : 'No plan or race set',
     race && `${race.name || 'Next race'} (${race.priority[0]} race) in ${race.days} ${race.days === 1 ? 'day' : 'days'}`,
-    scores.history && `fatigue to ${outlook.floor}% of fitness is fine`,
+    scores.history && `form line ${outlook.line}% of fitness`,
   ].filter(Boolean).join(' · ')
   return (
     <div className="space-y-0.5 text-[12px]" style={{ color: soft(0.7) }}>
       <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5" aria-label="How today's readiness is built">
-        <span className="whitespace-nowrap">Start <span className="data-value font-semibold" style={{ color: 'var(--color-white)' }}>{scores.start}</span></span>
-        {scores.history ? group('Past', 'past', 'Form within what the phase accepts')
-          : <span className="whitespace-nowrap" title="Not enough rides yet to judge training load">{op('·')} Past: too few rides</span>}
-        {group(scores.partial ? 'Present (no wearable)' : 'Present', 'present', 'Nothing taken off this morning')}
-        {scores.cap && <span className="flex items-baseline gap-2">{op('·')}<span className="whitespace-nowrap">{CAP_LABEL[scores.cap.key]} <span className="data-value font-semibold" style={{ color: 'var(--color-bad)' }}>{scores.cap.max}</span></span></span>}
+        {scores.parts.map((p, i) => (
+          <span key={p.key} className="flex items-baseline gap-2" title={partText(p, outlook)}>
+            {i > 0 && op('+')}
+            <span className="whitespace-nowrap">
+              {NAMES[p.key]} <span className="data-value font-semibold" style={{ color: tone(p.score) }}>{p.score}</span>
+              <span style={{ color: soft(0.45) }}> × {Math.round(p.weight * 100)}%</span>
+            </span>
+            <span className="sr-only">({partText(p, outlook)})</span>
+          </span>
+        ))}
         {op('=')}
-        <span className="data-value font-semibold" style={{ color: 'var(--color-white)' }}>{scores.readiness}</span>
+        <span className="data-value font-semibold" style={{ color: 'var(--color-white)' }}>{scores.cap ? Math.round(scores.parts.reduce((s, p) => s + p.score * p.weight, 0)) : scores.readiness}</span>
+        {scores.cap && <span className="whitespace-nowrap">{op('→')} {CAP_LABEL[scores.cap.key]}, capped at <span className="data-value font-semibold" style={{ color: 'var(--color-bad)' }}>{scores.cap.max}</span></span>}
+        <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open}
+          className="font-semibold underline underline-offset-2" style={{ color: 'var(--color-blue)' }}>
+          {open ? 'Hide formula' : 'How it\'s worked out'}
+        </button>
       </p>
-      <p style={{ color: soft(0.55) }}>Ahead: {future}</p>
+      <p style={{ color: soft(0.55) }}>Ahead: {ahead}{!scores.history && ' · too few rides yet to score fresh and form'}</p>
+      {open && <ReadinessFormula scores={scores} />}
     </div>
   )
 }
