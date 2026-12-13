@@ -11,6 +11,7 @@ import InstallCard from './InstallCard'
 import CoachMemoryCard from './CoachMemoryCard'
 import { useAuth } from '../../context/AuthContext'
 import ConnectionsList from '../connections/ConnectionsList'
+import CalendarLinks from '../connections/CalendarLinks'
 import { useConnections } from '../../hooks/useConnections'
 import { OPEN_SETTINGS, SETTINGS_PARAM } from '../../lib/connections'
 
@@ -24,6 +25,7 @@ const NAV_ITEMS = [
 
 // section: 'connections' scrolls to Connections (the Getting started checklist opens it so).
 function SettingsModal({ section, onClose }) {
+  const { enabled: authEnabled } = useAuth()
   const connections = useConnections()
   const connectionsRef = useRef(null)
   useEffect(() => {
@@ -63,6 +65,7 @@ function SettingsModal({ section, onClose }) {
               <p className="text-[11px] mt-0.5" style={{ color: 'var(--color-text-muted)' }}>Where your rides, recovery and schedule come from.</p>
             </div>
             <ConnectionsList connections={connections} manage />
+            {authEnabled && <div className="mt-2.5"><CalendarLinks /></div>}
           </section>
 
           <CoachMemoryCard />

@@ -99,6 +99,7 @@ year for the keys above that can be swapped without riders noticing.
 | `coach_messages`, `coach_memory`, `coach_feedback`, `coach_reviews` | coach chat, memories, thumbs, reviews | Personal (may contain Health) |
 | `coach_usage` | tokens and cost per question, no text | Operational |
 | `feedback` | testers' notes, page, browser, screenshot path | Personal |
+| `calendar_feeds` | calendars added by ICS link (CIQ-81): name, host, `url_enc` = the link, encrypted; riders read only name / host / date (column grants), only the server writes or reads the link | Personal; `url_enc`: Credential (not in the export) |
 | `integration_tokens` | Whoop / Strava / Google / Garmin tokens; `account_id` = Strava athlete id / Garmin user id | Credential |
 | `sync_runs`, `app_settings`, `app_admins` | job runs, switches, who's admin | Operational |
 | `waitlist` | email, consent time (no account) | Personal |
@@ -121,6 +122,7 @@ class; added to `EXPORT_TABLES` / the bucket lists in `services/exportApi.js` an
 | Cloudflare | DNS, Turnstile on sign-up | DNS lookups; browser + IP during the robot check | global |
 | Cloudflare Email Routing | forwards mail sent to hello@ / privacy@ | those messages in transit | global |
 | Strava, Whoop, Google | sources the rider connects | their own data, read-only scopes | US |
+| A calendar added by ICS link (Outlook, iCloud, …) | the rider's own calendar host, read by our server (CIQ-81) | a plain request for the feed from Vercel's address; we send nothing about the rider | the host's |
 | Garmin | Garmin Connect, a source the rider connects (CIQ-39) | pushes the rider's activities to us; we call it only for the user id, permissions and deregistration; Garmin data is never sold, shared, sent to AI or used to train AI (our Garmin app's terms) | US |
 | Google Fonts | the app's fonts, loaded by the browser | the browser's address on page load | global |
 | OpenStreetMap (Overpass, Nominatim) | Find shops near me in My Garage, called by the browser | the rider's location, only when they click it; not saved by us | EU |
@@ -181,6 +183,7 @@ values and no deployment addresses.
 
 | Date | System | Change | Why | By |
 |---|---|---|---|---|
+| 2026-12-12 | Supabase schema | `calendar_feeds` (RLS: riders select name / host / date and delete own rows; only the service key inserts or reads `url_enc`) | CIQ-81 | Claude |
 | 2026-12-12 | Vercel project | `WHOOP_CLIENT_ID` / `WHOOP_CLIENT_SECRET` (and `VITE_CONTACT_EMAIL`) now Production only, so no env var reaches previews; Deployment Protection → Vercel Authentication, Standard Protection (every deployment except the custom domain needs a team login); team reviewed: one member, the owner, with 2FA | CIQ-106, least privilege | owner, Claude checked |
 | 2026-12-12 | Garmin + Vercel env | Garmin app created (Activity API only, identifiable users, no data sale, redirect → /auth/garmin/callback); `GARMIN_CLIENT_ID` / `GARMIN_CLIENT_SECRET` / `GARMIN_REDIRECT_URI` set (Production, Sensitive); redeployed | CIQ-39 | owner, Claude checked |
 | 2026-12-12 | Supabase schema | `integration_tokens` provider `garmin` + one rider per Garmin account; `activities.device` | CIQ-39 | Claude |

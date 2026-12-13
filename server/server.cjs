@@ -23,6 +23,7 @@ const { getAdmin, userFromRequest }                                             
 const { accountRouter }                                                             = require('./account.cjs')
 const { asRider }                                                                   = require('./riderState.cjs')
 const { adminRouter }                                                               = require('./admin.cjs')
+const { calendarFeedsRouter }                                                       = require('./calendarFeeds.cjs')
 const { signupRouter }                                                              = require('./signup.cjs')
 const { webhookRouter }                                                             = require('./stravaWebhook.cjs')
 const { coachRouter }                                                               = require('./coach.cjs')
@@ -80,6 +81,7 @@ app.use('/api', async (req, res, next) => {
 
 // The owner's Testers card (CIQ-28): invite, list, remove / restore testers.
 app.use('/api/admin', adminRouter({ frontendOrigin: FRONTEND_ORIGIN }))
+app.use('/api/calendars', calendarFeedsRouter()) // calendars added by ICS link (CIQ-81)
 
 // The AI coach (CIQ-70): off unless ANTHROPIC_API_KEY is set and the owner switched it on.
 app.use('/api/coach/story', storyRouter()) // the Overview's wording (CIQ-71)

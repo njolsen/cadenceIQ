@@ -10,7 +10,7 @@ import { exportRow } from '../lib/garmin'
 //   data.json        every table, as stored
 //   csv/<table>.csv  the same rows, one spreadsheet per table
 //   files/<bucket>/  bike photos, fit reports and feedback screenshots
-// Left out: app tokens (never readable from the browser) and admin rights.
+// Left out: app tokens and calendar links (never readable from the browser) and admin rights.
 
 const PAGE = 1000
 
@@ -38,13 +38,15 @@ export const EXPORT_TABLES = [
   { table: 'coach_memory', order: ['id'] },
   { table: 'coach_feedback', order: ['id'] },
   { table: 'coach_reviews', order: ['id'] },
+  // The link itself is a secret only the server reads (CIQ-81): its name and host are exported.
+  { table: 'calendar_feeds', columns: 'id, user_id, name, host, created_at', order: ['id'] },
 ]
 const BUCKETS = ['bike-photos', 'fit-reports', 'feedback']
 
-async function readTable(userId, { table, own = 'user_id', order }) {
+async function readTable(userId, { table, own = 'user_id', columns = '*', order }) {
   const rows = []
   for (let from = 0; ; from += PAGE) {
-    let q = supabase.from(table).select('*').eq(own, userId)
+    let q = supabase.from(table).select(columns).eq(own, userId)
     for (const col of order) q = q.order(col)
     const { data, error } = await q.range(from, from + PAGE - 1)
     if (error) throw new Error(`Couldn't read your ${table.replace(/_/g, ' ')}`)

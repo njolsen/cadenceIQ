@@ -68,3 +68,33 @@ describe('localDayRange', () => {
     expect(new Date(timeMin).getHours()).toBe(0)
   })
 })
+
+describe('calendars added by ICS link (CIQ-81)', () => {
+  const ics = (id, title, h1, h2, feedId = 'f1', calName = 'Work') => ({ ...ev(id, title, h1, h2), source: 'ics', feedId, calName })
+
+  it('an ICS event becomes a block that names its calendar', () => {
+    expect(eventBlock(ics('i1', 'Review', 14, 15), DAY)).toEqual({
+      id: 'ics-i1', type: 'other', label: 'Review', start: '14:00', end: '15:00', source: 'ics', cal: 'ics:f1', calName: 'Work', eventId: 'i1',
+    })
+  })
+  it('folds Google and ICS events in together, in time order', () => {
+    const { blocks } = mergeCalendarBlocks([own], [ev('g1', 'Dentist', 16, 17), ics('i1', 'Review', 14, 15)], DAY)
+    expect(blocks.map(b => b.label)).toEqual(['Work', 'Review', 'Dentist'])
+  })
+  it('keeps the blocks of a calendar that could not be read this time', () => {
+    const first = mergeCalendarBlocks([], [ev('g1', 'Dentist', 16, 17), ics('i1', 'Review', 14, 15), ics('h1', 'School run', 8, 9, 'f2', 'Home')], DAY).blocks
+    // Home failed to load, and Work's meeting was cancelled.
+    expect(mergeCalendarBlocks(first, [ev('g1', 'Dentist', 16, 17)], DAY, [], ['ics:f2']).blocks.map(b => b.label)).toEqual(['School run', 'Dentist'])
+    // The server couldn't read any link: every ICS block stays.
+    expect(mergeCalendarBlocks(first, [ev('g1', 'Dentist', 16, 17)], DAY, [], ['ics']).blocks.map(b => b.label)).toEqual(['School run', 'Review', 'Dentist'])
+    // Google failed: its block stays.
+    expect(mergeCalendarBlocks(first, [], DAY, [], ['google']).blocks.map(b => b.label)).toEqual(['Dentist'])
+  })
+  it('editing or removing an ICS block works like a Google one', () => {
+    const prev = mergeCalendarBlocks([], [ics('i1', 'Review', 14, 15), ics('i2', 'Sync', 15, 16)], DAY).blocks
+    const next = [{ ...prev[0], end: '14:30' }]
+    const { blocks, calendar } = applyBlockEdits(prev, next, null)
+    expect(blocks[0].edited).toBe(true)
+    expect(calendar.ignored).toEqual(['i2'])
+  })
+})
