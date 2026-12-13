@@ -1,4 +1,4 @@
-import { gapsFromBlocks } from './dayTime'
+import { gapsFromBlocks, toDec } from './dayTime'
 
 // Today's Whoop readings, or null for anything missing. Never filled with sample values:
 // a missing reading stays missing so the screen can say so (CIQ-49).
@@ -16,7 +16,7 @@ export function internalHealth(live) {
   }
 }
 
-// With no recovery reading, recommendations take the moderate branch and say so.
+// With no score at all, recommendations take the moderate branch and say so.
 const UNKNOWN_READINESS = 60
 export const NO_RECOVERY_NOTE = 'No recovery data, so this assumes moderate readiness.'
 
@@ -41,10 +41,59 @@ export function readinessLabel(score) {
   return 'Rest recommended'
 }
 
-// External load modifier penalties (subtracted from time-availability score)
-export const STRESS_PENALTY  = { none: 0, mild: 10, moderate: 25, severe: 45 }
+// ── The readiness formula (CIQ-122) ──────────────────────────────────────────────────
+// Every number the score uses, in one place so it can be tuned. The score is
+//   start  = the wearable's recovery (0–100), or NO_WEARABLE_BASE without one (marked partial)
+//   − yesterday's load: its TSS against fitness + the hardest ride's IF (halved with a wearable,
+//     whose recovery has already seen part of it)
+//   − the calendar: booked hours beyond a normal day
+//   − what the rider reports: stress, injury, illness
+// clamped to 0–100, then capped when sick or badly injured. No log step: it always shows.
+export const NO_WEARABLE_BASE = 70
+export const WEARABLE_LOAD_WEIGHT = 0.5
+export const NO_WEARABLE_NOTE = `No wearable recovery, so the score starts from ${NO_WEARABLE_BASE}.`
+// TSS: each fitness-day (CTL) of load beyond one costs TSS_POINTS, up to TSS_MAX. Without a
+// fitness figure (CTL under 10), TSS_REF stands in for it.
+export const TSS_REF = 50
+export const TSS_POINTS = 10
+export const TSS_MAX = 20
+// IF of yesterday's hardest measured ride → points, hardest band first.
+export const INTENSITY_POINTS = [[1.0, 10], [0.9, 7], [0.85, 4]]
+// Calendar: booked hours between wake and bed beyond CALENDAR_FREE_HOURS cost
+// CALENDAR_POINTS_PER_HOUR each, up to CALENDAR_MAX.
+export const CALENDAR_FREE_HOURS = 4
+export const CALENDAR_POINTS_PER_HOUR = 2
+export const CALENDAR_MAX = 15
+export const STRESS_PENALTY  = { none: 0, mild: 5, moderate: 12, severe: 20 }
+export const INJURY_PENALTY  = { none: 0, minor: 10, major: 25 }
+export const ILLNESS_PENALTY = { none: 0, mild: 15, sick: 35 }
+// The most the score can be when sick (below the neck / fever) or with a major injury.
+export const READINESS_CAP = { illness: { sick: 30 }, injury: { major: 40 } }
 
-export const INJURY_PENALTY  = { none: 0, minor: 15, major: 45 }
+export const STRESS_OPTIONS  = [{ value: 'none', label: 'None' }, { value: 'mild', label: 'Mild' }, { value: 'moderate', label: 'Moderate' }, { value: 'severe', label: 'Severe' }]
+export const INJURY_OPTIONS  = [{ value: 'none', label: 'None' }, { value: 'minor', label: 'Minor' }, { value: 'major', label: 'Major' }]
+export const ILLNESS_OPTIONS = [{ value: 'none', label: 'None' }, { value: 'mild', label: 'Head cold' }, { value: 'sick', label: 'Sick' }]
+
+// Yesterday's load from recap()'s rides ({ tss, intensityFactor }) and fitness going into
+// today (CTL, or null) → { tss, intensity, ctl } | null (no rides).
+export function yesterdayLoad(rides = [], ctl = null) {
+  if (!rides.length) return null
+  const tss = Math.round(rides.reduce((s, r) => s + (r.tss || 0), 0))
+  const ifs = rides.map(r => r.intensityFactor).filter(v => v != null)
+  return { tss, intensity: ifs.length ? Math.max(...ifs) : null, ctl: ctl ?? null }
+}
+
+// Points yesterday's load takes off, before the wearable weighting.
+export function loadPoints(yesterday) {
+  if (!yesterday) return { tss: 0, intensity: 0 }
+  const ref = yesterday.ctl != null && yesterday.ctl >= 10 ? yesterday.ctl : TSS_REF
+  const tss = Math.min(TSS_MAX, Math.max(0, ((yesterday.tss - ref) / ref) * TSS_POINTS))
+  const band = yesterday.intensity != null ? INTENSITY_POINTS.find(([min]) => yesterday.intensity >= min) : null
+  return { tss, intensity: band ? band[1] : 0 }
+}
+
+export const calendarPoints = bookedHours =>
+  Math.min(CALENDAR_MAX, Math.max(0, (bookedHours - CALENDAR_FREE_HOURS) * CALENDAR_POINTS_PER_HOUR))
 
 // Training recommendation based on best available window + readiness (null = unknown).
 // kind: 'rest' | 'easy' | 'endurance' | 'hard' | 'long', what the journal compares rides with.
@@ -72,50 +121,69 @@ function recForReadiness(availHours, readiness) {
   return { kind: 'endurance', label: 'Endurance · 2–3h', desc: 'Long window but moderate readiness. Cap at 2.5h in Z2 — volume without intensity suits your current state.', color: 'var(--zone-2)' }
 }
 
-// One day's scores from its inputs: the saved day (wake/bed already resolved to clock
-// times), its modifiers and Whoop recovery (null when none). The Overview and the journal
-// both use this, so a past day is scored exactly as the Overview scored it.
-//   externalScore: free hours against a 7h reference (a full Cat 1 training day), minus the
-//     stress / injury penalties (commitments already reduce free hours).
-//   readiness: only once the day is logged; the average of recovery and external load, or
-//     external load alone without recovery (partial: true).
-export const FREE_HOURS_REF = 7
-export function dayScores({ wake, bed, blocks = [], stress = 'none', injury = 'none', recovery = null, loggedAt = null }) {
+// One day's scores from its inputs: the saved day (wake/bed already resolved to clock times),
+// what the rider reported, the wearable's recovery (null when none) and yesterday's load
+// (yesterdayLoad(), null when no ride). The Overview, the calendar's Today strip and the
+// journal all use this, so a day is scored the same everywhere.
+// → { windows, availHours, freeHours, bookedHours, base, partial, deductions: [{ key, label,
+//     points, detail }], cap: { key, max } | null, externalScore, readiness, adviceReadiness, rec }
+//   externalScore: 100 minus the day's own deductions (calendar, stress, injury, illness).
+export function dayScores({ wake, bed, blocks = [], stress = 'none', injury = 'none', illness = 'none', recovery = null, yesterday = null }) {
   const windows = gapsFromBlocks(wake, bed, blocks)
   const availHours = windows[0]?.duration ?? 0
   const freeHours = windows.reduce((s, w) => s + w.duration, 0)
-  const baseScore = Math.min(100, Math.round((freeHours / FREE_HOURS_REF) * 100))
-  const modPenalty = STRESS_PENALTY[stress] + INJURY_PENALTY[injury]
-  const externalScore = Math.max(0, Math.min(100, baseScore - modPenalty))
+  const bookedHours = Math.max(0, Math.round((toDec(bed) - toDec(wake) - freeHours) * 10) / 10)
   const hasRecovery = recovery != null
-  const readiness = !loggedAt ? null : hasRecovery ? Math.round((recovery + externalScore) / 2) : externalScore
-  // The readiness the advice is based on: the day's score once logged, otherwise the morning's
-  // recovery; null = unknown (the advice then assumes moderate readiness).
-  const adviceReadiness = hasRecovery ? (readiness ?? recovery) : null
-  const rec = trainingRec(availHours, adviceReadiness)
-  return { windows, availHours, freeHours, modPenalty, externalScore, readiness, adviceReadiness, partial: readiness !== null && !hasRecovery, rec }
+  const base = hasRecovery ? recovery : NO_WEARABLE_BASE
+
+  const weight = hasRecovery ? WEARABLE_LOAD_WEIGHT : 1
+  const load = loadPoints(yesterday)
+  const deductions = []
+  const add = (key, label, points, detail) => { const p = Math.round(points); if (p > 0) deductions.push({ key, label, points: p, detail }) }
+  if (yesterday) {
+    const detail = [`${yesterday.tss} TSS`, yesterday.intensity != null ? `IF ${yesterday.intensity.toFixed(2)}` : null].filter(Boolean).join(' · ')
+    add('yesterday', 'Yesterday', (load.tss + load.intensity) * weight, detail)
+  }
+  add('calendar', 'Calendar', calendarPoints(bookedHours), `${bookedHours} h booked`)
+  add('stress', 'Stress', STRESS_PENALTY[stress] ?? 0, stress)
+  add('injury', 'Injury', INJURY_PENALTY[injury] ?? 0, injury)
+  add('illness', 'Illness', ILLNESS_PENALTY[illness] ?? 0, illness)
+
+  const dayOwn = deductions.filter(d => d.key !== 'yesterday').reduce((s, d) => s + d.points, 0)
+  const total = deductions.reduce((s, d) => s + d.points, 0)
+  let readiness = Math.max(0, Math.min(100, Math.round(base - total)))
+  const caps = [['illness', READINESS_CAP.illness[illness]], ['injury', READINESS_CAP.injury[injury]]].filter(([, max]) => max != null && readiness > max)
+  const cap = caps.length ? caps.reduce((a, b) => (b[1] < a[1] ? b : a)) : null
+  if (cap) readiness = cap[1]
+  const rec = trainingRec(availHours, readiness)
+  return {
+    windows, availHours, freeHours, bookedHours, base, partial: !hasRecovery, deductions,
+    cap: cap ? { key: cap[0], max: cap[1] } : null,
+    externalScore: Math.max(0, 100 - dayOwn), readiness, adviceReadiness: readiness,
+    rec: hasRecovery ? rec : { ...rec, desc: `${rec.desc} ${NO_WEARABLE_NOTE}` },
+  }
 }
 
-// A saved day + Whoop (internalHealth) → { wake, bed, scores }, with the defaults the Overview
+// A saved day + Whoop (internalHealth) + yesterdayLoad() → { wake, bed, scores }, with the defaults the Overview
 // uses: wake from Whoop when it has one (a past day keeps the wake saved with it), 06:00 /
 // 22:00 only for the timeline math until the rider sets them. The Overview and the calendar's
 // Today strip both score today with this, so they give the same advice.
-export function scoreDay(day, whoop, readOnly = false) {
+export function scoreDay(day, whoop, readOnly = false, yesterday = null) {
   const wake = (readOnly ? day.wake : null) ?? whoop.wakeTime ?? day.wake ?? '06:00'
   const bed = day.bed ?? '22:00'
-  const scores = dayScores({ wake, bed, blocks: day.blocks, stress: day.stress, injury: day.injury, recovery: whoop.recovery, loggedAt: day.loggedAt })
+  const scores = dayScores({ wake, bed, blocks: day.blocks, stress: day.stress, injury: day.injury, illness: day.illness, recovery: whoop.recovery, yesterday })
   return { wake, bed, scores }
 }
 
-// What the Overview showed for a logged day, saved with it (schedule_days.readiness) so the
-// journal keeps the advice as given even if the formula changes later.
+// What the Overview showed for the day, saved with it (schedule_days.readiness) so the journal
+// keeps the score and advice as given even if the formula changes later.
 export function readinessSnapshot(scores, recovery) {
-  if (scores.readiness == null) return null
   return {
     score: scores.readiness,
     partial: scores.partial,
     recovery: recovery ?? null,
     external: scores.externalScore,
+    deductions: scores.deductions.map(({ key, points }) => ({ key, points })),
     availHours: Math.round(scores.availHours * 100) / 100,
     rec: { kind: scores.rec.kind, label: scores.rec.label },
   }

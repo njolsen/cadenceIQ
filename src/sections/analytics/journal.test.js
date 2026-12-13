@@ -67,12 +67,12 @@ describe('buildJournal', () => {
     expect(row.nextRecovery).toBe(81)
   })
   it('recomputes a day logged before snapshots, with that day\'s Whoop recovery', () => {
-    // 16 free hours → external 100; recovery 40 → readiness 70; ≥3h window, < 75 → endurance 2–3h
+    // recovery 70, nothing taken off → readiness 70; ≥3h window, < 75 → endurance 2–3h
     const [row] = buildJournal({
-      days: [logged('2026-12-02')], recoveries: { '2026-12-02': { recovery: 40 } },
+      days: [logged('2026-12-02')], recoveries: { '2026-12-02': { recovery: 70 } },
       rides: [], start, end: '2026-12-02',
     })
-    expect(row.readiness).toMatchObject({ score: 70, external: 100, recovery: 40, partial: false, source: 'recomputed' })
+    expect(row.readiness).toMatchObject({ score: 70, external: 100, recovery: 70, partial: false, source: 'recomputed' })
     expect(row.readiness.rec.kind).toBe('endurance')
     expect(row.adherence).toBe('easier')
   })
@@ -86,7 +86,12 @@ describe('buildJournal', () => {
     expect(dec3.target).toEqual({ kind: 'endurance', label: 'endurance', option: null })
     expect(dec3.adherence).toBe('followed')
   })
-  it('an unlogged day has no readiness or adherence', () => {
+  it('a saved snapshot counts without a log (CIQ-122)', () => {
+    const [row] = buildJournal({ days: [{ ...logged('2026-12-02', snap('endurance')), loggedAt: null }], rides: [ride('2026-12-02', 90)], start, end: '2026-12-02' })
+    expect(row.readiness).toMatchObject({ score: 70, source: 'saved' })
+    expect(row.adherence).toBe('followed')
+  })
+  it('a day with no snapshot and no log has no readiness or adherence', () => {
     const [row] = buildJournal({ days: [], rides: [ride('2026-12-02', 60)], start, end: '2026-12-02' })
     expect(row).toMatchObject({ readiness: null, target: null, adherence: null })
   })

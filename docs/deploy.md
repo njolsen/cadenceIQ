@@ -227,7 +227,7 @@ Free, and nothing to verify while you're the only user. One-time, in the Google 
 
 While the app is in Testing, Google shows an "unverified app" warning on the consent screen
 (continue past it) and **expires the connection after 7 days**: reconnect from Settings when
-the Plan my day line says access expired. Publishing the app for beta riders needs Google's
+the Overview's Schedule says access expired. Publishing the app for beta riders needs Google's
 verification of the calendar scope (free, takes a while); that's a beta-phase step.
 
 ## Encrypting the saved tokens (CIQ-29)

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { scoreColor, readinessLabel, trainingRec, internalHealth, dayScores, readinessSnapshot, NO_RECOVERY_NOTE, SCORE_GOOD, SCORE_MEDIUM } from './readiness'
+import { scoreColor, readinessLabel, trainingRec, internalHealth, dayScores, readinessSnapshot, yesterdayLoad, loadPoints, calendarPoints, NO_RECOVERY_NOTE, NO_WEARABLE_NOTE, NO_WEARABLE_BASE, SCORE_GOOD, SCORE_MEDIUM } from './readiness'
 
 describe('scoreColor', () => {
   it("uses Whoop's bands: green 67+, yellow 34–66, red 33 and under", () => {
@@ -45,31 +45,81 @@ describe('internalHealth', () => {
   })
 })
 
-describe('dayScores', () => {
-  const base = { wake: '06:00', bed: '22:00', blocks: [], loggedAt: '2026-12-09T07:00:00Z' }
-  it('free hours against 7h, minus modifiers, capped 0–100', () => {
-    expect(dayScores({ ...base }).externalScore).toBe(100)
-    const work = { ...base, blocks: [{ start: '07:00', end: '20:00' }] } // 1h + 2h free = 3h
-    expect(dayScores(work)).toMatchObject({ freeHours: 3, availHours: 2, externalScore: 43 })
-    expect(dayScores({ ...work, stress: 'severe', injury: 'major' })).toMatchObject({ modPenalty: 90, externalScore: 0 })
+describe('yesterdayLoad', () => {
+  it('adds the rides, keeps the hardest measured IF; no rides → null', () => {
+    expect(yesterdayLoad([], 60)).toBeNull()
+    expect(yesterdayLoad([{ tss: 80.4, intensityFactor: 0.78 }, { tss: 40, intensityFactor: null }, { tss: 20, intensityFactor: 0.91 }], 60))
+      .toEqual({ tss: 140, intensity: 0.91, ctl: 60 })
+    expect(yesterdayLoad([{ tss: 50 }])).toEqual({ tss: 50, intensity: null, ctl: null })
   })
-  it('readiness only once logged: average with recovery, or external alone (partial)', () => {
-    expect(dayScores({ ...base, loggedAt: null, recovery: 50 }).readiness).toBeNull()
-    expect(dayScores({ ...base, recovery: 50 })).toMatchObject({ readiness: 75, partial: false })
-    expect(dayScores({ ...base })).toMatchObject({ readiness: 100, partial: true })
+})
+
+describe('loadPoints', () => {
+  it('a usual day costs nothing; each fitness-day beyond costs 10, up to 20', () => {
+    expect(loadPoints(null)).toEqual({ tss: 0, intensity: 0 })
+    expect(loadPoints({ tss: 60, ctl: 60 }).tss).toBe(0)
+    expect(loadPoints({ tss: 120, ctl: 60 }).tss).toBe(10)
+    expect(loadPoints({ tss: 400, ctl: 60 }).tss).toBe(20)
+  })
+  it('without fitness (CTL under 10) weighs TSS against 50', () => {
+    expect(loadPoints({ tss: 100, ctl: null }).tss).toBe(10)
+    expect(loadPoints({ tss: 100, ctl: 5 }).tss).toBe(10)
+  })
+  it("the hardest ride's IF: 0.85+ 4, 0.90+ 7, 1.00+ 10", () => {
+    expect([0.84, 0.85, 0.9, 1.02].map(i => loadPoints({ tss: 0, ctl: 60, intensity: i }).intensity)).toEqual([0, 4, 7, 10])
+  })
+})
+
+describe('calendarPoints', () => {
+  it('2 per booked hour beyond 4, up to 15', () => {
+    expect([0, 4, 8, 9.5, 14].map(calendarPoints)).toEqual([0, 0, 8, 11, 15])
+  })
+})
+
+describe('dayScores', () => {
+  const free = { wake: '06:00', bed: '22:00', blocks: [] }
+  const work = { ...free, blocks: [{ start: '08:00', end: '17:00' }] } // 9h booked
+  it('always scores: the wearable recovery when nothing takes it down', () => {
+    expect(dayScores({ ...free, recovery: 82 })).toMatchObject({ readiness: 82, base: 82, partial: false, deductions: [] })
+  })
+  it('without a wearable starts from the assumed base and says so', () => {
+    const s = dayScores(free)
+    expect(s).toMatchObject({ readiness: NO_WEARABLE_BASE, partial: true })
+    expect(s.rec.desc.endsWith(NO_WEARABLE_NOTE)).toBe(true)
+  })
+  it('takes off yesterday (halved with a wearable), the calendar and what was reported', () => {
+    const yesterday = { tss: 120, intensity: 0.92, ctl: 60 } // 10 + 7 = 17
+    const s = dayScores({ ...work, recovery: 80, stress: 'mild', yesterday })
+    expect(s.bookedHours).toBe(9)
+    expect(s.deductions).toEqual([
+      { key: 'yesterday', label: 'Yesterday', points: 9, detail: '120 TSS · IF 0.92' },
+      { key: 'calendar', label: 'Calendar', points: 10, detail: '9 h booked' },
+      { key: 'stress', label: 'Stress', points: 5, detail: 'mild' },
+    ])
+    expect(s.readiness).toBe(80 - 9 - 10 - 5)
+    expect(s.externalScore).toBe(85)
+    expect(dayScores({ ...work, yesterday }).deductions[0].points).toBe(17) // no wearable: full weight
+  })
+  it('stays within 0–100', () => {
+    expect(dayScores({ ...work, recovery: 20, stress: 'severe', injury: 'major', yesterday: { tss: 300, intensity: 1.05, ctl: 50 } }).readiness).toBe(0)
+  })
+  it('caps the score when sick or badly injured', () => {
+    expect(dayScores({ ...free, recovery: 95, illness: 'sick' })).toMatchObject({ readiness: 30, cap: { key: 'illness', max: 30 } })
+    expect(dayScores({ ...free, recovery: 95, injury: 'major' })).toMatchObject({ readiness: 40, cap: { key: 'injury', max: 40 } })
+    expect(dayScores({ ...free, recovery: 95, illness: 'mild' })).toMatchObject({ readiness: 80, cap: null })
   })
   it('the recommendation carries a kind', () => {
-    expect(dayScores({ ...base, recovery: 90 }).rec).toMatchObject({ kind: 'long' })
-    expect(dayScores({ ...base, loggedAt: null, recovery: 20 }).rec).toMatchObject({ kind: 'rest', label: 'Rest day' })
+    expect(dayScores({ ...free, recovery: 90 }).rec).toMatchObject({ kind: 'long' })
+    expect(dayScores({ ...free, recovery: 20 }).rec).toMatchObject({ kind: 'rest', label: 'Rest day' })
   })
 })
 
 describe('readinessSnapshot', () => {
-  it('null until logged; else the shown score and advice', () => {
-    const base = { wake: '06:00', bed: '22:00', blocks: [] }
-    expect(readinessSnapshot(dayScores(base), null)).toBeNull()
-    expect(readinessSnapshot(dayScores({ ...base, loggedAt: 'x', recovery: 50 }), 50)).toEqual({
-      score: 75, partial: false, recovery: 50, external: 100, availHours: 16, rec: { kind: 'long', label: 'Long ride · 3h+' },
+  it('the shown score, its parts and the advice', () => {
+    const s = dayScores({ wake: '06:00', bed: '22:00', blocks: [], recovery: 50, stress: 'moderate' })
+    expect(readinessSnapshot(s, 50)).toEqual({
+      score: 38, partial: false, recovery: 50, external: 88, deductions: [{ key: 'stress', points: 12 }],
+      availHours: 16, rec: { kind: 'rest', label: 'Rest day' },
     })
   })
 })

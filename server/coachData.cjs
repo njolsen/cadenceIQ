@@ -71,6 +71,22 @@ async function ridesBetween(db, userId, start, end, columns = RIDE_COLUMNS) {
 }
 
 // Each lookup: (ctx, input) → a JSON-able result. ctx = { db, userId, today }.
+// A saved readiness snapshot without what came from rides (CIQ-122): yesterday's ride is
+// part of the score and may be Strava's or Garmin's, so the coach gets the score before it,
+// the wearable recovery and the day's own deductions, and no advice that counted it.
+function readinessForCoach(r) {
+  if (!r) return null
+  const parts = Array.isArray(r.deductions) ? r.deductions : []
+  const ride = parts.find(p => p.key === 'yesterday')?.points ?? 0
+  return {
+    score: ride ? Math.min(100, r.score + ride) : r.score,
+    recovery: r.recovery ?? null,
+    deductions: parts.filter(p => p.key !== 'yesterday'),
+    available_hours: r.availHours ?? null,
+    advice: ride ? null : r.rec?.label ?? null,
+  }
+}
+
 const LOOKUPS = {
   get_profile: {
     description: "The rider's FTP (watts), weight (kg), power zones, units, timezone and racing categories. FTP and weight are null until the rider enters them.",
@@ -133,15 +149,15 @@ const LOOKUPS = {
   },
 
   get_readiness_journal: {
-    description: "The rider's logged days between two dates: the readiness the app showed (score 0-100, recovery part, schedule part, longest free window in hours, advice), the stress and injury they logged, and the option they picked (easier / plan / pick / push / coach) with its workout name, minutes and planned TSS.",
+    description: "The rider's scored days between two dates: the readiness the app showed, leaving out yesterday's ride (score 0-100, the wearable recovery it started from, the points taken off for the calendar, stress, injury and illness, longest free window in hours, the advice when no ride counted), the stress, injury and illness they reported, and the option they picked (easier / plan / pick / push / coach) with its workout name, minutes and planned TSS.",
     input_schema: dateSchema(),
     run: async ({ db, userId, today }, input) => {
       const { start, end } = dateRange(input, today)
-      const { data, error } = await db.from('schedule_days').select('date, stress, injury, logged_at, readiness, choice')
+      const { data, error } = await db.from('schedule_days').select('date, modifiers, readiness, choice')
         .eq('user_id', userId).gte('date', start).lte('date', end).order('date')
       if (error) throw new Error('Could not read the journal')
-      return { start, end, days: data.filter(d => d.logged_at).map(d => ({
-        date: d.date, stress: d.stress, injury: d.injury, readiness: d.readiness ?? null, picked: d.choice ? { option: d.choice.option, kind: d.choice.kind, label: d.choice.label, minutes: d.choice.minutes, tss: d.choice.tss } : null,
+      return { start, end, days: data.filter(d => d.readiness).map(d => ({
+        date: d.date, stress: d.modifiers?.stress ?? 'none', injury: d.modifiers?.injury ?? 'none', illness: d.modifiers?.illness ?? 'none', readiness: readinessForCoach(d.readiness), picked: d.choice ? { option: d.choice.option, kind: d.choice.kind, label: d.choice.label, minutes: d.choice.minutes, tss: d.choice.tss } : null,
       })) }
     },
   },

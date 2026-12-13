@@ -1,12 +1,11 @@
 import { useState } from 'react'
 import CoachThumbs from '../coach/CoachThumbs'
-import MiniTimeline from './MiniTimeline'
 import DayNav from './DayNav'
+import ScoreBuild from './ScoreBuild'
+import CheckIn from './CheckIn'
 import { scoreColor, readinessLabel } from './readiness'
 import { ADHERENCE_STYLE } from '../../analytics/journal'
-import { toLabel } from './dayTime'
 
-const timeOf = iso => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
 const soft = a => `rgb(var(--rgb-white) / ${a})`
 const TONE = { good: 'var(--color-good)', medium: 'var(--color-medium)', bad: 'var(--color-bad)', neutral: 'var(--color-white)' }
 const BADGE = { followed: 'var(--color-good)', easier: 'var(--color-medium)', harder: 'var(--color-bad)' }
@@ -24,7 +23,7 @@ function Ring({ readiness, partial, size }) {
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         <span className="data-value font-bold" style={{ fontSize: size > 90 ? 32 : 22, lineHeight: 1, color: c }}>{readiness ?? '—'}</span>
-        <span className="text-[11px] mt-1" style={{ color: soft(0.7) }}>{partial ? 'external' : 'ready'}</span>
+        <span className="text-[11px] mt-1" style={{ color: soft(0.7) }}>{partial ? 'estimated' : 'ready'}</span>
       </div>
     </div>
   )
@@ -88,19 +87,9 @@ function WhyPanel({ factors, changes }) {
   )
 }
 
-function DayFact({ label, value, color = 'var(--color-text)' }) {
-  return (
-    <span className="text-[13px]" style={{ color: 'var(--color-text-muted)' }}>
-      {label} <span className="data-value font-semibold" style={{ color }}>{value}</span>
-    </span>
-  )
-}
-
-// What sits under the headline: the readiness label, or what's missing / loading.
-function Subline({ scores, whoopState, readOnly, onConnectWhoop, onRetryWhoop }) {
-  const parts = []
-  if (scores.readiness != null) parts.push(scores.partial ? 'External load only' : readinessLabel(scores.readiness))
-  else parts.push(readOnly ? 'Not logged' : 'Plan your day to unlock readiness')
+// What sits under the headline: the readiness label, and what's missing / loading.
+function Subline({ scores, whoopState, onConnectWhoop, onRetryWhoop }) {
+  const parts = [readinessLabel(scores.readiness)]
   const link = { color: 'var(--color-blue)' }
   return (
     <span>
@@ -113,17 +102,13 @@ function Subline({ scores, whoopState, readOnly, onConnectWhoop, onRetryWhoop })
   )
 }
 
-// The Overview's opening (CIQ-82): the day, the readiness ring and today's call, then
-// yesterday and what it means for today, told in sentences (story.js). Below the navy part,
-// the day's timeline and the button into Plan my day. Past days are read-only.
+// The Overview's opening (CIQ-82): the day, the readiness ring and today's call, how the score
+// is built and how the rider is today (CIQ-122: always scored, no log step), then yesterday and
+// what it means for today, told in sentences (story.js). Past days are read-only.
 // yesterday: { status, story: yesterdayStory() | null, onRetry }; today: todayStory();
-// why: { factors, changes } | null; nav: DayNav props.
-export default function StoryHeader({ day, scores, whoopState, readOnly, wake, effectiveBed, yesterday, today, why, nav, onConnectWhoop, onRetryWhoop, onOpenPlan }) {
+// why: { factors, changes } | null; nav: DayNav props; save(patch): today's day.
+export default function StoryHeader({ day, scores, whoopState, readOnly, yesterday, today, why, nav, save, onConnectWhoop, onRetryWhoop, onOpenSchedule }) {
   const [whyOpen, setWhyOpen] = useState(false)
-  const logged = Boolean(day.loggedAt)
-  // The picked ride, placed at the start of the best free window.
-  const best = scores.windows?.[0] ?? null
-  const ride = best && day.choice?.minutes > 0 ? { start: best.start, end: Math.min(best.end, best.start + day.choice.minutes / 60) } : null
   const y = yesterday.story
   const badge = y?.adherence && (
     <span className="text-[12px] font-semibold flex items-center gap-1.5" style={{ color: soft(0.85) }}>
@@ -143,11 +128,14 @@ export default function StoryHeader({ day, scores, whoopState, readOnly, wake, e
           <div className="min-w-0 flex flex-col gap-1.5">
             <h2 className="text-[22px] sm:text-[30px] font-semibold leading-tight tracking-tight">{today.headline}</h2>
             <p className="text-[14px]" style={{ color: soft(0.75) }}>
-              <Subline scores={scores} whoopState={whoopState} readOnly={readOnly} onConnectWhoop={onConnectWhoop} onRetryWhoop={onRetryWhoop} />
+              <Subline scores={scores} whoopState={whoopState} onConnectWhoop={onConnectWhoop} onRetryWhoop={onRetryWhoop} />
               {why && <> · <button onClick={() => setWhyOpen(o => !o)} aria-expanded={whyOpen} className="font-semibold" style={{ color: 'var(--color-blue)' }}>{whyOpen ? 'Hide why' : 'Why?'}</button></>}
             </p>
+            <ScoreBuild scores={scores} />
           </div>
         </div>
+
+        <CheckIn day={day} bookedHours={scores.bookedHours} readOnly={readOnly} save={save} onOpenSchedule={onOpenSchedule} />
 
         {why && whyOpen && <WhyPanel factors={why.factors} changes={why.changes} />}
 
@@ -174,23 +162,6 @@ export default function StoryHeader({ day, scores, whoopState, readOnly, wake, e
             <Stats items={today.chips} />
           </Panel>
         </div>
-      </div>
-
-      {/* Your day (CIQ-84, CIQ-100): one row of facts, the day line with its hour scale, one button */}
-      <div className="px-5 sm:px-7 pt-3.5 pb-2.5 flex flex-col gap-2.5">
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-          <span className="section-title">{readOnly ? 'That day' : 'Your day'}</span>
-          <DayFact label="Free" value={best ? `${toLabel(best.start)}–${toLabel(best.end)}` : '—'} />
-          {ride && <DayFact label="Ride" value={toLabel(ride.start)} color="var(--color-blue-text)" />}
-          {logged && <DayFact label="Logged" value={timeOf(day.loggedAt)} color="var(--color-good-text)" />}
-          {readOnly && !logged && <span className="text-[13px]" style={{ color: 'var(--color-text-muted)' }}>Not logged</span>}
-          <span className="ml-auto">
-            {readOnly || logged
-              ? <button onClick={onOpenPlan} className="btn-ghost text-[13px] font-semibold" style={{ color: 'var(--color-blue-text)' }}>{readOnly ? 'View day' : 'Edit day'}</button>
-              : <button onClick={onOpenPlan} className="btn-primary text-[13px] py-1.5">Plan my day</button>}
-          </span>
-        </div>
-        <MiniTimeline wake={wake} bed={effectiveBed} blocks={day.blocks} windows={scores.windows} ride={ride} height={8} />
       </div>
     </div>
   )

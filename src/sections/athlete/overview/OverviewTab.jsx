@@ -61,8 +61,9 @@ export default function OverviewTab({ todayDate, today, todayStatus, onRetryToda
   const planEvents = (workouts[viewDate] ?? []).filter(w => w.type === 'plan')
 
   const rides = useMemo(() => Object.values(activityByDate).flat(), [activityByDate])
-  // Fitness / fatigue going into today and the last 7 days' load, for today's options.
-  const load = useMemo(() => (isToday ? loadContext(rides, todayDate) : null), [isToday, rides, todayDate])
+  // Fitness / fatigue going into the day shown and its last 7 days: today's options, and the
+  // fitness (CTL) yesterday's TSS is weighed against in readiness (CIQ-122).
+  const load = useMemo(() => loadContext(rides, viewDate), [rides, viewDate])
   // The week around the day shown (CIQ-84): the strip, and for today the choices' week line.
   const choice = day?.choice ?? null
   const strip = useMemo(() => weekStrip({ workouts, rides, races, day: viewDate, choice }), [workouts, rides, races, viewDate, choice])

@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { loadCoachStatus, requestStory } from '../../../services/coachApi'
 import { factsKey } from './aiStory'
 
-// The coach's wording for today (CIQ-71): null while the coach is off, the day isn't logged,
+// The coach's wording for today (CIQ-71): null while the coach is off, today isn't scored yet,
 // Whoop is still loading or nothing is written yet; then the saved { today, take, why } whose
 // facts match today's. Asks the server once per set of facts per page load, and the server
 // asks Claude only when no saved story matches, so a reload never calls Claude again.
-// day: the saved day (day.aiStory from schedule_days); facts: storyFacts(); ready: logged
-// today with Whoop settled.
+// day: the saved day (day.aiStory from schedule_days); facts: storyFacts(); ready: today's
+// score saved, with Whoop and yesterday settled.
 export function useAiStory({ day, facts, ready }) {
   const [on, setOn] = useState(false)
   const [written, setWritten] = useState(null) // { key, story }

@@ -74,8 +74,8 @@ function data() {
       ],
       recovery_days: [{ user_id: ME, date: d(1), source: 'whoop', recovery_score: 70, hrv_ms: 80, resting_hr: 50, sleep_hours: '7.50', sleep_performance: 90, strain: '12.1' }],
       schedule_days: [
-        { user_id: ME, date: d(1), stress: 'low', injury: 'none', logged_at: 'x', readiness: { score: 72 }, choice: { option: 'plan', kind: 'endurance', label: 'Endurance', minutes: 60, tss: 50 }, blocks: [{ label: 'Doctor appointment' }] },
-        { user_id: ME, date: d(2), stress: 'none', injury: 'none', logged_at: null, readiness: null, choice: null },
+        { user_id: ME, date: d(1), modifiers: { stress: 'mild', injury: 'none' }, readiness: { score: 72 }, choice: { option: 'plan', kind: 'endurance', label: 'Endurance', minutes: 60, tss: 50 }, blocks: [{ label: 'Doctor appointment' }] },
+        { user_id: ME, date: d(2), modifiers: {}, readiness: null, choice: null },
       ],
       races: [{ user_id: ME, name: 'Spring Crit', date: '2999-04-01', priority: 'A', event_type: 'Crit', distance: '40 km' }],
       coach_usage: [],
@@ -328,7 +328,7 @@ describe('the lookups', () => {
     expect(profile).toEqual({ ftp: 250, weight_kg: 70, zones: null, units: 'metric', timezone: 'UTC', race_categories: {} })
 
     const journal = await run('get_readiness_journal', { start: fixture.d(30) })
-    expect(journal.days).toEqual([{ date: fixture.d(1), stress: 'low', injury: 'none', readiness: { score: 72 }, picked: { option: 'plan', kind: 'endurance', label: 'Endurance', minutes: 60, tss: 50 } }])
+    expect(journal.days).toEqual([{ date: fixture.d(1), stress: 'mild', injury: 'none', illness: 'none', readiness: { score: 72, recovery: null, deductions: [], available_hours: null, advice: null }, picked: { option: 'plan', kind: 'endurance', label: 'Endurance', minutes: 60, tss: 50 } }])
     expect(JSON.stringify(journal)).not.toContain('Doctor')
 
     expect((await run('get_recovery', { start: fixture.d(30) })).days[0]).toMatchObject({ recovery_score: 70, sleep_hours: 7.5, strain: 12.1 })

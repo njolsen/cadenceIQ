@@ -1,6 +1,6 @@
 import { TODAY } from './calendarData'
 import { toIsoDate } from '../../../lib/dates'
-import { scoreColor, scoreDay, internalHealth } from '../overview/readiness'
+import { scoreColor, scoreDay, internalHealth, yesterdayLoad } from '../overview/readiness'
 import { todayOptions, loadContext, coachCall, ROLE_LABEL } from '../overview/todayOptions'
 import { minutesText } from '../overview/todayPlan'
 import { ZONE_LEGEND } from './workout-builder/workoutMath'
@@ -41,14 +41,16 @@ export default function TodayRecommendation({ today, whoopLive, activityByDate, 
   // Today: the choice picked on the Overview, or the coach's call, from the same scores and
   // choices as the Overview (readiness.js scoreDay, overview/todayOptions.js).
   const whoop = internalHealth(whoopLive)
-  const scores = today ? scoreDay(today, whoop).scores : null
+  const rides = Object.values(activityByDate).flat()
+  const load = loadContext(rides, TODAY)
+  const yLoad = yesterdayLoad(stravaYest.map(a => ({ tss: a.est_tss, intensityFactor: !a.tss_estimated ? a.intensity_factor ?? null : null })), load.ctl)
+  const scores = today ? scoreDay(today, whoop, false, yLoad).scores : null
   let shown = null
   if (today?.choice) {
     shown = { name: today.choice.label, minutes: today.choice.minutes, zones: today.choice.zones ?? [], why: `Picked on the Overview (${ROLE_LABEL[today.choice.option] ?? today.choice.option}).`, kind: today.choice.kind }
   } else if (scores) {
-    const rides = Object.values(activityByDate).flat()
     const result = todayOptions({
-      scores, load: loadContext(rides, TODAY),
+      scores, load,
       planned: (userWorkouts[TODAY] ?? []).find(w => w.type === 'bike') ?? null, // no pick, so no picked workout to skip
       race: nextRace(seasonData?.races, TODAY),
     })
@@ -56,7 +58,7 @@ export default function TodayRecommendation({ today, whoopLive, activityByDate, 
   }
   const dot = shown ? KIND_COLOR[shown.kind] ?? 'var(--zone-2)' : 'var(--color-faint)'
 
-  // The ring: today's readiness once logged, else the morning's recovery.
+  // The ring: today's readiness (always scored since CIQ-122), else the morning's recovery.
   const ringValue = scores?.readiness ?? whoop.recovery
   const score  = ringValue != null ? scoreColor(ringValue) : null
   const rColor = score?.text ?? 'var(--color-text-muted)'

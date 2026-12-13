@@ -12,13 +12,15 @@ const AI = { today: 'You are fresh and free tonight: ride the sweet spot.', take
 
 describe('storyFacts (CIQ-71)', () => {
   it('holds the call, body, plan, window, race and the coach, never ride lines', () => {
-    const f = storyFacts({ story, take, factors: [{ text: 'HRV 72 ms' }], planned: { name: 'Sweet spot', minutes: 60.4, tss: 61.5, zones: [1] }, logged: true, best: { start: 18, end: 20.5, duration: 2.5 }, race: { name: 'Crit', days: 3 } })
+    const f = storyFacts({ story, take, factors: [{ text: 'HRV 72 ms' }], planned: { name: 'Sweet spot', minutes: 60.4, tss: 61.5, zones: [1] }, best: { start: 18, end: 20.5, duration: 2.5 }, race: { name: 'Crit', days: 3 } })
     expect(f).toEqual({ call: 'Ride your plan', body: ['HRV 72 ms'], planned: { name: 'Sweet spot', minutes: 60, tss: 62 }, window: { from: expect.any(String), to: expect.any(String), minutes: 150 }, race: { name: 'Crit', days: 3 }, coach: 'Ride the plan as written.' })
     expect(JSON.stringify(f)).not.toContain('Form +4')
     expect(JSON.stringify(f)).not.toContain('Yesterday')
   })
-  it('leaves out the window before logging and a race over two weeks away', () => {
-    const f = storyFacts({ story, take: null, best: { start: 18, end: 20, duration: 2 }, race: { name: 'Far', days: 30 } })
+  it('leaves out ride numbers, a missing window and a race over two weeks away', () => {
+    const factors = [{ text: 'Readiness 66', ride: true }, { text: 'Mild stress: −5' }]
+    const f = storyFacts({ story, take: null, factors, best: null, race: { name: 'Far', days: 30 } })
+    expect(f.body).toEqual(['Mild stress: −5'])
     expect(f.window).toBeNull()
     expect(f.race).toBeNull()
     expect(f.coach).toBeNull()
