@@ -1,7 +1,7 @@
 // Why today's advice is what it is (CIQ-21): the inputs that drove it, strongest first, and
 // what would change it. Pure; TodayOptions.jsx shows both under the options.
 
-import { trainingRec, NO_WEARABLE_BASE, SCORE_GOOD, SCORE_MEDIUM } from './readiness'
+import { trainingRec, partText, SCORE_GOOD, SCORE_MEDIUM } from './readiness'
 import { minutesText } from './todayPlan'
 import { addDays } from '../../../lib/pmc'
 
@@ -26,18 +26,21 @@ const level = kind => ({ rest: 0, easy: 1, endurance: 2, hard: 3, long: 3 }[kind
 
 // adviceFactors({ scores, whoop, baseline }) → up to 3 of [{ text, tone: 'good' |
 // 'medium' | 'bad' | 'neutral', ride? }], the inputs that weighed most on today's advice.
-// ride: true when the text holds numbers from rides (yesterday's ride, or a readiness that
-// counts it): those never go to the AI coach (storyFacts()), so no Strava or Garmin data does.
-// scores: dayScores() (its deductions: yesterday, calendar, stress, injury, illness);
+// ride: true when the text holds numbers from rides (the past's parts: form, a fitness climb,
+// hard days in a row, or a readiness that counts them): those never go to the AI coach
+// (storyFacts()), so no Strava or Garmin data does.
+// scores: dayScores() (its parts: past form / ramp / streak, present wearable / calendar /
+// stress / injury / illness; its outlook);
 // whoop: internalHealth(); baseline: recoveryBaseline() | null.
 export function adviceFactors({ scores, whoop = {}, baseline = null, limit = 3 }) {
   const out = []
   const add = (weight, text, t, ride = false) => out.push({ weight, text, tone: t, ride })
   const r = scores.adviceReadiness
-  const fromRides = (scores.deductions ?? []).some(d => d.key === 'yesterday')
+  const parts = scores.parts ?? []
+  const fromRides = parts.some(p => p.group === 'past' && p.points !== 0)
 
   add(80, `Readiness ${r}`, tone(r), fromRides)
-  if (scores.partial) add(60, `No wearable recovery: the score starts from ${NO_WEARABLE_BASE}`, 'neutral')
+  if (scores.partial) add(60, 'No wearable recovery this morning', 'neutral')
 
   // The window: limiting when more time would have meant a bigger day.
   const avail = scores.availHours ?? 0
@@ -67,21 +70,20 @@ export function adviceFactors({ scores, whoop = {}, baseline = null, limit = 3 }
     }
   }
 
-  // What took the score down: yesterday's ride, the calendar, what the rider reported.
-  const TEXT = {
-    yesterday: d => `Yesterday's ride, ${d.detail}`,
-    calendar: d => `Full calendar, ${d.detail}`,
-    stress: d => `${cap(d.detail)} stress`,
-    injury: d => `${cap(d.detail)} injury`,
-    illness: d => (d.detail === 'sick' ? 'Feeling sick' : 'Head cold'),
+  // What moved the score: the training behind it (past) and this morning (present).
+  for (const p of parts) {
+    if (p.points === 0) continue
+    add(40 + Math.abs(p.points), `${partText(p, scores.outlook)}: ${p.points > 0 ? '+' : '−'}${Math.abs(p.points)}`, p.points > 0 ? 'good' : 'bad', p.group === 'past')
   }
-  for (const d of scores.deductions ?? []) add(40 + d.points, `${TEXT[d.key](d)}: −${d.points}`, 'bad', d.key === 'yesterday')
-  if (scores.cap) add(95, `${scores.cap.key === 'illness' ? 'Sick' : 'A major injury'}: readiness capped at ${scores.cap.max}`, 'bad')
+  // What it was judged against: the phase and a race close by (from the plan, not from rides).
+  const o = scores.outlook
+  if (o?.race && o.race.days <= 14) add(70, `${o.label}: an ${o.race.priority[0]} race in ${o.race.days} ${o.race.days === 1 ? 'day' : 'days'}`, 'neutral')
+  else if (o && o.phase !== 'none') add(30, `${o.label} phase`, 'neutral')
+  const CAP = { illness: 'Sick', injury: 'A major injury', recovery: 'A red recovery' }
+  if (scores.cap) add(95, `${CAP[scores.cap.key]}: readiness capped at ${scores.cap.max}`, 'bad')
 
   return out.sort((a, b) => b.weight - a.weight).slice(0, limit).map(({ text, tone: t, ride }) => (ride ? { text, tone: t, ride } : { text, tone: t }))
 }
-
-const cap = s => s[0].toUpperCase() + s.slice(1)
 
 // adviceChanges({ scores }) → [text]: the nearest changes in readiness or free time that would
 // change today's advice, e.g. 'Readiness 75+ (now 68): Threshold / tempo · 90–120 min'.

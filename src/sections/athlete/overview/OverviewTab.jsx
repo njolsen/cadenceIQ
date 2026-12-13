@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useAuth } from '../../../context/AuthContext'
 import { loadDay } from '../../../services/scheduleApi'
-import { loadRecoveryDay, loadRecoveryDays } from '../../../services/recoveryApi'
+import { loadRecoveryDay } from '../../../services/recoveryApi'
 import { toIsoDate } from '../../../lib/dates'
 import DayOverview from './DayOverview'
 import WeekStrip from './WeekStrip'
@@ -10,10 +10,9 @@ import RidesStatus from '../../../components/RidesStatus'
 import GarminNotice from '../../../components/GarminNotice'
 import DayNav from './DayNav'
 import useRecap from './useRecap'
-import { loadContext } from './todayOptions'
+import { readinessContext } from './readinessContext'
 import { weekStrip } from './weekStrip'
 import { recoveryBaseline } from './adviceWhy'
-import { addDays } from '../../../lib/pmc'
 
 const shiftDate = (iso, days) => {
   const d = new Date(iso + 'T12:00:00')
@@ -22,7 +21,7 @@ const shiftDate = (iso, days) => {
 }
 
 // Today is editable; earlier days are shown as they were saved and can't be changed.
-export default function OverviewTab({ todayDate, today, todayStatus, onRetryToday, onSaveToday, calendarSync, workouts, activityByDate, races, onOpenCalendar, onOpenAnalytics, onAddWorkout, onRemoveWorkout, ridesStatus, onRetryRides, whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop, onConnectWhoop }) {
+export default function OverviewTab({ todayDate, today, todayStatus, onRetryToday, onSaveToday, calendarSync, workouts, activityByDate, races, trainingPlan, seasonWeeks, recoveryHistory, onOpenCalendar, onOpenAnalytics, onAddWorkout, onRemoveWorkout, ridesStatus, onRetryRides, whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop, onConnectWhoop }) {
   const { user } = useAuth()
   const userId = user?.id ?? null
   const [viewDate, setViewDate] = useState(todayDate)
@@ -43,16 +42,9 @@ export default function OverviewTab({ todayDate, today, todayStatus, onRetryToda
     return () => { current = false }
   }, [userId, viewDate, isToday, pastReload])
 
-  // The week's saved Whoop days, so today's HRV / resting HR / sleep can be read against the
-  // rider's usual (CIQ-21). Optional: without it the reasons fall back to Whoop's own trend.
-  const [baseline, setBaseline] = useState(null)
-  useEffect(() => {
-    let current = true
-    loadRecoveryDays(userId, addDays(todayDate, -7), addDays(todayDate, -1))
-      .then(days => { if (current) setBaseline(recoveryBaseline(days, todayDate)) })
-      .catch(() => {})
-    return () => { current = false }
-  }, [userId, todayDate])
+  // Today's HRV / resting HR / sleep against the rider's last 7 saved days (CIQ-21).
+  // Optional: without it the reasons fall back to Whoop's own trend.
+  const baseline = useMemo(() => (recoveryHistory ? recoveryBaseline(recoveryHistory, todayDate) : null), [recoveryHistory, todayDate])
 
   const status = isToday ? todayStatus : past.status
   const day = isToday ? today : past.day
@@ -61,9 +53,10 @@ export default function OverviewTab({ todayDate, today, todayStatus, onRetryToda
   const planEvents = (workouts[viewDate] ?? []).filter(w => w.type === 'plan')
 
   const rides = useMemo(() => Object.values(activityByDate).flat(), [activityByDate])
-  // Fitness / fatigue going into the day shown and its last 7 days: today's options, and the
-  // fitness (CTL) yesterday's TSS is weighed against in readiness (CIQ-122).
-  const load = useMemo(() => loadContext(rides, viewDate), [rides, viewDate])
+  // What readiness weighs beyond the day itself (CIQ-123): the training load going into the
+  // day shown (also today's options), where the plan is, and the rider's usual recovery.
+  const context = useMemo(() => readinessContext({ day: viewDate, rides, trainingPlan, seasonWeeks, races, recoveries: recoveryHistory }),
+    [viewDate, rides, trainingPlan, seasonWeeks, races, recoveryHistory])
   // The week around the day shown (CIQ-84): the strip, and for today the choices' week line.
   const choice = day?.choice ?? null
   const strip = useMemo(() => weekStrip({ workouts, rides, races, day: viewDate, choice }), [workouts, rides, races, viewDate, choice])
@@ -94,7 +87,7 @@ export default function OverviewTab({ todayDate, today, todayStatus, onRetryToda
           planEvents={planEvents}
           dayItems={workouts[viewDate] ?? []}
           races={races}
-          load={load}
+          context={context}
           week={isToday ? strip : null}
           baseline={isToday ? baseline : null}
           onAddWorkout={onAddWorkout}

@@ -67,12 +67,13 @@ describe('buildJournal', () => {
     expect(row.nextRecovery).toBe(81)
   })
   it('recomputes a day logged before snapshots, with that day\'s Whoop recovery', () => {
-    // recovery 70, nothing taken off → readiness 70; ≥3h window, < 75 → endurance 2–3h
+    // recovery 40 against a typical 60 → 75 − 10 = 65 (no training load or plan saved with it);
+    // ≥3h window, < 75 → endurance 2–3h
     const [row] = buildJournal({
-      days: [logged('2026-12-02')], recoveries: { '2026-12-02': { recovery: 70 } },
+      days: [logged('2026-12-02')], recoveries: { '2026-12-02': { recovery: 40 } },
       rides: [], start, end: '2026-12-02',
     })
-    expect(row.readiness).toMatchObject({ score: 70, external: 100, recovery: 70, partial: false, source: 'recomputed' })
+    expect(row.readiness).toMatchObject({ score: 65, external: 100, recovery: 40, partial: false, source: 'recomputed' })
     expect(row.readiness.rec.kind).toBe('endurance')
     expect(row.adherence).toBe('easier')
   })

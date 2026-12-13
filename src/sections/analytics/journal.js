@@ -46,7 +46,8 @@ export function adherence(recKind, actualKind) {
 }
 
 // The day's readiness as the Overview showed it: the snapshot it saved, or, for days logged
-// before snapshots existed, recomputed from the saved inputs (without yesterday's load).
+// before snapshots existed, recomputed from the saved inputs (this morning only: no training
+// load or plan, CIQ-123).
 function readinessFor(day, recovery) {
   if (day?.readiness) return { ...day.readiness, source: 'saved' }
   if (!day?.loggedAt) return null

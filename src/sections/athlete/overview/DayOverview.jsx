@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from 'react'
 import { createPortal } from 'react-dom'
-import { scoreDay, readinessSnapshot, internalHealth, yesterdayLoad } from './readiness'
+import { scoreDay, readinessSnapshot, internalHealth } from './readiness'
 import StoryHeader from './StoryHeader'
 import TodayOptions from './TodayOptions'
 import { plannedWorkout } from './todayPlan'
@@ -20,11 +20,12 @@ import DaySchedule from './DaySchedule'
 // services/scheduleApi.js) plus Whoop. Every change goes through onSave(patch); readOnly (a
 // past day) shows the day as saved, with no editing.
 // recapState: useRecap() for the day (yesterday's story); nav: DayNav props for the header.
-// load: loadContext() for the day (fitness, fatigue, last 7 days; its CTL weighs yesterday's TSS); week: weekStrip() (today);
+// context: readinessContext() for the day ({ load, outlook, usual }: the past and future readiness
+// weighs, CIQ-123; load also feeds today's options); week: weekStrip() (today);
 // baseline: recoveryBaseline() for today's reasons; onAddWorkout / onRemoveWorkout:
 // the calendar's handlers, used by "Do this" (each resolves to the saved item / true, or
 // undefined when the save failed and the page shows the error).
-export default function DayOverview({ children, day, readOnly, onSave, recapState, nav, calendarSync = null, planEvents = [], dayItems = [], races = [], load = null, week = null, baseline = null, onAddWorkout, onRemoveWorkout, whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop, onConnectWhoop }) {
+export default function DayOverview({ children, day, readOnly, onSave, recapState, nav, calendarSync = null, planEvents = [], dayItems = [], races = [], context = null, week = null, baseline = null, onAddWorkout, onRemoveWorkout, whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop, onConnectWhoop }) {
   const [scheduleOpen, setScheduleOpen] = useState(false)
   const [picking, setPicking] = useState(false)
   const closeSchedule = useCallback(() => setScheduleOpen(false), [])
@@ -35,16 +36,16 @@ export default function DayOverview({ children, day, readOnly, onSave, recapStat
 
   // Wake comes from Whoop when available (read-only); otherwise the athlete sets it. Whoop's
   // wake is saved with the day so a past day's timeline can be redrawn without Whoop.
-  // Yesterday's rides (TSS, IF) against fitness: part of readiness (CIQ-122).
+  // Past (training load), present (this morning) and future (the plan and the next race):
+  // scoreDay → dayScores, the same math as the journal and the calendar's Today strip (CIQ-123).
   const recapReady = recapState.status === 'ready'
-  const yLoad = recapReady ? yesterdayLoad(recapState.recap.yesterday.rides, load?.ctl ?? null) : null
-  // scoreDay → dayScores: the same math as the journal and the calendar's Today strip.
-  const { wake, bed: effectiveBed, scores } = scoreDay(day, whoop, readOnly, yLoad)
+  const load = context?.load ?? null
+  const { wake, bed: effectiveBed, scores } = scoreDay(day, whoop, readOnly, context ?? {})
   const save = patch => onSave({ wake: whoop.wakeTime ?? day.wake, ...patch })
 
   // Today saves what it shows (score + advice) for the readiness journal (CIQ-19), again
   // whenever it changes (Whoop's recovery arriving, a calendar sync, a reported item). Not
-  // while Whoop or yesterday is still loading, so it doesn't save a score about to change.
+  // while Whoop or the rides are still loading, so it doesn't save a score about to change.
   const settled = !readOnly && whoopState !== 'loading' && recapReady
   const snapshot = settled ? readinessSnapshot(scores, whoop.recovery) : null
   const snapshotKey = JSON.stringify(snapshot)

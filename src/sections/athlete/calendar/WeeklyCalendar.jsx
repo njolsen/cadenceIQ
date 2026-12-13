@@ -8,6 +8,8 @@ import TodayRecommendation from './TodayRecommendation'
 export default function WeeklyCalendar({
   seasonData,
   seasonWeeks = [],
+  trainingPlan = null,
+  recoveryHistory = null,
   activityByDate = {},
   athleteFtp,
   today,
@@ -176,6 +178,9 @@ export default function WeeklyCalendar({
             activityByDate={activityByDate}
             userWorkouts={items}
             seasonData={seasonData}
+            seasonWeeks={seasonWeeks}
+            trainingPlan={trainingPlan}
+            recoveryHistory={recoveryHistory}
           />
         </div>
 

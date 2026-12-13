@@ -120,7 +120,7 @@ export default function ReadinessJournal({ userId, activities, today }) {
                 style={{ borderBottom: 'var(--border)' }}>
                 <span className="font-medium">{dayLabel(r.date)}{r.date === today && <span className="ml-1.5 text-[10px]" style={{ color: 'var(--color-pink-text)' }}>today</span>}</span>
                 <span className="sm:order-none order-1 text-right sm:text-left"
-                  title={recomputed ? 'Recomputed from the saved day: logged before the journal saved scores' : r.readiness?.partial ? 'No wearable recovery: started from an assumed score' : undefined}>
+                  title={recomputed ? 'Recomputed from the saved day: logged before the journal saved scores' : r.readiness?.partial ? 'No wearable recovery that morning' : undefined}>
                   <span className="sm:hidden text-[11px] mr-1" style={{ color: 'var(--color-text-muted)' }}>Ready</span>
                   <Score value={r.readiness?.score} prefix={recomputed ? '~' : ''} />
                 </span>
