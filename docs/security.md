@@ -90,7 +90,7 @@ year for the keys above that can be swapped without riders noticing.
 | Where | Holds | Class |
 |---|---|---|
 | `profiles` | name, FTP, weight, zones, units, timezone, consent, race categories, onboarding, Build my plan answers | Personal (weight: Health) |
-| `activities` | rides from every source; `device` = the recording device's model (Garmin) | Personal; `source = 'strava'` rows: Strava |
+| `activities` | rides from every source; `device` = the recording device's model (Garmin); `strava_extras` = a Strava ride's notable segment efforts (CIQ-117), only on `source = 'strava'` rows (a check constraint) | Personal; `source = 'strava'` rows (with their `strava_extras`): Strava |
 | `recovery_days` | Whoop recovery, HRV, resting HR, sleep, strain | Health |
 | `schedule_days` | wake / bed, commitments, stress, injury, illness, readiness, picks, AI wording | Health + Personal |
 | `daily_metrics` | fitness / fatigue / form | Personal |
@@ -190,6 +190,7 @@ values and no deployment addresses.
 
 | Date | System | Change | Why | By |
 |---|---|---|---|---|
+| 2026-12-13 | Supabase schema | `activities.strava_extras` jsonb (Strava class; allowed only on `source = 'strava'` rows, so it goes with them on disconnect, deauthorization or a delete at Strava) | CIQ-117 | Claude |
 | 2026-12-13 | Supabase schema | `groups`, `group_members`, `group_events`, `group_event_rsvps` + RPCs `create_group`, `join_group`, `new_invite_code`, `group_roster`, `group_shared_races` (security definer, intended: the advisor's 5 warnings for them are expected); membership helpers in a `private` schema the API doesn't expose; `races.result_*` | CIQ-55 | Claude |
 | 2026-12-12 | Supabase schema | `calendar_feeds` (RLS: riders select name / host / date and delete own rows; only the service key inserts or reads `url_enc`) | CIQ-81 | Claude |
 | 2026-12-12 | Vercel project | `WHOOP_CLIENT_ID` / `WHOOP_CLIENT_SECRET` (and `VITE_CONTACT_EMAIL`) now Production only, so no env var reaches previews; Deployment Protection → Vercel Authentication, Standard Protection (every deployment except the custom domain needs a team login); team reviewed: one member, the owner, with 2FA | CIQ-106, least privilege | owner, Claude checked |

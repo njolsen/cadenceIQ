@@ -1,9 +1,10 @@
 import { createPortal } from 'react-dom'
 import { formatTss } from '../../lib/tss'
-import { stravaActivityUrl, VIEW_ON_STRAVA } from '../../lib/strava'
+import { stravaActivityId, stravaActivityUrl, VIEW_ON_STRAVA } from '../../lib/strava'
 import { sourcesLabel } from '../../lib/garmin'
 import { supabase } from '../../services/supabase'
 import RideBike from './RideBike'
+import StravaSegments from './StravaSegments'
 
 function StatRow({ label, value, unit }) {
   if (value == null || value === 0 || value === '') return null
@@ -109,6 +110,7 @@ export default function ActivityDetailModal({ day, ftp, onClose, onBikeChange })
               <StatRow label={act.sources?.includes('whoop') ? 'Calories (Whoop)' : 'Calories'} value={act.calories || null} unit=" kcal" />
               <StatRow label="Whoop Strain"      value={act.strain || null} />
               {supabase && act.sport === 'cycling' && <RideBike act={act} onSaved={onBikeChange} />}
+              {act.sport === 'cycling' && stravaActivityId(act) && <StravaSegments stravaId={stravaActivityId(act)} />}
               <StravaLink act={act} />
             </div>
           ))}
