@@ -71,25 +71,32 @@ async function ridesBetween(db, userId, start, end, columns = RIDE_COLUMNS) {
 }
 
 // Each lookup: (ctx, input) → a JSON-able result. ctx = { db, userId, today }.
-// A saved readiness snapshot without what came from rides: the past's parts (form, a fitness
-// climb, hard days in a row; CIQ-123) and, in snapshots from CIQ-122, yesterday's ride may
-// all be Strava's or Garmin's, so the coach gets the score without them (a capped score
-// stays the cap), the wearable recovery, the day's own parts, the phase, and no advice that
-// counted rides.
+// A saved readiness snapshot without what came from rides, which may be Strava's or Garmin's:
+// since CIQ-124 the parts are scores with weights, and the past ones (fresh, form) are left
+// out and the rest re-averaged; CIQ-123 snapshots had signed points and CIQ-122 ones a
+// 'yesterday' deduction, taken back off the score. A capped score stays the cap. With rides
+// counted, no advice either.
 function readinessForCoach(r) {
   if (!r) return null
   const parts = Array.isArray(r.parts) ? r.parts
     : (Array.isArray(r.deductions) ? r.deductions : []).map(d => ({ group: d.key === 'yesterday' ? 'past' : 'present', key: d.key, points: -d.points }))
   const past = parts.filter(p => p.group === 'past')
-  const fromRides = past.reduce((s, p) => s + (p.points ?? 0), 0)
-  const counted = past.some(p => p.points)
+  const present = parts.filter(p => p.group !== 'past')
+  let score = r.score
+  if (!r.cap && parts.some(p => p.weight != null)) {
+    const w = present.reduce((s, p) => s + p.weight, 0)
+    score = w ? Math.round(present.reduce((s, p) => s + p.score * p.weight, 0) / w) : null
+  } else if (!r.cap) {
+    score = Math.max(0, Math.min(100, r.score - past.reduce((s, p) => s + (p.points ?? 0), 0)))
+  }
   return {
-    score: r.cap ? r.score : Math.max(0, Math.min(100, r.score - fromRides)),
+    score,
     recovery: r.recovery ?? null,
-    parts: parts.filter(p => p.group !== 'past').map(({ key, points }) => ({ key, points })),
+    parts: present.map(({ key, score: s, points }) => (s != null ? { key, score: s } : { key, points })),
+    life: Array.isArray(r.life) ? r.life : undefined,
     phase: r.phase ?? null,
     available_hours: r.availHours ?? null,
-    advice: counted ? null : r.rec?.label ?? null,
+    advice: past.some(p => p.weight != null || p.points) ? null : r.rec?.label ?? null,
   }
 }
 
@@ -155,7 +162,7 @@ const LOOKUPS = {
   },
 
   get_readiness_journal: {
-    description: "The rider's scored days between two dates: the readiness the app showed, leaving out everything worked out from rides (score 0-100 without the training-load part, the wearable recovery, the points each of this morning's inputs added or took off: wearable recovery against the rider's usual, calendar, stress, injury, illness; the training phase it was judged in; longest free window in hours; the advice when no ride counted), the stress, injury and illness they reported, and the option they picked (easier / plan / pick / push / coach) with its workout name, minutes and planned TSS.",
+    description: "The rider's scored days between two dates: the readiness the app showed, leaving out everything worked out from rides (score 0-100 from this morning's parts only (each 0-100: recovery = 75 + today's wearable recovery minus the rider's usual; life = 100 minus calendar, stress, injury and illness, with what was taken off), the wearable recovery; the training phase it was judged in; longest free window in hours; the advice when no ride counted), the stress, injury and illness they reported, and the option they picked (easier / plan / pick / push / coach) with its workout name, minutes and planned TSS.",
     input_schema: dateSchema(),
     run: async ({ db, userId, today }, input) => {
       const { start, end } = dateRange(input, today)

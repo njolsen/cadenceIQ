@@ -185,16 +185,10 @@ describe('loadContext', () => {
     expect(c).toMatchObject({ last7Tss: 140, doneTss: 30 })
     expect(c.ctl).toBeGreaterThan(0)
     expect(c.atl).toBeGreaterThan(c.ctl)
-    expect(loadContext([], DAY)).toEqual({ ctl: null, atl: null, ctlWeekAgo: null, hardStreak: 0, last7Tss: 0, doneTss: 0 })
+    expect(loadContext([], DAY)).toEqual({ ctl: null, atl: null, yesterdayTss: 0, last7Tss: 0, doneTss: 0 })
   })
-  it("fitness a week earlier and hard days in a row up to yesterday (readiness, CIQ-123)", () => {
-    const hard = date => ({ date, est_tss: 90, intensity_factor: 0.9, tss_estimated: false })
-    const rides = [{ date: '2026-11-20', est_tss: 100 }, hard(addDays(DAY, -3)), hard(addDays(DAY, -2)), hard(addDays(DAY, -1)), hard(DAY)]
-    const c = loadContext(rides, DAY)
-    expect(c.hardStreak).toBe(3) // today's ride doesn't count
-    expect(c.ctlWeekAgo).toBeGreaterThan(0)
-    expect(c.ctl).toBeGreaterThan(c.ctlWeekAgo)
-    // An estimate or an easy day breaks the run.
-    expect(loadContext([hard(addDays(DAY, -2)), { ...hard(addDays(DAY, -1)), tss_estimated: true }], DAY).hardStreak).toBe(0)
+  it("yesterday's TSS for readiness' fresh score (CIQ-124)", () => {
+    const rides = [{ date: '2026-11-20', est_tss: 100 }, { date: addDays(DAY, -1), est_tss: 40 }, { date: addDays(DAY, -1), est_tss: 15.4 }, { date: DAY, est_tss: 90 }]
+    expect(loadContext(rides, DAY).yesterdayTss).toBe(55)
   })
 })

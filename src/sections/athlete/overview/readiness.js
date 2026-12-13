@@ -41,53 +41,50 @@ export function readinessLabel(score) {
   return 'Rest recommended'
 }
 
-// ── The readiness formula (CIQ-123) ──────────────────────────────────────────────────
-// A practical score, not the wearable's: how ready the rider is to train today, given
-//   past    what training has done to them: form (TSB) as a share of fitness (CTL), against
-//           the fatigue today's phase accepts; how fast fitness has climbed; hard days in a row
-//   present this morning: the wearable's recovery against the rider's own usual (a nudge,
-//           not the base); the calendar; stress, injury, illness
-//   future  where the plan is going: the phase (uploaded plan, else season plan) and how close
-//           the next A / B race is set how much fatigue is fine (FATIGUE_FLOOR)
-// score = READINESS_START + every part, clamped 0–100, then capped (sick, injured, red recovery).
-// Every number below is a named constant so it can be tuned in one place.
-export const READINESS_START = 75
+// ── The readiness formula (CIQ-124) ──────────────────────────────────────────────────
+// Readiness is a weighted average of four sub-scores, each 0–100, where 70 is an ordinary day:
+//   Fresh     yesterday's load against fitness: 100 − 30 × (yesterday's TSS ÷ CTL), 10–100.
+//             CTL is your average daily TSS, so a rest day scores 100, a usual day 70.
+//   Form      form (TSB) as a % of fitness (CTL) against the line today's phase accepts
+//             (FORM_LINE): 100 when fresh (≥ 0%), 60 at the line, straight in between;
+//             below the line it drops 3 per %.
+//   Recovery  the wearable's recovery against your own usual: 75 + (today − your 30-day
+//             average), 0–100 (a typical 60 until 7 readings are saved).
+//   Life      100 − calendar − stress − injury − illness.
+// Readiness = Σ (weight × score) ÷ Σ weight, over the parts that are known (WEIGHTS), then
+// capped: sick 30, major injury 40, red recovery 60, and 75 with no rides or wearable at all.
+// The future (CIQ-123) sets the form line: the phase from the training plan or season plan,
+// made stricter by an A race within 7 / 14 days or a B race within 3 (dayOutlook()).
+// Every number below is a named constant, and ReadinessFormula.jsx shows the same formula.
+export const WEIGHTS = { fresh: 0.25, form: 0.25, recovery: 0.3, life: 0.2 }
+export const ORDINARY_DAY = 70
 
-// Past. Form as a % of fitness: below the phase's floor costs FORM_POINTS_PER_PCT per % (up to
-// FORM_MAX, × RACE_WEEK_WEIGHT within a week of an A race); fresh (form ≥ 0) earns FRESH_POINTS.
-// Under MIN_CTL there isn't enough riding to judge form, ramp or streaks.
-export const FATIGUE_FLOOR = { base: -15, build: -30, peak: -20, taper: -5, race: 0, recovery: -10, transition: -10, none: -20 }
-export const FORM_POINTS_PER_PCT = 1
-export const FORM_MAX = 25
-export const FRESH_POINTS = 5
-export const RACE_WEEK_WEIGHT = 1.5
-export const MIN_CTL = 10
-// Fitness climbing faster than RAMP_LIMIT CTL a week costs RAMP_POINTS per CTL, up to RAMP_MAX.
-export const RAMP_LIMIT = 7
-export const RAMP_POINTS = 2
-export const RAMP_MAX = 10
-// Hard days (a measured ride at IF 0.85+) in a row up to yesterday: 2 → 5, 3 or more → 10.
-export const HARD_STREAK_POINTS = [[3, 10], [2, 5]]
+export const FRESH_PER_DAY = 30   // points per day's worth of fitness (TSS ÷ CTL) ridden yesterday
+export const FRESH_MIN = 10
+export const MIN_CTL = 10         // under this there isn't enough riding to judge fresh or form
 
-// Present. The wearable's recovery against the rider's own average of the last
-// BASELINE_DAYS (from MIN_BASELINE_READINGS readings; else a typical WEARABLE_TYPICAL):
-// WEARABLE_POINTS per point of difference, between WEARABLE_MIN and WEARABLE_MAX.
+// The form line per phase: form as a % of fitness that still scores 60. The zones follow
+// the usual form bands (fresh above 0%, productive training to about −30%, high risk below).
+export const FORM_LINE = { base: -25, build: -30, peak: -20, taper: -10, race: -5, recovery: -15, transition: -15, none: -30 }
+export const FORM_AT_LINE = 60
+export const FORM_BELOW = 3
+
 export const BASELINE_DAYS = 30
 export const MIN_BASELINE_READINGS = 7
 export const WEARABLE_TYPICAL = 60
-export const WEARABLE_POINTS = 0.5
-export const WEARABLE_MIN = -15
-export const WEARABLE_MAX = 10
-// Calendar: booked hours between wake and bed beyond CALENDAR_FREE_HOURS cost
-// CALENDAR_POINTS_PER_HOUR each, up to CALENDAR_MAX.
+export const RECOVERY_AT_USUAL = 75
+
+// Life: points off a 100 for the day. Calendar: booked hours between wake and bed beyond
+// CALENDAR_FREE_HOURS cost CALENDAR_POINTS_PER_HOUR each, up to CALENDAR_MAX.
 export const CALENDAR_FREE_HOURS = 4
-export const CALENDAR_POINTS_PER_HOUR = 2
-export const CALENDAR_MAX = 15
-export const STRESS_PENALTY  = { none: 0, mild: 5, moderate: 12, severe: 20 }
-export const INJURY_PENALTY  = { none: 0, minor: 10, major: 25 }
-export const ILLNESS_PENALTY = { none: 0, mild: 15, sick: 35 }
-// The most the score can be: sick (below the neck / fever), a major injury, or a red recovery.
-export const READINESS_CAP = { illness: { sick: 30 }, injury: { major: 40 }, recovery: 60 }
+export const CALENDAR_POINTS_PER_HOUR = 5
+export const CALENDAR_MAX = 40
+export const STRESS_PENALTY  = { none: 0, mild: 20, moderate: 45, severe: 70 }
+export const INJURY_PENALTY  = { none: 0, minor: 40, major: 90 }
+export const ILLNESS_PENALTY = { none: 0, mild: 50, sick: 100 }
+// The most the score can be: sick (below the neck / fever), a major injury, a red recovery,
+// or nothing but the day itself to go on.
+export const READINESS_CAP = { illness: { sick: 30 }, injury: { major: 40 }, recovery: 60, noData: 75 }
 
 // Future. A race this close makes the phase at least this strict (days → phase).
 export const RACE_SOON = { 'A Race': [[7, 'race'], [14, 'taper']], 'B Race': [[3, 'taper']] }
@@ -103,7 +100,7 @@ const planPhase = name => PLAN_PHASE_WORDS.find(([re]) => re.test(name ?? ''))?.
 const daysFrom = (a, b) => Math.round((new Date(`${b}T12:00:00`) - new Date(`${a}T12:00:00`)) / 864e5)
 
 // Where the plan is on `day` → { phase, label, source: 'plan' | 'season' | 'race' | null,
-// race: { name, days, priority } | null (the next A or B race), floor (FATIGUE_FLOOR) }.
+// race: { name, days, priority } | null (the next A or B race), line (FORM_LINE) }.
 // trainingPlan: the active plan (plansApi shape) | null; seasonWeeks: seasonPlan().weeks;
 // races: the season's races.
 export function dayOutlook({ day, trainingPlan = null, seasonWeeks = [], races = [] }) {
@@ -122,9 +119,9 @@ export function dayOutlook({ day, trainingPlan = null, seasonWeeks = [], races =
     .map(r => ({ name: r.name, priority: r.priority, days: daysFrom(day, r.date) }))
     .sort((x, y) => x.days - y.days)[0] ?? null
   const soon = race ? RACE_SOON[race.priority].find(([days]) => race.days <= days)?.[1] : null
-  if (soon && FATIGUE_FLOOR[soon] > FATIGUE_FLOOR[phase ?? 'none']) { phase = soon; source = 'race' }
+  if (soon && FORM_LINE[soon] > FORM_LINE[phase ?? 'none']) { phase = soon; source = 'race' }
   phase ??= 'none'
-  return { phase, label: PHASE_LABEL[phase], source, race, floor: FATIGUE_FLOOR[phase] }
+  return { phase, label: PHASE_LABEL[phase], source, race, line: FORM_LINE[phase] }
 }
 
 // The rider's usual recovery: the average of the saved wearable days in the BASELINE_DAYS
@@ -136,41 +133,54 @@ export function usualRecovery(recoveries, day) {
   return vals.length >= MIN_BASELINE_READINGS ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : null
 }
 
+// Life points the calendar costs for the day's booked hours.
 export const calendarPoints = bookedHours =>
   Math.min(CALENDAR_MAX, Math.max(0, (bookedHours - CALENDAR_FREE_HOURS) * CALENDAR_POINTS_PER_HOUR))
 
-// The past's parts from the training load (loadContext(): ctl, atl, ctlWeekAgo, hardStreak)
-// and the outlook. → [part] (empty with too little riding). Every one comes from rides.
+const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x))
+const round1 = x => Math.round(x * 10) / 10
+const minus = n => (n < 0 ? `−${-n}` : `${n}`)
+
+// Each sub-score, 0–100 (see the formula above).
+export const freshScore = (tss, ctl) => Math.round(clamp(100 - FRESH_PER_DAY * (tss / ctl), FRESH_MIN, 100))
+export function formScore(form, line) {
+  if (form >= 0) return 100
+  if (form >= line) return Math.round(100 - ((100 - FORM_AT_LINE) * form) / line)
+  return Math.round(Math.max(0, FORM_AT_LINE - FORM_BELOW * (line - form)))
+}
+export const recoveryScore = (recovery, ref) => Math.round(clamp(RECOVERY_AT_USUAL + recovery - ref, 0, 100))
+
+// The past's sub-scores from the training load (loadContext(): ctl, atl, yesterdayTss) and
+// the outlook → [part] (empty with too little riding). Both come from rides.
 export function pastParts(load, outlook) {
   if (!load || load.ctl == null || load.ctl < MIN_CTL) return []
-  const parts = []
+  const tss = Math.round(load.yesterdayTss ?? 0)
   const form = Math.round(((load.ctl - load.atl) / load.ctl) * 100)
-  const raceWeek = outlook.race?.priority === 'A Race' && outlook.race.days <= 7
-  const below = outlook.floor - form
-  const formPoints = form >= 0 ? FRESH_POINTS : below > 0 ? -Math.min(FORM_MAX, below * FORM_POINTS_PER_PCT * (raceWeek ? RACE_WEEK_WEIGHT : 1)) : 0
-  parts.push({ group: 'past', key: 'form', points: Math.round(formPoints), value: form, floor: outlook.floor })
-  if (load.ctlWeekAgo != null) {
-    const ramp = Math.round((load.ctl - load.ctlWeekAgo) * 10) / 10
-    if (ramp > RAMP_LIMIT) parts.push({ group: 'past', key: 'ramp', points: -Math.round(Math.min(RAMP_MAX, (ramp - RAMP_LIMIT) * RAMP_POINTS)), value: ramp })
-  }
-  const streak = HARD_STREAK_POINTS.find(([n]) => (load.hardStreak ?? 0) >= n)
-  if (streak) parts.push({ group: 'past', key: 'streak', points: -streak[1], value: load.hardStreak })
-  return parts
+  return [
+    { group: 'past', key: 'fresh', score: freshScore(tss, load.ctl), value: tss, ctl: Math.round(load.ctl) },
+    { group: 'past', key: 'form', score: formScore(form, outlook.line), value: form, line: outlook.line },
+  ]
 }
+
+const LIFE_TEXT = {
+  calendar: v => `Full calendar, ${v} h booked`,
+  stress: v => `${v[0].toUpperCase()}${v.slice(1)} stress`,
+  injury: v => `${v[0].toUpperCase()}${v.slice(1)} injury`,
+  illness: v => (v === 'sick' ? 'Feeling sick' : 'Head cold'),
+}
+export const lifeText = item => LIFE_TEXT[item.key](item.value)
 
 // One line for a part, for the score's build and Why?.
 export function partText(part, outlook = null) {
-  const cap = s => s[0].toUpperCase() + s.slice(1)
   switch (part.key) {
-    case 'form': return part.points > 0 ? `Fresh: form +${part.value}% of fitness`
-      : part.points < 0 ? `Form ${part.value}% of fitness, more fatigue than ${outlook ? `${outlook.label.toLowerCase()} ` : ''}accepts (${part.floor}%)`
-      : `Form ${part.value}% of fitness, within what ${outlook ? `${outlook.label.toLowerCase()} ` : 'the phase '}accepts`
-    case 'ramp': return `Fitness up ${part.value} in a week`
-    case 'streak': return `${part.value} hard days in a row`
-    case 'wearable': return `Recovery ${part.value}, ${part.value >= part.ref ? 'at or above' : 'below'} ${part.usual ? 'your usual' : 'a typical'} ${part.ref}`
-    case 'calendar': return `Full calendar, ${part.value} h booked`
-    case 'illness': return part.value === 'sick' ? 'Feeling sick' : 'Head cold'
-    default: return `${cap(part.value)} ${part.key}` // stress, injury
+    case 'fresh': return part.value ? `Yesterday ${part.value} TSS, ${round1(part.value / part.ctl)}× a usual day` : 'Rest yesterday'
+    case 'form': {
+      const line = `the ${outlook && outlook.phase !== 'none' ? `${outlook.label.toLowerCase()} ` : ''}line of ${minus(part.line)}%`
+      return part.value >= 0 ? `Fresh: form +${part.value}% of fitness` : `Form ${minus(part.value)}% of fitness, ${part.value >= part.line ? 'within' : 'past'} ${line}`
+    }
+    case 'recovery': return `Recovery ${part.value} vs ${part.usual ? 'your usual' : 'a typical'} ${part.ref}`
+    case 'life': return part.items.length ? part.items.map(lifeText).join(', ') : 'Nothing taken off for the day'
+    default: return lifeText(part)
   }
 }
 
@@ -204,39 +214,47 @@ function recForReadiness(availHours, readiness) {
 // what the rider reported, the wearable's recovery (null when none) and its usual (null),
 // the training load (loadContext()) and the outlook (dayOutlook()). The Overview, the
 // calendar's Today strip and the journal all use this, so a day is scored the same everywhere.
-// → { windows, availHours, freeHours, bookedHours, start, partial (no wearable), parts:
-//     [{ group: 'past' | 'present', key, points (signed), value, … }], groups: { past, present },
-//     outlook, history (enough riding to judge the past), cap: { key, max } | null,
-//     externalScore, readiness, adviceReadiness, rec }
-//   externalScore: 100 minus the calendar and what was reported.
+// → { windows, availHours, freeHours, bookedHours, partial (no wearable), history (enough
+//     riding to judge), parts: [{ group: 'past' | 'present', key, score, weight (its share of
+//     the known parts), points (score × share), value, … }], outlook, cap: { key, max } | null,
+//     externalScore (the life score), readiness, adviceReadiness, rec }
 export function dayScores({ wake, bed, blocks = [], stress = 'none', injury = 'none', illness = 'none', recovery = null, usual = null, load = null, outlook = null }) {
   const windows = gapsFromBlocks(wake, bed, blocks)
   const availHours = windows[0]?.duration ?? 0
   const freeHours = windows.reduce((s, w) => s + w.duration, 0)
   const bookedHours = Math.max(0, Math.round((toDec(bed) - toDec(wake) - freeHours) * 10) / 10)
-  const out = outlook ?? { phase: 'none', label: PHASE_LABEL.none, source: null, race: null, floor: FATIGUE_FLOOR.none }
+  const out = outlook ?? { phase: 'none', label: PHASE_LABEL.none, source: null, race: null, line: FORM_LINE.none }
 
-  const parts = pastParts(load, out)
-  const present = (key, points, value, extra = {}) => parts.push({ group: 'present', key, points: Math.round(points), value, ...extra })
+  const items = [['calendar', calendarPoints(bookedHours), bookedHours], ['stress', STRESS_PENALTY[stress] ?? 0, stress], ['injury', INJURY_PENALTY[injury] ?? 0, injury], ['illness', ILLNESS_PENALTY[illness] ?? 0, illness]]
+    .filter(([, points]) => Math.round(points) > 0).map(([key, points, value]) => ({ key, points: -Math.round(points), value }))
+  const life = { group: 'present', key: 'life', score: Math.max(0, 100 + items.reduce((s, i) => s + i.points, 0)), items }
+  const parts = [...pastParts(load, out)]
   if (recovery != null) {
     const ref = usual ?? WEARABLE_TYPICAL
-    present('wearable', Math.max(WEARABLE_MIN, Math.min(WEARABLE_MAX, (recovery - ref) * WEARABLE_POINTS)), recovery, { ref, usual: usual != null })
+    parts.push({ group: 'present', key: 'recovery', score: recoveryScore(recovery, ref), value: recovery, ref, usual: usual != null })
   }
-  const life = [['calendar', calendarPoints(bookedHours), bookedHours], ['stress', STRESS_PENALTY[stress] ?? 0, stress], ['injury', INJURY_PENALTY[injury] ?? 0, injury], ['illness', ILLNESS_PENALTY[illness] ?? 0, illness]]
-  for (const [key, points, value] of life) if (Math.round(points) > 0) present(key, -points, value)
+  parts.push(life)
 
-  const sum = group => parts.filter(x => x.group === group).reduce((s, x) => s + x.points, 0)
-  let readiness = Math.max(0, Math.min(100, READINESS_START + sum('past') + sum('present')))
-  const caps = [['illness', READINESS_CAP.illness[illness]], ['injury', READINESS_CAP.injury[injury]], ['recovery', recovery != null && recovery < SCORE_MEDIUM ? READINESS_CAP.recovery : null]]
-    .filter(([, max]) => max != null && readiness > max)
+  // The weighted average over the parts that are known: missing ones drop out and the rest
+  // keep their proportions.
+  const total = parts.reduce((s, p) => s + WEIGHTS[p.key], 0)
+  for (const p of parts) {
+    p.weight = WEIGHTS[p.key] / total
+    p.points = round1(p.score * p.weight)
+  }
+  let readiness = Math.round(parts.reduce((s, p) => s + p.score * p.weight, 0))
+  const history = parts.some(p => p.group === 'past')
+  const caps = [
+    ['illness', READINESS_CAP.illness[illness]], ['injury', READINESS_CAP.injury[injury]],
+    ['recovery', recovery != null && recovery < SCORE_MEDIUM ? READINESS_CAP.recovery : null],
+    ['noData', !history && recovery == null ? READINESS_CAP.noData : null],
+  ].filter(([, max]) => max != null && readiness > max)
   const cap = caps.length ? caps.reduce((x, y) => (y[1] < x[1] ? y : x)) : null
   if (cap) readiness = cap[1]
-  const dayOwn = parts.filter(x => ['calendar', 'stress', 'injury', 'illness'].includes(x.key)).reduce((s, x) => s - x.points, 0)
   return {
-    windows, availHours, freeHours, bookedHours, start: READINESS_START, partial: recovery == null, parts,
-    groups: { past: sum('past'), present: sum('present') }, outlook: out, history: load?.ctl != null && load.ctl >= MIN_CTL,
+    windows, availHours, freeHours, bookedHours, partial: recovery == null, history, parts, outlook: out,
     cap: cap ? { key: cap[0], max: cap[1] } : null,
-    externalScore: Math.max(0, 100 - dayOwn), readiness, adviceReadiness: readiness,
+    externalScore: life.score, readiness, adviceReadiness: readiness,
     rec: trainingRec(availHours, readiness),
   }
 }
@@ -260,7 +278,8 @@ export function readinessSnapshot(scores, recovery) {
     partial: scores.partial,
     recovery: recovery ?? null,
     external: scores.externalScore,
-    parts: scores.parts.map(({ group, key, points }) => ({ group, key, points })),
+    parts: scores.parts.map(({ group, key, score, weight }) => ({ group, key, score, weight: Math.round(weight * 1000) / 1000 })),
+    life: scores.parts.find(p => p.key === 'life').items.map(({ key, points }) => ({ key, points })),
     phase: scores.outlook.phase,
     cap: scores.cap?.key ?? null,
     availHours: Math.round(scores.availHours * 100) / 100,

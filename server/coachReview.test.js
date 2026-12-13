@@ -123,7 +123,7 @@ describe("the coach's weekly review (CIQ-74)", () => {
   })
 
   it('needs a rider and a finished Monday-to-Sunday week', async () => {
-    expect((await ask(thisMonday)).status).toBe(400) // not over yet
+    expect((await ask(addDays(thisMonday, 7))).status).toBe(400) // not over yet (this week can be over by Sunday in UTC+14)
     expect((await ask(day(1))).status).toBe(400)     // not a Monday
     expect((await ask(addDays(WEEK, -7 * 9))).status).toBe(400) // too long ago
     userId = undefined

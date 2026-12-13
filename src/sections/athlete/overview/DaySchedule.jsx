@@ -2,7 +2,7 @@ import { CalendarDays } from 'lucide-react'
 import { useEffect } from 'react'
 import { toDec, toLabel } from './dayTime'
 import MiniTimeline from './MiniTimeline'
-import { calendarPoints } from './readiness'
+import { calendarPoints, CALENDAR_FREE_HOURS } from './readiness'
 import TimeInput from './TimeInput'
 import ScheduleBlocks from './ScheduleBlocks'
 import { applyBlockEdits, isCalendarBlock } from './calendarBlocks'
@@ -42,7 +42,9 @@ export default function DaySchedule({ day, scores, whoop, wake, effectiveBed, re
   const { blocks, bed } = day
   const { windows, freeHours: totalFreeHours, bookedHours } = scores
   const bestWindow = windows[0] ?? { duration: 0 }
-  const points = Math.round(calendarPoints(bookedHours))
+  // The calendar's life points, and what they take off readiness at the life score's weight.
+  const lifePoints = Math.round(calendarPoints(bookedHours))
+  const points = Math.round(lifePoints * (scores.parts.find(p => p.key === 'life')?.weight ?? 0))
   const dateLabel = new Date(day.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
 
   useEffect(() => {
@@ -158,7 +160,7 @@ export default function DaySchedule({ day, scores, whoop, wake, effectiveBed, re
           <div className="pt-4 text-[12px]" style={{ borderTop: 'var(--border)', color: 'var(--color-text-muted)' }}>
             <span className="data-value font-semibold" style={{ color: 'var(--color-text)' }}>{bookedHours} h</span> booked,{' '}
             <span className="data-value font-semibold" style={{ color: 'var(--color-text)' }}>{totalFreeHours.toFixed(1)} h</span> free.
-            {' '}{points ? `Booked time beyond a normal day takes ${points} off readiness.` : 'Nothing taken off readiness for the calendar.'}
+            {' '}{lifePoints ? `Booked time beyond ${CALENDAR_FREE_HOURS} h costs ${lifePoints} of the life score's 100, about ${points} off readiness.` : 'Nothing taken off readiness for the calendar.'}
             {' '}Stress, injury and illness are set on the Overview.
           </div>
           </div>
