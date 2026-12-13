@@ -3,7 +3,7 @@
 // POLICY_VERSION whenever what riders agree to changes: everyone is asked again on next load.
 // Each section is { heading, text: [paragraphs] } or { heading, list: [items] } (or both).
 
-export const POLICY_VERSION = '2026-12-13.2'
+export const POLICY_VERSION = '2026-12-13.3'
 export const POLICY_DATE = 'December 13, 2026'
 
 // Shown on the pages when set (VITE_CONTACT_EMAIL); otherwise riders use the Feedback button.
@@ -15,7 +15,7 @@ export const needsConsent = (profile, signedIn) => Boolean(signedIn) && profile?
 
 export const CONSENT_POINTS = [
   'CadenceIQ keeps your rides, your profile, and — if you connect Whoop — your recovery, heart-rate variability, resting heart rate and sleep, to give you training advice.',
-  'Only you see your data in the app. It is never sold, never used for ads, and never shared with other riders.',
+  'Only you see your data in the app. It is never sold and never used for ads. If you join a group, its members see only your first name, last initial and photo, the events you post and answer, and the races you choose to share with it; never your rides or health data.',
   'You can disconnect an app at any time, and ask for everything to be deleted.',
 ]
 
@@ -34,7 +34,8 @@ export const PRIVACY = [
       'Your rides: time, duration, distance, climbing, power, heart rate, cadence, calories and which bike, from Strava, Garmin Connect, Zwift, Whoop and .fit files you upload. From Garmin Connect we also keep the name of the device that recorded the ride. We do not keep GPS tracks or maps.',
       'Health data, if you connect Whoop: daily recovery, heart-rate variability (HRV), resting heart rate, sleep and strain.',
       'Your days: wake and bed times, the commitments you add (and, if you connect Google Calendar or add a calendar by its link, the times and titles of that day’s events), how stressed, injured or ill you said you felt, and the readiness and advice the app showed you (worked out from your training history, your wearable’s recovery against your usual, your calendar, your season plan, training plan and races, and what you said you felt).',
-      'Your plans and calendar: races, season dates and season plan, workouts and training plans.',
+      'Your plans and calendar: races (and, if you add them, your results: place, field size, time and a note), season dates and season plan, workouts and training plans.',
+      'Groups, if you start or join one: the groups you’re in, events you post (title, time, place, details, link) and whether you’re going.',
       'Your answers to Build my plan, if you save them: goals, fitness, the time you have, work and family, injuries and preferences.',
       'Your garage: bikes, parts, wear, bike fits, and any bike photos or fit reports you upload.',
       'Feedback you send, with a picture of the screen if you leave that ticked.',
@@ -58,7 +59,8 @@ export const PRIVACY = [
   {
     heading: 'Who can see it',
     list: [
-      'You. Every table is locked so that each rider can read and change only their own rows; other riders cannot see your data.',
+      'You. Every table is locked so that each rider can read and change only their own rows; other riders cannot see your data, except as below for groups.',
+      'Members of a group you’re in. They see your first name, the first letter of your last name and your photo; the group’s events and who said they’re going; and your upcoming races (name, date, priority, place) only if you turn on sharing for that group. They never see your rides, results, health data, plans, garage or anything else. Joining needs the group’s invite code; you can leave, and an owner can remove members or delete the group, at any time.',
       'The owner, who runs the database, can see stored data when that’s needed to fix a problem or answer your feedback, and does not look otherwise.',
       'The services the app runs on, which store or carry the data for us and may not use it for anything else: Supabase (database, sign-in and file storage, in the United States), Vercel (hosting, United States) and GitHub (runs the nightly sync).',
       'The apps you connect (Strava, Garmin, Whoop, Google) receive our requests for your data, as you allowed when you connected them. We send them nothing else.',
@@ -82,6 +84,7 @@ export const PRIVACY = [
     heading: 'Your choices and rights',
     list: [
       'See and correct your data in the app at any time.',
+      'Leave a group, stop sharing your races with it, or take back an answer, in Social at any time.',
       'Disconnect Strava, Garmin Connect, Whoop or Google Calendar in Settings: we stop collecting from them at once and delete the keys. Disconnecting Strava or Garmin Connect also deletes the rides we saved from it, and Garmin is told to stop sending us your data.',
       'Download everything we keep about you, or delete your account and all of it, in Settings → Your data (or ask us to).',
     ],

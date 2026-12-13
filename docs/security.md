@@ -94,7 +94,8 @@ year for the keys above that can be swapped without riders noticing.
 | `recovery_days` | Whoop recovery, HRV, resting HR, sleep, strain | Health |
 | `schedule_days` | wake / bed, commitments, stress, injury, illness, readiness, picks, AI wording | Health + Personal |
 | `daily_metrics` | fitness / fatigue / form | Personal |
-| `seasons`, `races`, `workouts`, `training_plans` | season, races, planned sessions | Personal |
+| `seasons`, `races`, `workouts`, `training_plans` | season, races (and results, CIQ-55), planned sessions | Personal |
+| `groups`, `group_members`, `group_events`, `group_event_rsvps` | Social (CIQ-55): groups, who's in them, group events, going / maybe. **Shared with the group's members**: RLS lets members read the group, its members, events and answers; other members' names (first name + last initial), photos and shared races come only through `group_roster()` / `group_shared_races()` (security definer, members only, `supabase/tests/rls_groups.sql`). Rides, results and health data are never shared | Personal (shared within a group) |
 | `bikes`, `components`, `bike_fits`, `parts`, `bike_builds` | the garage, fits | Personal |
 | `coach_messages`, `coach_memory`, `coach_feedback`, `coach_reviews` | coach chat, memories, thumbs, reviews | Personal (may contain Health) |
 | `coach_usage` | tokens and cost per question, no text | Operational |
@@ -107,6 +108,12 @@ year for the keys above that can be swapped without riders noticing.
 | bucket `fit-reports` | fitters' PDFs (may include body measurements) | Personal |
 | bucket `feedback` | screenshots of the app (can show any of the above) | Personal / Health |
 | local `data/` (gitignored) | Zwift / uploaded .fit files, old session files on the owner's machine | Personal |
+
+**Shared views (CIQ-55).** Groups are the only place one rider sees another. What a member sees
+is fixed in the migration's header comment and checked by `supabase/tests/rls_groups.sql` (run it
+after any change to the social tables, with `rls_own_rows.sql`). Joining needs the invite code
+(`join_group()`, 12 random hex characters (48 bits), the owner can replace it); nobody can add someone else. Strava
+and Garmin rides never appear there (their terms), and nor does anything worked out from them.
 
 **Rules for a new table or bucket:** `user_id` + RLS "own rows only"; added to this table with a
 class; added to `EXPORT_TABLES` / the bucket lists in `services/exportApi.js` and
@@ -183,6 +190,7 @@ values and no deployment addresses.
 
 | Date | System | Change | Why | By |
 |---|---|---|---|---|
+| 2026-12-13 | Supabase schema | `groups`, `group_members`, `group_events`, `group_event_rsvps` + RPCs `create_group`, `join_group`, `new_invite_code`, `group_roster`, `group_shared_races` (security definer, intended: the advisor's 5 warnings for them are expected); membership helpers in a `private` schema the API doesn't expose; `races.result_*` | CIQ-55 | Claude |
 | 2026-12-12 | Supabase schema | `calendar_feeds` (RLS: riders select name / host / date and delete own rows; only the service key inserts or reads `url_enc`) | CIQ-81 | Claude |
 | 2026-12-12 | Vercel project | `WHOOP_CLIENT_ID` / `WHOOP_CLIENT_SECRET` (and `VITE_CONTACT_EMAIL`) now Production only, so no env var reaches previews; Deployment Protection → Vercel Authentication, Standard Protection (every deployment except the custom domain needs a team login); team reviewed: one member, the owner, with 2FA | CIQ-106, least privilege | owner, Claude checked |
 | 2026-12-12 | Garmin + Vercel env | Garmin app created (Activity API only, identifiable users, no data sale, redirect → /auth/garmin/callback); `GARMIN_CLIENT_ID` / `GARMIN_CLIENT_SECRET` / `GARMIN_REDIRECT_URI` set (Production, Sensitive); redeployed | CIQ-39 | owner, Claude checked |

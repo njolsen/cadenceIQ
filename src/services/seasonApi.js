@@ -1,18 +1,20 @@
 import { supabase } from './supabase'
 import { todayIso } from '../lib/dates'
+import { cleanResult } from '../lib/raceResults'
 
 // Season dates and races: the `seasons` and `races` tables for the signed-in user, or
 // localStorage when the app runs local-only (no Supabase keys). Races are also the
 // calendar's "event" items, so this is the one list of races every screen reads.
 //
 // App race shape: { id, name, date, priority: 'A Race' | 'B Race' | 'C Race', eventType,
-//   distance, location, goal, url, registered, source: 'manual' | 'bikereg', externalId }
+//   distance, location, goal, url, registered, source: 'manual' | 'bikereg', externalId,
+//   result: { place, field, timeS, note } | null }  (race results, CIQ-55: lib/raceResults.js)
 // Season shape: { id, start, end, plan } — plan = the season plan's settings and week edits
 //   (CIQ-36, seasonPlan.js); {} until the rider changes something.
 
 const LOCAL_KEY = 'ciq_season'
 const LEGACY_WORKOUTS_KEY = 'ciq_user_workouts' // calendar events lived here before CIQ-8
-const RACE_COLUMNS = 'id, name, date, priority, event_type, distance, location, goal, url, registered, source, external_id'
+const RACE_COLUMNS = 'id, name, date, priority, event_type, distance, location, goal, url, registered, source, external_id, result_place, result_field, result_time_s, result_note'
 
 const SEASON_COLUMNS = 'id, start_date, end_date, plan'
 
@@ -30,6 +32,7 @@ function raceFromRow(r) {
     eventType: r.event_type ?? '', distance: r.distance ?? '', location: r.location ?? '',
     goal: r.goal ?? '', url: r.url ?? '', registered: r.registered,
     source: r.source, externalId: r.external_id ?? null,
+    result: cleanResult({ place: r.result_place, field: r.result_field, timeS: r.result_time_s, note: r.result_note }),
   }
 }
 
@@ -46,6 +49,13 @@ function raceToRow(race) {
   if ('registered' in race) row.registered = Boolean(race.registered)
   if ('source' in race)     row.source = race.source === 'bikereg' ? 'bikereg' : 'manual'
   if ('externalId' in race) row.external_id = race.externalId ?? null
+  if ('result' in race) {
+    const r = cleanResult(race.result)
+    row.result_place = r?.place ?? null
+    row.result_field = r?.field ?? null
+    row.result_time_s = r?.timeS ?? null
+    row.result_note = r?.note ?? null
+  }
   return row
 }
 
