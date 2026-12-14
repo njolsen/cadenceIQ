@@ -1,0 +1,100 @@
+import { useState, useMemo } from 'react'
+import {
+  ResponsiveContainer,
+  LineChart, Line,
+  BarChart, Bar,
+  XAxis, YAxis,
+  Tooltip, ReferenceLine,
+  CartesianGrid,
+} from 'recharts'
+import { tint } from '../../lib/colors'
+import CiqTooltip from './CiqTooltip'
+import KpiTile from './KpiTile'
+import EmptyChart from './EmptyChart'
+import { AXIS_STYLE, GRID_PROPS, visiblePmc, groupByWeek, tickInterval } from './analyticsCharts'
+
+// Fitness / fatigue / form (CTL / ATL / TSB) and weekly TSS.
+export default function LoadTab({ pmc, range }) {
+  const [show, setShow] = useState({ ctl: true, atl: true, tsb: true })
+  const toggle = k => setShow(s => ({ ...s, [k]: !s[k] }))
+
+  const pmcData    = useMemo(() => visiblePmc(pmc, range.days), [pmc, range.days])
+  const weeklyData = useMemo(() => groupByWeek(pmcData),         [pmcData])
+
+  const today       = pmcData[pmcData.length - 1]        ?? {}
+  const monthAgo    = pmcData[pmcData.length - 29]       ?? {}
+
+  const ctlChange = today.ctl != null && monthAgo.ctl != null ? today.ctl - monthAgo.ctl : null
+
+  const lines = [
+    { key: 'ctl', name: 'CTL', color: 'var(--color-blue)' },
+    { key: 'atl', name: 'ATL', color: 'var(--color-pink)' },
+    { key: 'tsb', name: 'TSB', color: 'var(--color-faint)', dashed: true },
+  ]
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-3 gap-3">
+        <KpiTile label="Fitness"  value={today.ctl} unit="CTL" change={ctlChange} positive={ctlChange > 0} />
+        <KpiTile label="Fatigue"  value={today.atl} unit="ATL" />
+        <KpiTile label="Form"
+          value={today.tsb != null ? (today.tsb > 0 ? `+${today.tsb}` : today.tsb) : null}
+          unit="TSB"
+          change={null}
+        />
+      </div>
+
+      {/* PMC chart */}
+      <div className="card p-5">
+        <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
+          <p className="section-title">Performance management chart</p>
+          <div className="flex items-center gap-1.5">
+            {lines.map(({ key, name, color }) => (
+              <button key={key}
+                onClick={() => toggle(key)}
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium transition-all"
+                style={{
+                  backgroundColor: show[key] ? `${tint(color, 9)}` : 'rgb(var(--rgb-ink) / 0.05)',
+                  color:            show[key] ? 'var(--color-text)' : 'var(--color-text-muted)', // the dot carries the series color
+                  border:           `0.5px solid ${show[key] ? `${tint(color, 25)}` : 'rgb(var(--rgb-ink) / 0.10)'}`,
+                }}>
+                <span style={{ width: 6, height: 6, borderRadius: '50%', backgroundColor: show[key] ? color : 'var(--color-faint)', display: 'inline-block' }} />
+                {name}
+              </button>
+            ))}
+          </div>
+        </div>
+        {pmcData.length === 0 ? <EmptyChart /> : (
+          <ResponsiveContainer width="100%" height={220}>
+            <LineChart data={pmcData} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>
+              <CartesianGrid {...GRID_PROPS} />
+              <XAxis dataKey="label" tick={AXIS_STYLE} tickLine={false} axisLine={false} interval={tickInterval(range.days)} />
+              <YAxis tick={AXIS_STYLE} tickLine={false} axisLine={false} />
+              <Tooltip content={p => <CiqTooltip {...p} />} />
+              <ReferenceLine y={0} stroke="rgb(var(--rgb-ink) / 0.18)" strokeDasharray="3 3" />
+              {show.ctl && <Line type="monotone" dataKey="ctl" name="CTL" stroke="var(--color-blue)" strokeWidth={2} dot={false} activeDot={{ r: 4, fill: 'var(--color-blue)' }} />}
+              {show.atl && <Line type="monotone" dataKey="atl" name="ATL" stroke="var(--color-pink)" strokeWidth={2} dot={false} activeDot={{ r: 4, fill: 'var(--color-pink)' }} />}
+              {show.tsb && <Line type="monotone" dataKey="tsb" name="TSB" stroke="var(--color-faint)" strokeWidth={1.5} dot={false} strokeDasharray="4 2" activeDot={{ r: 4, fill: 'var(--color-faint)' }} />}
+            </LineChart>
+          </ResponsiveContainer>
+        )}
+      </div>
+
+      {/* Weekly TSS */}
+      <div className="card p-5">
+        <p className="section-title mb-4">Weekly load (TSS)</p>
+        {weeklyData.length === 0 ? <EmptyChart /> : (
+          <ResponsiveContainer width="100%" height={180}>
+            <BarChart data={weeklyData} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>
+              <CartesianGrid {...GRID_PROPS} />
+              <XAxis dataKey="label" tick={AXIS_STYLE} tickLine={false} axisLine={false} interval="preserveStartEnd" />
+              <YAxis tick={AXIS_STYLE} tickLine={false} axisLine={false} />
+              <Tooltip content={p => <CiqTooltip {...p} suffixes={{ tss: ' TSS' }} />} />
+              <Bar dataKey="tss" name="TSS" fill="var(--color-blue)" fillOpacity={0.80} radius={[3, 3, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        )}
+      </div>
+    </div>
+  )
+}
