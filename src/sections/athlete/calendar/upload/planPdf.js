@@ -27,17 +27,23 @@ export function pdfPagesText(pages) {
 // Every page's text items as { str, x, y, w } (shared with the tests, which pass PDF.js's
 // legacy build).
 export async function pdfPages(pdfjs, buffer) {
+  // PDF.js 6 frees a document through its loading task (the document's own destroy() is gone).
+  const task = pdfjs.getDocument({ data: new Uint8Array(buffer), isEvalSupported: false })
   let doc
-  try { doc = await pdfjs.getDocument({ data: new Uint8Array(buffer), isEvalSupported: false }).promise } catch {
+  try { doc = await task.promise } catch {
+    await task.destroy()
     throw new PlanFileError('The PDF could not be opened.')
   }
-  const pages = []
-  for (let n = 1; n <= doc.numPages; n++) {
-    const content = await (await doc.getPage(n)).getTextContent()
-    pages.push(content.items.filter(i => i.str?.trim()).map(i => ({ str: i.str, x: i.transform[4], y: i.transform[5], w: i.width })))
+  try {
+    const pages = []
+    for (let n = 1; n <= doc.numPages; n++) {
+      const content = await (await doc.getPage(n)).getTextContent()
+      pages.push(content.items.filter(i => i.str?.trim()).map(i => ({ str: i.str, x: i.transform[4], y: i.transform[5], w: i.width })))
+    }
+    return pages
+  } finally {
+    await task.destroy()
   }
-  await doc.destroy()
-  return pages
 }
 
 const LABELS = new Set(PLAN_COLUMNS.map(c => c.label))
