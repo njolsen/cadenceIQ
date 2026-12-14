@@ -6,10 +6,12 @@ import { RACE_EVENT_TYPES, RACE_PRIORITIES } from '../../../lib/races'
 import { BIKEREG_REGIONS, bikeRegTypeOptions, filterBikeRegEvents } from '../../../services/bikeregApi'
 import SeasonPlanTab from './SeasonPlanTab'
 import RaceForecast from './RaceForecast'
+import PastSeasons from './PastSeasons'
 
 // initialTab: 'my_races' | 'find_races' | 'plan'. usual: the rider's usual week (TSS) for the
 // Plan tab's suggestion; onSavePlan(plan) → true when saved. forecasts: raceForecasts() by race id.
-export default function SeasonViewModal({ season, races, forecasts = {}, initialTab = 'my_races', usual, today, onClose, onSaveDates, onAddRace, onRemoveRace, onUpdateRace, onSavePlan }) {
+// pastSeasons: seasons that ended before this one (CIQ-144), listed under My races.
+export default function SeasonViewModal({ season, races, pastSeasons, forecasts = {}, initialTab = 'my_races', usual, today, onClose, onSaveDates, onAddRace, onRemoveRace, onUpdateRace, onSavePlan }) {
   const [activeTab, setActiveTab] = useState(initialTab)
   const [start, setStart] = useState(season?.start ?? '')
   const [end,   setEnd]   = useState(season?.end   ?? '')
@@ -459,6 +461,7 @@ export default function SeasonViewModal({ season, races, forecasts = {}, initial
               </div>
             )}
           </div>
+          <PastSeasons seasons={pastSeasons} races={races} />
         </div>}
 
         {/* Footer — only on My Races tab */}

@@ -1,6 +1,7 @@
 import { supabase } from './supabase'
 import { todayIso } from '../lib/dates'
 import { cleanResult } from '../lib/raceResults'
+import { pickSeason } from '../sections/athlete/season/nextSeason'
 
 // Season dates and races: the `seasons` and `races` tables for the signed-in user, or
 // localStorage when the app runs local-only (no Supabase keys). Races are also the
@@ -11,6 +12,8 @@ import { cleanResult } from '../lib/raceResults'
 //   result: { place, field, timeS, note } | null }  (race results, CIQ-55: lib/raceResults.js)
 // Season shape: { id, start, end, plan } — plan = the season plan's settings and week edits
 //   (CIQ-36, seasonPlan.js); {} until the rider changes something.
+// loadSeason() → { season, pastSeasons: [season], races }: the season shown (pickSeason(), CIQ-144)
+//   and the ones that ended before it; races are every race, whichever season.
 
 const LOCAL_KEY = 'ciq_season'
 const LEGACY_WORKOUTS_KEY = 'ciq_user_workouts' // calendar events lived here before CIQ-8
@@ -84,16 +87,10 @@ function takeLegacyEvents() {
   return { events, restore: () => localStorage.setItem(LEGACY_WORKOUTS_KEY, JSON.stringify(all)) }
 }
 
-// The season shown is the one that includes today, else the latest one.
-function pickSeason(rows) {
-  const today = todayIso()
-  return rows.find(s => s.start_date <= today && today <= s.end_date) ?? rows[0] ?? null
-}
-
 export async function loadSeason(userId) {
   const legacy = takeLegacyEvents()
   if (!inDb(userId)) {
-    const data = readLocal()
+    const data = { pastSeasons: [], ...readLocal() }
     if (legacy.events.length) {
       data.races = [...data.races, ...legacy.events.map(r => raceFromRow({ ...raceToRow({ registered: false, source: 'manual', ...r }), id: crypto.randomUUID() }))]
       writeLocal(data)
@@ -112,11 +109,8 @@ export async function loadSeason(userId) {
     supabase.from('races').select(RACE_COLUMNS).order('date'),
   ])
   if (seasons.error || races.error) throw new Error('Could not load your season and races')
-  const s = pickSeason(seasons.data)
-  return {
-    season: s ? seasonFromRow(s) : null,
-    races: races.data.map(raceFromRow),
-  }
+  const { shown, past } = pickSeason(seasons.data.map(seasonFromRow), todayIso())
+  return { season: shown, pastSeasons: past, races: races.data.map(raceFromRow) }
 }
 
 // Creates the season the first time, then updates its dates. → { id, start, end, plan }
@@ -133,6 +127,21 @@ export async function saveSeasonDates(userId, season, { start, end }) {
     : supabase.from('seasons').insert(row)
   const { data, error } = await query.select(SEASON_COLUMNS).single()
   if (error) throw new Error('Could not save your season dates')
+  return seasonFromRow(data)
+}
+
+// Starts the next season (CIQ-144): a new row, so the old season and its races stay as they
+// were. → the new season
+export async function startNextSeason(userId, { start, end, plan }) {
+  if (!inDb(userId)) {
+    const data = readLocal()
+    const season = { id: crypto.randomUUID(), start, end, plan }
+    writeLocal({ ...data, pastSeasons: [...(data.pastSeasons ?? []), ...(data.season ? [data.season] : [])], season })
+    return season
+  }
+  const { data, error } = await supabase.from('seasons').insert({ start_date: start, end_date: end, plan })
+    .select(SEASON_COLUMNS).single()
+  if (error) throw new Error('Could not start your next season')
   return seasonFromRow(data)
 }
 
