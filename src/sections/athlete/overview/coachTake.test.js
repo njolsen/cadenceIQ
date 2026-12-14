@@ -52,4 +52,22 @@ describe('coachTake', () => {
     const t = coachTake({ result, factors: [], yesterday: { rides: [], actual: { kind: 'rest' } } })
     expect(t.reasons).toContain('This week: 120 of 495 TSS so far (Build 3 target).')
   })
+
+  // CIQ-142: a close A / B race that the plan gets you to off target.
+  describe('race-day form', () => {
+    const tired = priority => ({ name: 'Valley RR', days: 9, forecast: { status: 'fatigued', tsb: -12, priority, change: null } })
+    const week = { start: '2026-12-07', doneTss: 120, target: { tss: 420, source: 'planned', label: 'Planned' } }
+    it('is a reason for an A or B race, before the week', () => {
+      const t = coachTake({ result: todayOptions({ scores: scores(2.5, 80), load, week, race: tired('A Race') }), factors: [] })
+      expect(t.reasons).toContain('Valley RR in 9 days: form -12 projected, too tired: ease off earlier than the last week.')
+      expect(t.reasonKinds).toContain('race')
+      expect(t.reasons.some(r => r.startsWith('This week'))).toBe(false)
+    })
+    it('not for a C race, an on-target race or an unknown forecast', () => {
+      for (const race of [tired('C Race'), { ...tired('A Race'), forecast: { status: 'good', tsb: 10, priority: 'A Race' } }, { ...tired('A Race'), forecast: { status: 'unknown', tsb: null, priority: 'A Race' } }]) {
+        const t = coachTake({ result: todayOptions({ scores: scores(2.5, 80), load, week, race }), factors: [] })
+        expect(t.reasonKinds).not.toContain('race')
+      }
+    })
+  })
 })

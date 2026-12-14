@@ -149,3 +149,19 @@ export function forecastText(f) {
     detail: `${aim} ${fitness}${fix}`,
   }
 }
+
+// The forecast as the end of one sentence, for the Overview (CIQ-142): 'form +12 projected, on
+// target', '… too tired: take about 90 TSS out of Dec 12–18'. Unknown → null (nothing to add).
+export function forecastLine(f) {
+  if (!f || f.status === 'unknown' || f.tsb == null) return null
+  const form = `form ${sign(f.tsb)} projected`
+  if (f.status === 'good') return `${form}, on target`
+  if (f.status === 'fatigued') {
+    return `${form}, too tired: ${f.change ? `take about ${f.change.tss} TSS out of ${fmt(f.change.from)}–${fmt(f.change.to)}` : 'ease off earlier than the last week'}`
+  }
+  return `${form}, too fresh${f.change ? `: about ${f.change.tss} TSS more over ${fmt(f.change.from)}–${fmt(f.change.to)} would sharpen you` : ''}`
+}
+
+// Whether a race's forecast is worth acting on now: an A or B race whose projected form is
+// outside its band. C races are trained through.
+export const forecastOff = f => Boolean(f) && (f.priority === 'A Race' || f.priority === 'B Race') && (f.status === 'fatigued' || f.status === 'fresh')

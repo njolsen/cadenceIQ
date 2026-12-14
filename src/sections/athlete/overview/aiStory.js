@@ -29,11 +29,12 @@ export function storyFacts({ story, take, factors = [], planned = null, best = n
 export const factsKey = facts => JSON.stringify(facts)
 
 // The rules story and take with Claude's wording swapped in: { today, take, why } from the
-// server (saved per day) → 'So today' = Claude's paragraph + the rules' form line; the take's
+// server (saved per day) → 'So today' = Claude's paragraph + the rules' form and race-form lines; the take's
 // sentence and its body reason = Claude's; the ride reasons stay. ai null → unchanged.
+const RIDE_LINES = ['form', 'raceForm'] // built from rides: always the rules wording
 export function withAiStory(story, take, ai) {
   if (!ai?.today) return { story, take }
-  const rideLines = story.lines.filter((_, i) => story.kinds?.[i] === 'form')
+  const rideLines = story.lines.filter((_, i) => RIDE_LINES.includes(story.kinds?.[i]))
   const aiStory = { ...story, lines: [ai.today, ...rideLines], ai: true }
   if (!take || !ai.take) return { story: aiStory, take }
   const reasons = take.reasons.map((r, i) => (take.reasonKinds?.[i] === 'body' && ai.why ? ai.why : r))

@@ -107,6 +107,10 @@ describe('todayOptions without a plan', () => {
     expect(deep.push.capped).toMatch(/Form is already -35/)
     const race = byRole(todayOptions({ scores: scores(2.5, 80), race: { name: 'Tour of the Catskills', days: 1 } }))
     expect(race.push).toMatchObject({ blocked: true, capped: 'Tour of the Catskills is in 1 day: nothing harder than the advice.' })
+    // CIQ-142: an A / B race the plan already gets you to too tired.
+    const tired = { name: 'Valley RR', days: 9, forecast: { status: 'fatigued', tsb: -12, priority: 'A Race', change: null } }
+    expect(byRole(todayOptions({ scores: scores(2.5, 80), race: tired })).push).toMatchObject({ blocked: true, capped: 'Valley RR is in 9 days and the plan already gets you there too tired (form -12 projected): not today.' })
+    expect(byRole(todayOptions({ scores: scores(2.5, 80), race: { ...tired, forecast: { ...tired.forecast, priority: 'C Race' } } })).push.blocked).toBe(false)
     const heavy = byRole(todayOptions({ scores: scores(2.5, 80), load: { ctl: 40, atl: 45, last7Tss: 450, doneTss: 0 } }))
     expect(heavy.push.capped).toMatch(/450 TSS in the last 7 days.*\(280\)/)
   })

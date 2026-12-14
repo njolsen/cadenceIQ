@@ -479,6 +479,7 @@ export default function AthleteSection() {
           workouts={workouts}
           activityByDate={activityByDate}
           races={seasonData.races ?? []}
+          forecasts={forecasts}
           trainingPlan={trainingPlan}
           seasonWeeks={plan.weeks}
           recoveryHistory={recoveryHistory}

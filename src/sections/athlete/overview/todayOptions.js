@@ -12,6 +12,7 @@ import { stepLoad, pmcSeries, addDays } from '../../../lib/pmc'
 import { plannedWorkout, minutesText } from './todayPlan'
 import { SCORE_MEDIUM } from './readiness'
 import { biggerPlan, trimmedPlan, asWorkout } from './planVariants'
+import { forecastOff } from '../season/raceForecast'
 
 // Choice keys saved in schedule_days.choice.option. 'conservative' / 'balanced' / 'ambitious'
 // are picks saved before CIQ-83; they still read as the closest new name.
@@ -119,7 +120,7 @@ export function loadContext(rides, day) {
 //   blocked, planned, tomorrowTsb, weekTss, workout: { type: 'bike', name, blocks, totalMin, tss } | null }.
 // scores: dayScores() (rec, availHours, adviceReadiness); load: loadContext();
 // planned: today's planned bike workout from the calendar (raw item) | null;
-// race: nextRace(races, today) (days 0 = today) | null; week: weekStrip() (doneTss, target) | null.
+// race: nextRace(races, today) (days 0 = today) + { forecast: raceForecasts()[id] } on today (CIQ-142) | null; week: weekStrip() (doneTss, target) | null.
 // The middle choice is the planned workout ('plan', already on the calendar, so no `workout`
 // to add) or, with nothing planned, the advice ('pick'). Easier is a step down, Push yourself
 // a step up (the plan made bigger when there is one); Push yourself is `blocked`, with the
@@ -189,6 +190,9 @@ export function todayOptions({ scores, load = null, planned = null, race = null,
   } else if (race && race.days <= 2) {
     max = advice
     capped = race.days === 0 ? `Race day (${race.name}): save it for the race.` : `${race.name} is in ${race.days} day${race.days === 1 ? '' : 's'}: nothing harder than the advice.`
+  } else if (race && race.days <= 14 && race.forecast?.status === 'fatigued' && forecastOff(race.forecast)) {
+    max = advice
+    capped = `${race.name} is in ${race.days} days and the plan already gets you there too tired (form ${race.forecast.tsb > 0 ? '+' : ''}${race.forecast.tsb} projected): not today.`
   } else if (form != null && form <= DEEP_FORM) {
     max = advice
     capped = `Form is already ${form}: going harder than the advice only digs deeper.`
@@ -235,6 +239,7 @@ export function todayOptions({ scores, load = null, planned = null, race = null,
     last7Tss: load?.last7Tss ?? null,
     usualWeek,
     week,
+    race,
   }
 }
 

@@ -128,4 +128,26 @@ describe('todayStory', () => {
     expect(s.headline).toMatch(/^Trim your plan: 2×12 threshold from \d/) // the window's start, now always known
     expect(s.lines).toContain('Your calendar has 3×12 threshold (1h 16m, ~80 TSS); today calls for a trimmed version.')
   })
+
+  // CIQ-142: the race line carries the race-day forecast.
+  describe('race-day form', () => {
+    const race = forecast => ({ name: 'Valley RR', days: 9, forecast })
+    const line = r => {
+      const s = todayStory({ scores: scores(), options: options(), race: r })
+      const i = s.kinds.findIndex(k => k === 'race' || k === 'raceForm')
+      return [s.kinds[i], s.lines[i]]
+    }
+    it('on target', () => {
+      expect(line(race({ status: 'good', tsb: 12, priority: 'A Race' }))).toEqual(['raceForm', 'Valley RR is in 9 days: form +12 projected, on target.'])
+    })
+    it('too tired, with what to take out', () => {
+      const [kind, text] = line(race({ status: 'fatigued', tsb: -12, priority: 'A Race', change: { kind: 'cut', tss: 90, from: '2026-12-12', to: '2026-12-18' } }))
+      expect(kind).toBe('raceForm')
+      expect(text).toMatch(/^Valley RR is in 9 days: form -12 projected, too tired: take about 90 TSS out of .+\.$/)
+    })
+    it('an unknown forecast adds nothing', () => {
+      expect(line(race({ status: 'unknown', reason: 'thin-plan', tsb: 30 }))).toEqual(['race', 'Valley RR is in 9 days.'])
+      expect(line(race(undefined))).toEqual(['race', 'Valley RR is in 9 days.'])
+    })
+  })
 })
