@@ -12,6 +12,8 @@ import { nextRace } from '../../../lib/races'
 import { storyFacts, withAiStory } from './aiStory'
 import { useAiStory } from './useAiStory'
 import DaySchedule from './DaySchedule'
+import FtpTestResult from '../../../components/FtpTestResult'
+import { isFtpTest } from '../../../lib/ftpTest'
 
 // One day on the Overview as a story: the story header (yesterday → so today → the call,
 // CIQ-82, with how readiness is built and how the rider is, CIQ-122), today's choices and the
@@ -58,6 +60,8 @@ export default function DayOverview({ children, day, readOnly, onSave, recapStat
   // The planned bike workout: not the one an earlier pick added.
   const plannedItem = dayItems.find(i => i.type === 'bike' && i.id !== day.choice?.workoutId) ?? null
   const race = nextRace(races, day.date)
+  // An FTP test today (CIQ-138): Enter your result under the choices.
+  const ftpTest = readOnly ? null : dayItems.find(i => i.type === 'bike' && isFtpTest(i.name)) ?? null
   const options = readOnly ? null : todayOptions({ scores, load, planned: plannedItem, race, week })
 
   // Why the advice is what it is, and what would change it (CIQ-21).
@@ -116,6 +120,7 @@ export default function DayOverview({ children, day, readOnly, onSave, recapStat
       />
       <TodayOptions result={options} take={take} saved={day.readiness} choice={day.choice ?? null} readOnly={readOnly}
         busy={picking} onPick={pick} onUndo={undoPick} />
+      {ftpTest && <FtpTestResult title={ftpTest.name} />}
       {children}
       {/* Rendered on <body> so the page's spacing and stacking don't apply to the overlay */}
       {scheduleOpen && createPortal(

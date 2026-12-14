@@ -105,3 +105,38 @@ describe('intakePrompt', () => {
     expect(q).not.toContain('- Retest')
   })
 })
+
+describe('no FTP yet (CIQ-138)', () => {
+  it('opens the plan with an FTP test when the FTP is empty, a ramp test by default', () => {
+    const p = intakePrompt({ ...full, ftp: undefined, testMethod: undefined })
+    expect(p).toContain('- FTP: I don\'t know it yet')
+    expect(p).toContain('in week 1, the day after an easy day, schedule a ramp test')
+    expect(p).toContain('as a key session (key = yes) with "FTP test" in the title')
+    expect(p).toContain('no session in % of FTP')
+    expect(p).toContain('retest every 6–8 weeks')
+    expect(p).not.toContain('Schedule the FTP tests I asked for')
+  })
+  it('uses the rider\'s preferred test, and ticking "I don\'t know my FTP" wins over a number', () => {
+    const p = intakePrompt({ ...full, ftp: 265, ftpUnknown: true, testMethod: '20-minute test' })
+    expect(p).toContain('schedule a 20-minute all-out test')
+    expect(p).not.toContain('265 W')
+    // Hard efforts in rides or No testing aren't a test to start from: a ramp test then.
+    expect(intakePrompt({ ...full, ftp: undefined, testMethod: 'Hard efforts in rides' })).toContain('schedule a ramp test')
+    const none = intakePrompt({ ...full, ftp: undefined, testMethod: 'No testing' })
+    expect(none).toContain('schedule a ramp test')
+    expect(none).not.toContain('keep the FTP I gave')
+  })
+  it('with an FTP, nothing changes: tests only when asked for', () => {
+    expect(intakePrompt(full)).not.toContain('I don\'t know my FTP')
+    expect(intakePrompt({ ...full, testMethod: 'No testing' })).not.toContain('FTP test')
+  })
+  it('keeps the tick only as true', () => {
+    expect(cleanIntake({ ftpUnknown: true }).ftpUnknown).toBe(true)
+    expect(cleanIntake({ ftpUnknown: 'yes' }).ftpUnknown).toBeUndefined()
+    expect(cleanIntake({ ftpUnknown: false }).ftpUnknown).toBeUndefined()
+  })
+  it('the convert prompt adds a test only for a rider who says they don\'t know their FTP', () => {
+    expect(AI_PROMPT).toContain('if I tell you I don\'t know my FTP, add an FTP test in the first week before any % FTP sessions')
+  })
+})
+

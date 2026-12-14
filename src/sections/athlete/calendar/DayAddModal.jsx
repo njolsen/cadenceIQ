@@ -6,6 +6,9 @@ import EventForm from './forms/EventForm'
 import GymForm, { GYM_ACCENT } from './forms/GymForm'
 import PlanForm from './forms/PlanForm'
 import WorkoutBuilder from './workout-builder/WorkoutBuilder'
+import FtpTestResult from '../../../components/FtpTestResult'
+import { isFtpTest } from '../../../lib/ftpTest'
+import { todayIso } from '../../../lib/dates'
 import { tint } from '../../../lib/colors'
 
 const ITEM_TYPE_ICON  = { bike: Bike, gym: Dumbbell, event: Flag, plan: CalendarDays }
@@ -314,7 +317,9 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
           const bikeItem = editBikeItem ?? dayWorkouts.find(w => w.id === selectedItemId)
           if (!bikeItem) return null
           return (
-            <div className="p-4">
+            <div className="p-4 flex flex-col gap-4">
+              {/* An FTP test, today or done (CIQ-138): enter the result here too */}
+              {isFtpTest(bikeItem.name) && date <= todayIso() && <FtpTestResult title={bikeItem.name} />}
               <WorkoutBuilder
                 dateStr={date}
                 existing={bikeItem}

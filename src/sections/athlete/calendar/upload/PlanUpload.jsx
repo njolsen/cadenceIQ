@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { PLAN_FILE_ACCEPT, PlanFileError, parseDelimited, planText, readPlanFile } from './planFiles'
-import { editSession, placePlan, readPlan, addDays, mondayOf } from './planRead'
+import { addFtpTest, editSession, placePlan, readPlan, addDays, mondayOf } from './planRead'
+import { useProfile } from '../../../../context/ProfileContext'
 import { aiReadPlan, loadPlanAiStatus } from '../../../../services/planAiApi'
 import PlanCheck from './PlanCheck'
 import PlanAdd from './PlanAdd'
@@ -45,6 +46,7 @@ export default function PlanUpload({ races, workouts, today, built, onSave, onCl
   const [saveError, setSaveError] = useState(null)
   const [dragging, setDragging] = useState(false)
   const inputRef = useRef(null)
+  const { profile } = useProfile()
 
   useEffect(() => { let live = true; loadPlanAiStatus().then(s => live && setAi(s)); return () => { live = false } }, [])
 
@@ -169,7 +171,7 @@ export default function PlanUpload({ races, workouts, today, built, onSave, onCl
           </Card>
 
           <Card n={2} title="Check what we read" active={Boolean(draft)}>
-            {draft ? <PlanCheck draft={draft} onEdit={(ref, fields) => setDraft(d => editSession(d, ref, fields))} />
+            {draft ? <PlanCheck draft={draft} ftp={profile.ftp} onEdit={(ref, fields) => setDraft(d => editSession(d, ref, fields))} onAddFtpTest={() => setDraft(addFtpTest)} />
               : <p className="text-[13px]" style={muted}>Weeks, phases and sessions show here once your file is read. Nothing is saved until you add it.</p>}
           </Card>
 

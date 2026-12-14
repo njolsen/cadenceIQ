@@ -96,7 +96,9 @@ export const AI_PROMPT = `Turn the training plan I'm sharing into a table that a
 
 ${formatInstructions({
   tssRule: 'the session\'s TSS if the plan states it, otherwise blank. Don\'t estimate it.',
-  extraRules: ['Keep every session in the plan and don\'t add, merge or change any.'],
+  extraRules: [
+    'Keep every session in the plan and don\'t add, merge or change any, with one exception: if I tell you I don\'t know my FTP, add an FTP test in the first week before any % FTP sessions (a ramp test titled "FTP test", key = yes, structure warm-up 10m Z1-Z2; ramp 20m 50-120%; cool-down 10m Z1, the day after an easy day).',
+  ],
 })}`
 
 // A row as one CSV line in PLAN_COLUMNS order, quoting values that need it.

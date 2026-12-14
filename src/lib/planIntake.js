@@ -19,7 +19,7 @@ const RETEST = ['At the start of each block', 'Every 6 weeks', 'Only at the star
 const SETTING = ['Mostly indoors', 'A mix', 'Mostly outdoors']
 const STRENGTH = ['None', 'Once a week', 'Twice a week', 'Three times a week']
 
-// The form, section by section. type: text | textarea | number | date | choice | days.
+// The form, section by section. type: text | textarea | number | date | choice | days | check.
 // hint: a key of the hints intakeHints() gives (shown beside the question, never sent).
 export const INTAKE_SECTIONS = [
   {
@@ -33,7 +33,8 @@ export const INTAKE_SECTIONS = [
   {
     key: 'start', title: 'Starting point',
     fields: [
-      { key: 'ftp', label: 'FTP (W)', type: 'number', min: 50, max: 600, help: 'From your profile. Leave it empty if you don\'t know it.' },
+      { key: 'ftp', label: 'FTP (W)', type: 'number', min: 50, max: 600, help: 'From your profile. Leave it empty if you don\'t know it: the plan then starts with an FTP test.' },
+      { key: 'ftpUnknown', label: 'I don\'t know my FTP', type: 'check' },
       { key: 'weight', label: 'Weight', type: 'number', unit: 'weight', min: 30, max: 450 },
       { key: 'hoursNow', label: 'Hours a week you ride now', type: 'number', min: 0, max: 40, step: 0.5, hint: 'hours' },
       { key: 'tssNow', label: 'TSS a week now, if you know it', type: 'number', min: 0, max: 2000, hint: 'tss' },
@@ -102,6 +103,8 @@ export function cleanIntake(raw) {
       if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) out[f.key] = v
     } else if (f.type === 'choice') {
       if (f.options.includes(v)) out[f.key] = v
+    } else if (f.type === 'check') {
+      if (v === true) out[f.key] = true
     } else if (typeof v === 'string' && v.trim()) {
       out[f.key] = v.trim().slice(0, MAX_TEXT)
     }
@@ -169,16 +172,23 @@ export function intakeHints(rides, today) {
 
 const line = (label, value) => (value == null || value === false || value === '' || (Array.isArray(value) && !value.length) ? null : `- ${label}: ${Array.isArray(value) ? value.join(', ') : value}`)
 
+// No FTP yet (CIQ-138): the FTP is empty or "I don't know my FTP" is ticked. A ticked box wins
+// over a number, since the rider says the number isn't one they trust.
+export const ftpUnknown = a => Boolean(a.ftpUnknown) || a.ftp == null
+
+// The test to open the plan with when there's no FTP: the rider's preferred formal test, else a ramp test.
+const firstTest = a => TESTS.find(t => t.label === a.testMethod && ['ramp', '20min', '8min'].includes(t.value)) ?? TESTS[0]
+
 // The brief: every answer the rider gave, under the form's headings. Empty ones are left out.
 function brief(a, units) {
   const weightUnit = units === 'metric' ? 'kg' : 'lb'
   const test = TESTS.find(t => t.label === a.testMethod)
   const parts = [
     ['Goals', [line('Main goal', a.mainGoal), a.events && `- Target events (A = peak for it, B = ride it well without a full taper, C = train through):\n${a.events.split('\n').map(l => `  - ${l}`).join('\n')}`, line('Success looks like', a.measure)]],
-    ['Starting point', [line('FTP', a.ftp && `${a.ftp} W`), line('Weight', a.weight && `${a.weight} ${weightUnit}`),
+    ['Starting point', [line('FTP', ftpUnknown(a) ? 'I don\'t know it yet' : `${a.ftp} W`), line('Weight', a.weight && `${a.weight} ${weightUnit}`),
       line('Riding now', a.hoursNow != null && `${a.hoursNow} hours a week`), line('Weekly TSS now', a.tssNow),
       line('Years of structured training', a.experience), line('Recent setbacks', a.recently)]],
-    ['Testing', [line('Test method', test?.prompt), line('Retest', a.testMethod === 'No testing' ? null : a.retest)]],
+    ['Testing', [line('Test method', ftpUnknown(a) && test?.value === 'none' ? null : test?.prompt), line('Retest', a.testMethod === 'No testing' ? null : a.retest)]],
     ['Time available', [line('Hours a week I can train', a.hoursPlanned), line('Days I can train', a.trainingDays),
       line('Long ride day', a.longDay), line('Longest weekday session', a.weekdayMax && `${a.weekdayMax} minutes`), line('Indoors or out', a.setting)]],
     ['Life', [line('Work and family', a.work), line('Busy weeks, travel or holidays', a.busy)]],
@@ -204,7 +214,9 @@ export function intakePrompt(answers, { units } = {}) {
     'Load in 3-week build / 1-week recovery cycles (2:1 if I say I recover slowly). Start the first week near what I ride now and grow the weekly load by no more than 5–10% a week.',
     'Stay inside the hours I can train and only use the days I can train, with the long ride on my long ride day and weekday sessions no longer than my limit. Plan around my busy weeks and travel: lighter or no riding then.',
     'Each week has one to three key sessions (key = yes); everything else is easy endurance or recovery. Keep most of the time in Z1–Z2.',
-    a.testMethod && a.testMethod !== 'No testing' ? 'Schedule the FTP tests I asked for as sessions with "FTP test" in the title, after an easier day.' : null,
+    ftpUnknown(a)
+      ? `I don't know my FTP yet, so the plan starts by finding it: in week 1, the day after an easy day, schedule ${firstTest(a).prompt} as a key session (key = yes) with "FTP test" in the title. Before it, only easy riding by feel (RPE 3–4 out of 10, able to talk; structure in Z1–Z2 only) and no session in % of FTP. Then retest every 6–8 weeks, at the start of a block, as sessions with "FTP test" in the title.`
+      : a.testMethod && a.testMethod !== 'No testing' ? 'Schedule the FTP tests I asked for as sessions with "FTP test" in the title, after an easier day.' : null,
     a.strength && a.strength !== 'None' ? `Add strength sessions (sport gym) ${a.strength.toLowerCase()} on days that don't spoil the next key session; lighter in peak and taper.` : null,
     'Work around my injuries and limits, and favour the sessions I like where they do the same job.',
     'Name every phase (type phase rows) and give every week a TSS target (type week rows) that its sessions add up to.',
