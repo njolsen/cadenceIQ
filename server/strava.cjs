@@ -4,7 +4,6 @@
 // this is the POC bridge to every ride without the unofficial Garmin login (CIQ-12).
 // Needs a free Strava API app (strava.com/settings/api): STRAVA_CLIENT_ID / _SECRET in .env.
 
-const fetch  = require('node-fetch')
 const path   = require('path')
 const { fmtTime, metersToMiles, metersToFeet, loadTss, debugLog, upstreamError } = require('./utils.cjs')
 const { freshAccessToken } = require('./tokenStore.cjs')

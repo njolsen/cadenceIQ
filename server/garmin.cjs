@@ -13,7 +13,6 @@
 // refresh token (rotation, like Whoop), so refreshes go through freshAccessToken().
 
 const crypto = require('crypto')
-const fetch  = require('node-fetch')
 const path   = require('path')
 const { fmtTime, metersToMiles, metersToFeet, loadTss, debugLog, upstreamError } = require('./utils.cjs')
 const { freshAccessToken } = require('./tokenStore.cjs')

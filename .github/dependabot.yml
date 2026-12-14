@@ -3,15 +3,9 @@
 # purpose, together, never by a bot: Vite + @vitejs/plugin-react + Vitest (Vite 8 / Vitest 5
 # since CIQ-136), and Tailwind 3 (Tailwind 4 is a rewrite). ESLint stays on 9 until
 # eslint-plugin-react supports 10 (its peer range stops at ^9.7).
-# Also held, each needing code changes first (CIQ-137):
-#   react / react-dom / @types: React 19 is a major upgrade; react-dom 19 can't install
-#     beside react 18 (Dependabot proposed react-dom alone).
-#   node-fetch 3 is ESM-only: the server's require('node-fetch') would get an object, not a
-#     function, and every Whoop / Strava / Garmin / Google call would fail (CI can't see it:
-#     the tests mock fetch). The fix is Node's built-in fetch, then removing node-fetch.
-#   pdfjs-dist 6 drops doc.destroy(), used by the plan upload's PDF reader (planPdf.js).
-#   fit-file-parser 4+ jumps three majors; check it against real ride files first (server
-#     fit.cjs loads its CommonJS build by path).
+# The library majors that needed code changes (React 19, node-fetch → built-in fetch,
+# pdfjs-dist 6, fit-file-parser 6) were done in CIQ-137, so Dependabot proposes their next
+# majors again: check a server library against real inputs before merging (tests mock fetch).
 version: 2
 updates:
   - package-ecosystem: npm
@@ -33,20 +27,6 @@ updates:
       - dependency-name: vitest
         update-types: [version-update:semver-major]
       - dependency-name: eslint
-        update-types: [version-update:semver-major]
-      - dependency-name: react
-        update-types: [version-update:semver-major]
-      - dependency-name: react-dom
-        update-types: [version-update:semver-major]
-      - dependency-name: "@types/react"
-        update-types: [version-update:semver-major]
-      - dependency-name: "@types/react-dom"
-        update-types: [version-update:semver-major]
-      - dependency-name: node-fetch
-        update-types: [version-update:semver-major]
-      - dependency-name: pdfjs-dist
-        update-types: [version-update:semver-major]
-      - dependency-name: fit-file-parser
         update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions

@@ -1,10 +1,10 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { createRequire } from 'module'
 import process from 'process'
 
 const require = createRequire(import.meta.url)
 const express = require('express')
-const { webhookRouter, handleEvent, verifyToken, subscribe } = require('./stravaWebhook.cjs')
+const { webhookRouter, handleEvent, verifyToken, subscribe, subscriptionStatus } = require('./stravaWebhook.cjs')
 
 // Fake deps: athlete 42 is riders u1 and u2; Strava answers `answers[path]` (default 200).
 function fakeDeps(answers = {}) {
@@ -103,5 +103,28 @@ describe('the subscription', () => {
 
   it('refuses to subscribe a local server Strava can’t reach', async () => {
     await expect(subscribe('http://localhost:5173')).rejects.toThrow(/hosted site/)
+  })
+})
+
+// CIQ-137: the server calls Node's own fetch (node-fetch is gone), so a module's upstream call
+// goes through globalThis.fetch with a real Response.
+describe('built-in fetch (CIQ-137)', () => {
+  const env = { ...process.env }
+  afterEach(() => { vi.unstubAllGlobals(); process.env = { ...env } })
+
+  it('asks Strava through the global fetch and reads its Response', async () => {
+    process.env.STRAVA_CLIENT_ID = 'id'
+    process.env.STRAVA_CLIENT_SECRET = 'secret'
+    const asked = []
+    vi.stubGlobal('fetch', async url => { asked.push(String(url).split('?')[0]); return Response.json([{ callback_url: 'https://example.test/api/strava/webhook' }]) })
+    const status = await subscriptionStatus('https://example.test')
+    expect(asked).toEqual(['https://www.strava.com/api/v3/push_subscriptions'])
+    expect(status).toMatchObject({ configured: true, subscribed: true })
+  })
+  it('no server file loads node-fetch', async () => {
+    const fs = require('fs'), path = require('path')
+    const dir = path.dirname(new URL(import.meta.url).pathname)
+    const files = [...fs.readdirSync(dir), ...fs.readdirSync(path.join(dir, 'jobs')).map(f => `jobs/${f}`)].filter(f => f.endsWith('.cjs'))
+    for (const f of files) expect(fs.readFileSync(path.join(dir, f), 'utf8'), f).not.toMatch(/require\(['"]node-fetch['"]\)/)
   })
 })

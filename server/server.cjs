@@ -6,7 +6,6 @@ const fs        = require('fs')
 const path      = require('path')
 const express   = require('express')
 const cors      = require('cors')
-const fetch     = require('node-fetch')
 const { getZwiftActivities, getZwiftStatus }                                        = require('./zwift.cjs')
 const { saveUpload, getUploadedActivities }                                        = require('./uploads.cjs')
 const { getAuthUrl, connectWhoop, getWhoopStatus, disconnectWhoop,
