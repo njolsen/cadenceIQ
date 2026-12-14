@@ -15,9 +15,10 @@ npm run dev:all   # both
 npm run lint      # ESLint, zero warnings allowed — must pass
 npm test          # Vitest, the core math (TSS, zones, PMC, merging, readiness, free time, wear) — must pass
 npm run build     # production build — must pass
+npm run e2e       # browser smoke tests (Playwright, e2e/): every main screen, desktop + phone, mocked Supabase / API — must pass
 ```
 
-**Before calling a change done:** `npm run lint && npm test && npm run build` (GitHub Actions runs the same three on every pull request: `.github/workflows/ci.yml`). Tests live next to the module they cover (`tss.js` → `tss.test.js`); a change to any number the app computes needs a test. For UI changes, also run the app and look at the affected screen. Without the API running, the app still renders (fetches fail quietly; Analytics shows empty charts).
+**Before calling a change done:** `npm run lint && npm test && npm run build`, and `npm run e2e` for anything on screen (GitHub Actions runs all four on every pull request: `.github/workflows/ci.yml`, the smoke tests as a second job). Tests live next to the module they cover (`tss.js` → `tss.test.js`); a change to any number the app computes needs a test. For UI changes, also run the app and look at the affected screen. **Smoke tests (CIQ-133):** `e2e/smoke.e2e.js` opens the landing page, sign-in, privacy, Overview, calendar, Analytics, My Garage, Social, Settings and Account in Chromium at desktop and phone size and fails on any page error or console error (failed requests aside). The app runs against a fake Supabase host (`playwright.config.js` sets `VITE_SUPABASE_URL=http://fake.supabase.test`) answered by `e2e/mock.js` (a made-up signed-in rider, consented to the current `POLICY_VERSION`, with six weeks of rides; API sources not connected, the coach off, anything else 503). A new main screen gets a test there; a screen that needs data the mock lacks gets it in `mock.js`. Files are `*.e2e.js` so Vitest leaves them alone. Without the API running, the app still renders (fetches fail quietly; Analytics shows empty charts).
 
 ## Backlog & how we work
 
@@ -293,7 +294,8 @@ docs/strava-terms.md             Strava's API agreement and brand rules, how the
 docs/deploy.md                   hosting on Vercel: env vars, callback URLs, Supabase Auth URLs, the custom domain, hosted limits
 docs/security.md                 security and data governance (CIQ-103): accounts, secrets inventory, data classes, processors, retention, incidents, config change log
 .github/workflows/nightly-sync.yml  runs the sync daily; needs the repo secrets listed at its top
-.github/workflows/ci.yml            lint, tests and build on every pull request and push to main (no secrets)
+.github/workflows/ci.yml            lint, tests and build on every pull request and push to main, plus the browser smoke tests as a second job (no secrets)
+playwright.config.js, e2e/          browser smoke tests (CIQ-133): smoke.e2e.js (the screens), mock.js (fake Supabase + API)
 *.test.js                     Vitest tests, next to the module they cover (src/lib incl. raceResults + rideRecords + social/groups + planFormat + planIntake + connections + coachMemory + authLink + install + syncHealth + strava, overview/readiness + readinessFormula + dayTime + recap + todayPlan + todayOptions + coachTake + weekStrip + adviceWhy + calendarBlocks + story, analytics/journal + weeklyReview + weeklyVolume, athlete/gettingStarted, season/seasonPlan + raceForecast, calendar/planProgress + workout-builder/zwo + fitWorkout + upload/planRead + planFiles (reads docs/plan-examples in every format), equipment/garageData + partsData + bikeDiagram + serviceReminders + upgradeGains, services/profileApi + partsApi + exportApi, overview/aiStory, athlete/coach/coachText, server/admin + signup + strava + stravaSegments + stravaWebhook + garmin + jobs/sync + coach + coachStory + coachReview + planAi + tokenStore + account)
 supabase/migrations/          database schema as SQL migrations (see Database)
 supabase/tests/rls_own_rows.sql  row-level security check as a stranger (rolls back; ends 'RLS OK' or 'RLS FAILED')

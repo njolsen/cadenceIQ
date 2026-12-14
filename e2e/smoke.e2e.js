@@ -1,0 +1,86 @@
+// CIQ-133: does every main screen open without an error? Runs at desktop and phone size
+// (playwright.config.js). A page error, or a console error other than a failed request
+// (the mock answers 503 for API calls it doesn't cover), fails the test.
+import { test as base, expect } from '@playwright/test'
+import { ME, SUPABASE, mockApi, mockSupabase, sessionScript } from './mock.js'
+
+const test = base.extend({
+  signedIn: [true, { option: true }],
+  page: async ({ page, signedIn }, use) => {
+    const errors = []
+    page.on('pageerror', e => errors.push(`page error: ${e.message}`))
+    page.on('console', m => {
+      if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(`console: ${m.text()}`)
+    })
+    await page.route(`${SUPABASE}/**`, mockSupabase)
+    await page.route('**/api/**', mockApi)
+    if (signedIn) await page.addInitScript(sessionScript, ME)
+    await use(page)
+    expect(errors, 'errors on the page').toEqual([])
+  },
+})
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+
+test.describe('signed out', () => {
+  test.use({ signedIn: false })
+
+  test('landing page', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Coaching that knows how you slept')
+    await expect(page.getByRole('link', { name: 'Sign in' }).first()).toBeVisible()
+  })
+
+  test('sign-in screen', async ({ page }) => {
+    await page.goto('/athlete')
+    await expect(page.getByPlaceholder('you@example.com')).toBeVisible()
+  })
+
+  test('privacy policy', async ({ page }) => {
+    await page.goto('/privacy')
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Privacy')
+  })
+})
+
+test.describe('signed in', () => {
+  test('Overview', async ({ page }) => {
+    await page.goto('/athlete')
+    await expect(page.getByLabel("How today's readiness is built")).toBeVisible()
+  })
+
+  test('Training & Racing Calendar', async ({ page }) => {
+    await page.goto('/athlete')
+    // The tab reads just 'Calendar' on a phone.
+    await page.getByRole('tab', { name: /^(Training & Racing )?Calendar$/ }).click()
+    const now = new Date()
+    await expect(page.getByText(`${MONTHS[now.getMonth()]} ${now.getFullYear()}`, { exact: true }).first()).toBeVisible()
+  })
+
+  test('Analytics', async ({ page }) => {
+    await page.goto('/athlete')
+    await page.getByRole('tab', { name: 'Analytics', exact: true }).click()
+    await expect(page.getByText('Performance management chart')).toBeVisible()
+    await expect(page.locator('.recharts-wrapper').first()).toBeVisible()
+  })
+
+  test('My Garage', async ({ page }) => {
+    await page.goto('/equipment')
+    await expect(page.getByText('Parts & builds').first()).toBeVisible()
+  })
+
+  test('Social', async ({ page }) => {
+    await page.goto('/social')
+    await expect(page.getByRole('tab', { name: 'Groups' })).toBeVisible()
+  })
+
+  test('Settings', async ({ page }) => {
+    await page.goto('/athlete?settings=connections')
+    await expect(page.getByText('Garmin Connect').first()).toBeVisible()
+    await expect(page.getByText('Your data').first()).toBeVisible()
+  })
+
+  test('Account', async ({ page }) => {
+    await page.goto('/account')
+    await expect(page.getByText('Launch CadenceIQ').first()).toBeVisible()
+  })
+})

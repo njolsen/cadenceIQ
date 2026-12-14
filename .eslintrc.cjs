@@ -26,6 +26,6 @@ module.exports = {
     ],
   },
   overrides: [
-    { files: ['vite.config.js', 'tailwind.config.js', 'postcss.config.js', 'server/**/*.cjs', 'scripts/**/*.cjs', 'api/**/*.js'], env: { node: true } },
+    { files: ['vite.config.js', 'tailwind.config.js', 'postcss.config.js', 'server/**/*.cjs', 'scripts/**/*.cjs', 'api/**/*.js', 'playwright.config.js', 'e2e/**/*.js'], env: { node: true } },
   ],
 }

@@ -1,4 +1,5 @@
 # CIQ-18: every pull request (and every push to main) must pass lint, tests and build.
+# CIQ-133: and the browser smoke tests (e2e/), in a second job that runs alongside.
 # No secrets: the app builds and the tests run without Supabase keys.
 # Third-party actions are pinned to a commit (CIQ-107); Dependabot proposes updates weekly.
 name: CI
@@ -31,3 +32,24 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      # The Chromium that matches the installed @playwright/test, plus its system libraries.
+      - run: npx playwright install --with-deps chromium
+      # Every main screen at desktop and phone size, against a mocked Supabase and API (no secrets).
+      - run: npm run e2e
+      - if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: e2e-failures
+          path: test-results/
+          retention-days: 7
