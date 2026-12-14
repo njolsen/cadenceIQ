@@ -33,6 +33,15 @@ by the rider, kept in private storage and shown only to them (feedback also to t
 profile photo is shrunk to 160 px in the browser and kept on the rider's profile row; a group's
 members see it too (CIQ-55). The privacy policy covers all of them.
 
+A bike photo can be a cut-out (CIQ-126): the rider's own photo with its background removed in
+their browser, saved as a transparent WebP (PNG on Safari). The model that finds the bike is a
+file, not an image:
+
+| File | What | Source | Rights |
+|---|---|---|---|
+| `public/models/u2netp.onnx` | U²-Net small, the model that tells the bike from the background | U²-Net by Xuebin Qin et al. (github.com/xuebinqin/U-2-Net), as converted to ONNX by rembg (github.com/danielgatis/rembg, release v0.0.0); sha256 `309c8469…c76f4ddd8` | Apache License 2.0 (U²-Net); rembg is MIT |
+| `onnxruntime-web` (npm, its `.wasm` bundled by Vite) | runs the model in the browser | Microsoft | MIT |
+
 ## Fonts
 
 Barlow, Barlow Semi Condensed and Sora, loaded from Google Fonts in `index.html`: SIL Open

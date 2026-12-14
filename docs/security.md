@@ -139,7 +139,7 @@ A new service is added here, to the privacy policy's "Who can see it" and to the
 application's processor list (CIQ-27) before it receives any rider data.
 
 **What the browser may reach (CIQ-106).** `vercel.json` sends a Content-Security-Policy with every
-page: scripts only from the site and Turnstile; connections only to the site, Supabase, Google
+page: scripts only from the site and Turnstile (plus `'wasm-unsafe-eval'`, which lets the site's own WebAssembly run: the bike photo background remover, CIQ-126; it allows no `eval` of JavaScript); connections only to the site, Supabase, Google
 Fonts and OpenStreetMap; images from the site, Supabase (signed links), `data:` and `blob:`; no
 plugins, no framing by other sites (`frame-ancestors 'none'`, `X-Frame-Options: DENY`), forms only
 to the site. Also `nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`,
@@ -190,6 +190,7 @@ values and no deployment addresses.
 
 | Date | System | Change | Why | By |
 |---|---|---|---|---|
+| 2026-12-14 | Supabase Storage | bucket `bike-photos` also takes `image/webp` and `image/png`, limit 2 MB → 6 MB (cut-outs with a transparent background); same private, own-folder policies | CIQ-126 | Claude |
 | 2026-12-13 | Supabase schema | `activities.strava_extras` jsonb (Strava class; allowed only on `source = 'strava'` rows, so it goes with them on disconnect, deauthorization or a delete at Strava) | CIQ-117 | Claude |
 | 2026-12-13 | Supabase schema | `groups`, `group_members`, `group_events`, `group_event_rsvps` + RPCs `create_group`, `join_group`, `new_invite_code`, `group_roster`, `group_shared_races` (security definer, intended: the advisor's 5 warnings for them are expected); membership helpers in a `private` schema the API doesn't expose; `races.result_*` | CIQ-55 | Claude |
 | 2026-12-12 | Supabase schema | `calendar_feeds` (RLS: riders select name / host / date and delete own rows; only the service key inserts or reads `url_enc`) | CIQ-81 | Claude |

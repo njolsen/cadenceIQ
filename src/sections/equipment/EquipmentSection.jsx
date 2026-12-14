@@ -98,8 +98,8 @@ export default function EquipmentSection() {
     await retireComponent(userId, id, todayIso())
     setComps(bikeId, list => list.filter(c => c.id !== id))
   })
-  const handleAttachPhoto = bike => file => save(async () => {
-    const path = await attachPhoto(userId, bike, file)
+  const handleAttachPhoto = bike => (file, cutout) => save(async () => {
+    const path = await attachPhoto(userId, bike, file, cutout)
     setBike({ ...bike, photoPath: path })
   })
   const handleRemovePhoto = bike => () => save(async () => {
