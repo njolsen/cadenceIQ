@@ -64,8 +64,7 @@ function SettingsModal({ section, onClose }) {
               <p className="section-title">Connections</p>
               <p className="text-[11px] mt-0.5" style={{ color: 'var(--color-text-muted)' }}>Where your rides, recovery and schedule come from.</p>
             </div>
-            <ConnectionsList connections={connections} manage />
-            {authEnabled && <div className="mt-2.5"><CalendarLinks /></div>}
+            <ConnectionsList connections={connections} manage calendarLinks={authEnabled ? <CalendarLinks /> : null} />
           </section>
 
           <CoachMemoryCard />

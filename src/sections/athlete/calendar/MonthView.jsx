@@ -12,7 +12,7 @@ import { garminLabel, fromGarmin } from '../../../lib/garmin'
 const garminAct = day => (day.all ?? [day.primary]).find(fromGarmin)
 
 // MonthView renders only the scrollable grid content — nav/headers live in WeeklyCalendar
-export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDayAdd, onDaySelectItem, onRemoveItem, onCopyItem, onSkipSession, onPasteToDay, getDaySummary, userWorkouts, sessionOverrides, copiedItem, scheduleBlocks = [], seasonWeeks = [], onActivitySelect }) {
+export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDayAdd, onDaySelectItem, onRemoveItem, onCopyItem, onSkipSession, onPasteToDay, getDaySummary, userWorkouts, sessionOverrides, copiedItem, scheduleBlocks = [], booked = {}, seasonWeeks = [], onActivitySelect }) {
   const today = TODAY
   const seasonWeek = Object.fromEntries(seasonWeeks.map(w => [w.start, w])) // CIQ-36: by Monday
   const [contextMenu, setContextMenu] = useState(null)
@@ -106,9 +106,16 @@ export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDay
                                 style={{ backgroundColor: isToday ? 'var(--color-pink)' : 'transparent', color: isToday ? 'var(--color-white)' : 'var(--color-text-muted)' }}>
                                 {date.getDate()}
                               </span>
-                              {actDay && (
-                                <span className="text-[10px] font-bold" style={{ color: 'var(--color-good-text)' }}>✓</span>
-                              )}
+                              <span className="flex items-center gap-1.5">
+                                {booked[dateStr] > 0 && (
+                                  <span className="data-value text-[10px]" title={`${booked[dateStr]} h booked on your schedule`} style={{ color: 'var(--color-text-muted)' }}>
+                                    {booked[dateStr]}<span className="hidden sm:inline"> h booked</span><span className="sm:hidden">h</span>
+                                  </span>
+                                )}
+                                {actDay && (
+                                  <span className="text-[10px] font-bold" style={{ color: 'var(--color-good-text)' }}>✓</span>
+                                )}
+                              </span>
                             </div>
 
 

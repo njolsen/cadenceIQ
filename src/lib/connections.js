@@ -9,6 +9,8 @@
 //       'local'  read from the computer that runs the API (Zwift's folder)
 //       'upload' always there: a file the rider uploads
 //       'soon'   not available yet; story = the backlog story that brings it
+// group: 'calendar' for calendars (CIQ-127): listed together under Calendars, with the
+//        calendars added by link (Outlook, iCloud, …), and merged into one schedule.
 // short: a few words for the landing page; note: more about it (Settings); leaving: what Disconnect does, shown before it's confirmed.
 import { streakAlert } from './syncHealth'
 
@@ -25,9 +27,9 @@ export const SOURCES = [
   { key: 'whoop', short: 'Recovery, sleep and strain', name: 'Whoop', icon: 'heart-pulse', kind: 'oauth', brings: 'Recovery, HRV, sleep and strain, for your daily readiness, plus the calories and strain of each ride.',
     note: 'Whoop is the record for health: recovery, sleep, calories and strain. Its workouts don\'t show as rides; the ride comes from your Garmin or Zwift.',
     leaving: 'CadenceIQ stops reading Whoop. Recovery days already saved stay.' },
-  { key: 'google', short: 'Your busy times, read only', name: 'Google Calendar', icon: 'calendar', kind: 'oauth', brings: 'Your busy times, so the free time for riding is worked out. Read only.',
-    note: 'Today\'s meetings and events become blocks in your day on the Overview (Schedule), where they count toward readiness; edit or remove any of them. All-day events, declined invites and events marked free are left out. CadenceIQ never changes your calendar.',
-    leaving: 'CadenceIQ stops reading your calendar and gives up its access. Blocks already on today\'s schedule stay until you remove them.' },
+  { key: 'google', group: 'calendar', short: 'Your busy times, read only', name: 'Google Calendar', icon: 'calendar', kind: 'oauth', brings: 'Your busy times, so the free time for riding is worked out. Read only.',
+    note: 'Meetings and events for today and the next 7 days become blocks in each day\'s schedule, together with any calendar added by link below (a meeting on both counts once). Today\'s count toward readiness on the Overview, where you can edit or remove any of them; the calendar and the week strip show the hours booked each day. All-day events, declined invites and events marked free are left out. CadenceIQ never changes your calendar.',
+    leaving: 'CadenceIQ stops reading your calendar and gives up its access. Blocks it added to today and the coming days go the next time your calendars are read; ones you edited stay.' },
   { key: 'wahoo', short: 'Rides and workouts', name: 'Wahoo', icon: 'navigation', kind: 'soon', story: 'CIQ-56', brings: 'Rides and workouts sent to your head unit.' },
   { key: 'oura', short: 'Sleep and readiness', name: 'Oura Ring', icon: 'circle-dot', kind: 'soon', brings: 'Sleep and readiness from your ring.' },
   { key: 'apple', short: 'Workouts and heart rate', name: 'Apple Watch', icon: 'watch', kind: 'soon', brings: 'Workouts, heart rate and sleep from Apple Health.' },

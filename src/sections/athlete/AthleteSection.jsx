@@ -193,7 +193,7 @@ export default function AthleteSection() {
     return daySaves.current
   }
 
-  const calendars = useCalendars({ todayDate, todayReady: todayStatus === 'ready', saveToday: handleSaveToday, timezone: profile?.timezone })
+  const calendars = useCalendars({ userId, todayDate, today, todayReady: todayStatus === 'ready', saveToday: handleSaveToday, timezone: profile?.timezone })
 
   // Races from the old workouts file join the race list once, unless already there.
   useEffect(() => {
@@ -407,6 +407,7 @@ export default function AthleteSection() {
             onUpdateWorkout={handleUpdateWorkout}
             onRemoveWorkout={handleRemoveWorkout}
             scheduleBlocks={today?.blocks ?? []}
+            booked={calendars.booked}
             onActivitySelect={day => setActivityModal(day)}
             onActivitiesChanged={refreshActivities}
           />
@@ -474,6 +475,7 @@ export default function AthleteSection() {
           onRetryToday={() => setTodayReload(n => n + 1)}
           onSaveToday={handleSaveToday}
           calendarSync={calendars.connected ? calendars : null}
+          booked={calendars.booked}
           workouts={workouts}
           activityByDate={activityByDate}
           races={seasonData.races ?? []}

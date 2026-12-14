@@ -17,7 +17,7 @@ const TOKEN_URL  = 'https://oauth2.googleapis.com/token'
 const REVOKE_URL = 'https://oauth2.googleapis.com/revoke'
 const API_BASE   = 'https://www.googleapis.com/calendar/v3'
 const SCOPE      = 'https://www.googleapis.com/auth/calendar.readonly' // calendar list + events, read only
-const MAX_RANGE_MS = 2 * 86400000 // one local day, with room for time zones
+const MAX_RANGE_MS = 9 * 86400000 // today and the next 7 local days (CIQ-127), with room for time zones
 const MAX_CALENDARS = 20
 
 // Tokens: the integration_tokens row (provider 'google') with the service key, else
@@ -153,7 +153,7 @@ const eventKey = (calendarId, eventId) => crypto.createHash('sha256').update(`${
 // sorted by start. id is unique per occurrence of a repeating event.
 async function getBusyEvents(timeMin, timeMax) {
   const span = new Date(timeMax) - new Date(timeMin)
-  if (!(span > 0 && span <= MAX_RANGE_MS)) throw new Error('timeMin / timeMax must be a range of up to 2 days')
+  if (!(span > 0 && span <= MAX_RANGE_MS)) throw new Error('timeMin / timeMax must be a range of up to 9 days')
   const list = await calendarFetch('/users/me/calendarList', { minAccessRole: 'reader', maxResults: 250 })
   const calendars = (list.items ?? []).filter(c => c.selected || c.primary).slice(0, MAX_CALENDARS)
   const perCalendar = await Promise.all(calendars.map(async c => {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { eventBlock, mergeCalendarBlocks, applyBlockEdits, localDayRange } from './calendarBlocks'
+import { eventBlock, mergeCalendarBlocks, applyBlockEdits, localDayRange, datesFrom, uniqueEvents, syncDays, bookedHours, SYNC_DAYS } from './calendarBlocks'
 
 const DAY = '2026-12-09'
 // ISO instants for local clock times, so the tests pass in any time zone.
@@ -96,5 +96,56 @@ describe('calendars added by ICS link (CIQ-81)', () => {
     const { blocks, calendar } = applyBlockEdits(prev, next, null)
     expect(blocks[0].edited).toBe(true)
     expect(calendar.ignored).toEqual(['i2'])
+  })
+})
+
+describe('the next 7 days (CIQ-127)', () => {
+  const at = (date, hm) => new Date(`${date}T${hm}:00`).toISOString()
+  const ev = (id, date, s, e, title = 'Meeting') => ({ id, title, start: at(date, s), end: at(date, e) })
+
+  it('localDayRange spans several local days', () => {
+    const r = localDayRange('2026-12-14', 8)
+    expect(new Date(r.timeMax) - new Date(r.timeMin)).toBeGreaterThanOrEqual(8 * 86400000 - 3600000)
+    expect(new Date(r.timeMin)).toEqual(new Date('2026-12-14T00:00:00'))
+  })
+  it('datesFrom lists today and the days after', () => {
+    expect(datesFrom('2026-12-30', 3)).toEqual(['2026-12-30', '2026-12-31', '2027-01-01'])
+    expect(SYNC_DAYS).toBe(8)
+  })
+  it('uniqueEvents keeps one copy of the same meeting', () => {
+    const a = ev('g1', '2026-12-15', '09:00', '10:00')
+    expect(uniqueEvents([a, { ...a, id: 'ics1', source: 'ics' }, ev('g2', '2026-12-15', '11:00', '12:00')])).toHaveLength(2)
+  })
+  it('syncDays puts each event on its own day and skips untouched days', () => {
+    const events = [ev('a', '2026-12-15', '09:00', '10:30'), ev('b', '2026-12-17', '14:00', '15:00')]
+    const out = syncDays({}, events, ['2026-12-15', '2026-12-16', '2026-12-17'], [], 'now')
+    expect(out.map(d => d.date)).toEqual(['2026-12-15', '2026-12-17'])
+    expect(out[0].blocks).toEqual([expect.objectContaining({ start: '09:00', end: '10:30', source: 'google', eventId: 'a' })])
+    expect(out[0].calendar).toEqual({ syncedAt: 'now' })
+  })
+  it('an event over midnight shows on both days', () => {
+    const late = { id: 'n', title: 'Flight', start: at('2026-12-15', '22:00'), end: at('2026-12-16', '02:00') }
+    const out = syncDays({}, [late], ['2026-12-15', '2026-12-16'], [], 'now')
+    expect(out.map(d => [d.date, d.blocks[0].start, d.blocks[0].end])).toEqual([['2026-12-15', '22:00', '23:59'], ['2026-12-16', '00:00', '02:00']])
+  })
+  it('syncDays respects ignored events and edited blocks on saved days', () => {
+    const saved = {
+      '2026-12-15': { blocks: [{ id: 'gcal-a', type: 'other', label: 'Mine now', start: '08:00', end: '09:00', source: 'google', eventId: 'a', edited: true }], calendar: { ignored: ['b'] } },
+    }
+    const out = syncDays(saved, [ev('a', '2026-12-15', '09:00', '10:00'), ev('b', '2026-12-15', '12:00', '13:00')], ['2026-12-15'], [], 'now')
+    expect(out).toEqual([])
+  })
+  it('a deleted event leaves its future day', () => {
+    const saved = { '2026-12-16': { blocks: [{ id: 'gcal-x', type: 'other', label: 'Gone', start: '09:00', end: '10:00', source: 'google', eventId: 'x' }], calendar: null } }
+    expect(syncDays(saved, [], ['2026-12-16'], [], 'now')).toEqual([{ date: '2026-12-16', blocks: [], calendar: { syncedAt: 'now' } }])
+    // …unless Google couldn't be read just now
+    expect(syncDays(saved, [], ['2026-12-16'], ['google'], 'now')).toEqual([])
+  })
+  it('bookedHours counts overlaps once and stays inside wake → bed', () => {
+    const b = (start, end) => ({ start, end })
+    expect(bookedHours([b('09:00', '11:00'), b('10:00', '12:30'), b('14:00', '15:00')])).toBe(4.5)
+    expect(bookedHours([b('05:00', '08:00')], '06:30', '22:00')).toBe(1.5)
+    expect(bookedHours([])).toBe(0)
+    expect(bookedHours([b('10:00', '09:00')])).toBe(0)
   })
 })
