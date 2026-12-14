@@ -6,11 +6,11 @@ import ConnectionRow from './ConnectionRow'
 // Calendars are one group (CIQ-127): Google's row, then `calendarLinks` (Settings passes the
 // calendars added by link: Outlook, iCloud, …). connections: useConnections().
 export default function ConnectionsList({ connections, manage, calendarLinks = null }) {
-  const { rows, errors, connect, disconnect, runStravaSync, canSaveStrava, stravaSyncing } = connections
+  const { rows, errors, connect, disconnect, notify, runStravaSync, canSaveStrava, stravaSyncing } = connections
   const now = rows.filter(r => r.state !== 'soon')
   const soon = rows.filter(r => r.state === 'soon')
   const row = r => (
-    <ConnectionRow key={r.key} row={r} error={errors[r.key]} manage={manage} onConnect={connect} onDisconnect={disconnect}
+    <ConnectionRow key={r.key} row={r} error={errors[r.key]} manage={manage} onConnect={connect} onDisconnect={disconnect} onNotify={notify}
       onSync={r.key === 'strava' && canSaveStrava ? runStravaSync : null} syncing={r.key === 'strava' && stravaSyncing} />
   )
   const calendars = now.filter(r => r.group === 'calendar')

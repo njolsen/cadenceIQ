@@ -38,6 +38,7 @@ Supabase key with that prefix is the publishable one.
 | `WHOOP_REDIRECT_URI` | `https://<your-domain>/auth/whoop/callback` | API |
 | `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` | strava.com/settings/api | API |
 | `STRAVA_REDIRECT_URI` | `https://<your-domain>/auth/strava/callback` | API |
+| `STRAVA_ATHLETE_LIMIT` (optional, not secret) | the athlete capacity on strava.com/settings/api ("My API Application"; 1 until Strava reviews the app, CIQ-139). Once that many riders are connected, the others see Garmin / .fit upload instead of Connect (CIQ-140). Unset: Connect always shows, with a note on Strava's limit. Raise it when Strava raises the capacity | API |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google Cloud OAuth client (see "Google Calendar" below) | API |
 | `GOOGLE_REDIRECT_URI` | `https://<your-domain>/auth/google/callback` | API |
 | `GARMIN_CLIENT_ID`, `GARMIN_CLIENT_SECRET` | Garmin developer portal → Apps (see "Garmin Connect" below); Sensitive, Production only | API |

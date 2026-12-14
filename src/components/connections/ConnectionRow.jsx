@@ -1,4 +1,5 @@
 import SourceIcon from './SourceIcon'
+import { STRAVA_WAITING } from '../../lib/connections'
 import { useState } from 'react'
 
 const muted = { color: 'var(--color-text-muted)' }
@@ -9,8 +10,9 @@ const pill = {
 }
 
 // One source in the Connections list (CIQ-94). row: from connectionRows(); manage: Settings
-// (Disconnect, Sync now, the longer note) rather than the first-sign-in step.
-export default function ConnectionRow({ row, error, manage, onConnect, onDisconnect, onSync, syncing }) {
+// (Disconnect, Sync now, the longer note) rather than the first-sign-in step. A full source
+// (Strava at its athlete limit, CIQ-140) shows what to use instead and Tell me when it opens.
+export default function ConnectionRow({ row, error, manage, onConnect, onDisconnect, onNotify, onSync, syncing }) {
   const [confirming, setConfirming] = useState(false)
   const connected = row.state === 'connected'
 
@@ -41,6 +43,15 @@ export default function ConnectionRow({ row, error, manage, onConnect, onDisconn
         {connected && !manage && <span className="text-[11px] px-2.5 py-1 rounded font-semibold shrink-0" style={pill.good}>Connected</span>}
       </div>
 
+      {row.hint && <p className="text-[11px] mt-2 leading-snug" style={muted}>{row.hint}</p>}
+      {row.state === 'full' && (
+        <div className="mt-2.5 pt-2.5 flex flex-wrap items-center justify-between gap-2" style={{ borderTop: 'var(--border)' }}>
+          <p className="text-[11px] leading-snug flex-1 min-w-[200px]" style={muted}>{row.instead}</p>
+          {row.waiting
+            ? <span className="text-[11px] shrink-0" style={muted}>{STRAVA_WAITING}</span>
+            : onNotify && <button onClick={() => onNotify(row.key)} className="min-h-[32px] text-[11px] px-2.5 rounded font-medium shrink-0" style={pill.blue}>Tell me when it opens</button>}
+        </div>
+      )}
       {connected && row.alert && (
         <p role="alert" className="text-[11px] mt-2 px-2.5 py-1.5 rounded-lg" style={{ color: 'var(--color-bad-text)', backgroundColor: 'rgb(var(--rgb-bad) / 0.08)' }}>{row.alert}</p>
       )}

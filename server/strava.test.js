@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { createRequire } from 'module'
 
 const require = createRequire(import.meta.url)
-const { deleteStravaRides, refreshTokenRejected } = require('./strava.cjs')
+const { deleteStravaRides, refreshTokenRejected, connectStrava } = require('./strava.cjs')
 
 // A fake service-key client that records deletes: table + every eq() filter.
 function deletesDb({ fail } = {}) {
@@ -44,5 +44,11 @@ describe('Strava terms (CIQ-40)', () => {
     expect(refreshTokenRejected(JSON.stringify({ message: 'Bad Request', errors: [{ resource: 'RefreshToken', field: 'refresh_token', code: 'invalid' }] }))).toBe(true)
     expect(refreshTokenRejected(JSON.stringify({ message: 'Bad Request', errors: [{ resource: 'Application', field: 'client_secret', code: 'invalid' }] }))).toBe(false)
     expect(refreshTokenRejected('<html>bad gateway</html>')).toBe(false)
+  })
+})
+
+describe('connecting (CIQ-140)', () => {
+  it('refuses a connect without ride access before anything is saved', async () => {
+    await expect(connectStrava('code', 'read')).rejects.toThrow(/activity access was not granted/)
   })
 })

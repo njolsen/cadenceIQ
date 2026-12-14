@@ -54,4 +54,19 @@ describe('Getting started (CIQ-30)', () => {
   it('a skipped step that gets done counts as done', () => {
     expect(view(gettingStartedSteps({ ...fresh, ftp: 240 }, { skipped: ['ftp'] }))[0]).toBe('ftp:done')
   })
+
+  it('Strava at its athlete limit (CIQ-140) is never a missing step, and the step leads with Garmin', () => {
+    const full = { connected: false, configured: true, full: true }
+    const steps = gettingStartedSteps({ ...fresh, strava: full, garmin: { connected: false, configured: true } })
+    const apps = steps.find(s => s.key === 'apps')
+    expect(apps.why).toMatch(/^Garmin/)
+    expect(apps.why).not.toMatch(/Strava/)
+    expect(view(steps)).toEqual(['ftp:todo', 'apps:todo', 'season:todo', 'bike:todo'])
+    // With Strava full and nothing else the server can connect, the step goes rather than nag.
+    const off = { connected: false, configured: false }
+    expect(view(gettingStartedSteps({ ...fresh, strava: full, whoop: off, garmin: off })).map(s => s.split(':')[0])).toEqual(['ftp', 'season', 'bike'])
+    // Garmin connected: done.
+    expect(view(gettingStartedSteps({ ...fresh, strava: full, garmin: { connected: true } }))[1]).toBe('apps:done')
+  })
 })
+

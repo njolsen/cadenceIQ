@@ -17,6 +17,7 @@ const { DEFAULT_MODEL, loadCoachSettings, saveCoachSettings, periodStarts } = re
 const stravaWebhook = require('./stravaWebhook.cjs')
 const garminPush = require('./garminPush.cjs')
 const garmin = require('./garmin.cjs')
+const { stravaCapacity, stravaWaiting } = require('./stravaCapacity.cjs')
 
 const SYNCED = ['strava', 'whoop']    // the providers the nightly job syncs (jobs/sync.cjs)
 const SYNC_HISTORY_DAYS = 21
@@ -187,6 +188,17 @@ function adminRouter({
       const live = new Set(tokens.data.map(t => `${t.user_id}|${t.provider}`))
       const failing = alerting(failStreaks(runs.data)).filter(f => live.has(`${f.userId}|${f.provider}`))
       res.json({ lastRunAt, stale: isStale(lastRunAt), connections: tokens.data.length, failing })
+    } catch (err) {
+      fail(res, 502, err.message)
+    }
+  })
+
+  // Strava's athlete limit (CIQ-140): connections used / STRAVA_ATHLETE_LIMIT, and how many riders
+  // asked to be told when it opens.
+  router.get('/strava-capacity', async (req, res) => {
+    try {
+      const [{ limit, used, full }, waiting] = await Promise.all([stravaCapacity(req.db), stravaWaiting(req.db)])
+      res.json({ limit, used, full, waiting })
     } catch (err) {
       fail(res, 502, err.message)
     }

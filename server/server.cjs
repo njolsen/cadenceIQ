@@ -26,6 +26,7 @@ const { adminRouter }                                                           
 const { calendarFeedsRouter }                                                       = require('./calendarFeeds.cjs')
 const { signupRouter }                                                              = require('./signup.cjs')
 const { getSegments }                                                               = require('./stravaSegments.cjs')
+const { STRAVA_FULL }                                                              = require('./stravaCapacity.cjs')
 const { webhookRouter }                                                             = require('./stravaWebhook.cjs')
 const { coachRouter }                                                               = require('./coach.cjs')
 const { storyRouter }                                                               = require('./coachStory.cjs')
@@ -241,7 +242,16 @@ function finishOAuth(provider, req, res) {
   return takeState(provider, req.query.state, nonce)
 }
 
-app.post('/api/strava/connect', (req, res) => startOAuth('strava', getStravaAuthUrl, req, res))
+// Refused while Strava's athlete limit is reached (CIQ-140): Strava would only show its own error page.
+app.post('/api/strava/connect', async (req, res) => {
+  try {
+    const st = await getStravaStatus()
+    if (!st.connected && st.full) return res.status(409).json({ error: STRAVA_FULL, full: true })
+  } catch (err) {
+    debugLog('[Strava] capacity not checked:', err.message)
+  }
+  startOAuth('strava', getStravaAuthUrl, req, res)
+})
 
 // Strava redirects back with ?code, ?state and the granted ?scope (or ?error=access_denied).
 app.get('/auth/strava/callback', async (req, res) => {

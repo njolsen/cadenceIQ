@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SOURCES, connectedCount, connectionRows } from './connections'
+import { SOURCES, connectedCount, connectionRows, STRAVA_FULL, STRAVA_INSTEAD, STRAVA_LIMIT_HINT, STRAVA_OPEN } from './connections'
 
 const byKey = rows => Object.fromEntries(rows.map(r => [r.key, r]))
 const notConnected = { connected: false, configured: true }
@@ -68,5 +68,36 @@ describe('connectionRows', () => {
     ))
     expect(rows.whoop.alert).toBe('The nightly sync failed the last 3 nights. Disconnect and connect again.')
     expect(rows.strava.alert).toMatch(/Try Sync now/)
+  })
+})
+
+describe('Strava at its athlete limit (CIQ-140)', () => {
+  it('replaces Connect with what to use instead and Tell me when it opens', () => {
+    const rows = byKey(connectionRows({ strava: { connected: false, configured: true, limit: 1, full: true } }))
+    expect(rows.strava).toMatchObject({ state: 'full', line: STRAVA_FULL, instead: STRAVA_INSTEAD, waiting: false })
+    expect(rows.strava.canConnect).toBeFalsy()
+    expect(rows.strava.instead).toMatch(/Garmin Connect/)
+    expect(rows.strava.instead).toMatch(/\.fit/)
+    const waiting = byKey(connectionRows({ strava: { connected: false, configured: true, full: true } }, { stravaWaiting: true }))
+    expect(waiting.strava.waiting).toBe(true)
+  })
+
+  it('a rider already connected keeps their connection when it\'s full', () => {
+    const rows = byKey(connectionRows({ strava: { connected: true, name: 'A Rider', full: true } }))
+    expect(rows.strava.state).toBe('connected')
+  })
+
+  it('with no limit set, Connect shows with a note on Strava\'s error', () => {
+    const rows = byKey(connectionRows({ strava: { connected: false, configured: true, limit: null, full: false } }))
+    expect(rows.strava).toMatchObject({ state: 'available', canConnect: true, hint: STRAVA_LIMIT_HINT })
+    expect(rows.strava.hint).toMatch(/Limit of connected athletes exceeded/)
+    const limited = byKey(connectionRows({ strava: { connected: false, configured: true, limit: 5, full: false } }))
+    expect(limited.strava.hint).toBe(null)
+    expect(connectedCount(Object.values(limited))).toBe(0)
+  })
+
+  it('tells a rider who asked, once Strava has room again', () => {
+    const rows = byKey(connectionRows({ strava: { connected: false, configured: true, limit: 2, full: false } }, { stravaWaiting: true }))
+    expect(rows.strava).toMatchObject({ state: 'available', canConnect: true, line: STRAVA_OPEN })
   })
 })

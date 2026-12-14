@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import SignupSettings from './SignupSettings'
 import SyncHealth from './SyncHealth'
+import StravaCapacity from './StravaCapacity'
 import StravaLiveUpdates from './StravaLiveUpdates'
 import GarminPushUrls from './GarminPushUrls'
 import { isAdmin, loadTesters, inviteTester, removeTester, restoreTester } from '../../services/testersApi'
@@ -85,6 +86,7 @@ export default function TestersCard() {
       </p>
       <SignupSettings onSaved={reload} />
       <SyncHealth testers={state.testers} />
+      <StravaCapacity />
       <StravaLiveUpdates />
       <GarminPushUrls />
 
