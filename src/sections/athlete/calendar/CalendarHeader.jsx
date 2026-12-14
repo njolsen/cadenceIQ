@@ -6,6 +6,8 @@ import { weekTarget } from '../season/weekTarget'
 import { weekStart } from '../overview/recap'
 import SeasonArc from '../season/SeasonArc'
 import SeasonPlanStrip from '../season/SeasonPlanStrip'
+import NextSeasonModal from '../season/NextSeasonModal'
+import { nextSeasonDue } from '../season/nextSeason'
 import PlanBar from './PlanBar'
 import PlanBox from './PlanBox'
 import { planProgress } from './planProgress'
@@ -19,8 +21,10 @@ const shortDate = iso => new Date(`${iso}T12:00:00`).toLocaleDateString(undefine
 // over a thin strip of the season's weeks, so the calendar starts high on the screen.
 // Details opens the full season arc, season plan and plan bar (with Edit plan, Remove plan, forecasts);
 // the choice is remembered on this browser.
-export default function CalendarHeader({ seasonData, plan, forecasts, trainingPlan, workouts, activityByDate, today,
-  onOpenSeason, onEditPlan, onRemovePlan, onBuildPlan, onUploadPlan, onPlanGuide }) {
+// From 4 weeks before the season ends it offers Set up next season (CIQ-144: NextSeasonModal;
+// usual = usualWeek() for the proposal, onStartNextSeason(next) → true when saved).
+export default function CalendarHeader({ seasonData, plan, forecasts, trainingPlan, workouts, activityByDate, today, usual,
+  onStartNextSeason, onOpenSeason, onEditPlan, onRemovePlan, onBuildPlan, onUploadPlan, onPlanGuide }) {
   const [open, setOpen] = useState(() => localStorage.getItem(OPEN_KEY) === '1')
   const toggle = () => setOpen(o => { localStorage.setItem(OPEN_KEY, o ? '0' : '1'); return !o })
 
@@ -38,12 +42,14 @@ export default function CalendarHeader({ seasonData, plan, forecasts, trainingPl
   const progress = trainingPlan ? planProgress({ plan: trainingPlan, workouts, rides, day: today }) : null
   const race = nextRace(seasonData.races, today)
   const season = seasonData.season
+  const [nextOpen, setNextOpen] = useState(false)
+  const offerNext = onStartNextSeason && nextSeasonDue(season, today, seasonData.races) ? () => setNextOpen(true) : null
 
   const details = (
     <div className="flex flex-col gap-2.5 pt-3 mt-2.5" style={{ borderTop: 'var(--border)' }}>
       <SeasonArc seasonData={seasonData} onEditDates={onOpenSeason} onSetupSeason={onOpenSeason} />
       <SeasonPlanStrip plan={plan} target={target} forecasts={forecasts} activityByDate={activityByDate} today={today}
-        onEdit={onEditPlan} onOpenRaces={onOpenSeason} />
+        onEdit={onEditPlan} onOpenRaces={onOpenSeason} onNextSeason={offerNext} />
       {trainingPlan === null && (
         <p className="pt-2.5 text-[13px]" style={{ ...muted, borderTop: 'var(--border)' }}>
           Have a plan from a coach or an app? <button onClick={onPlanGuide} className="font-semibold" style={link}>How to make a plan file</button> shows the format, a prompt for any AI chat and a template.
@@ -64,6 +70,7 @@ export default function CalendarHeader({ seasonData, plan, forecasts, trainingPl
               <span className="font-semibold">{week ? week.label : 'Season'}</span>
               {week && <span style={muted}>week {week.blockWeek} of {week.blockWeeks}{week.easeOff ? ', easier' : ''}</span>}
               {!week && <span style={muted}>{shortDate(season.start)} – {shortDate(season.end)}</span>}
+              {offerNext && <button onClick={offerNext} className="font-semibold" style={link}>Set up next season</button>}
             </span>
           ) : (
             <button onClick={onOpenSeason} className="font-semibold" style={link}>Set up your season</button>
@@ -104,6 +111,10 @@ export default function CalendarHeader({ seasonData, plan, forecasts, trainingPl
         {open && details}
       </div>
       <PlanBox plan={trainingPlan} progress={progress} onBuildPlan={onBuildPlan} onUploadPlan={onUploadPlan} />
+      {nextOpen && (
+        <NextSeasonModal season={season} races={seasonData.races ?? []} usual={usual} today={today}
+          onStart={onStartNextSeason} onClose={() => setNextOpen(false)} />
+      )}
     </div>
   )
 }

@@ -4,7 +4,7 @@ import RidesStatus from '../../components/RidesStatus'
 import { useProfile } from '../../context/ProfileContext'
 import { useAuth } from '../../context/AuthContext'
 import { useStrava } from '../../context/StravaContext'
-import { loadSeason, saveSeasonDates, saveSeasonPlan, addRace, updateRace, removeRace } from '../../services/seasonApi'
+import { loadSeason, saveSeasonDates, saveSeasonPlan, startNextSeason, addRace, updateRace, removeRace } from '../../services/seasonApi'
 import { loadWorkouts, addWorkout, updateWorkout, removeWorkout } from '../../services/workoutsApi'
 import { createPlan, loadActivePlan, removePlan } from '../../services/plansApi'
 import PlanFileGuide from './calendar/PlanFileGuide'
@@ -224,6 +224,11 @@ export default function AthleteSection() {
     setSeasonData(prev => ({ ...prev, season }))
     return true
   }).then(ok => ok === true)
+  const handleStartNextSeason = next => saveData(async () => { // CIQ-144: the old season stays, as past
+    const season = await startNextSeason(userId, next)
+    setSeasonData(prev => ({ ...prev, season, pastSeasons: [...(prev.pastSeasons ?? []), prev.season].filter(Boolean) }))
+    return true
+  }).then(ok => ok === true)
   const handleAddRace = race => saveData(async () => {
     const saved = await addRace(userId, race)
     setSeasonData(prev => ({ ...prev, races: [...prev.races, saved] }))
@@ -383,7 +388,7 @@ export default function AthleteSection() {
             <div className="mb-4"><RidesStatus status={ridesStatus} onRetry={refreshActivities} /></div>
           )}
           <CalendarHeader seasonData={seasonData} plan={plan} forecasts={forecasts} trainingPlan={trainingPlan}
-            workouts={workouts} activityByDate={activityByDate} today={todayDate}
+            workouts={workouts} activityByDate={activityByDate} today={todayDate} usual={usual} onStartNextSeason={handleStartNextSeason}
             onOpenSeason={() => setShowSeasonDateModal('my_races')} onEditPlan={() => setShowSeasonDateModal('plan')}
             onRemovePlan={handleRemovePlan} onBuildPlan={openBuildPlan} onUploadPlan={() => setShowPlanUpload(true)}
             onPlanGuide={() => setShowPlanGuide(true)} />
@@ -415,7 +420,7 @@ export default function AthleteSection() {
         {showSeasonDateModal && (
           <SeasonViewModal
             season={seasonData.season}
-            races={seasonData.races ?? []}
+            races={seasonData.races ?? []} pastSeasons={seasonData.pastSeasons}
             initialTab={showSeasonDateModal}
             forecasts={forecasts}
             usual={usual}
