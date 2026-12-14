@@ -37,13 +37,23 @@ export const SOURCES = [
 
 const fmtDate = iso => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 
+// Strava's athlete limit (CIQ-140): a new Strava app lets only a few riders connect until Strava
+// reviews it (CIQ-139). Full → no Connect, these words and the other ways to bring rides in.
+export const STRAVA_FULL = 'Strava isn\'t taking new riders for CadenceIQ yet'
+export const STRAVA_INSTEAD = 'Your rides can come in without it: connect Garmin Connect (Zwift can send its rides to Garmin Connect too), or upload a .fit file from any device on the calendar.'
+export const STRAVA_WAITING = 'Saved: this row will say when Strava has room'
+export const STRAVA_OPEN = 'Strava has room now: connect when you\'re ready'
+// No limit set on the server: Connect shows, with a word on what to do if Strava says no.
+export const STRAVA_LIMIT_HINT = 'If Strava says "Limit of connected athletes exceeded", come back here and use Garmin or a .fit upload.'
+
 // Each source with what to show. statuses: { strava, whoop, google, garmin } as their /status endpoints
 // give them (undefined while checking, null when the server can't be reached) and zwift
-// (getZwiftStatus()); stravaSync: StravaContext's sync; lastRuns: { provider: sync_runs row }.
+// (getZwiftStatus()); stravaSync: StravaContext's sync; lastRuns: { provider: sync_runs row };
+// stravaWaiting: the rider asked to be told when Strava has room (CIQ-140).
 // → [{ ...source, state, line, canConnect, canDisconnect, detail, alert }] where alert = the nightly
 // sync failed ALERT_NIGHTS+ runs in a row (CIQ-33), and state is
-// checking | unreachable | connected | available | not_set_up | via_strava | soon.
-export function connectionRows({ strava, whoop, google, zwift, garmin }, { stravaSync, lastRuns = {} } = {}) {
+// checking | unreachable | connected | available | full | not_set_up | via_strava | soon.
+export function connectionRows({ strava, whoop, google, zwift, garmin }, { stravaSync, lastRuns = {}, stravaWaiting = false } = {}) {
   const status = { strava, whoop, google, garmin }
   return SOURCES.map(s => {
     if (s.kind === 'soon') return { ...s, state: 'soon', line: 'Coming soon' }
@@ -63,7 +73,11 @@ export function connectionRows({ strava, whoop, google, zwift, garmin }, { strav
       return { ...s, state: 'connected', line: st.name ? `Connected as ${st.name}${since}` : `Connected${since}`, canDisconnect: true, detail: detailFor(s.key, stravaSync, lastRuns[s.key], st), alert: streakAlert(lastRuns[s.key]?.failedNights, s.key === 'strava') }
     }
     if (st.configured === false) return { ...s, state: 'not_set_up', line: 'Not set up on this server yet' }
-    return { ...s, state: 'available', line: 'Not connected', canConnect: true }
+    if (s.key === 'strava' && st.full) return { ...s, state: 'full', line: STRAVA_FULL, instead: STRAVA_INSTEAD, waiting: Boolean(stravaWaiting) }
+    const hint = s.key === 'strava' && st.limit == null ? STRAVA_LIMIT_HINT : null
+    // A rider who asked to be told (CIQ-140) hears it here, the next time they look.
+    const line = s.key === 'strava' && stravaWaiting ? STRAVA_OPEN : 'Not connected'
+    return { ...s, state: 'available', line, canConnect: true, hint }
   })
 }
 

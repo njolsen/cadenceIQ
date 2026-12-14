@@ -10,6 +10,7 @@ const { fmtTime, metersToMiles, metersToFeet, loadTss, debugLog, upstreamError }
 const { freshAccessToken } = require('./tokenStore.cjs')
 const { riderStates } = require('./riderState.cjs')
 const { getAdmin } = require('./supabaseAdmin.cjs')
+const { stravaCapacity, athleteLimit } = require('./stravaCapacity.cjs')
 
 const API_BASE  = 'https://www.strava.com/api/v3'
 const AUTH_URL  = 'https://www.strava.com/oauth/authorize'
@@ -123,7 +124,11 @@ async function getAccessToken() {
 
 async function getStravaStatus() {
   const s = await getSession()
-  if (!s) return { connected: false, configured: Boolean(getClientId() && getClientSecret()) }
+  if (!s) {
+    // Is there room for one more rider at Strava (CIQ-140)? A failed count never blocks Connect.
+    const { limit, full } = await stravaCapacity(getAdmin()).catch(() => ({ limit: athleteLimit(), full: false }))
+    return { connected: false, configured: Boolean(getClientId() && getClientSecret()), limit, full }
+  }
   // Sessions saved before CIQ-14 kept the name as athlete.{firstname,lastname}.
   const p = s.profile ?? (s.athlete && { first_name: s.athlete.firstname, last_name: s.athlete.lastname })
   return {

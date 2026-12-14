@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { useStrava } from '../context/StravaContext'
+import { useProfile } from '../context/ProfileContext'
 import { getWhoopStatus, connectWhoop, disconnectWhoop, WHOOP_DISCONNECTED } from '../services/whoopApi'
 import { getGoogleStatus, connectGoogle, disconnectGoogle, GOOGLE_DISCONNECTED } from '../services/googleCalendarApi'
 import { getGarminStatus, connectGarmin, disconnectGarmin } from '../services/garminApi'
@@ -14,6 +15,8 @@ import { connectionRows } from '../lib/connections'
 export function useConnections() {
   const { user } = useAuth()
   const strava = useStrava()
+  const { profile, updateProfile } = useProfile()
+  const stravaWaiting = Boolean(profile.onboarding?.stravaWaitlistAt)
   const [whoop, setWhoop] = useState(undefined)
   const [google, setGoogle] = useState(undefined)
   const [zwift, setZwift] = useState(undefined)
@@ -54,8 +57,8 @@ export function useConnections() {
     window.history.replaceState({}, '', window.location.pathname + (rest ? `?${rest}` : ''))
   }, [])
 
-  const rows = useMemo(() => connectionRows({ strava: strava.status, whoop, google, zwift, garmin }, { stravaSync: strava.sync, lastRuns }),
-    [strava.status, strava.sync, whoop, google, zwift, garmin, lastRuns])
+  const rows = useMemo(() => connectionRows({ strava: strava.status, whoop, google, zwift, garmin }, { stravaSync: strava.sync, lastRuns, stravaWaiting }),
+    [strava.status, strava.sync, whoop, google, zwift, garmin, lastRuns, stravaWaiting])
 
   const fail = (key, err) => setErrors(e => ({ ...e, [key]: err.message }))
   const connect = useCallback(key => {
@@ -81,6 +84,24 @@ export function useConnections() {
     }
   }, [strava])
 
+  // Once connected, the rider is no longer waiting for room at Strava (CIQ-140).
+  const stravaConnected = Boolean(strava.status?.connected)
+  useEffect(() => {
+    if (!stravaConnected || !stravaWaiting) return
+    const { stravaWaitlistAt: _done, ...rest } = profile.onboarding ?? {}
+    updateProfile({ onboarding: rest }).catch(() => {}) // tried again on the next load
+  }, [stravaConnected, stravaWaiting, profile.onboarding, updateProfile])
+
+  // Tell me when Strava opens (CIQ-140): kept on the profile for the owner to see in Settings.
+  const notify = useCallback(async key => {
+    setErrors(e => ({ ...e, [key]: null }))
+    try {
+      await updateProfile({ onboarding: { ...(profile.onboarding ?? {}), stravaWaitlistAt: new Date().toISOString() } })
+    } catch (err) {
+      fail(key, err)
+    }
+  }, [profile.onboarding, updateProfile])
+
   const stravaError = strava.sync.state === 'error' ? strava.sync.message : null
-  return { rows, errors: { ...errors, strava: errors.strava ?? stravaError }, connect, disconnect, runStravaSync: strava.runSync, canSaveStrava: strava.canSave, stravaSyncing: strava.sync.state === 'syncing' }
+  return { rows, errors: { ...errors, strava: errors.strava ?? stravaError }, connect, disconnect, notify, runStravaSync: strava.runSync, canSaveStrava: strava.canSave, stravaSyncing: strava.sync.state === 'syncing' }
 }

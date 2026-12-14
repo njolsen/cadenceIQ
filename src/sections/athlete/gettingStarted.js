@@ -11,6 +11,9 @@ export const STEPS = [
   { key: 'bike',   title: 'Add your bike',          why: 'Tracks wear on chains, tyres and the rest.', action: 'Add bike' },
 ]
 
+// While Strava is at its athlete limit (CIQ-140) the step doesn't mention it.
+const APPS_WHY_NO_STRAVA = 'Garmin brings your rides, Whoop your recovery, Google Calendar your busy times.'
+
 // state = { ftp, strava, whoop, garmin, season, races, bikes, seasonLoaded } where strava / whoop / garmin are the
 // connection statuses ({ connected, configured } | undefined while checking), bikes a count (or
 // null while loading) and seasonLoaded false while the season and races load → [{ ...step, done, skipped, checking }] for the steps that apply.
@@ -19,7 +22,10 @@ export function gettingStartedSteps(state, onboarding = {}) {
   // Skips saved before CIQ-94 named Strava and Whoop separately: both skipped = apps skipped.
   if (skipped.has('strava') && skipped.has('whoop')) skipped.add('apps')
   // garmin left out of state (older callers) counts as not set up, never as still checking.
-  const apps = [state.strava, state.whoop, 'garmin' in state ? state.garmin : { connected: false, configured: false }]
+  // Strava at its athlete limit (CIQ-140) can't be connected: count it as not set up, never missing.
+  const stravaFull = Boolean(state.strava?.full && !state.strava.connected)
+  const strava = stravaFull ? { connected: false, configured: false } : state.strava
+  const apps = [strava, state.whoop, 'garmin' in state ? state.garmin : { connected: false, configured: false }]
   const done = {
     ftp: Boolean(state.ftp),
     apps: apps.some(a => a?.connected),
@@ -30,7 +36,7 @@ export function gettingStartedSteps(state, onboarding = {}) {
   const noApps = apps.every(a => a && a.configured === false && !a.connected)
   return STEPS
     .filter(s => !(s.key === 'apps' && noApps))
-    .map(s => ({ ...s, done: done[s.key], skipped: !done[s.key] && skipped.has(s.key), checking: Boolean(checking[s.key]) && !done[s.key] }))
+    .map(s => ({ ...s, ...(s.key === 'apps' && stravaFull ? { why: APPS_WHY_NO_STRAVA } : {}), done: done[s.key], skipped: !done[s.key] && skipped.has(s.key), checking: Boolean(checking[s.key]) && !done[s.key] }))
 }
 
 // Show the card? Not once hidden, not when nothing is left to do, and not while anything is

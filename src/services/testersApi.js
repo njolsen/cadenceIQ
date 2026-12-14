@@ -41,6 +41,8 @@ export const saveSignupSettings = (mode, maxRiders) => call('/signup', { mode, m
 export const loadSyncHealth = () => call('/sync-health')
 
 // Strava live updates (CIQ-97): → { configured, subscribed, ours, callbackUrl }; turning on makes the subscription.
+// Strava connections used / limit and riders waiting (CIQ-140).
+export const loadStravaCapacity = () => call('/strava-capacity')
 export const loadStravaWebhook = () => call('/strava-webhook')
 export const turnOnStravaWebhook = () => call('/strava-webhook', {})
 export const loadGarminPush = () => call('/garmin-push')

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { createRequire } from 'module'
+import process from 'process'
 
 const require = createRequire(import.meta.url)
 const express = require('express')
@@ -31,12 +32,13 @@ function fakeDb(users, extra = {}) {
       select: () => builder,
       eq: (col, v) => { q.filters.push([col, [v]]); if (q.op === 'delete') { calls.push(`delete ${name} ${v}`); return Promise.resolve({ error: null }) } return builder },
       in: (col, v) => { q.filters.push([col, v]); return builder },
+      not: () => builder,
       gte: () => builder,
       order: () => builder,
       limit: () => builder,
       delete: () => { q.op = 'delete'; return builder },
       maybeSingle: () => Promise.resolve({ data: run()[0] ?? null, error: null }),
-      then: (ok, bad) => Promise.resolve({ data: run(), error: null }).then(ok, bad),
+      then: (ok, bad) => Promise.resolve({ data: run(), count: run().length, error: null }).then(ok, bad),
     }
     return builder
   }
@@ -182,5 +184,20 @@ describe('sync health (CIQ-33)', () => {
   it('is for admins only', async () => {
     asUser = 't1'
     expect((await fetch(`${base}/sync-health`)).status).toBe(403)
+  })
+})
+
+describe('Strava capacity (CIQ-140)', () => {
+  it('shows Strava connections used / limit and riders waiting', async () => {
+    db = fakeDb(users, { integration_tokens: [{ user_id: OWNER, provider: 'strava' }], profiles: [{ id: 't1' }] })
+    const prev = process.env.STRAVA_ATHLETE_LIMIT
+    process.env.STRAVA_ATHLETE_LIMIT = '1'
+    try {
+      expect(await (await fetch(`${base}/strava-capacity`)).json()).toEqual({ limit: 1, used: 1, full: true, waiting: 1 })
+      asUser = 't1'
+      expect((await fetch(`${base}/strava-capacity`)).status).toBe(403)
+    } finally {
+      if (prev === undefined) delete process.env.STRAVA_ATHLETE_LIMIT; else process.env.STRAVA_ATHLETE_LIMIT = prev
+    }
   })
 })
