@@ -5,7 +5,6 @@ import ComponentRow from './ComponentRow'
 import BikeDiagram from './BikeDiagram'
 import BikeFitPanel from './BikeFitPanel'
 import BikeThumb from './BikeThumb'
-import { isCutout } from '../../lib/bgRemoval'
 import BikePhotoPanel from './BikePhotoPanel'
 import BikeRides from './BikeRides'
 
@@ -52,7 +51,7 @@ export default function BikeCard({ bike, components, fits, weightKg, photo, open
       <div onClick={() => { onToggle(); setOpenComp(null); setConfirmRetire(false) }}
         className="w-full px-5 py-4 flex items-center gap-3 cursor-pointer transition-colors"
         style={{ backgroundColor: open ? 'var(--color-navy)' : 'var(--color-white)' }}>
-        {isBike && <BikeThumb url={photo.url} name={bike.name} width={56} height={36} dark={open} cutout={isCutout(bike.photoPath)} />}
+        {isBike && <BikeThumb url={photo.url} name={bike.name} width={56} height={36} dark={open} />}
         <span className="font-semibold text-sm min-w-0 truncate shrink-0 max-w-[50%]" style={{ color: open ? 'var(--color-white)' : 'var(--color-text)' }}>{bike.name}</span>
         <span className="hidden sm:inline data-value text-[11px] whitespace-nowrap" style={{ color: open ? 'rgb(var(--rgb-white) / 0.40)' : 'var(--color-text-muted)' }}>
           {bike.type} · {bike.miles.toLocaleString()} mi
