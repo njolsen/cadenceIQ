@@ -1,4 +1,5 @@
 import { rideLoad } from './tss.js'
+import { cleanEfforts } from './bestEfforts.js'
 
 // Activities between the API shape and `activities` rows. Pure: used by the app
 // (services/ridesApi.js, services/stravaApi.js) and the sync job (server/jobs/sync.cjs).
@@ -6,7 +7,8 @@ import { rideLoad } from './tss.js'
 // API shape (server/fit.cjs, whoop.cjs, strava.cjs): { id, source, external_id, name,
 //   sport, sport_type, date, start_time, moving_time_s, distance_mi | distance_m,
 //   elevation_ft | elevation_m, heart_rate, max_hr, cadence, calories, avg_power,
-//   normalized_power, est_tss, tss_estimated, intensity_factor, strain, gear_id, trainer, device, ... }
+//   normalized_power, est_tss, tss_estimated, intensity_factor, strain, gear_id, trainer, device,
+//   best_efforts (CIQ-146: only rides read from samples; left out of the row when there are none), ... }
 
 const M_PER_MI = 1609.344
 const FT_PER_M = 3.28084
@@ -43,6 +45,7 @@ export function activityRow(userId, a) {
     trainer:          a.trainer ?? null,
     strain:           a.strain ?? null,
     device:           a.device ?? null,
+    ...(cleanEfforts(a.best_efforts) ? { best_efforts: cleanEfforts(a.best_efforts) } : {}),
   }
 }
 
@@ -51,7 +54,7 @@ export const stravaActivityRow = (userId, a) => activityRow(userId, { ...a, sour
 // Columns rowToActivity needs.
 export const ACTIVITY_COLUMNS = 'id, source, external_id, name, sport, sport_type, start_time, date, moving_time_s, ' +
   'distance_m, elevation_gain_m, calories, avg_cadence, avg_hr, max_hr, avg_power, normalized_power, strain, device, ' +
-  'trainer, gear_external_id, bike_id'
+  'trainer, gear_external_id, bike_id, best_efforts'
 
 function fmtTime(s) {
   const h = Math.floor(s / 3600)
@@ -87,6 +90,7 @@ export function rowToActivity(r, ftp) {
     trainer:          r.trainer ?? null,
     gear_external_id: r.gear_external_id ?? null, // Strava's bike id (CIQ-22)
     bike_id:          r.bike_id ?? null,          // the bike the rider picked for this ride (CIQ-118)
+    best_efforts:     cleanEfforts(r.best_efforts), // best 1 / 5 / 8 / 20 min power (CIQ-146)
     est_tss:          load.tss,
     tss_estimated:    load.tssEstimated,
     intensity_factor: load.intensityFactor,

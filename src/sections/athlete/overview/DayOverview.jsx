@@ -27,7 +27,7 @@ import { isFtpTest } from '../../../lib/ftpTest'
 // baseline: recoveryBaseline() for today's reasons; onAddWorkout / onRemoveWorkout:
 // the calendar's handlers, used by "Do this" (each resolves to the saved item / true, or
 // undefined when the save failed and the page shows the error).
-export default function DayOverview({ children, day, readOnly, onSave, recapState, nav, calendarSync = null, planEvents = [], dayItems = [], races = [], forecasts = null, context = null, week = null, baseline = null, onAddWorkout, onRemoveWorkout, whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop, onConnectWhoop }) {
+export default function DayOverview({ children, day, readOnly, onSave, recapState, nav, calendarSync = null, planEvents = [], dayItems = [], dayRides = [], races = [], forecasts = null, context = null, week = null, baseline = null, onAddWorkout, onRemoveWorkout, whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop, onConnectWhoop }) {
   const [scheduleOpen, setScheduleOpen] = useState(false)
   const [picking, setPicking] = useState(false)
   const closeSchedule = useCallback(() => setScheduleOpen(false), [])
@@ -122,7 +122,7 @@ export default function DayOverview({ children, day, readOnly, onSave, recapStat
       />
       <TodayOptions result={options} take={take} saved={day.readiness} choice={day.choice ?? null} readOnly={readOnly}
         busy={picking} onPick={pick} onUndo={undoPick} />
-      {ftpTest && <FtpTestResult title={ftpTest.name} />}
+      {ftpTest && <FtpTestResult title={ftpTest.name} rides={dayRides} />}
       {children}
       {/* Rendered on <body> so the page's spacing and stacking don't apply to the overlay */}
       {scheduleOpen && createPortal(

@@ -4,7 +4,7 @@
 // activity shape the app uses. Shared by the Zwift folder scan and manual uploads.
 
 const FitParser = require('fit-file-parser').default
-const { fmtTime, metersToMiles, metersToFeet } = require('./utils.cjs')
+const { fmtTime, metersToMiles, metersToFeet, loadEfforts } = require('./utils.cjs')
 
 const MIN_SECONDS = 300 // recordings under 5 minutes aren't counted as rides
 
@@ -67,6 +67,11 @@ async function rideFromFit(buf, { ftp, rideLoad }) {
   // Many devices (Zwift included) don't write NP to the session — compute it from the records
   const normPower = s.normalized_power || computeNP(data.records || []) || avgPower
   const load = rideLoad({ seconds: movingSecs, normalizedPower: normPower, ftp })
+  // Best 1 / 5 / 8 / 20-minute power from the records (CIQ-146), when the ride has power.
+  const { perSecond, bestEfforts } = await loadEfforts()
+  const efforts = bestEfforts(perSecond((data.records || [])
+    .filter(r => r.timestamp instanceof Date && r.power != null)
+    .map(r => ({ t: r.timestamp.getTime() / 1000, w: r.power }))))
   const sport = String(s.sport || 'cycling').toLowerCase()
   const virtual = String(s.sub_sport || '').toLowerCase().includes('virtual')
 
@@ -88,6 +93,7 @@ async function rideFromFit(buf, { ftp, rideLoad }) {
     est_tss: load.tss,
     tss_estimated: load.tssEstimated,
     intensity_factor: load.intensityFactor,
+    best_efforts: efforts,
   }
 }
 

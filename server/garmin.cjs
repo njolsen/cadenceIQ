@@ -14,7 +14,7 @@
 
 const crypto = require('crypto')
 const path   = require('path')
-const { fmtTime, metersToMiles, metersToFeet, loadTss, debugLog, upstreamError } = require('./utils.cjs')
+const { fmtTime, metersToMiles, metersToFeet, loadTss, loadEfforts, debugLog, upstreamError } = require('./utils.cjs')
 const { freshAccessToken } = require('./tokenStore.cjs')
 const { riderStates } = require('./riderState.cjs')
 const { getAdmin } = require('./supabaseAdmin.cjs')
@@ -247,7 +247,8 @@ function normalizedPower(samples) {
 // A Garmin activity summary (an `activities` push, or the `summary` of an `activityDetails`
 // push, with its samples) → the API's activity shape (lib/activityRows.js turns it into a row).
 // Field names follow Garmin's Activity API; anything missing is left empty, never guessed.
-function mapActivity(summary, { samples, ftp, rideLoad }) {
+// efforts: src/lib/bestEfforts.js, to keep the ride's best efforts from its samples (CIQ-146).
+function mapActivity(summary, { samples, ftp, rideLoad, efforts = null }) {
   const a = summary ?? {}
   const id = a.activityId ?? a.summaryId
   if (id == null || !Number.isFinite(a.startTimeInSeconds)) return null
@@ -285,6 +286,9 @@ function mapActivity(summary, { samples, ftp, rideLoad }) {
     intensity_factor: load.intensityFactor,
     trainer:          INDOOR.has(type),
     device:           a.deviceName ? String(a.deviceName).slice(0, 80) : null, // Garmin's attribution names it
+    best_efforts:     efforts && samples?.length
+      ? efforts.bestEfforts(efforts.perSecond(samples.map(s => ({ t: s?.startTimeInSeconds, w: s?.powerInWatts }))))
+      : null,
   }
 }
 
@@ -292,8 +296,9 @@ function mapActivity(summary, { samples, ftp, rideLoad }) {
 // activities, scored at the rider's FTP.
 async function activitiesFromPush(items, ftp) {
   const { rideLoad } = await loadTss()
+  const efforts = await loadEfforts()
   return (items ?? [])
-    .map(item => (item?.summary ? mapActivity({ ...item.summary, activityId: item.activityId ?? item.summary.activityId }, { samples: item.samples, ftp, rideLoad })
+    .map(item => (item?.summary ? mapActivity({ ...item.summary, activityId: item.activityId ?? item.summary.activityId }, { samples: item.samples, ftp, rideLoad, efforts })
                                 : mapActivity(item, { ftp, rideLoad })))
     .filter(Boolean)
 }

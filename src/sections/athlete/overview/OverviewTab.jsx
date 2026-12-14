@@ -86,6 +86,7 @@ export default function OverviewTab({ todayDate, today, todayStatus, onRetryToda
           calendarSync={isToday ? calendarSync : null}
           planEvents={planEvents}
           dayItems={workouts[viewDate] ?? []}
+          dayRides={activityByDate[viewDate] ?? []}
           races={races}
           forecasts={isToday ? forecasts : null}
           context={context}

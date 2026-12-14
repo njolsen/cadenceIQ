@@ -100,8 +100,13 @@ function realDeps(db) {
       if (!activities.length) return 0
       const { activityRow } = await import('../src/lib/activityRows.js')
       const rows = activities.map(a => activityRow(userId, a))
-      const { error } = await db.from('activities').upsert(rows, { onConflict: 'user_id,source,external_id' })
-      if (error) throw new Error('Could not save the Garmin activities')
+      // A summary push has no samples, so no best efforts (CIQ-146): those rows leave the
+      // column out and are saved apart, so they never blank what a details push kept.
+      for (const batch of [rows.filter(r => 'best_efforts' in r), rows.filter(r => !('best_efforts' in r))]) {
+        if (!batch.length) continue
+        const { error } = await db.from('activities').upsert(batch, { onConflict: 'user_id,source,external_id' })
+        if (error) throw new Error('Could not save the Garmin activities')
+      }
       return rows.length
     },
     status: userId => asRider(userId, () => garmin.registrationStatus()),
@@ -130,4 +135,4 @@ function pushRouter({ deps } = {}) {
   return router
 }
 
-module.exports = { pushRouter, handlePush, pushKey, pushUrls, KINDS }
+module.exports = { pushRouter, handlePush, pushKey, pushUrls, KINDS, realDeps }

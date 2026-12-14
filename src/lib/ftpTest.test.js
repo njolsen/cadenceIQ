@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ftpFromTest, isFtpTest, testKind } from './ftpTest'
+import { ftpFromTest, isFtpTest, testKind, testResult, resultFromRides } from './ftpTest'
 
 describe('FTP tests (CIQ-138)', () => {
   it('knows a test by its title', () => {
@@ -21,5 +21,30 @@ describe('FTP tests (CIQ-138)', () => {
   it('refuses numbers that aren\'t a result', () => {
     for (const w of ['', 'abc', 0, 20, 5000, null]) expect(ftpFromTest('ramp', w)).toBeNull()
     expect(ftpFromTest('vo2', 300)).toBeNull()
+  })
+})
+
+describe('testResult (CIQ-146)', () => {
+  const efforts = { 60: 380, 300: 320, 480: 305, 1200: 280, '480x2': [305, 296] }
+  it('reads the number each test needs from the ride', () => {
+    expect(testResult('ramp', efforts)).toBe(380)
+    expect(testResult('20min', efforts)).toBe(280)
+    expect(testResult('8min', efforts)).toBe(301)
+  })
+  it('null when the ride has no such effort', () => {
+    expect(testResult('20min', { 60: 380 })).toBeNull()
+    expect(testResult('8min', { 60: 380 })).toBeNull()
+    expect(testResult('ramp', null)).toBeNull()
+  })
+})
+
+describe('resultFromRides (CIQ-146)', () => {
+  it("picks the day's ride with the best result for the test", () => {
+    const warmup = { name: 'Spin', best_efforts: { 60: 250 } }
+    const test = { name: 'Ramp test', best_efforts: { 60: 410, 1200: 230 } }
+    expect(resultFromRides('ramp', [warmup, test])).toEqual({ watts: 410, ride: test })
+    expect(resultFromRides('8min', [warmup, test])).toBeNull()
+    expect(resultFromRides('ramp', [])).toBeNull()
+    expect(resultFromRides('ramp', [{ name: 'Strava ride', best_efforts: null }])).toBeNull()
   })
 })

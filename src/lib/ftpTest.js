@@ -26,3 +26,24 @@ export function ftpFromTest(kind, watts) {
   if (!test || !Number.isFinite(w) || w < 50 || w > 2500) return null
   return Math.round(w * test.factor)
 }
+
+// The number a test asks for, read from a ride's saved best efforts (CIQ-146): ramp = best
+// minute, 20 min = best 20 minutes, 2 × 8 = the average of the two best 8-minute efforts that
+// don't overlap. null when the ride doesn't have it.
+export function testResult(kind, efforts) {
+  if (!efforts) return null
+  if (kind === 'ramp') return efforts[60] ?? null
+  if (kind === '20min') return efforts[1200] ?? null
+  if (kind === '8min') return efforts['480x2'] ? Math.round((efforts['480x2'][0] + efforts['480x2'][1]) / 2) : null
+  return null
+}
+
+// The day's rides → the best result for a test, and the ride it came from: { watts, ride } | null.
+export function resultFromRides(kind, rides) {
+  let best = null
+  for (const ride of rides ?? []) {
+    const watts = testResult(kind, ride?.best_efforts)
+    if (watts != null && (!best || watts > best.watts)) best = { watts, ride }
+  }
+  return best
+}

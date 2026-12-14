@@ -43,3 +43,18 @@ describe('rowToActivity', () => {
     expect(rowToActivity({ ...row, strain: '9.3' }, 300).strain).toBe(9.3)
   })
 })
+
+// CIQ-146: best efforts go to the row only when the ride has them, and come back checked.
+describe('best efforts', () => {
+  const ride = { source: 'zwift', external_id: '1', date: '2026-12-14', start_time: '2026-12-14T10:00:00Z', moving_time_s: 3600, sport: 'cycling' }
+  it('are saved when the ride has them, and left out of the row otherwise', () => {
+    expect(activityRow('u1', { ...ride, best_efforts: { 60: 400, 1200: 280 } }).best_efforts).toEqual({ 60: 400, 1200: 280 })
+    expect('best_efforts' in activityRow('u1', ride)).toBe(false)
+    expect('best_efforts' in activityRow('u1', { ...ride, best_efforts: { 60: -5 } })).toBe(false)
+    expect('best_efforts' in stravaActivityRow('u1', ride)).toBe(false)
+  })
+  it('come back from a row checked', () => {
+    expect(rowToActivity({ ...ride, best_efforts: { 60: 400.4, junk: 'x' } }, 250).best_efforts).toEqual({ 60: 400 })
+    expect(rowToActivity(ride, 250).best_efforts).toBeNull()
+  })
+})
