@@ -33,7 +33,7 @@ The backlog (epics + user stories, ranked) lives in the **CadenceIQ Backlog** ar
 ## Architecture
 
 ```
-Browser (React 18 + Vite 8 + Tailwind 3 + Recharts + React Router 7)
+Browser (React 19 + Vite 8 + Tailwind 3 + Recharts + React Router 7)
   │  apiFetch('/api/...')  — relative URLs + the Supabase session; locally the Vite proxy forwards to :3001
   ▼
 Express (server/server.cjs, CommonJS) — `npm run api` locally; on Vercel api/index.js serves the same app (vercel.json routes /api/* and /auth/* to it)
@@ -417,7 +417,7 @@ supabase/tests/rls_groups.sql    what group members can and can't see of each ot
 - The calendar renders 12 months back and 12 ahead of today (`calendarData.monthsAround`), computed once at load; it does not roll over if the tab stays open past midnight.
 - `/analytics` redirects to `/athlete`; Analytics is rendered as a tab inside the Athlete page.
 - Largest files, candidates for the next split: `AthleteSection.jsx` (~500), `SeasonViewModal.jsx` (~480).
-- Toolchain (CIQ-136): Vite 8 + @vitejs/plugin-react 6 + Vitest 5 (Node 20.19+ / 22.12+; CI and Vercel use 22), ESLint 9 with the flat config (`eslint.config.js`). Majors of these are upgraded on purpose, together, not by Dependabot; Tailwind stays on 3 (4 is a rewrite); ESLint stays on 9 until eslint-plugin-react supports 10. Of eslint-plugin-react-hooks 7 only rules-of-hooks and exhaustive-deps are on; its React Compiler rules are CIQ-145. Dependabot (`.github/dependabot.yml`) also holds majors that need code changes first: React 19, node-fetch 3 (ESM-only; replace with Node's built-in fetch), pdfjs-dist 6 and fit-file-parser 6 (CIQ-137); a passing CI run doesn't prove a server-side update works, since the tests mock fetch.
+- Toolchain (CIQ-136): Vite 8 + @vitejs/plugin-react 6 + Vitest 5 (Node 20.19+ / 22.12+; CI and Vercel use 22), ESLint 9 with the flat config (`eslint.config.js`). Majors of these are upgraded on purpose, together, not by Dependabot; Tailwind stays on 3 (4 is a rewrite); ESLint stays on 9 until eslint-plugin-react supports 10. Of eslint-plugin-react-hooks 7 only rules-of-hooks and exhaustive-deps are on; its React Compiler rules are CIQ-145. Library majors done by hand in CIQ-137: React 19 (react, react-dom and their types together), pdfjs-dist 6 (`planPdf.js` frees documents through the loading task), fit-file-parser 6 (loaded by package name in `server/fit.cjs`; checked ride for ride against real .fit files before upgrading) and Node's built-in `fetch` on the server (node-fetch removed; a test keeps it out). A passing CI run doesn't prove a server-side update works, since the tests mock fetch: check a server library's major against real inputs first.
 - Supabase schema v1 and sign-in are live. Profile, season, races, planned workouts, daily schedules, the garage and rides from every source are stored there.
 - Zwift, Whoop and uploaded rides reach `activities` only while the API runs on the athlete's machine and the app is open; an old Zwift file added later than 3 days after the last sync isn't picked up (clear `ciq_rides_synced_<userId>` to re-sync 2 years). Strava allows 100 requests / 15 min and 1,000 a day; a 2-year import is a few requests (200 activities each).
 - Analytics' Health charts still read Whoop live (`/api/whoop/history`), not `recovery_days`.
