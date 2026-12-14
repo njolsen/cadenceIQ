@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import Logo from '../Logo'
+import FtpSuggestion from '../FtpSuggestion'
+import { useFtpSuggestion } from '../../hooks/useFtpSuggestion'
 import { useAuth } from '../../context/AuthContext'
 import { browserTimezone, timezoneOptions, weightFromDisplay, weightError, weightUnit } from '../../lib/units'
 
@@ -28,6 +30,7 @@ export default function ProfileSetup({ profile, onSave }) {
     units:     profile.units,
     timezone:  profile.timezone && profile.timezone !== 'UTC' ? profile.timezone : browserTimezone(),
   })
+  const suggestion = useFtpSuggestion(form.noFtp)
   const [saving, setSaving] = useState(false)
   const [error, setError]   = useState(null)
 
@@ -143,9 +146,13 @@ export default function ProfileSetup({ profile, onSave }) {
           </div>
         </div>
         {form.noFtp && (
-          <p className="text-xs -mt-2" style={{ color: 'var(--color-text-muted)' }}>
-            No problem: rides show an estimated load (~) until you add your FTP in Profile.
-          </p>
+          <div className="-mt-2 space-y-2">
+            <FtpSuggestion suggestion={suggestion}
+              onUse={w => setForm(prev => ({ ...prev, noFtp: false, ftp: String(w) }))} />
+            <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
+              No problem: rides show an estimated load (~) until you add your FTP in Profile.
+            </p>
+          </div>
         )}
 
         <div>

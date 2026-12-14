@@ -4,6 +4,8 @@ import { computeZones } from '../../lib/powerZones'
 import { timezoneOptions, weightFromDisplay, weightToDisplay, weightError, weightUnit } from '../../lib/units'
 import Avatar from '../Avatar'
 import RacingFields from './RacingFields'
+import FtpSuggestion from '../FtpSuggestion'
+import { useFtpSuggestion } from '../../hooks/useFtpSuggestion'
 
 // The Profile drawer: name, location, avatar, units, timezone, FTP, weight, racing categories
 // and power zones.
@@ -25,6 +27,8 @@ export default function ProfileModal({ onClose }) {
     usacLicense:    profile.usacLicense ?? '',
     raceCategories: profile.raceCategories,
   })
+  // While the profile has no FTP and the field is empty, suggest one from the rides (CIQ-143).
+  const suggestion = useFtpSuggestion(profile.ftp == null && form.ftp === '')
   const [saving, setSaving] = useState(false)
   const [error, setError]   = useState(null)
 
@@ -201,6 +205,9 @@ export default function ProfileModal({ onClose }) {
                   <span className="text-xs shrink-0" style={{ color: 'var(--color-text-muted)' }}>{weightUnit(form.units)}</span>
                 </div>
               </div>
+            </div>
+            <div className="mt-2">
+              <FtpSuggestion suggestion={suggestion} onUse={w => patch('ftp', String(w))} />
             </div>
           </section>
 
