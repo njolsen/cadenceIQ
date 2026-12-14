@@ -3,6 +3,8 @@ import { toIsoDate } from '../lib/dates'
 import { activityRow, rowToActivity, ACTIVITY_COLUMNS } from '../lib/activityRows'
 import { mergeActivities } from '../lib/mergeActivities'
 import { fetchActivities } from './activitiesApi'
+import { addDays } from '../lib/pmc'
+import { SUGGEST_DAYS } from '../lib/ftpEstimate'
 import { apiFetch } from './apiFetch'
 
 // Completed rides for the calendar, the Today strip and Analytics.
@@ -111,4 +113,19 @@ export async function loadRides(userId, start, end, ftp) {
   const rows = await readRows(start, end)
   const rides = mergeActivities(rows.map(r => rowToActivity(r, ftp)))
   return { byDate: byDate(rides), ftp: ftp ?? null, status: synced ? 'ready' : 'saved' }
+}
+
+// The last 8 weeks of rides with power, for the FTP suggestion (CIQ-143): only what it needs.
+// null in local-only mode (no saved rides to read).
+export async function loadPowerRides(userId, today) {
+  if (!inDb(userId)) return null
+  const { data, error } = await supabase.from('activities')
+    .select('id, source, name, sport, sport_type, date, moving_time_s, normalized_power, avg_power, best_efforts')
+    .eq('user_id', userId)
+    .gte('date', addDays(today, -(SUGGEST_DAYS - 1))).lte('date', today)
+    .or('normalized_power.gt.0,avg_power.gt.0,best_efforts.not.is.null')
+    .order('date', { ascending: false })
+    .limit(PAGE)
+  if (error) throw new Error("Couldn't load your rides")
+  return data
 }
