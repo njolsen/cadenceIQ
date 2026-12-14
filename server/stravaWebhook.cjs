@@ -16,7 +16,6 @@
 
 const crypto  = require('crypto')
 const express = require('express')
-const fetch   = require('node-fetch')
 const strava  = require('./strava.cjs')
 const { asRider } = require('./riderState.cjs')
 const { getAdmin } = require('./supabaseAdmin.cjs')

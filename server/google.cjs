@@ -6,7 +6,6 @@
 // (docs/deploy.md has the steps). Event titles are personal: never log them.
 
 const crypto = require('crypto')
-const fetch = require('node-fetch')
 const path  = require('path')
 const { debugLog, upstreamError } = require('./utils.cjs')
 const { freshAccessToken } = require('./tokenStore.cjs')

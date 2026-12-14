@@ -1,6 +1,5 @@
 'use strict'
 
-const fetch = require('node-fetch')
 const path  = require('path')
 const { fmtTime, loadTss, debugLog, upstreamError } = require('./utils.cjs')
 const { freshAccessToken } = require('./tokenStore.cjs')
