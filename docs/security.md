@@ -190,6 +190,7 @@ values and no deployment addresses.
 
 | Date | System | Change | Why | By |
 |---|---|---|---|---|
+| 2026-12-14 | Strava API app + Vercel env | Athlete capacity raised from 1 to 10 on Strava's My API Application page (Upgrade); `STRAVA_ATHLETE_LIMIT=10` set (Production, plain: not a secret); redeployed | CIQ-139, CIQ-140 | owner, Claude |
 | 2026-12-14 | Supabase Storage | bucket `bike-photos` briefly took `image/webp` / `image/png` at 6 MB for CIQ-126's cut-outs, then set back to `image/jpeg`, 2 MB the same day when the feature was dropped (no cut-out was saved); the migration's history row was removed with its file | CIQ-126 (reverted) | Claude |
 | 2026-12-13 | Supabase schema | `activities.strava_extras` jsonb (Strava class; allowed only on `source = 'strava'` rows, so it goes with them on disconnect, deauthorization or a delete at Strava) | CIQ-117 | Claude |
 | 2026-12-13 | Supabase schema | `groups`, `group_members`, `group_events`, `group_event_rsvps` + RPCs `create_group`, `join_group`, `new_invite_code`, `group_roster`, `group_shared_races` (security definer, intended: the advisor's 5 warnings for them are expected); membership helpers in a `private` schema the API doesn't expose; `races.result_*` | CIQ-55 | Claude |
