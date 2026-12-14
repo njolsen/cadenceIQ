@@ -5,6 +5,15 @@
 # format, and eslint-plugin-react-hooks 5+ and eslint-plugin-react-refresh 0.5+ need ESLint 9+
 # (0.5 is a breaking release for a 0.x package, so its minor updates are held too; a grouped
 # update that included it couldn't install). They move together in CIQ-136.
+# Also held, each needing code changes first (CIQ-137):
+#   react / react-dom / @types: React 19 is a major upgrade; react-dom 19 can't install
+#     beside react 18 (Dependabot proposed react-dom alone).
+#   node-fetch 3 is ESM-only: the server's require('node-fetch') would get an object, not a
+#     function, and every Whoop / Strava / Garmin / Google call would fail (CI can't see it:
+#     the tests mock fetch). The fix is Node's built-in fetch, then removing node-fetch.
+#   pdfjs-dist 6 drops doc.destroy(), used by the plan upload's PDF reader (planPdf.js).
+#   fit-file-parser 4+ jumps three majors; check it against real ride files first (server
+#     fit.cjs loads its CommonJS build by path).
 version: 2
 updates:
   - package-ecosystem: npm
@@ -31,6 +40,20 @@ updates:
         update-types: [version-update:semver-major]
       - dependency-name: eslint-plugin-react-refresh
         update-types: [version-update:semver-major, version-update:semver-minor]
+      - dependency-name: react
+        update-types: [version-update:semver-major]
+      - dependency-name: react-dom
+        update-types: [version-update:semver-major]
+      - dependency-name: "@types/react"
+        update-types: [version-update:semver-major]
+      - dependency-name: "@types/react-dom"
+        update-types: [version-update:semver-major]
+      - dependency-name: node-fetch
+        update-types: [version-update:semver-major]
+      - dependency-name: pdfjs-dist
+        update-types: [version-update:semver-major]
+      - dependency-name: fit-file-parser
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
     directory: /
