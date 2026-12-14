@@ -32,6 +32,13 @@ export default function IntakeField({ field, value, onChange, hint, weightUnit }
         ))}
       </div>
     )
+  } else if (field.type === 'check') {
+    return (
+      <label htmlFor={id} className="flex items-center gap-2 min-h-[44px] text-[13px] font-semibold cursor-pointer" style={{ color: 'var(--color-icon)' }}>
+        <input id={id} type="checkbox" checked={value === true} onChange={e => onChange(e.target.checked)} className="w-4 h-4" />
+        {label}
+      </label>
+    )
   } else if (field.type === 'choice' && field.options.length <= 4) {
     control = (
       <div className="flex flex-wrap gap-1.5" role="group" aria-labelledby={`${id}-label`}>

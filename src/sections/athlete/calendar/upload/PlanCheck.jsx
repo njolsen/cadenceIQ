@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { PLAN_DAYS } from '../../../../lib/planFormat'
 import { tint } from '../../../../lib/colors'
 import { formatTss } from '../../../../lib/tss'
-import { hmm } from './planRead'
+import { hmm, missingFtpTest } from './planRead'
 import SessionEdit from './SessionEdit'
 
 const muted = { color: 'var(--color-text-muted)' }
@@ -17,8 +17,11 @@ const AI_NOTE = {
   'ai-read': 'Read by AI from your file. Compare it with the file before you add it: AI can misread a plan.',
   'ai-built': 'Written by the coach from your answers. Read it through before you add it, and edit anything that doesn\'t suit you.',
 }
-export default function PlanCheck({ draft, onEdit }) {
+// ftp: the profile's; without one and with no test in the first 2 weeks, the rider is offered a
+// ramp test in week 1 (CIQ-138), or can say no.
+export default function PlanCheck({ draft, ftp, onEdit, onAddFtpTest }) {
   const [editing, setEditing] = useState(null)
+  const [noTest, setNoTest] = useState(false)
   const [showAll, setShowAll] = useState(false)
   const flagged = draft.sessions.filter(s => s.issues.length || s.edited)
   const needLook = draft.sessions.filter(s => s.issues.length).length
@@ -58,11 +61,21 @@ export default function PlanCheck({ draft, onEdit }) {
         <p className="text-[12px]" style={muted}>Weekly targets: {draft.weeks.filter(w => w.tssTarget != null).map(w => `wk ${w.week} ${w.tssTarget}`).join(' · ')} TSS</p>
       )}
 
+      {!noTest && missingFtpTest(draft, ftp) && (
+        <div className="rounded-lg px-3 py-2.5 text-[13px] flex flex-col gap-1.5" style={{ border: '1px solid var(--color-medium)', backgroundColor: 'rgb(var(--rgb-medium) / 0.08)' }}>
+          <p className="font-semibold" style={{ color: 'var(--color-medium-text)' }}>No FTP test in the first 2 weeks</p>
+          <p style={{ color: 'var(--color-icon)' }}>You haven&apos;t set your FTP, so sessions in % of FTP have no watts yet. A ramp test in week 1 finds it: 40 minutes, on the first free day.</p>
+          <div className="flex flex-wrap gap-2">
+            <button onClick={onAddFtpTest} className="btn-primary min-h-[40px]">Add an FTP test</button>
+            <button onClick={() => setNoTest(true)} className="btn-ghost min-h-[40px]">No thanks</button>
+          </div>
+        </div>
+      )}
       {flagged.map(s => (
         <div key={s.ref} className="rounded-lg px-2.5 py-2 text-[13px]"
           style={s.issues.length ? { border: '1px solid var(--color-medium)', backgroundColor: 'rgb(var(--rgb-medium) / 0.08)' } : { border: 'var(--border)' }}>
           <p className="font-semibold" style={{ color: s.issues.length ? 'var(--color-medium-text)' : 'var(--color-text)' }}>
-            {whenLabel(s)}: &ldquo;{s.title}&rdquo;{s.edited && !s.issues.length && <span className="font-normal" style={muted}> · edited, {hmm(s.minutes)}</span>}
+            {whenLabel(s)}: &ldquo;{s.title}&rdquo;{s.edited && !s.issues.length && <span className="font-normal" style={muted}> · {s.ftpTest ? 'added' : 'edited'}, {hmm(s.minutes)}</span>}
           </p>
           {s.issues.map(t => <p key={t} style={{ color: 'var(--color-icon)' }}>{t}</p>)}
           {editing === s.ref ? (

@@ -1,6 +1,7 @@
 import { PLAN_COLUMNS, PLAN_DAYS, PLAN_ZONES } from '../../../../lib/planFormat'
 import { workoutSegments } from '../workout-builder/workoutMath'
 import { asWorkout } from '../../overview/planVariants'
+import { isFtpTest } from '../../../../lib/ftpTest'
 
 // A plan file's rows → a plan the rider can check (CIQ-87), by plain code: the format is
 // lib/planFormat.js (CIQ-86). Nothing is invented: a session missing its time or intensity
@@ -303,4 +304,30 @@ export function placePlan(draft, { startDate, today, workouts = {}, races = [], 
   toAdd.sort((a, b) => a.date.localeCompare(b.date))
   const lastWeek = toAdd.length ? Math.floor(daysBetween(planStart, toAdd[toAdd.length - 1].date) / 7) + 1 : 1
   return { planStart, weeksCount: Math.max(draft.weeksCount, lastWeek), toAdd, past, clashes, unplaced }
+}
+
+// --- FTP test (CIQ-138) ---------------------------------------------------------------
+
+// The built-in ramp test the upload offers when the rider has no FTP and the plan doesn't test.
+export const RAMP_TEST = { title: 'FTP test (ramp)', duration: '0:40', structure: 'warm-up 10m Z1-Z2; ramp 20m 50-120%; cool-down 10m Z1' }
+
+// No FTP on the profile and no test in the plan's first 2 weeks.
+export function missingFtpTest(draft, ftp) {
+  if (ftp) return false
+  return !draft.sessions.some(s => s.planWeek != null && s.planWeek <= 2 && isFtpTest(s.title))
+}
+
+// The ramp test on the first day of week 1 with no session (else Tuesday), as a key session.
+export function addFtpTest(draft) {
+  const dated = draft.allDated && draft.datedStart
+  const used = new Set(draft.sessions.filter(s => s.planWeek === 1).map(s => (s.date ? daysBetween(draft.datedStart, s.date) : s.day)))
+  const day = [0, 1, 2, 3, 4, 5, 6].find(d => !used.has(d)) ?? 1
+  const raw = {
+    week: dated ? '' : '1', day: dated ? '' : PLAN_DAYS[day], date: dated ? addDays(draft.datedStart, day) : '',
+    title: RAMP_TEST.title, sport: 'bike', duration: RAMP_TEST.duration, structure: RAMP_TEST.structure, key: 'yes', tss: '',
+    notes: 'Ramp test: 1 minute steps until you can\'t hold the power. Your FTP is 75% of your best 1-minute power.',
+  }
+  const ref = Math.max(0, ...draft.sessions.map(s => s.ref)) + 1
+  const session = { ref, ...buildSession(raw), planWeek: 1, edited: true, ftpTest: true }
+  return { ...draft, sessions: [...draft.sessions, session] }
 }
