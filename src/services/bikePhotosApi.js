@@ -1,12 +1,10 @@
 import { supabase } from './supabase'
 import { shrinkPhoto } from '../lib/images'
-import { photoExtension } from '../lib/bgRemoval'
 
-// A photo of each bike (CIQ-65): one photo per bike in the private Storage bucket
+// A photo of each bike (CIQ-65): one JPEG per bike in the private Storage bucket
 // `bike-photos`, under '<user id>/<bike id>/'. Only the signed-in rider can read their folder
 // (Storage policies); bikes.photo_path points at the current photo. Photos are shrunk in the
-// browser first (longest side 1600 px), as a JPEG, or as a transparent WebP / PNG when the
-// rider removed the background (CIQ-126, services/bikeCutout.js). Needs the database: local-only mode has nowhere to
+// browser first (longest side 1600 px). Needs the database: local-only mode has nowhere to
 // keep files, so photosAvailable() is false there.
 
 const BUCKET = 'bike-photos'
@@ -29,17 +27,15 @@ async function setPhotoPath(bikeId, path) {
   if (error) throw new Error("Couldn't save the photo on the bike")
 }
 
-// Uploads the photo (the cut-out when given, else the file shrunk to a JPEG), points the
-// bike at it, then removes the photo it replaced. Returns the new path.
-export async function attachPhoto(userId, bike, file, cutout = null) {
+// Shrinks and uploads the photo, points the bike at it, then removes the photo it replaced.
+// Returns the new path.
+export async function attachPhoto(userId, bike, file) {
   const problem = photoFileError(file)
   if (problem) throw new Error(problem)
-  let blob = cutout
-  if (!blob) {
-    try { blob = await shrinkPhoto(file) } catch { throw new Error("Couldn't read that photo. Try a JPEG or PNG") }
-  }
-  const path = `${userId}/${bike.id}/${crypto.randomUUID()}.${photoExtension(blob.type)}`
-  const up = await supabase.storage.from(BUCKET).upload(path, blob, { contentType: blob.type || 'image/jpeg', upsert: false })
+  let blob
+  try { blob = await shrinkPhoto(file) } catch { throw new Error("Couldn't read that photo. Try a JPEG or PNG") }
+  const path = `${userId}/${bike.id}/${crypto.randomUUID()}.jpg`
+  const up = await supabase.storage.from(BUCKET).upload(path, blob, { contentType: 'image/jpeg', upsert: false })
   if (up.error) throw new Error("Couldn't upload the photo")
   try {
     await setPhotoPath(bike.id, path)

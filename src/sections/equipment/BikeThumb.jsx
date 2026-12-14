@@ -1,11 +1,7 @@
 // A bike's photo (CIQ-65), or a plain line drawing of a bike when there isn't one.
-// width × height in px; dark draws the placeholder for the navy header. A cut-out (background
-// removed, CIQ-126) is shown whole on a light surface, so dark bikes stay visible on navy too.
-export default function BikeThumb({ url, name, width, height, dark = false, cutout = false, rounded = 'rounded-lg' }) {
+// width × height in px; dark draws the placeholder for the navy header.
+export default function BikeThumb({ url, name, width, height, dark = false, rounded = 'rounded-lg' }) {
   const box = { width, height, flexShrink: 0 }
-  if (url && cutout) {
-    return <img src={url} alt={name} className={`${rounded} object-contain`} style={{ ...box, boxSizing: 'border-box', padding: typeof width === 'number' ? 2 : 8, backgroundColor: dark ? 'rgb(var(--rgb-white) / 0.92)' : 'var(--color-bg)' }} />
-  }
   if (url) return <img src={url} alt={name} className={`${rounded} object-cover`} style={box} />
   const stroke = dark ? 'rgb(var(--rgb-white) / 0.35)' : 'var(--color-faint)'
   return (
