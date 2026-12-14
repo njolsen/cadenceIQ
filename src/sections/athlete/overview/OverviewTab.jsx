@@ -59,7 +59,7 @@ export default function OverviewTab({ todayDate, today, todayStatus, onRetryToda
     [viewDate, rides, trainingPlan, seasonWeeks, races, recoveryHistory])
   // The week around the day shown (CIQ-84): the strip, and for today the choices' week line.
   const choice = day?.choice ?? null
-  const strip = useMemo(() => weekStrip({ workouts, rides, races, day: viewDate, choice }), [workouts, rides, races, viewDate, choice])
+  const strip = useMemo(() => weekStrip({ workouts, rides, races, day: viewDate, choice, seasonWeeks, trainingPlan }), [workouts, rides, races, viewDate, choice, seasonWeeks, trainingPlan])
   // Today's live Whoop values fill in until the day is saved; early in the morning Whoop may
   // still be showing yesterday's recovery, which isn't today's.
   const liveRecovery = isToday && whoopLive && (!whoopLive.recoveryDate || whoopLive.recoveryDate === todayDate) ? whoopLive : null

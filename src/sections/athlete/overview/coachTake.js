@@ -3,6 +3,7 @@
 // swaps in Claude's wording for the sentence and the body reason (CIQ-71), never the ride ones.
 
 import { formatTss } from '../../../lib/tss'
+import { targetWords } from '../season/weekTarget'
 import { lowerFirst, signed } from './story'
 
 const LEVEL = { rest: 0, easy: 1, endurance: 2, hard: 3, long: 3 }
@@ -46,8 +47,8 @@ export function coachTake({ result, factors = [], yesterday = null }) {
   // What the coach's version saves, or the week.
   if (coach.option && plan && plan.tomorrowTsb != null && coach.option.tomorrowTsb != null) {
     add('week', `Tomorrow's form ${signed(coach.option.tomorrowTsb)} instead of ${signed(plan.tomorrowTsb)} with the full plan.`)
-  } else if (week?.plannedTss) {
-    add('week', `This week: ${week.doneTss} of ${week.plannedTss} planned TSS so far.`)
+  } else if (week?.target) {
+    add('week', `This week: ${week.doneTss} of ${week.target.tss} TSS so far (${targetWords(week.target)}).`)
   } else if (usualWeek && last7Tss != null) {
     add('week', `${last7Tss} TSS in the last 7 days against a usual week of ${usualWeek}.`)
   }

@@ -1,4 +1,5 @@
 import { CalendarClock, Check, Flag, Star } from 'lucide-react'
+import { targetWords } from '../season/weekTarget'
 import { tint } from '../../../lib/colors'
 
 // Kind colours follow the workout builder's zones: easy Z1, endurance / long Z2, hard Z4.
@@ -49,7 +50,7 @@ function DayCell({ d, hours }) {
 // strip: weekStrip(); booked: { date: hours } (useCalendars); onOpenCalendar: switches to the calendar tab, where a plan is built or
 // uploaded (its header, CIQ-101; first offered at sign-in, CIQ-102).
 export default function WeekStrip({ strip, booked = {}, onOpenCalendar }) {
-  const { days, planned, doneTss, plannedTss, nextWeek, race } = strip
+  const { days, planned, doneTss, target, nextWeek, race } = strip
   const link = { color: 'var(--color-blue-text)' }
   return (
     <div className="card px-5 sm:px-7 py-4 flex flex-col gap-3">
@@ -57,7 +58,7 @@ export default function WeekStrip({ strip, booked = {}, onOpenCalendar }) {
         <div className="flex items-baseline gap-3">
           <p className="section-title">{planned ? 'Where this leaves the plan' : 'This week'}</p>
           <span className="data-value text-[13px]" style={muted}>
-            {doneTss}{plannedTss != null && ` / ${plannedTss}`} TSS
+            {doneTss}{target && ` / ${target.tss}`} TSS{target && <span className="font-ui"> · {targetWords(target)}</span>}
           </span>
         </div>
         {race && (

@@ -57,4 +57,24 @@ describe('weekStrip', () => {
     const w = weekStrip({ workouts: withKeys, rides, day: DAY })
     expect(w.days.filter(d => d.key).map(d => d.dow)).toEqual(['Wed', 'Fri'])
   })
+
+  // CIQ-141: one target per week, the same one the calendar shows.
+  describe('the week\'s target', () => {
+    const seasonWeeks = [{ start: '2026-12-07', end: '2026-12-13', label: 'Build', blockWeek: 3, phase: 'build', tss: 495 }]
+    const trainingPlan = { startDate: '2026-11-30', weeksCount: 4, weeks: [{ week: 2, tssTarget: 380 }] }
+
+    it('season plan only: its target, labelled with the block, even with nothing planned', () => {
+      const w = weekStrip({ rides, day: DAY, seasonWeeks })
+      expect(w.target).toEqual({ tss: 495, source: 'season', label: 'Build 3' })
+      const planned = weekStrip({ workouts, rides, day: DAY, seasonWeeks })
+      expect(planned).toMatchObject({ plannedTss: 410, target: { tss: 495, source: 'season' } })
+    })
+    it('an uploaded plan\'s week target wins over the season\'s', () => {
+      expect(weekStrip({ workouts, rides, day: DAY, seasonWeeks, trainingPlan }).target).toEqual({ tss: 380, source: 'plan', label: 'Plan week 2' })
+    })
+    it('neither: the planned sessions added up, or nothing', () => {
+      expect(weekStrip({ workouts, rides, day: DAY }).target).toEqual({ tss: 410, source: 'planned', label: 'Planned' })
+      expect(weekStrip({ rides, day: DAY }).target).toBeNull()
+    })
+  })
 })

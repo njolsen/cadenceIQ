@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react'
 import { ChevronDown, Flag } from 'lucide-react'
 import { nextRace } from '../../../lib/races'
 import { PHASE_COLORS, planWeek } from '../season/seasonPlan'
+import { weekTarget } from '../season/weekTarget'
+import { weekStart } from '../overview/recap'
 import SeasonArc from '../season/SeasonArc'
 import SeasonPlanStrip from '../season/SeasonPlanStrip'
 import PlanBar from './PlanBar'
@@ -23,13 +25,15 @@ export default function CalendarHeader({ seasonData, plan, forecasts, trainingPl
   const toggle = () => setOpen(o => { localStorage.setItem(OPEN_KEY, o ? '0' : '1'); return !o })
 
   const week = planWeek(plan, today)
+  // This week's one target (CIQ-141): the uploaded plan's, else the season plan's.
+  const target = weekTarget({ monday: weekStart(today), seasonWeeks: plan.weeks, trainingPlan })
   const doneTss = useMemo(() => {
-    const start = week?.start
+    const start = week || target ? weekStart(today) : null
     if (!start) return null
     return Math.round(Object.entries(activityByDate)
       .filter(([d]) => d >= start && d <= today)
       .reduce((s, [, rides]) => s + rides.reduce((t, r) => t + (r.est_tss || 0), 0), 0))
-  }, [activityByDate, week?.start, today])
+  }, [activityByDate, week, target, today])
   const rides = useMemo(() => Object.values(activityByDate).flat(), [activityByDate])
   const progress = trainingPlan ? planProgress({ plan: trainingPlan, workouts, rides, day: today }) : null
   const race = nextRace(seasonData.races, today)
@@ -38,7 +42,7 @@ export default function CalendarHeader({ seasonData, plan, forecasts, trainingPl
   const details = (
     <div className="flex flex-col gap-2.5 pt-3 mt-2.5" style={{ borderTop: 'var(--border)' }}>
       <SeasonArc seasonData={seasonData} onEditDates={onOpenSeason} onSetupSeason={onOpenSeason} />
-      <SeasonPlanStrip plan={plan} forecasts={forecasts} activityByDate={activityByDate} today={today}
+      <SeasonPlanStrip plan={plan} target={target} forecasts={forecasts} activityByDate={activityByDate} today={today}
         onEdit={onEditPlan} onOpenRaces={onOpenSeason} />
       {trainingPlan === null && (
         <p className="pt-2.5 text-[13px]" style={{ ...muted, borderTop: 'var(--border)' }}>
@@ -65,9 +69,9 @@ export default function CalendarHeader({ seasonData, plan, forecasts, trainingPl
             <button onClick={onOpenSeason} className="font-semibold" style={link}>Set up your season</button>
           )}
           {doneTss != null && (
-            <span style={muted} title="Training stress this week so far, against the season plan's target">
+            <span style={muted} title={target?.source === 'plan' ? 'Training stress this week so far, against your plan\'s target' : 'Training stress this week so far, against the season plan\'s target'}>
               <span className="data-value font-semibold" style={{ color: 'var(--color-text)' }}>{doneTss}</span>
-              {week.tss != null && <> / <span className="data-value">{week.tss}</span></>} TSS this week
+              {target && <> / <span className="data-value">{target.tss}</span></>} TSS this week{target?.source === 'plan' && ' (plan)'}
             </span>
           )}
           {race && (

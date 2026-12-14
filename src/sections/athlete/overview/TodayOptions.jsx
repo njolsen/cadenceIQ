@@ -1,4 +1,5 @@
 import { ZONE_LEGEND } from '../calendar/workout-builder/workoutMath'
+import { targetWords } from '../season/weekTarget'
 import { minutesText } from './todayPlan'
 import { ROLE_LABEL } from './todayOptions'
 import WorkoutShape from './WorkoutShape'
@@ -22,7 +23,7 @@ function formTone(tomorrow, today) {
 
 function OptionTile({ option, form, week, usualWeek, picked, otherPicked, busy, onPick, onUndo }) {
   const middle = option.role === 'plan' || option.role === 'pick'
-  const weekOf = week?.plannedTss ? `of ${week.plannedTss} planned` : usualWeek ? `(usual ${usualWeek})` : null
+  const weekOf = week?.target ? `of ${week.target.tss} ${targetWords(week.target)}` : usualWeek ? `(usual ${usualWeek})` : null
   // A column of the panel: the middle choice (or the picked one) carries a blue rule on top.
   const rule = picked ? 'var(--color-blue)' : middle ? 'rgb(var(--rgb-blue) / 0.5)' : 'transparent'
   return (
