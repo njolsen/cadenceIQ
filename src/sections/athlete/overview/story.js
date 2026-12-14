@@ -9,6 +9,7 @@ import { formLabel } from './recap'
 import { toLabel } from './dayTime'
 import { minutesText } from './todayPlan'
 import { coachCall } from './todayOptions'
+import { forecastLine } from '../season/raceForecast'
 
 const LEVEL = { rest: 0, easy: 1, endurance: 2, hard: 3, long: 3 }
 const durationText = s => minutesText(Math.round(s / 60))
@@ -71,10 +72,11 @@ const VERB = { rest: 'Take a rest day', easy: 'Keep it easy', endurance: 'Ride s
 
 // todayStory({ scores, options, choice, planned, factors, race, saved }) →
 //   { headline, lines: [string], kinds: [string], chips: [{ label, value, tone }] }
-// kinds: what each line is about, body | form | plan | time | race (form comes from rides).
+// kinds: what each line is about, body | form | plan | time | race | raceForm (form and
+// raceForm come from rides: raceForm is the race line with its projected form, CIQ-142).
 // scores: dayScores(); options: todayOptions() | null; choice: today's saved pick | null;
 // planned: { name, minutes, tss, kind } (plannedWorkout of today's bike workout) | null;
-// factors: adviceFactors() (strongest first); race: nextRace() | null;
+// factors: adviceFactors() (strongest first); race: nextRace() + { forecast } (today only) | null;
 // saved: the readiness snapshot saved with a past day (its advice wins over a recompute).
 // tone is 'good' | 'medium' | 'bad' | 'neutral' (only what hurts gets a colour).
 export function todayStory({ scores, options = null, choice = null, planned = null, factors = [], race = null, saved = null }) {
@@ -117,7 +119,12 @@ export function todayStory({ scores, options = null, choice = null, planned = nu
   // Time: the calendar's free window.
   if (best) add('time', `Your longest free window is ${minutesText(Math.round(best.duration * 60))}, ${toLabel(best.start)}–${toLabel(best.end)}.`)
   else add('time', 'No free window today.')
-  if (race && race.days <= 14) add('race', race.days === 0 ? `Race day: ${race.name}.` : `${race.name} is in ${race.days} day${race.days === 1 ? '' : 's'}.`)
+  if (race && race.days <= 14) {
+    const projected = race.days > 0 ? forecastLine(race.forecast) : null
+    if (race.days === 0) add('race', `Race day: ${race.name}.`)
+    else if (projected) add('raceForm', `${race.name} is in ${race.days} day${race.days === 1 ? '' : 's'}: ${projected}.`)
+    else add('race', `${race.name} is in ${race.days} day${race.days === 1 ? '' : 's'}.`)
+  }
 
   // The numbers that drive it.
   const chips = []

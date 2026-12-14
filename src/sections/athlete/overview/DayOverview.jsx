@@ -27,7 +27,7 @@ import { isFtpTest } from '../../../lib/ftpTest'
 // baseline: recoveryBaseline() for today's reasons; onAddWorkout / onRemoveWorkout:
 // the calendar's handlers, used by "Do this" (each resolves to the saved item / true, or
 // undefined when the save failed and the page shows the error).
-export default function DayOverview({ children, day, readOnly, onSave, recapState, nav, calendarSync = null, planEvents = [], dayItems = [], races = [], context = null, week = null, baseline = null, onAddWorkout, onRemoveWorkout, whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop, onConnectWhoop }) {
+export default function DayOverview({ children, day, readOnly, onSave, recapState, nav, calendarSync = null, planEvents = [], dayItems = [], races = [], forecasts = null, context = null, week = null, baseline = null, onAddWorkout, onRemoveWorkout, whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop, onConnectWhoop }) {
   const [scheduleOpen, setScheduleOpen] = useState(false)
   const [picking, setPicking] = useState(false)
   const closeSchedule = useCallback(() => setScheduleOpen(false), [])
@@ -59,7 +59,9 @@ export default function DayOverview({ children, day, readOnly, onSave, recapStat
   // Three options for today; past days only show what was advised and picked.
   // The planned bike workout: not the one an earlier pick added.
   const plannedItem = dayItems.find(i => i.type === 'bike' && i.id !== day.choice?.workoutId) ?? null
-  const race = nextRace(races, day.date)
+  // Today's next race carries its projected race-day form (CIQ-142); a past day's doesn't.
+  const next = nextRace(races, day.date)
+  const race = next && !readOnly && forecasts?.[next.id] ? { ...next, forecast: forecasts[next.id] } : next
   // An FTP test today (CIQ-138): Enter your result under the choices.
   const ftpTest = readOnly ? null : dayItems.find(i => i.type === 'bike' && isFtpTest(i.name)) ?? null
   const options = readOnly ? null : todayOptions({ scores, load, planned: plannedItem, race, week })

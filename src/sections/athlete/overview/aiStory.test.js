@@ -44,4 +44,8 @@ describe('withAiStory (CIQ-71)', () => {
     expect(out.take).toBe(take)
     expect(withAiStory(story, null, AI).take).toBeNull()
   })
+  it("keeps the race line with its projected form in the rules' wording (CIQ-142)", () => {
+    const withRace = { ...story, lines: [...story.lines, 'Valley RR is in 9 days: form +12 projected, on target.'], kinds: [...story.kinds, 'raceForm'] }
+    expect(withAiStory(withRace, take, AI).story.lines).toEqual([AI.today, 'Form +4: fresh.', 'Valley RR is in 9 days: form +12 projected, on target.'])
+  })
 })

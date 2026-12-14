@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { addDays } from '../../../lib/pmc'
-import { plannedLoad, raceForecasts, forecastText, FORM_BANDS } from './raceForecast'
+import { plannedLoad, raceForecasts, forecastText, forecastLine, forecastOff, FORM_BANDS } from './raceForecast'
 
 const DAY = '2027-03-01' // a Monday
 // 120 days of 60 TSS before DAY: fitness ~57, fatigue ~60.
@@ -98,5 +98,26 @@ describe('forecastText', () => {
     expect(forecastText({ status: 'fatigued', tsb: -12, band: [-10, 15], priority: 'B Race', ctl: 60, ctlNow: 57, change: { kind: 'cut', tss: 90, from: '2027-03-04', to: '2027-03-10' } }).headline)
       .toBe('Form -12, too tired')
     expect(forecastText({ status: 'unknown', reason: 'thin-plan', tsb: 30, coverage: 0.3 }).detail).toMatch(/30% of days/)
+  })
+})
+
+// CIQ-142: the Overview's short form of the forecast.
+describe('forecastLine', () => {
+  it('on target, too tired with the cut, too fresh with what to add', () => {
+    expect(forecastLine({ status: 'good', tsb: 12, priority: 'A Race' })).toBe('form +12 projected, on target')
+    expect(forecastLine({ status: 'fatigued', tsb: -12, band: [-10, 15], priority: 'B Race', change: { kind: 'cut', tss: 90, from: '2027-03-04', to: '2027-03-10' } })).toMatch(/^form -12 projected, too tired: take about 90 TSS out of .+4.+10$/)
+    expect(forecastLine({ status: 'fatigued', tsb: -20, priority: 'A Race', change: null })).toBe('form -20 projected, too tired: ease off earlier than the last week')
+    expect(forecastLine({ status: 'fresh', tsb: 30, priority: 'A Race', change: { kind: 'add', tss: 60, from: '2027-03-01', to: '2027-03-12' } })).toMatch(/^form \+30 projected, too fresh: about 60 TSS more over .+ would sharpen you$/)
+  })
+  it('adds nothing for an unknown forecast', () => {
+    expect(forecastLine({ status: 'unknown', reason: 'thin-plan', tsb: 30 })).toBeNull()
+    expect(forecastLine({ status: 'unknown', reason: 'no-history', tsb: null })).toBeNull()
+    expect(forecastLine(null)).toBeNull()
+  })
+  it('only A and B races off target are worth acting on', () => {
+    expect(forecastOff({ status: 'fatigued', tsb: -12, band: [-10, 15], priority: 'B Race', change: { kind: 'cut', tss: 90, from: '2027-03-04', to: '2027-03-10' } })).toBe(true)
+    expect(forecastOff({ status: 'fatigued', priority: 'C Race' })).toBe(false)
+    expect(forecastOff({ status: 'good', priority: 'A Race' })).toBe(false)
+    expect(forecastOff({ status: 'unknown', priority: 'A Race' })).toBe(false)
   })
 })
