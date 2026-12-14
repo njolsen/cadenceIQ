@@ -40,3 +40,7 @@ data/
 
 # Vercel CLI link (vercel link / vercel env pull)
 .vercel
+
+# Playwright smoke tests (CIQ-133): results and reports
+test-results/
+playwright-report/
