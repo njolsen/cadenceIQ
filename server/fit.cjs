@@ -3,7 +3,7 @@
 // Reads a .fit recording (any device: Garmin, Wahoo, Hammerhead, Zwift...) into the
 // activity shape the app uses. Shared by the Zwift folder scan and manual uploads.
 
-const FitParser = require('../node_modules/fit-file-parser/dist/cjs/fit-parser.js').default
+const FitParser = require('fit-file-parser').default
 const { fmtTime, metersToMiles, metersToFeet } = require('./utils.cjs')
 
 const MIN_SECONDS = 300 // recordings under 5 minutes aren't counted as rides
