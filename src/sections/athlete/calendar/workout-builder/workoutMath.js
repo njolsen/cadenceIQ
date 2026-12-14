@@ -117,3 +117,12 @@ export function parseDurInput(str, minVal, maxVal) {
   if (!isNaN(num) && num > 0) return Math.max(minVal, Math.min(maxVal, num))
   return null
 }
+
+// Minutes → '1h 30m', '4m 30s', '45s'.
+export function fmtMin(min) {
+  if (!min) return '0m'
+  if (min < 1) return `${Math.round(min * 60)}s`
+  const h = Math.floor(min / 60), m = Math.floor(min % 60), s = Math.round((min % 1) * 60)
+  if (h > 0) return m > 0 ? `${h}h ${m}m` : `${h}h`
+  return s > 0 ? `${m}m ${s}s` : `${m}m`
+}

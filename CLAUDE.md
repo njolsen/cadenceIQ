@@ -12,7 +12,7 @@ npm run api       # Express API on :3001 (server/server.cjs); needs .env for Who
 node server/jobs/sync.cjs  # the nightly sync, by hand (GitHub Actions runs it daily: .github/workflows/nightly-sync.yml)
 # Supabase keys: copy .env.example → .env.local and fill VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY
 npm run dev:all   # both
-npm run lint      # ESLint, zero warnings allowed — must pass
+npm run lint      # ESLint 9 (eslint.config.js), zero warnings allowed — must pass
 npm test          # Vitest, the core math (TSS, zones, PMC, merging, readiness, free time, wear) — must pass
 npm run build     # production build — must pass
 npm run e2e       # browser smoke tests (Playwright, e2e/): every main screen, desktop + phone, mocked Supabase / API — must pass
@@ -33,7 +33,7 @@ The backlog (epics + user stories, ranked) lives in the **CadenceIQ Backlog** ar
 ## Architecture
 
 ```
-Browser (React 18 + Vite 4 + Tailwind 3 + Recharts + React Router 7)
+Browser (React 18 + Vite 8 + Tailwind 3 + Recharts + React Router 7)
   │  apiFetch('/api/...')  — relative URLs + the Supabase session; locally the Vite proxy forwards to :3001
   ▼
 Express (server/server.cjs, CommonJS) — `npm run api` locally; on Vercel api/index.js serves the same app (vercel.json routes /api/* and /auth/* to it)
@@ -245,7 +245,7 @@ src/
         FitUpload.jsx         "↑ Upload .fit" button on the month header
         DayAddModal.jsx       add/edit items on a day; routes to the forms below
         forms/GymForm.jsx, forms/PlanForm.jsx, forms/EventForm.jsx (manual or BikeReg)
-        workout-builder/WorkoutBuilder.jsx  interval-block workout editor; DurInput.jsx; workoutMath.js (blockShape / blockMinutes / workoutSegments / zoneName, shared with todayPlan.js); WorkoutExport.jsx + zwo.js / fitWorkout.js: Ride it in Zwift (.zwo download, CIQ-24) or on a Garmin (.fit workout, CIQ-25: % FTP ±5, repeats as FIT repeat steps; copied to the Edge's Garmin/NewFiles until the Garmin API, CIQ-27)
+        workout-builder/WorkoutBuilder.jsx  interval-block workout editor (name, block palette, timeline, save); BlockCard.jsx (one block: shape, length, settings), Stepper.jsx, WorkoutPreview.jsx (the whole workout's shape + TSS), DurInput.jsx; workoutMath.js (blockShape / blockMinutes / workoutSegments / zoneName / fmtMin, shared with todayPlan.js); WorkoutExport.jsx + zwo.js / fitWorkout.js: Ride it in Zwift (.zwo download, CIQ-24) or on a Garmin (.fit workout, CIQ-25: % FTP ±5, repeats as FIT repeat steps; copied to the Edge's Garmin/NewFiles until the Garmin API, CIQ-27)
         SportIcon.jsx
         calendarData.js       TODAY, MONTHS_RANGE (±12 months of today), month/day names, item colors, durationSecs()
       season/
@@ -257,7 +257,8 @@ src/
         raceForecast.js       raceForecasts(): form on each race morning from planned load, FORM_BANDS, plannedLoad(), forecastText() (CIQ-37)
         RaceForecast.jsx      a race's projected form line + Why? in My Races
     analytics/
-      AnalyticsSection.jsx    Load (CTL/ATL/TSB PMC), Performance, Health (Whoop history), Journal; embedded in the Athlete tab
+      AnalyticsSection.jsx    loads rides, Whoop history and stored fitness, then the tabs: Load (CTL/ATL/TSB PMC), Performance, Health (Whoop history), Journal; embedded in the Athlete tab
+      LoadTab.jsx, PerformanceTab.jsx, HealthTab.jsx  one tab each; KpiTile, EmptyChart, CiqTooltip, RangeSelector; analyticsCharts.js (RANGES, chart styling, visiblePmc, groupByWeek, tickInterval)
       ReadinessJournal.jsx    Journal tab: 90 days of readiness + advice vs what was done, adherence and next-morning stats
       WeeklyReview.jsx        the Journal's weekly review (CIQ-74): a week's numbers, day strip, the coach's saved review / Write this week's review
       weeklyReview.js         weekReview(), defaultWeek(), canReview(), weekLabel(), REVIEW_WEEKS
@@ -411,8 +412,8 @@ supabase/tests/rls_groups.sql    what group members can and can't see of each ot
 
 - The calendar renders 12 months back and 12 ahead of today (`calendarData.monthsAround`), computed once at load; it does not roll over if the tab stays open past midnight.
 - `/analytics` redirects to `/athlete`; Analytics is rendered as a tab inside the Athlete page.
-- Largest remaining files, candidates for the next split: `AnalyticsSection.jsx` (~500), `WorkoutBuilder.jsx` (~500).
-- Vite 4 / Tailwind 3 were originally pinned for Node 16. The project builds on Node 22; upgrade deliberately, not incidentally. Vitest is held at 0.34 because later versions need Vite 5; upgrade it together with Vite. Dependabot (`.github/dependabot.yml`) also holds majors that need code changes first: ESLint 9+ and its plugins (CIQ-136), React 19, node-fetch 3 (ESM-only; replace with Node's built-in fetch), pdfjs-dist 6 and fit-file-parser 6 (CIQ-137); a passing CI run doesn't prove a server-side update works, since the tests mock fetch.
+- Largest files, candidates for the next split: `AthleteSection.jsx` (~500), `SeasonViewModal.jsx` (~480).
+- Toolchain (CIQ-136): Vite 8 + @vitejs/plugin-react 6 + Vitest 5 (Node 20.19+ / 22.12+; CI and Vercel use 22), ESLint 9 with the flat config (`eslint.config.js`). Majors of these are upgraded on purpose, together, not by Dependabot; Tailwind stays on 3 (4 is a rewrite); ESLint stays on 9 until eslint-plugin-react supports 10. Of eslint-plugin-react-hooks 7 only rules-of-hooks and exhaustive-deps are on; its React Compiler rules are CIQ-145. Dependabot (`.github/dependabot.yml`) also holds majors that need code changes first: React 19, node-fetch 3 (ESM-only; replace with Node's built-in fetch), pdfjs-dist 6 and fit-file-parser 6 (CIQ-137); a passing CI run doesn't prove a server-side update works, since the tests mock fetch.
 - Supabase schema v1 and sign-in are live. Profile, season, races, planned workouts, daily schedules, the garage and rides from every source are stored there.
 - Zwift, Whoop and uploaded rides reach `activities` only while the API runs on the athlete's machine and the app is open; an old Zwift file added later than 3 days after the last sync isn't picked up (clear `ciq_rides_synced_<userId>` to re-sync 2 years). Strava allows 100 requests / 15 min and 1,000 a day; a 2-year import is a few requests (200 activities each).
 - Analytics' Health charts still read Whoop live (`/api/whoop/history`), not `recovery_days`.

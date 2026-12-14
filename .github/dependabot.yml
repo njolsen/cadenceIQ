@@ -1,10 +1,8 @@
 # CIQ-107: weekly dependency updates. Security updates come regardless (repo Settings →
-# Code security → Dependabot security updates). The pins below are deliberate (CLAUDE.md,
-# Known gaps): Vite 4 / Tailwind 3, and Vitest 0.34 (later versions need Vite 5). They are
-# upgraded on purpose, together, never by a bot. So is ESLint: ESLint 9+ needs the new config
-# format, and eslint-plugin-react-hooks 5+ and eslint-plugin-react-refresh 0.5+ need ESLint 9+
-# (0.5 is a breaking release for a 0.x package, so its minor updates are held too; a grouped
-# update that included it couldn't install). They move together in CIQ-136.
+# Code security → Dependabot security updates). Majors of the build tools are upgraded on
+# purpose, together, never by a bot: Vite + @vitejs/plugin-react + Vitest (Vite 8 / Vitest 5
+# since CIQ-136), and Tailwind 3 (Tailwind 4 is a rewrite). ESLint stays on 9 until
+# eslint-plugin-react supports 10 (its peer range stops at ^9.7).
 # Also held, each needing code changes first (CIQ-137):
 #   react / react-dom / @types: React 19 is a major upgrade; react-dom 19 can't install
 #     beside react 18 (Dependabot proposed react-dom alone).
@@ -33,13 +31,9 @@ updates:
       - dependency-name: tailwindcss
         update-types: [version-update:semver-major]
       - dependency-name: vitest
-        update-types: [version-update:semver-major, version-update:semver-minor]
+        update-types: [version-update:semver-major]
       - dependency-name: eslint
         update-types: [version-update:semver-major]
-      - dependency-name: eslint-plugin-react-hooks
-        update-types: [version-update:semver-major]
-      - dependency-name: eslint-plugin-react-refresh
-        update-types: [version-update:semver-major, version-update:semver-minor]
       - dependency-name: react
         update-types: [version-update:semver-major]
       - dependency-name: react-dom

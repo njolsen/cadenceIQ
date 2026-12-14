@@ -1,20 +1,13 @@
 import { useState } from 'react'
-import DurInput from './DurInput'
+import BlockCard from './BlockCard'
+import WorkoutPreview from './WorkoutPreview'
 import { plannedTss } from '../../../../lib/tss'
-import { INTERVAL_TYPES, ZONE_LEGEND, zoneColor, fmtDurShort, blockShape, blockMinutes } from './workoutMath'
+import { INTERVAL_TYPES, blockShape, blockMinutes, fmtMin } from './workoutMath'
 import WorkoutExport from './WorkoutExport'
 
 export default function WorkoutBuilder({ dateStr, existing, onClose, onSave, ftp }) {
   const d = new Date(dateStr + 'T00:00:00')
   const dayLabel = d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
-
-  function fmtMin(min) {
-    if (!min) return '0m'
-    if (min < 1) return `${Math.round(min * 60)}s`
-    const h = Math.floor(min / 60), m = Math.floor(min % 60), s = Math.round((min % 1) * 60)
-    if (h > 0) return m > 0 ? `${h}h ${m}m` : `${h}h`
-    return s > 0 ? `${m}m ${s}s` : `${m}m`
-  }
 
   const [name,          setName]          = useState(existing?.name ?? existing?.type ?? '')
   const [blocks,        setBlocks]        = useState(existing?.blocks ?? [])
@@ -53,10 +46,8 @@ export default function WorkoutBuilder({ dateStr, existing, onClose, onSave, ftp
 
   // Preview: flatten all blocks into proportional segments
   const allPreviewSegs = blocks.flatMap(b => blockShape(b))
-  const previewTotal   = allPreviewSegs.reduce((s, x) => s + x.dur, 0)
   // Auto-TSS from the shared formula; each segment's IF is its FTP fraction
   const autoTSS = plannedTss(allPreviewSegs.map(seg => ({ minutes: seg.dur, ftpFraction: seg.v })))
-  const PH = 52
 
   return (
     <div className="rounded-2xl p-5" style={{ border: 'var(--border)', boxShadow: '0 4px 20px rgb(var(--rgb-ink) / 0.10)', backgroundColor: 'var(--color-white)' }}>
@@ -128,295 +119,16 @@ export default function WorkoutBuilder({ dateStr, existing, onClose, onSave, ftp
             </div>
           ) : (
             <div className="space-y-1.5">
-              {blocks.map((block) => {
-                const it    = INTERVAL_TYPES.find(t => t.id === block.type)
-                const shape = blockShape(block)
-                const tot   = shape.reduce((s, x) => s + x.dur, 0)
-                const dur   = blockMinutes(block)
-                const MH    = 24
-                const isStructured = ['hard_easy','hard_harder_easy','ramp_up','ramp_down'].includes(block.type)
-
-                function Stepper({ val, onDec, onInc, suffix = 'm', minW = 'w-8', isDur = false }) {
-                  return (
-                    <div className="flex items-center gap-0.5">
-                      <button onClick={onDec} className="w-5 h-5 rounded-full flex items-center justify-center"
-                        style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)', fontSize: 12 }}>−</button>
-                      <span className={`data-value text-xs font-semibold ${minW} text-center`}>{isDur ? fmtDurShort(val) : `${val}${suffix}`}</span>
-                      <button onClick={onInc} className="w-5 h-5 rounded-full flex items-center justify-center"
-                        style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text)', fontSize: 12 }}>+</button>
-                    </div>
-                  )
-                }
-
-                return (
-                  <div key={block.id} className="rounded-xl overflow-hidden"
-                    style={{ border: 'var(--border)', backgroundColor: 'var(--color-white)' }}>
-
-                    {/* Header row */}
-                    <div className="flex items-center gap-2.5 px-3 py-2" style={{ borderBottom: isStructured ? '0.5px solid rgb(var(--rgb-ink) / 0.06)' : 'none', backgroundColor: isStructured ? 'rgb(var(--rgb-ink) / 0.02)' : 'transparent' }}>
-                      <div style={{ display: 'flex', height: MH + 'px', gap: '1.5px', alignItems: 'flex-end', flexShrink: 0 }}>
-                        {shape.map((s, si) => (
-                          <div key={si} style={{
-                            width: Math.max((s.dur / tot) * 36, 2) + 'px',
-                            height: Math.max(s.v * MH, 2) + 'px',
-                            backgroundColor: zoneColor(s.v),
-                            borderRadius: '1px 1px 0 0',
-                          }} />
-                        ))}
-                      </div>
-                      <p className="text-xs font-semibold flex-1">{it?.label}</p>
-                      <span className="data-value text-xs font-semibold px-2 py-0.5 rounded flex-shrink-0"
-                        style={{ backgroundColor: 'rgb(var(--rgb-blue) / 0.10)', color: 'var(--color-blue-text)' }}>
-                        {fmtMin(dur)}
-                      </span>
-                      <button onClick={() => removeBlock(block.id)}
-                        className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] ml-0.5 flex-shrink-0"
-                        style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }}>✕</button>
-                    </div>
-
-                    {/* Config row — duration + intensity for simple types, interval config for structured */}
-                    <div className="px-3 py-2 space-y-2">
-                      {!isStructured && (
-                        <>
-                          <div className="flex items-center gap-4 flex-wrap">
-                            <div className="flex items-center gap-1.5">
-                              <p className="text-[10px]" style={{ color: 'var(--color-text-muted)' }}>Duration</p>
-                              <DurInput
-                                val={block.durationMin}
-                                onChange={v => updateBlock(block.id, { durationMin: v })}
-                                minVal={0.25}
-                                maxVal={180}
-                              />
-                            </div>
-                            <div className="flex items-center gap-1.5">
-                              <p className="text-[10px]" style={{ color: 'var(--color-text-muted)' }}>% FTP</p>
-                              <Stepper
-                                val={block.ftpPct ?? 60}
-                                suffix="%"
-                                onDec={() => updateBlock(block.id, { ftpPct: Math.max(10, (block.ftpPct ?? 60) - 5) })}
-                                onInc={() => updateBlock(block.id, { ftpPct: Math.min(120, (block.ftpPct ?? 60) + 5) })}
-                                minW="w-10"
-                              />
-                              {ftp > 0 && (
-                                <span className="data-value text-[10px]" style={{ color: 'var(--color-text-muted)' }}>
-                                  {Math.round((block.ftpPct ?? 60) / 100 * ftp)}w
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        </>
-                      )}
-
-                      {block.type === 'hard_easy' && (
-                        <>
-                          <div className="flex items-center gap-3 flex-wrap">
-                            <div>
-                              <p className="text-[10px] mb-1" style={{ color: 'var(--color-text-muted)' }}>Sets</p>
-                              <Stepper val={block.sets ?? 4} suffix=""
-                                onDec={() => updateBlock(block.id, { sets: Math.max(1, (block.sets ?? 4) - 1) })}
-                                onInc={() => updateBlock(block.id, { sets: Math.min(20, (block.sets ?? 4) + 1) })} />
-                            </div>
-                            <span className="text-xs mt-4" style={{ color: 'var(--color-text-muted)' }}>×</span>
-                            <div>
-                              <p className="text-[10px] mb-1" style={{ color: 'var(--color-text-muted)' }}>Work</p>
-                              <DurInput val={block.workMin ?? 4}
-                                onChange={v => updateBlock(block.id, { workMin: v })} />
-                            </div>
-                            <div>
-                              <p className="text-[10px] mb-1" style={{ color: 'var(--color-text-muted)' }}>Rest</p>
-                              <DurInput val={block.restMin ?? 2}
-                                onChange={v => updateBlock(block.id, { restMin: v })} />
-                            </div>
-                            <p className="text-[10px] mt-4 data-value" style={{ color: 'var(--color-text-muted)' }}>
-                              = {fmtMin(dur)} total
-                            </p>
-                          </div>
-                          <div className="flex items-center gap-4 flex-wrap pt-1" style={{ borderTop: '0.5px solid rgb(var(--rgb-ink) / 0.06)' }}>
-                            <div className="flex items-center gap-1.5">
-                              <p className="text-[10px]" style={{ color: 'var(--color-text-muted)' }}>Work % FTP</p>
-                              <Stepper val={block.workFtpPct ?? 95} suffix="%"
-                                onDec={() => updateBlock(block.id, { workFtpPct: Math.max(50, (block.workFtpPct ?? 95) - 5) })}
-                                onInc={() => updateBlock(block.id, { workFtpPct: Math.min(150, (block.workFtpPct ?? 95) + 5) })}
-                                minW="w-10" />
-                              {ftp > 0 && <span className="data-value text-[10px]" style={{ color: 'var(--color-text-muted)' }}>{Math.round((block.workFtpPct ?? 95) / 100 * ftp)}w</span>}
-                            </div>
-                            <div className="flex items-center gap-1.5">
-                              <p className="text-[10px]" style={{ color: 'var(--color-text-muted)' }}>Rest % FTP</p>
-                              <Stepper val={block.restFtpPct ?? 55} suffix="%"
-                                onDec={() => updateBlock(block.id, { restFtpPct: Math.max(10, (block.restFtpPct ?? 55) - 5) })}
-                                onInc={() => updateBlock(block.id, { restFtpPct: Math.min(100, (block.restFtpPct ?? 55) + 5) })}
-                                minW="w-10" />
-                              {ftp > 0 && <span className="data-value text-[10px]" style={{ color: 'var(--color-text-muted)' }}>{Math.round((block.restFtpPct ?? 55) / 100 * ftp)}w</span>}
-                            </div>
-                          </div>
-                        </>
-                      )}
-
-                      {block.type === 'hard_harder_easy' && (
-                        <>
-                          <div className="flex items-center gap-3 flex-wrap">
-                            <div>
-                              <p className="text-[10px] mb-1" style={{ color: 'var(--color-text-muted)' }}>Sets</p>
-                              <Stepper val={block.sets ?? 3} suffix=""
-                                onDec={() => updateBlock(block.id, { sets: Math.max(1, (block.sets ?? 3) - 1) })}
-                                onInc={() => updateBlock(block.id, { sets: Math.min(10, (block.sets ?? 3) + 1) })} />
-                            </div>
-                            <span className="text-xs mt-4" style={{ color: 'var(--color-text-muted)' }}>×</span>
-                            <div>
-                              <p className="text-[10px] mb-1" style={{ color: 'var(--color-text-muted)' }}>Hard</p>
-                              <DurInput val={block.hardMin ?? 3}
-                                onChange={v => updateBlock(block.id, { hardMin: v })} />
-                            </div>
-                            <div>
-                              <p className="text-[10px] mb-1" style={{ color: 'var(--color-text-muted)' }}>Harder</p>
-                              <DurInput val={block.harderMin ?? 2}
-                                onChange={v => updateBlock(block.id, { harderMin: v })} />
-                            </div>
-                            <div>
-                              <p className="text-[10px] mb-1" style={{ color: 'var(--color-text-muted)' }}>Easy</p>
-                              <DurInput val={block.easyMin ?? 2}
-                                onChange={v => updateBlock(block.id, { easyMin: v })} />
-                            </div>
-                            <p className="text-[10px] mt-4 data-value" style={{ color: 'var(--color-text-muted)' }}>
-                              = {fmtMin(dur)} total
-                            </p>
-                          </div>
-                          <div className="flex items-center gap-4 flex-wrap pt-1" style={{ borderTop: '0.5px solid rgb(var(--rgb-ink) / 0.06)' }}>
-                            <div className="flex items-center gap-1.5">
-                              <p className="text-[10px]" style={{ color: 'var(--color-text-muted)' }}>Hard % FTP</p>
-                              <Stepper val={block.hardFtpPct ?? 85} suffix="%"
-                                onDec={() => updateBlock(block.id, { hardFtpPct: Math.max(50, (block.hardFtpPct ?? 85) - 5) })}
-                                onInc={() => updateBlock(block.id, { hardFtpPct: Math.min(150, (block.hardFtpPct ?? 85) + 5) })}
-                                minW="w-10" />
-                              {ftp > 0 && <span className="data-value text-[10px]" style={{ color: 'var(--color-text-muted)' }}>{Math.round((block.hardFtpPct ?? 85) / 100 * ftp)}w</span>}
-                            </div>
-                            <div className="flex items-center gap-1.5">
-                              <p className="text-[10px]" style={{ color: 'var(--color-text-muted)' }}>Harder % FTP</p>
-                              <Stepper val={block.harderFtpPct ?? 100} suffix="%"
-                                onDec={() => updateBlock(block.id, { harderFtpPct: Math.max(50, (block.harderFtpPct ?? 100) - 5) })}
-                                onInc={() => updateBlock(block.id, { harderFtpPct: Math.min(150, (block.harderFtpPct ?? 100) + 5) })}
-                                minW="w-10" />
-                              {ftp > 0 && <span className="data-value text-[10px]" style={{ color: 'var(--color-text-muted)' }}>{Math.round((block.harderFtpPct ?? 100) / 100 * ftp)}w</span>}
-                            </div>
-                            <div className="flex items-center gap-1.5">
-                              <p className="text-[10px]" style={{ color: 'var(--color-text-muted)' }}>Easy % FTP</p>
-                              <Stepper val={block.easyFtpPct ?? 50} suffix="%"
-                                onDec={() => updateBlock(block.id, { easyFtpPct: Math.max(10, (block.easyFtpPct ?? 50) - 5) })}
-                                onInc={() => updateBlock(block.id, { easyFtpPct: Math.min(100, (block.easyFtpPct ?? 50) + 5) })}
-                                minW="w-10" />
-                              {ftp > 0 && <span className="data-value text-[10px]" style={{ color: 'var(--color-text-muted)' }}>{Math.round((block.easyFtpPct ?? 50) / 100 * ftp)}w</span>}
-                            </div>
-                          </div>
-                        </>
-                      )}
-
-                      {(block.type === 'ramp_up' || block.type === 'ramp_down') && (
-                        <>
-                          <div className="flex items-center gap-3 flex-wrap">
-                            <div>
-                              <p className="text-[10px] mb-1" style={{ color: 'var(--color-text-muted)' }}>Steps</p>
-                              <Stepper val={block.steps ?? 4} suffix=""
-                                onDec={() => updateBlock(block.id, { steps: Math.max(2, (block.steps ?? 4) - 1) })}
-                                onInc={() => updateBlock(block.id, { steps: Math.min(12, (block.steps ?? 4) + 1) })} />
-                            </div>
-                            <span className="text-xs mt-4" style={{ color: 'var(--color-text-muted)' }}>×</span>
-                            <div>
-                              <p className="text-[10px] mb-1" style={{ color: 'var(--color-text-muted)' }}>Per step</p>
-                              <DurInput val={block.stepMin ?? 5}
-                                onChange={v => updateBlock(block.id, { stepMin: v })} />
-                            </div>
-                            <p className="text-[10px] mt-4 data-value" style={{ color: 'var(--color-text-muted)' }}>
-                              = {fmtMin(dur)} total
-                            </p>
-                          </div>
-                          <div className="flex items-center gap-4 flex-wrap pt-1" style={{ borderTop: '0.5px solid rgb(var(--rgb-ink) / 0.06)' }}>
-                            <div className="flex items-center gap-1.5">
-                              <p className="text-[10px]" style={{ color: 'var(--color-text-muted)' }}>{block.type === 'ramp_up' ? 'Start' : 'Start'} % FTP</p>
-                              <Stepper
-                                val={block.type === 'ramp_up' ? (block.ftpLow ?? 35) : (block.ftpHigh ?? 88)}
-                                suffix="%"
-                                onDec={() => block.type === 'ramp_up'
-                                  ? updateBlock(block.id, { ftpLow: Math.max(10, (block.ftpLow ?? 35) - 5) })
-                                  : updateBlock(block.id, { ftpHigh: Math.max(40, (block.ftpHigh ?? 88) - 5) })}
-                                onInc={() => block.type === 'ramp_up'
-                                  ? updateBlock(block.id, { ftpLow: Math.min(80, (block.ftpLow ?? 35) + 5) })
-                                  : updateBlock(block.id, { ftpHigh: Math.min(150, (block.ftpHigh ?? 88) + 5) })}
-                                minW="w-10"
-                              />
-                              {ftp > 0 && (
-                                <span className="data-value text-[10px]" style={{ color: 'var(--color-text-muted)' }}>
-                                  {Math.round((block.type === 'ramp_up' ? (block.ftpLow ?? 35) : (block.ftpHigh ?? 88)) / 100 * ftp)}w
-                                </span>
-                              )}
-                            </div>
-                            <span className="text-xs mt-0" style={{ color: 'var(--color-text-muted)' }}>→</span>
-                            <div className="flex items-center gap-1.5">
-                              <p className="text-[10px]" style={{ color: 'var(--color-text-muted)' }}>End % FTP</p>
-                              <Stepper
-                                val={block.type === 'ramp_up' ? (block.ftpHigh ?? 88) : (block.ftpLow ?? 35)}
-                                suffix="%"
-                                onDec={() => block.type === 'ramp_up'
-                                  ? updateBlock(block.id, { ftpHigh: Math.max(40, (block.ftpHigh ?? 88) - 5) })
-                                  : updateBlock(block.id, { ftpLow: Math.max(10, (block.ftpLow ?? 35) - 5) })}
-                                onInc={() => block.type === 'ramp_up'
-                                  ? updateBlock(block.id, { ftpHigh: Math.min(150, (block.ftpHigh ?? 88) + 5) })
-                                  : updateBlock(block.id, { ftpLow: Math.min(80, (block.ftpLow ?? 35) + 5) })}
-                                minW="w-10"
-                              />
-                              {ftp > 0 && (
-                                <span className="data-value text-[10px]" style={{ color: 'var(--color-text-muted)' }}>
-                                  {Math.round((block.type === 'ramp_up' ? (block.ftpHigh ?? 88) : (block.ftpLow ?? 35)) / 100 * ftp)}w
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                )
-              })}
+              {blocks.map(block => (
+                <BlockCard key={block.id} block={block} ftp={ftp}
+                  onUpdate={patch => updateBlock(block.id, patch)} onRemove={() => removeBlock(block.id)} />
+              ))}
             </div>
           )}
         </div>
 
         {/* Workout shape preview */}
-        {blocks.length > 0 && (
-          <div className="rounded-xl overflow-hidden" style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.03)', border: 'var(--border)', padding: '10px 12px 8px' }}>
-            <div className="flex items-center justify-between mb-2">
-              <p className="section-title">Workout shape</p>
-              {autoTSS > 0 && (
-                <span className="data-value text-[11px] font-semibold px-2 py-0.5 rounded"
-                  style={{ backgroundColor: 'rgb(var(--rgb-blue) / 0.10)', color: 'var(--color-blue-text)' }}>
-                  ~{autoTSS} TSS
-                </span>
-              )}
-            </div>
-            <div style={{ display: 'flex', height: PH + 'px', gap: '2px', alignItems: 'flex-end' }}>
-              {allPreviewSegs.map((s, i) => (
-                <div key={i} style={{
-                  flex: s.dur / previewTotal,
-                  height: Math.max(s.v * PH, 3) + 'px',
-                  backgroundColor: zoneColor(s.v),
-                  borderRadius: '2px 2px 0 0',
-                  minWidth: '3px',
-                }} />
-              ))}
-            </div>
-            <div style={{ height: '1px', backgroundColor: 'rgb(var(--rgb-ink) / 0.10)', margin: '0 0 4px' }} />
-            <div className="flex items-center justify-between">
-              <span className="data-value text-[9px]" style={{ color: 'var(--color-text-muted)' }}>Start</span>
-              <div className="flex items-center gap-2.5">
-                {ZONE_LEGEND.map(([c,l]) => (
-                  <span key={l} className="flex items-center gap-1 text-[9px]" style={{ color: 'var(--color-text-muted)' }}>
-                    <span style={{ width: 6, height: 6, borderRadius: 1, backgroundColor: c, display: 'inline-block' }} />{l}
-                  </span>
-                ))}
-              </div>
-              <span className="data-value text-[9px]" style={{ color: 'var(--color-text-muted)' }}>Finish</span>
-            </div>
-          </div>
-        )}
+        {blocks.length > 0 && <WorkoutPreview segments={allPreviewSegs} tss={autoTSS} />}
 
         {/* Actions */}
         <div className="flex gap-2 pt-1">
