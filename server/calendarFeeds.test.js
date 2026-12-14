@@ -117,8 +117,8 @@ describe('/api/calendars/events', () => {
     expect(body).toEqual({ events: [], failed: [] })
     expect(fetched).toEqual([])
   })
-  it('wants a range of up to two days', async () => {
-    expect((await fetch(`${base}/events?timeMin=2026-12-14T07:00:00Z&timeMax=2026-12-20T07:00:00Z`)).status).toBe(400)
+  it('wants a range of up to nine days', async () => {
+    expect((await fetch(`${base}/events?timeMin=2026-12-14T07:00:00Z&timeMax=2026-12-24T07:00:00Z`)).status).toBe(400)
     expect((await fetch(`${base}/events`)).status).toBe(400)
   })
 })

@@ -1,6 +1,6 @@
-// Today's calendar events as schedule blocks: Google Calendar (CIQ-20) and calendars added by
-// ICS link (CIQ-81). Pure; useCalendars fetches the events and saves the day, ScheduleBlocks
-// edits the blocks.
+// Calendar events as schedule blocks: Google Calendar (CIQ-20) and calendars added by ICS link
+// (CIQ-81, Outlook's published calendar among them), for today and the next 7 days (CIQ-127).
+// Pure; useCalendars fetches the events and saves the days, ScheduleBlocks edits the blocks.
 //
 // A block from a calendar carries source ('google' | 'ics'), cal (which calendar: 'google' or
 // 'ics:<feed id>'), calName (shown on the block) and its event's id. The calendar keeps it up
@@ -8,16 +8,49 @@
 // removes is remembered in the day's calendar.ignored so it doesn't come back.
 
 import { toIsoDate } from '../../../lib/dates'
+import { addDays } from '../../../lib/pmc'
+import { toDec } from './dayTime'
+
+// Today and the next 7 days are read from the calendars (CIQ-127).
+export const SYNC_DAYS = 8
 
 const pad = n => String(n).padStart(2, '0')
 const clock = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`
 
-// The local day as two instants, for the API (only the browser knows the rider's time zone).
-export function localDayRange(date) {
+// `days` local days from `date` as two instants, for the API (only the browser knows the
+// rider's time zone).
+export function localDayRange(date, days = 1) {
   const start = new Date(`${date}T00:00:00`)
   const end = new Date(start)
-  end.setDate(end.getDate() + 1)
+  end.setDate(end.getDate() + days)
   return { timeMin: start.toISOString(), timeMax: end.toISOString() }
+}
+
+// date and the n − 1 dates after it.
+export const datesFrom = (date, n) => Array.from({ length: n }, (_, i) => addDays(date, i))
+
+// The same meeting on two calendars (work in Outlook, copied to Google) counts once.
+export function uniqueEvents(events) {
+  const seen = new Set()
+  return events.filter(e => { const k = `${e.title}|${e.start}|${e.end}`; if (seen.has(k)) return false; seen.add(k); return true })
+}
+
+// Hours a day's blocks cover (overlaps counted once), inside wake → bed when both are known.
+// Shown on the calendar's days and the week strip (CIQ-127). One decimal.
+export function bookedHours(blocks = [], wake = null, bed = null) {
+  const lo = wake && bed && toDec(bed) > toDec(wake) ? toDec(wake) : 0
+  const hi = wake && bed && toDec(bed) > toDec(wake) ? toDec(bed) : 24
+  const spans = blocks
+    .map(b => [Math.max(lo, toDec(b.start)), Math.min(hi, toDec(b.end))])
+    .filter(([s, e]) => e > s)
+    .sort((a, b) => a[0] - b[0])
+  let total = 0, end = -1
+  for (const [s, e] of spans) {
+    if (e <= end) continue
+    total += e - Math.max(s, end)
+    end = e
+  }
+  return Math.round(total * 10) / 10
 }
 
 export const CALENDAR_SOURCES = ['google', 'ics']
@@ -64,6 +97,19 @@ export function mergeCalendarBlocks(blocks = [], events = [], date, ignored = []
   for (const old of fromCal.values()) if (old.edited) cal.push(old) // event gone, rider's version stays
   const next = [...own.filter(b => !isCalendarBlock(b)), ...[...own.filter(isCalendarBlock), ...cal].sort((a, b) => a.start.localeCompare(b.start))]
   return { blocks: next, changed: JSON.stringify(next) !== JSON.stringify(blocks) }
+}
+
+// The calendars' events folded into several saved days at once (the days after today; today
+// goes through its own save queue). days: { date: saved day | undefined }. → [{ date, blocks,
+// calendar }] for the days that changed (a day with nothing saved and no events isn't touched).
+export function syncDays(days, events, dates, unread = [], syncedAt = new Date().toISOString()) {
+  const out = []
+  for (const date of dates) {
+    const day = days[date]
+    const { blocks, changed } = mergeCalendarBlocks(day?.blocks ?? [], events, date, day?.calendar?.ignored ?? [], unread)
+    if (changed) out.push({ date, blocks, calendar: { ...(day?.calendar ?? {}), syncedAt } })
+  }
+  return out
 }
 
 // What a change made in the schedule editor means for calendar blocks: an edited calendar

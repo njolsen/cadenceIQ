@@ -13,18 +13,18 @@ const { tokenKey, encryptToken, decryptToken } = require('./tokenCrypto.cjs')
 const { normalizeFeedUrl, safeFetch, busyEvents } = require('./icsFeeds.cjs')
 
 const MAX_FEEDS = 5
-const MAX_RANGE_MS = 2 * 24 * 60 * 60 * 1000
+const MAX_RANGE_MS = 9 * 24 * 60 * 60 * 1000 // today and the next 7 local days (CIQ-127)
 const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/
 const COLUMNS = 'id, name, host, created_at'
 
 const fail = (res, status, error) => res.status(status).json({ error })
 const shown = row => ({ id: row.id, name: row.name, host: row.host, createdAt: row.created_at })
 
-// Checks a range like the Google route: ISO instants, up to 2 days. → error text or null.
+// Checks a range like the Google route: ISO instants, up to 9 days. → error text or null.
 function rangeError(timeMin, timeMax) {
   if (!ISO_INSTANT.test(timeMin || '') || !ISO_INSTANT.test(timeMax || '')) return 'timeMin and timeMax (ISO times) required'
   const span = new Date(timeMax) - new Date(timeMin)
-  return span > 0 && span <= MAX_RANGE_MS ? null : 'timeMin / timeMax must be a range of up to 2 days'
+  return span > 0 && span <= MAX_RANGE_MS ? null : 'timeMin / timeMax must be a range of up to 9 days'
 }
 
 function calendarFeedsRouter({ db: dbOverride, fetchFeed = safeFetch } = {}) {
@@ -73,7 +73,7 @@ function calendarFeedsRouter({ db: dbOverride, fetchFeed = safeFetch } = {}) {
     res.json({ ok: true })
   })
 
-  // Busy events from every feed between ?timeMin and ?timeMax (the browser's local day;
+  // Busy events from every feed between ?timeMin and ?timeMax (the browser's local days;
   // ?timezone = the rider's, for calendars that don't say theirs).
   // → { events: [{ id, title, start, end, feedId }], failed: [{ id, name, error }] }: one
   // feed failing doesn't stop the others.

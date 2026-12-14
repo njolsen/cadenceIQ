@@ -1,21 +1,32 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import { getGoogleStatus, fetchDayEvents, GOOGLE_DISCONNECTED } from '../../services/googleCalendarApi'
 import { loadFeeds, fetchFeedEvents, CALENDAR_FEEDS_CHANGED } from '../../services/calendarFeedsApi'
-import { mergeCalendarBlocks } from './overview/calendarBlocks'
+import { loadDays, saveDay, emptyDay } from '../../services/scheduleApi'
+import { mergeCalendarBlocks, syncDays, uniqueEvents, bookedHours, datesFrom, SYNC_DAYS } from './overview/calendarBlocks'
+import { weekStart } from './overview/recap'
 
-// Every calendar for the Athlete page: Google Calendar (CIQ-20) and calendars added by ICS
-// link (CIQ-81). Picks up the return from Google's consent screen, and once today's day has
-// loaded, folds today's events from all of them into its schedule blocks (saved through
-// saveToday, which takes a function of the latest saved day). One calendar failing leaves the
-// others syncing and its own blocks as they were.
+// Every calendar for the Athlete page, as one: Google Calendar (CIQ-20) and calendars added by
+// ICS link (CIQ-81: Outlook's published calendar, iCloud, …). Picks up the return from Google's
+// consent screen, and once today's day has loaded, folds the events of today and the next 7
+// days (CIQ-127) from all of them into each day's schedule blocks: today through saveToday
+// (which takes a function of the latest saved day), the days after straight to schedule_days
+// (only today is ever edited by hand, so nothing else writes them). One calendar failing leaves
+// the others syncing and its own blocks as they were.
+// booked: { date: hours booked } from this week's Monday to 7 days ahead, for the calendar's
+// days and the Overview's week strip; today's follows the day as it's edited (today).
 // → { connected, names, state: 'idle' | 'syncing' | 'ok' | 'partial' | 'error', failed: [{ name, error }],
-//     syncedAt, refresh, connectError, clearConnectError }
-export function useCalendars({ todayDate, todayReady, saveToday, timezone }) {
+//     syncedAt, refresh, booked, connectError, clearConnectError }
+export function useCalendars({ userId, todayDate, today, todayReady, saveToday, timezone }) {
   const [google, setGoogle] = useState(false)
   const [feeds, setFeeds] = useState([])
   const [known, setKnown] = useState(false)
   const [sync, setSync] = useState({ state: 'idle', failed: [], syncedAt: null })
+  const [days, setDays] = useState({}) // saved days around this week: { date: day }
   const [connectError, setConnectError] = useState(null)
+
+  const dates = useMemo(() => datesFrom(todayDate, SYNC_DAYS), [todayDate])
+  const windowStart = weekStart(todayDate)
+  const windowEnd = dates[dates.length - 1]
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
@@ -37,11 +48,17 @@ export function useCalendars({ todayDate, todayReady, saveToday, timezone }) {
     }
   }, [])
 
+  // The saved days this week and ahead (for booked hours, and to merge into).
+  const loadWindow = useCallback(() => loadDays(userId, windowStart, windowEnd)
+    .then(list => { const map = Object.fromEntries(list.map(d => [d.date, d])); setDays(map); return map }),
+  [userId, windowStart, windowEnd])
+  useEffect(() => { loadWindow().catch(() => {}) }, [loadWindow])
+
   const refresh = useCallback(async () => {
     setSync(s => ({ ...s, state: 'syncing' }))
     const [g, f] = await Promise.allSettled([
-      google ? fetchDayEvents(todayDate) : Promise.resolve([]),
-      feeds.length ? fetchFeedEvents(todayDate, timezone) : Promise.resolve({ events: [], failed: [] }),
+      google ? fetchDayEvents(todayDate, SYNC_DAYS) : Promise.resolve([]),
+      feeds.length ? fetchFeedEvents(todayDate, timezone, SYNC_DAYS) : Promise.resolve({ events: [], failed: [] }),
     ])
     const events = [], unread = [], failed = []
     if (g.status === 'fulfilled') events.push(...g.value)
@@ -54,20 +71,24 @@ export function useCalendars({ todayDate, todayReady, saveToday, timezone }) {
       unread.push('ics')
       failed.push({ name: feeds.length === 1 ? feeds[0].name : 'Your calendar links', error: f.reason.message })
     }
-    // The same meeting on two calendars (work in Outlook, copied to Google) counts once.
-    const seen = new Set()
-    const unique = events.filter(e => { const k = `${e.title}|${e.start}|${e.end}`; if (seen.has(k)) return false; seen.add(k); return true })
+    const unique = uniqueEvents(events)
     const total = (google ? 1 : 0) + feeds.length
+    const syncedAt = new Date().toISOString()
     try {
       await saveToday(day => {
         const { blocks, changed } = mergeCalendarBlocks(day.blocks, unique, todayDate, day.calendar?.ignored, unread)
-        return changed ? { blocks, calendar: { ...(day.calendar ?? {}), syncedAt: new Date().toISOString() } } : null
+        return changed ? { blocks, calendar: { ...(day.calendar ?? {}), syncedAt } } : null
       })
+      // The days after today: merged into what's saved now (read fresh, not the cached copy).
+      const saved = await loadWindow()
+      const ahead = syncDays(saved, unique, dates.slice(1), unread, syncedAt)
+      const written = await Promise.all(ahead.map(p => saveDay(userId, { ...(saved[p.date] ?? emptyDay(p.date)), ...p })))
+      if (written.length) setDays(d => ({ ...d, ...Object.fromEntries(written.map(x => [x.date, x])) }))
     } catch (err) {
-      return setSync({ state: 'error', failed: [{ name: 'Your day', error: err.message }], syncedAt: null })
+      return setSync({ state: 'error', failed: [{ name: 'Your days', error: err.message }], syncedAt: null })
     }
     setSync({ state: !failed.length ? 'ok' : failed.length >= total ? 'error' : 'partial', failed, syncedAt: new Date() })
-  }, [google, feeds, todayDate, timezone, saveToday])
+  }, [google, feeds, todayDate, timezone, saveToday, loadWindow, dates, userId])
 
   const connected = google || feeds.length > 0
   // Once today and every calendar are known, and again whenever the calendars change.
@@ -75,6 +96,11 @@ export function useCalendars({ todayDate, todayReady, saveToday, timezone }) {
     if (known && todayReady && connected) refresh()
   }, [known, todayReady, google, feeds]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const booked = useMemo(() => {
+    const all = { ...days, ...(today ? { [todayDate]: today } : {}) }
+    return Object.fromEntries(Object.values(all).map(d => [d.date, bookedHours(d.blocks, d.wake, d.bed)]))
+  }, [days, today, todayDate])
+
   const names = [...(google ? ['Google Calendar'] : []), ...feeds.map(f => f.name)]
-  return { connected, names, ...sync, refresh, connectError, clearConnectError: () => setConnectError(null) }
+  return { connected, names, ...sync, refresh, booked, connectError, clearConnectError: () => setConnectError(null) }
 }

@@ -3,8 +3,8 @@
 // POLICY_VERSION whenever what riders agree to changes: everyone is asked again on next load.
 // Each section is { heading, text: [paragraphs] } or { heading, list: [items] } (or both).
 
-export const POLICY_VERSION = '2026-12-13.4'
-export const POLICY_DATE = 'December 13, 2026'
+export const POLICY_VERSION = '2026-12-14.1'
+export const POLICY_DATE = 'December 14, 2026'
 
 // Shown on the pages when set (VITE_CONTACT_EMAIL); otherwise riders use the Feedback button.
 export const CONTACT_EMAIL = import.meta.env.VITE_CONTACT_EMAIL || ''
@@ -33,7 +33,7 @@ export const PRIVACY = [
       'Your profile: name, location, photo, FTP, weight, power zones, units, time zone, racing categories and USA Cycling license number — whatever you choose to enter.',
       'Your rides: time, duration, distance, climbing, power, heart rate, cadence, calories and which bike, from Strava, Garmin Connect, Zwift, Whoop and .fit files you upload. From Garmin Connect we also keep the name of the device that recorded the ride. From Strava we also keep the segment results of a recent ride when you open it (its PRs, KOM / QOM, top 10s and Local Legends), deleted with your other Strava data. We do not keep GPS tracks or maps.',
       'Health data, if you connect Whoop: daily recovery, heart-rate variability (HRV), resting heart rate, sleep and strain.',
-      'Your days: wake and bed times, the commitments you add (and, if you connect Google Calendar or add a calendar by its link, the times and titles of that day’s events), how stressed, injured or ill you said you felt, and the readiness and advice the app showed you (worked out from your training history, your wearable’s recovery against your usual, your calendar, your season plan, training plan and races, and what you said you felt).',
+      'Your days: wake and bed times, the commitments you add (and, if you connect Google Calendar or add a calendar by its link, the times and titles of the events for today and the next 7 days, saved on each of those days), how stressed, injured or ill you said you felt, and the readiness and advice the app showed you (worked out from your training history, your wearable’s recovery against your usual, your calendar, your season plan, training plan and races, and what you said you felt).',
       'Your plans and calendar: races (and, if you add them, your results: place, field size, time and a note), season dates and season plan, workouts and training plans.',
       'Groups, if you start or join one: the groups you’re in, events you post (title, time, place, details, link) and whether you’re going.',
       'Your answers to Build my plan, if you save them: goals, fitness, the time you have, work and family, injuries and preferences.',
@@ -69,7 +69,7 @@ export const PRIVACY = [
       'Build my plan gives you a prompt to paste into an AI chat of your choice. It holds only what you typed, and that service handles it under its own terms; we never send it anywhere ourselves.',
       'Mail you send to an @cadenceiqcycling.com address passes through Cloudflare Email Routing on its way to the owner’s inbox.',
       'Find shops near me (My Garage) sends your browser’s location to OpenStreetMap’s public services (Overpass and Nominatim) to find bike shops and the town you’re in. It is sent only when you click it, and we don’t save it.',
-      'A calendar you add by its link (from Outlook, iCloud or elsewhere) is read by our server from wherever that calendar is kept, only for the day you’re looking at. That service sees a request from our server, nothing about you. Removing the link in Settings deletes it.',
+      'A calendar you add by its link (from Outlook, iCloud or elsewhere) is read by our server from wherever that calendar is kept, for today and the next 7 days, each time you open the app. That service sees a request from our server, nothing about you. Removing the link in Settings deletes it.',
       'Web fonts are loaded from Google Fonts, which sees your browser’s address when a page loads.',
       'When you create an account on the home page, Cloudflare Turnstile checks that you’re not a robot. It sees your browser and its address while it checks, under Cloudflare’s privacy policy, and tells us only whether the check passed.',
     ],

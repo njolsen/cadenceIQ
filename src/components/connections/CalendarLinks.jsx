@@ -13,8 +13,9 @@ const HOW = [
   ['Google (another account)', 'Google Calendar on the web → Settings → the calendar → Integrate calendar → Secret address in iCal format.'],
 ]
 
-// Settings → Connections: calendars added by their ICS link (CIQ-81), for calendars CadenceIQ
-// has no direct connection to (a work Outlook, iCloud, TripIt…). The server keeps the links;
+// Settings → Connections → Calendars: calendars added by their ICS link (CIQ-81), for calendars
+// CadenceIQ has no direct connection to (a work Outlook, iCloud, TripIt…); merged with Google
+// Calendar into one schedule (CIQ-127). The server keeps the links;
 // this card only sees each one's name and host.
 export default function CalendarLinks() {
   const [feeds, setFeeds] = useState(null) // null while loading
@@ -64,10 +65,10 @@ export default function CalendarLinks() {
           <SourceIcon name="calendar" />
         </span>
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-semibold">Other calendars (ICS link)</p>
+          <p className="text-sm font-semibold">Outlook, iCloud and other calendars (link)</p>
           <p className="text-[12px] leading-snug" style={muted}>
-            Busy times from a calendar CadenceIQ can't connect to directly, like a work Outlook calendar, from its private link.
-            The link stays on our server and is never shown again; only today's events are read, each time you open the app.
+            Busy times from a calendar CadenceIQ can't sign in to directly, like a work Outlook calendar, from its private link.
+            The link stays on our server and is never shown again; today&apos;s and the next 7 days&apos; events are read each time you open the app.
           </p>
         </div>
       </div>

@@ -2,8 +2,8 @@ import { startConnect } from './oauthConnect'
 import { apiFetch } from './apiFetch'
 import { localDayRange } from '../sections/athlete/overview/calendarBlocks'
 
-// Google Calendar, read only (CIQ-20). The server holds the tokens; the app asks for one
-// day's busy events and turns them into schedule blocks (overview/calendarBlocks.js).
+// Google Calendar, read only (CIQ-20). The server holds the tokens; the app asks for the
+// busy events for today and the next 7 days and turns them into schedule blocks (overview/calendarBlocks.js).
 
 // { connected, configured, name, connectedAt }. Throws when the server can't be reached.
 export async function getGoogleStatus() {
@@ -26,9 +26,10 @@ export async function disconnectGoogle() {
   window.dispatchEvent(new Event(GOOGLE_DISCONNECTED))
 }
 
-// The local day's busy events: [{ id, title, start, end }]. Throws with a message to show.
-export async function fetchDayEvents(date) {
-  const r = await apiFetch(`/api/google/events?${new URLSearchParams(localDayRange(date))}`).catch(() => null)
+// Busy events for `days` local days from date (CIQ-127: today and the next 7):
+// [{ id, title, start, end }]. Throws with a message to show.
+export async function fetchDayEvents(date, days = 1) {
+  const r = await apiFetch(`/api/google/events?${new URLSearchParams(localDayRange(date, days))}`).catch(() => null)
   const body = r ? await r.json().catch(() => ({})) : {}
   if (!r?.ok) throw new Error(body.error || "Can't reach the CadenceIQ server")
   return body.events ?? []

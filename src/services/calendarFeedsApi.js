@@ -2,7 +2,7 @@ import { apiFetch } from './apiFetch'
 import { localDayRange } from '../sections/athlete/overview/calendarBlocks'
 
 // Calendars added by ICS link (CIQ-81). The server keeps the links (they're secrets) and reads
-// them; the app only ever sees each one's name and host, and the day's busy events.
+// them; the app only ever sees each one's name and host, and the busy events for the days asked.
 
 // Settings and the Athlete page both show the links; a change in one tells the other.
 export const CALENDAR_FEEDS_CHANGED = 'ciq:calendar-feeds-changed'
@@ -34,9 +34,10 @@ export async function removeFeed(id) {
   changed()
 }
 
-// The local day's busy events from every link → { events: [{ id, title, start, end, feedId }],
-// failed: [{ id, name, error }] }. timezone: the rider's, for calendars that don't name theirs.
-export async function fetchFeedEvents(date, timezone) {
-  const params = new URLSearchParams({ ...localDayRange(date), ...(timezone ? { timezone } : {}) })
+// Busy events for `days` local days from date, from every link → { events: [{ id, title,
+// start, end, feedId }], failed: [{ id, name, error }] }. timezone: the rider's, for calendars
+// that don't name theirs.
+export async function fetchFeedEvents(date, timezone, days = 1) {
+  const params = new URLSearchParams({ ...localDayRange(date, days), ...(timezone ? { timezone } : {}) })
   return call(`/events?${params}`, undefined, "Can't reach the CadenceIQ server")
 }
