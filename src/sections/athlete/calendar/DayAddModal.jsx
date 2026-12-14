@@ -1,4 +1,4 @@
-import { Bike, CalendarDays, ClipboardList, Dumbbell, Flag, MapPin, Pin } from 'lucide-react'
+import { Bike, CalendarDays, Dumbbell, Flag, MapPin, Pin } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { RACE_EVENT_TYPES, RACE_PRIORITIES } from '../../../lib/races'
 import { ITEM_TYPE_COLOR } from './calendarData'
@@ -15,7 +15,7 @@ function TypeIcon({ type }) {
   return <Icon size={16} className="shrink-0" style={{ color: 'var(--color-icon)' }} />
 }
 
-export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, athleteFtp, dayWorkouts = [], onRemoveWorkout, onUpdateWorkout, plannedSession = null, sessionOverride = null, onUpdateSession, addMode = true, selectedItemId = null, onCopyItem, seasonRaces = [] }) {
+export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, athleteFtp, dayWorkouts = [], onRemoveWorkout, onUpdateWorkout, addMode = true, selectedItemId = null, onCopyItem, seasonRaces = [] }) {
   const [editingId, setEditingId] = useState(null)
   const [editDraft, setEditDraft] = useState(null)
   const [editBikeItem, setEditBikeItem] = useState(null)
@@ -29,16 +29,13 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
     return () => document.removeEventListener('click', close)
   }, [modalContextMenu])
 
-  // Merge base plan with any user overrides
-  const effectiveSession = plannedSession ? { ...plannedSession, ...(sessionOverride ?? {}) } : null
-
   function startEdit(w) { setEditingId(w.id); setEditDraft({ ...w }) }
   function cancelEdit() { setEditingId(null); setEditDraft(null) }
   function saveEdit() { onUpdateWorkout(editDraft); setEditingId(null); setEditDraft(null) }
 
   const d = new Date(date + 'T00:00:00')
   const label = d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
-  const isBike = mode === 'bike' || mode === 'edit_plan' || mode === 'edit_bike'
+  const isBike = mode === 'bike' || mode === 'edit_bike'
   const isGym  = mode === 'gym' || mode === 'edit_gym'
 
   return (
@@ -253,28 +250,6 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
               </div>
             )}
 
-            {/* Planned session view — shown when opening a day with a plan (and not skipped) */}
-            {!addMode && effectiveSession && !effectiveSession.skipped && (
-              <div className={dayWorkouts.length > 0 ? 'mt-4' : ''}>
-                {dayWorkouts.length > 0 && <p className="section-title mb-3">Planned</p>}
-                <div className="rounded-xl overflow-hidden" style={{ border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.02)' }}>
-                  <div className="flex items-center gap-3 px-3 py-2.5">
-                    <ClipboardList size={16} className="shrink-0" style={{ color: 'var(--color-icon)' }} />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-xs font-semibold truncate" style={{ color: 'var(--color-text)' }}>{effectiveSession.type}</p>
-                      <p className="text-[10px]" style={{ color: 'var(--color-text-muted)' }}>
-                        {effectiveSession.duration}{effectiveSession.tss ? ` · ${effectiveSession.tss} TSS` : ''}
-                        {effectiveSession.adjusted && <span style={{ color: 'var(--color-medium-text)' }}> · Adjusted</span>}
-                      </p>
-                    </div>
-                    <button className="text-[10px] font-medium px-2 py-1 rounded-lg"
-                      style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }}
-                      onClick={() => onSetMode('edit_plan')}>Edit</button>
-                  </div>
-                </div>
-              </div>
-            )}
-
             {addMode && (
               <>
                 <p className="section-title mb-3">What would you like to add?</p>
@@ -330,19 +305,6 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
               ftp={athleteFtp}
               onClose={() => onSetMode('pick')}
               onSave={w => onSave({ ...w, type: 'bike', name: w.name || 'Bike workout' })}
-            />
-          </div>
-        )}
-
-        {/* Edit planned session via WorkoutBuilder */}
-        {mode === 'edit_plan' && effectiveSession && (
-          <div className="p-4">
-            <WorkoutBuilder
-              dateStr={date}
-              existing={effectiveSession}
-              ftp={athleteFtp}
-              onClose={() => onSetMode('pick')}
-              onSave={w => { onUpdateSession({ type: w.name || effectiveSession.type }); onSetMode('pick') }}
             />
           </div>
         )}

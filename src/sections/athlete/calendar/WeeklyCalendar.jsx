@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from 'react'
-import { TRAINING_PLAN, MONTH_NAMES, DAY_NAMES, MONTHS_RANGE } from './calendarData'
+import { MONTH_NAMES, DAY_NAMES, MONTHS_RANGE } from './calendarData'
 import DayAddModal from './DayAddModal'
 import FitUpload from './FitUpload'
 import MonthView from './MonthView'
@@ -27,7 +27,6 @@ export default function WeeklyCalendar({
   onActivitiesChanged,
 }) {
   const [dayModal, setDayModal] = useState(null)   // null | { date, mode: 'pick'|'bike'|'gym'|'event'|'plan' }
-  const [sessionOverrides, setSessionOverrides] = useState({}) // { dateStr: { ...override fields } }
   const [copiedItem, setCopiedItem] = useState(null) // item copied for paste to another day
 
   // Everything shown on a day: planned workouts plus the races on that date (as 'event' items).
@@ -38,10 +37,6 @@ export default function WeeklyCalendar({
     return out
   }, [workouts, races])
   const isRace = id => races.some(r => r.id === id)
-
-  function handleUpdateSession(dateStr, updates) {
-    setSessionOverrides(prev => ({ ...prev, [dateStr]: { ...(prev[dateStr] ?? {}), ...updates } }))
-  }
 
   function handleSaveWorkout(dateStr, workout) {
     if (workout.type === 'event') {
@@ -145,9 +140,7 @@ export default function WeeklyCalendar({
 
 
   function handleDaySelect(dateStr) {
-    const hasUserItems = (items[dateStr]?.length ?? 0) > 0
-    const hasPlanned = !!TRAINING_PLAN[dateStr] && !sessionOverrides[dateStr]?.skipped
-    if (!hasUserItems && !hasPlanned) return
+    if (!items[dateStr]?.length) return
     setDayModal({ date: dateStr, mode: 'pick', addMode: false })
   }
 
@@ -225,7 +218,6 @@ export default function WeeklyCalendar({
           onDaySelectItem={handleDaySelectItem}
           onRemoveItem={handleRemoveWorkout}
           onCopyItem={item => setCopiedItem(item)}
-          onSkipSession={dateStr => handleUpdateSession(dateStr, { skipped: true })}
           onPasteToDay={dateStr => {
             if (!copiedItem) return
             // A pasted copy is the rider's own workout, not a plan session.
@@ -236,7 +228,6 @@ export default function WeeklyCalendar({
           copiedItem={copiedItem}
           getDaySummary={getDaySummary}
           userWorkouts={items}
-          sessionOverrides={sessionOverrides}
           scheduleBlocks={scheduleBlocks}
           booked={booked}
           seasonWeeks={seasonWeeks}
@@ -256,9 +247,6 @@ export default function WeeklyCalendar({
           dayWorkouts={items[dayModal.date] ?? []}
           onRemoveWorkout={id => handleRemoveWorkout(dayModal.date, id)}
           onUpdateWorkout={w => handleUpdateWorkout(dayModal.date, w)}
-          plannedSession={TRAINING_PLAN[dayModal.date] ?? null}
-          sessionOverride={sessionOverrides[dayModal.date] ?? null}
-          onUpdateSession={updates => handleUpdateSession(dayModal.date, updates)}
           addMode={dayModal.addMode ?? true}
           selectedItemId={dayModal.selectedItemId ?? null}
           onCopyItem={item => setCopiedItem(item)}
