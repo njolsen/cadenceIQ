@@ -1,9 +1,6 @@
 import { toIsoDate } from '../../../lib/dates'
 export const TODAY = toIsoDate()
 
-// Planned sessions keyed by 'YYYY-MM-DD'. Empty until plans come from the backend.
-export const TRAINING_PLAN = {}
-
 export const MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December']
 
 export const DAY_NAMES   = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun']
@@ -26,7 +23,8 @@ export const MONTHS_RANGE = monthsAround()
 
 export const ITEM_TYPE_COLOR = { bike: 'var(--color-blue)', gym: 'var(--color-icon)', event: 'var(--color-pink)', plan: 'var(--color-faint)' }
 
-export function parsePlanSecs(str) {
+// '1h 30m' → seconds (a day's ride summary's totalDuration).
+export function durationSecs(str) {
   if (!str) return 0
   let s = 0
   const h = str.match(/(\d+)h/)

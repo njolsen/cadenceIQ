@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { TODAY, TRAINING_PLAN, MONTHS_RANGE, ITEM_TYPE_COLOR, parsePlanSecs } from './calendarData'
+import { TODAY, MONTHS_RANGE, ITEM_TYPE_COLOR, durationSecs } from './calendarData'
 import SportIcon from './SportIcon'
 import { toIsoDate } from '../../../lib/dates'
 import { formatTss } from '../../../lib/tss'
@@ -12,7 +12,7 @@ import { garminLabel, fromGarmin } from '../../../lib/garmin'
 const garminAct = day => (day.all ?? [day.primary]).find(fromGarmin)
 
 // MonthView renders only the scrollable grid content — nav/headers live in WeeklyCalendar
-export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDayAdd, onDaySelectItem, onRemoveItem, onCopyItem, onSkipSession, onPasteToDay, getDaySummary, userWorkouts, sessionOverrides, copiedItem, scheduleBlocks = [], booked = {}, seasonWeeks = [], onActivitySelect }) {
+export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDayAdd, onDaySelectItem, onRemoveItem, onCopyItem, onPasteToDay, getDaySummary, userWorkouts, copiedItem, scheduleBlocks = [], booked = {}, seasonWeeks = [], onActivitySelect }) {
   const today = TODAY
   const seasonWeek = Object.fromEntries(seasonWeeks.map(w => [w.start, w])) // CIQ-36: by Monday
   const [contextMenu, setContextMenu] = useState(null)
@@ -52,15 +52,13 @@ export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDay
             const wos = userWorkouts[toIsoDate(d)] ?? []
             return s + wos.filter(w => w.type === 'bike').reduce((t, w) => t + (w.totalMin ?? 0), 0)
           }, 0)
-          const userWorkoutTSS = weekDays.reduce((s, d) => {
+          const planTSS = weekDays.reduce((s, d) => {
             const wos = userWorkouts[toIsoDate(d)] ?? []
             return s + wos.reduce((t, w) => t + (w.tss ?? 0), 0)
           }, 0)
-          const planTSS  = weekDays.reduce((s, d) => { const ses = TRAINING_PLAN[toIsoDate(d)]; return s + (ses?.tss ?? 0) }, 0) + userWorkoutTSS
-          const planSecs = userBikeMins > 0 ? userBikeMins * 60 : weekDays.reduce((s, d) => { const ses = TRAINING_PLAN[toIsoDate(d)]; return s + (ses ? parsePlanSecs(ses.duration) : 0) }, 0)
+          const planSecs = userBikeMins * 60
           const actTSS   = weekDays.reduce((s, d) => { const a = getDaySummary(toIsoDate(d)); return s + (a?.totalTSS ?? 0) }, 0)
-          const stravaActSecs = weekDays.reduce((s, d) => { const a = getDaySummary(toIsoDate(d)); return s + (a ? parsePlanSecs(a.totalDuration) : 0) }, 0)
-          const actSecs  = stravaActSecs  // recorded rides only: planned minutes are not "actual"
+          const actSecs  = weekDays.reduce((s, d) => { const a = getDaySummary(toIsoDate(d)); return s + (a ? durationSecs(a.totalDuration) : 0) }, 0)  // recorded rides only
           const actMiles = weekDays.reduce((s, d) => { const a = getDaySummary(toIsoDate(d)); return s + parseFloat(a?.totalDist ?? 0) }, 0)
 
           const isThisWeek = weekDays.some(d => toIsoDate(d) === today)
@@ -84,7 +82,6 @@ export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDay
                 <div className="grid flex-1" style={{ gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' }}>
                 {weekDays.map((date) => {
                   const dateStr = toIsoDate(date)
-                  const session = TRAINING_PLAN[dateStr]
                   const actDay  = getDaySummary(dateStr)
                   const isToday = dateStr === today
                   const isSecondaryMonth = date.getMonth() !== primaryMonth || date.getFullYear() !== primaryYear
@@ -142,19 +139,6 @@ export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDay
                                   )}
                                   <span className="data-value text-[10px] font-semibold" style={{ color: 'var(--color-good-text)' }}
                                     title={actDay.tssEstimated ? 'Estimated from duration (no power data)' : undefined}>{formatTss(actDay.totalTSS, actDay.tssEstimated)}<span className="hidden sm:inline"> TSS</span></span>
-                                </div>
-                              </div>
-                            )}
-
-                            {/* Planned — compact 1-line so user items fit below */}
-                            {!actDay && session && !sessionOverrides?.[dateStr]?.skipped && (
-                              <div className="rounded-lg px-2 py-1.5 flex items-center justify-between gap-1 cursor-pointer" style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.03)', border: '0.5px solid rgb(var(--rgb-ink) / 0.12)' }}
-                                onClick={e => { e.stopPropagation(); onDaySelect(dateStr) }}
-                                onContextMenu={e => { e.preventDefault(); e.stopPropagation(); setContextMenu({ dateStr, itemId: '__planned__', label: session.type, x: e.clientX, y: e.clientY }) }}>
-                                <p className="text-xs font-semibold leading-none truncate" style={{ color: 'var(--color-text)' }}>{session.type}</p>
-                                <div className="flex items-center gap-1.5 shrink-0">
-                                  <span className="data-value text-[10px]" style={{ color: 'var(--color-text-muted)' }}>{session.duration}</span>
-                                  {session?.adjusted && <span className="w-1.5 h-1.5 rounded-full" title="Adjusted" style={{ backgroundColor: 'var(--color-medium)' }} />}
                                 </div>
                               </div>
                             )}
@@ -298,24 +282,18 @@ export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDay
           <div className="px-3 py-2" style={{ borderBottom: 'var(--border)' }}>
             <p className="text-[11px] font-semibold" style={{ color: 'var(--color-text-muted)' }}>{contextMenu.label}</p>
           </div>
-          {contextMenu.itemId !== '__planned__' && (
-            <button
-              className="w-full text-left px-3 py-2.5 text-xs font-medium flex items-center gap-2"
-              style={{ color: 'var(--color-text)' }}
-              onClick={() => { onCopyItem(contextMenu.item); setContextMenu(null) }}
-            >
-              ⎘ Copy to another day
-            </button>
-          )}
           <button
             className="w-full text-left px-3 py-2.5 text-xs font-medium flex items-center gap-2"
-            style={{ color: 'var(--color-bad-text)', borderTop: contextMenu.itemId !== '__planned__' ? 'var(--border)' : 'none' }}
+            style={{ color: 'var(--color-text)' }}
+            onClick={() => { onCopyItem(contextMenu.item); setContextMenu(null) }}
+          >
+            ⎘ Copy to another day
+          </button>
+          <button
+            className="w-full text-left px-3 py-2.5 text-xs font-medium flex items-center gap-2"
+            style={{ color: 'var(--color-bad-text)', borderTop: 'var(--border)' }}
             onClick={() => {
-              if (contextMenu.itemId === '__planned__') {
-                onSkipSession(contextMenu.dateStr)
-              } else {
-                onRemoveItem(contextMenu.dateStr, contextMenu.itemId)
-              }
+              onRemoveItem(contextMenu.dateStr, contextMenu.itemId)
               setContextMenu(null)
             }}
           >
