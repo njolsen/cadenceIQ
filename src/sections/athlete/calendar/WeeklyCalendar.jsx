@@ -231,6 +231,7 @@ export default function WeeklyCalendar({
           scheduleBlocks={scheduleBlocks}
           booked={booked}
           seasonWeeks={seasonWeeks}
+          trainingPlan={trainingPlan}
           onActivitySelect={onActivitySelect}
         />
       </div>

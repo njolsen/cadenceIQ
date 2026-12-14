@@ -28,10 +28,10 @@ describe('coachTake', () => {
   })
 
   it('agrees with the plan, and gives the week when one is planned', () => {
-    const result = todayOptions({ scores: scores(2.5, 80), load, planned: plan(3), week: { start: '2026-12-07', doneTss: 120, plannedTss: 420 } })
+    const result = todayOptions({ scores: scores(2.5, 80), load, planned: plan(3), week: { start: '2026-12-07', doneTss: 120, plannedTss: 420, target: { tss: 420, source: 'planned', label: 'Planned' } } })
     const t = coachTake({ result, factors: [{ text: 'Recovery 80%', tone: 'good' }], yesterday: { rides: [], actual: { kind: 'rest' } } })
     expect(t).toMatchObject({ sentence: 'Ride the plan as written.', option: null, matches: 'plan' })
-    expect(t.reasons).toEqual(['Yesterday was a rest day, so the legs should be fresh.', 'Recovery 80%.', 'This week: 120 of 420 planned TSS so far.'])
+    expect(t.reasons).toEqual(['Yesterday was a rest day, so the legs should be fresh.', 'Recovery 80%.', 'This week: 120 of 420 TSS so far (planned).'])
   })
 
   it("no plan: the coach's pick, against the usual week", () => {
@@ -44,5 +44,12 @@ describe('coachTake', () => {
   it('red readiness: skip the plan', () => {
     const t = coachTake({ result: todayOptions({ scores: scores(2.5, 25), planned: plan(3) }) })
     expect(t.sentence).toBe('Skip the plan and take the day off.')
+  })
+
+  it('gives the week against the season plan\'s target when nothing is planned (CIQ-141)', () => {
+    const week = { start: '2026-12-07', doneTss: 120, plannedTss: null, target: { tss: 495, source: 'season', label: 'Build 3' } }
+    const result = todayOptions({ scores: scores(2.5, 80), load, week })
+    const t = coachTake({ result, factors: [], yesterday: { rides: [], actual: { kind: 'rest' } } })
+    expect(t.reasons).toContain('This week: 120 of 495 TSS so far (Build 3 target).')
   })
 })

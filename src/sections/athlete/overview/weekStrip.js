@@ -8,6 +8,7 @@ import { actualDay, KIND_LABEL } from '../../analytics/journal'
 import { weekStart } from './recap'
 import { plannedWorkout, minutesText } from './todayPlan'
 import { asWorkout } from './planVariants'
+import { weekTarget } from '../season/weekTarget'
 
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
@@ -17,14 +18,16 @@ const itemTss = item => plannedWorkout(item).tss ?? (item.blocks?.length ? asWor
 // The planned bike workouts on a date, leaving out the one an earlier pick added.
 const bikeItems = (workouts, date, skipId) => (workouts[date] ?? []).filter(i => i.type === 'bike' && i.id !== skipId)
 
-// weekStrip({ workouts, rides, races, day, choice }) →
+// weekStrip({ workouts, rides, races, day, choice, seasonWeeks, trainingPlan }) →
 //   { start, days: [{ date, dow, label, sub, kind, planned, done, missed, today, past, key, race }],
-//     planned (any bike workout this week), doneTss, plannedTss | null, nextWeek: string, race: nextRace() | null }
+//     planned (any bike workout this week), doneTss, plannedTss | null (the sessions added up),
+//     target: weekTarget() | null (the week's one target, CIQ-141), nextWeek: string, race: nextRace() | null }
+// seasonWeeks: seasonPlan().weeks; trainingPlan: the active uploaded / built plan.
 // workouts: { date: [items] }; rides: merged activities (date, moving_time_s, est_tss…);
 // races: the season's races; day: the day shown; choice: that day's pick (its workout replaces
 // the plan on the strip, and its label names the day).
 // kind: rest / easy / endurance / hard / long, 'gym', 'race' or null (nothing to show).
-export function weekStrip({ workouts = {}, rides = [], races = [], day, choice = null }) {
+export function weekStrip({ workouts = {}, rides = [], races = [], day, choice = null, seasonWeeks = [], trainingPlan = null }) {
   const start = weekStart(day)
   const skipId = choice?.workoutId ?? null
   const ridesOn = date => rides.filter(r => r.date === date)
@@ -84,6 +87,7 @@ export function weekStrip({ workouts = {}, rides = [], races = [], day, choice =
     start, days, planned,
     doneTss: Math.round(doneTss),
     plannedTss: planned ? Math.round(plannedTss) : null,
+    target: weekTarget({ monday: start, seasonWeeks, trainingPlan, plannedTss: planned ? plannedTss : null }),
     nextWeek: nextWeekLine(workouts, addDays(start, 7)),
     race: nextRace(races, day),
   }

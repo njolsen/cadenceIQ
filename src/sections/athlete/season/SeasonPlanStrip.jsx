@@ -7,8 +7,9 @@ const shortDate = iso => new Date(`${iso}T12:00:00`).toLocaleDateString(undefine
 // The season plan under the season arc (CIQ-36): this week's block, done vs target TSS, the
 // next A race, and every block as a strip (weeks coloured by phase, this week outlined).
 // plan: seasonPlan() result; forecasts: raceForecasts() by race id (CIQ-37: the next A race's
-// race-day form); onEdit opens the season's Plan tab, onOpenRaces its race list.
-export default function SeasonPlanStrip({ plan, forecasts = {}, activityByDate, today, onEdit, onOpenRaces }) {
+// race-day form); target: weekTarget() for this week (CIQ-141: an uploaded plan's target
+// replaces the season's); onEdit opens the season's Plan tab, onOpenRaces its race list.
+export default function SeasonPlanStrip({ plan, target = null, forecasts = {}, activityByDate, today, onEdit, onOpenRaces }) {
   const week = planWeek(plan, today)
   const doneTss = useMemo(() => {
     if (!week) return 0
@@ -42,10 +43,10 @@ export default function SeasonPlanStrip({ plan, forecasts = {}, activityByDate, 
         ) : (
           <span style={muted}>{today < plan.weeks[0].start ? `Starts ${shortDate(plan.weeks[0].start)}` : 'Season over'}</span>
         )}
-        {week && (week.tss != null ? (
-          <span style={muted} title="Training stress this week so far, against the plan's target">
+        {week && (target ? (
+          <span style={muted} title={target.source === 'plan' ? 'Training stress this week so far, against your plan\'s target' : 'Training stress this week so far, against the season plan\'s target'}>
             <span className="data-value font-semibold" style={{ color: 'var(--color-text)' }}>{doneTss}</span>
-            {' / '}<span className="data-value">{week.tss}</span> TSS this week
+            {' / '}<span className="data-value">{target.tss}</span> TSS this week{target.source === 'plan' && ' (plan)'}
           </span>
         ) : (
           <button onClick={onEdit} className="text-[12px] font-semibold" style={{ color: 'var(--color-blue-text)' }}>Set your usual week for weekly targets</button>

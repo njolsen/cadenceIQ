@@ -119,7 +119,7 @@ export function loadContext(rides, day) {
 //   blocked, planned, tomorrowTsb, weekTss, workout: { type: 'bike', name, blocks, totalMin, tss } | null }.
 // scores: dayScores() (rec, availHours, adviceReadiness); load: loadContext();
 // planned: today's planned bike workout from the calendar (raw item) | null;
-// race: nextRace(races, today) (days 0 = today) | null; week: weekStrip() (doneTss, plannedTss) | null.
+// race: nextRace(races, today) (days 0 = today) | null; week: weekStrip() (doneTss, target) | null.
 // The middle choice is the planned workout ('plan', already on the calendar, so no `workout`
 // to add) or, with nothing planned, the advice ('pick'). Easier is a step down, Push yourself
 // a step up (the plan made bigger when there is one); Push yourself is `blocked`, with the
