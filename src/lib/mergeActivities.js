@@ -29,7 +29,8 @@ const INDOOR_ORDER  = ['zwift', 'strava', 'upload', 'garmin']
 
 // Ride fields the record takes from another ride source when it has none of its own.
 const FILL_FIELDS = ['heart_rate', 'max_hr', 'distance_mi', 'elevation_ft', 'cadence', 'device',
-  'bike_id', 'gear_external_id', 'gear_id'] // which bike: lib/rideBikes.js
+  'bike_id', 'gear_external_id', 'gear_id', // which bike: lib/rideBikes.js
+  'best_efforts'] // best power from another copy's samples (CIQ-146)
 // Health fields: the wearable's value wins.
 const HEALTH_FIELDS = ['calories', 'strain']
 

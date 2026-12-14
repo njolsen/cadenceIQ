@@ -18,7 +18,7 @@ function TypeIcon({ type }) {
   return <Icon size={16} className="shrink-0" style={{ color: 'var(--color-icon)' }} />
 }
 
-export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, athleteFtp, dayWorkouts = [], onRemoveWorkout, onUpdateWorkout, addMode = true, selectedItemId = null, onCopyItem, seasonRaces = [] }) {
+export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, athleteFtp, dayWorkouts = [], onRemoveWorkout, onUpdateWorkout, addMode = true, selectedItemId = null, onCopyItem, seasonRaces = [], dayRides = [] }) {
   const [editingId, setEditingId] = useState(null)
   const [editDraft, setEditDraft] = useState(null)
   const [editBikeItem, setEditBikeItem] = useState(null)
@@ -319,7 +319,7 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
           return (
             <div className="p-4 flex flex-col gap-4">
               {/* An FTP test, today or done (CIQ-138): enter the result here too */}
-              {isFtpTest(bikeItem.name) && date <= todayIso() && <FtpTestResult title={bikeItem.name} />}
+              {isFtpTest(bikeItem.name) && date <= todayIso() && <FtpTestResult title={bikeItem.name} rides={dayRides} />}
               <WorkoutBuilder
                 dateStr={date}
                 existing={bikeItem}

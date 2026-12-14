@@ -252,6 +252,7 @@ export default function WeeklyCalendar({
           selectedItemId={dayModal.selectedItemId ?? null}
           onCopyItem={item => setCopiedItem(item)}
           seasonRaces={races}
+          dayRides={activityByDate[dayModal.date] ?? []}
         />
       )}
 

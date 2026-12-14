@@ -7,7 +7,7 @@ const require = createRequire(import.meta.url)
 const express = require('express')
 const garmin = require('./garmin.cjs')
 const { pkceVerifier, createState, takeState } = require('./oauthState.cjs')
-const { handlePush, pushRouter, pushKey, pushUrls } = require('./garminPush.cjs')
+const { handlePush, pushRouter, pushKey, pushUrls, realDeps } = require('./garminPush.cjs')
 const { rideLoad } = await import('../src/lib/tss.js')
 
 describe('Garmin OAuth 2.0 PKCE (CIQ-39)', () => {
@@ -107,6 +107,15 @@ describe('Garmin activities', () => {
     const list = await garmin.activitiesFromPush([{ activityId: 9, summary: { ...summary, activityId: undefined } }, { foo: 1 }], 250)
     expect(list.map(a => a.external_id)).toEqual(['9'])
   })
+
+  // CIQ-146: a details push keeps the ride's best efforts; a summary push has none to keep.
+  it('keeps best efforts from a details push, none from a summary', async () => {
+    const samples = Array.from({ length: 1300 }, (_, i) => ({ startTimeInSeconds: 1765530000 + i, powerInWatts: i < 60 ? 400 : 250 }))
+    const [details, plain] = await garmin.activitiesFromPush([{ activityId: 1, summary, samples }, { ...summary, activityId: 2 }], 250)
+    expect(details.best_efforts).toMatchObject({ 60: 400, 1200: Math.round((60 * 400 + 1140 * 250) / 1200) })
+    expect(details.best_efforts['480x2']).toHaveLength(2)
+    expect(plain.best_efforts).toBeNull()
+  })
 })
 
 // Fake deps: Garmin user g1 is rider u1; g2 is nobody.
@@ -190,5 +199,26 @@ describe('Garmin push routes', () => {
     const urls = pushUrls('https://example.test/')
     expect(Object.keys(urls)).toEqual(['activities', 'activity-details', 'deregistrations', 'permissions'])
     for (const u of Object.values(urls)) expect(u).toMatch(new RegExp(`^https://example.test/api/garmin/push/${pushKey()}/`))
+  })
+})
+
+// CIQ-146: saving pushed rides never blanks best efforts a details push kept.
+describe('Garmin push saves (best efforts)', () => {
+  it('saves rows with and without best efforts in separate upserts', async () => {
+    const upserts = []
+    const db = {
+      from: table => ({
+        select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { ftp: 250 } }) }) }),
+        upsert: async rows => { upserts.push({ table, rows }); return { error: null } },
+      }),
+    }
+    const samples = Array.from({ length: 400 }, (_, i) => ({ startTimeInSeconds: 1765530000 + i, powerInWatts: 300 }))
+    const summary = { activityId: 1, activityType: 'ROAD_BIKING', startTimeInSeconds: 1765530000, durationInSeconds: 400 }
+    const saved = await realDeps(db).saveActivities('u1', [{ activityId: 1, summary, samples }, { ...summary, activityId: 2 }])
+    expect(saved).toBe(2)
+    expect(upserts).toHaveLength(2)
+    expect(upserts[0].rows.map(r => [r.external_id, r.best_efforts])).toEqual([['1', { 60: 300, 300: 300 }]])
+    expect(upserts[1].rows.map(r => r.external_id)).toEqual(['2'])
+    expect('best_efforts' in upserts[1].rows[0]).toBe(false)
   })
 })

@@ -38,4 +38,11 @@ function upstreamError(label, status, bodyText) {
   return new Error(`${label} ${status}${typeof code === 'string' && code ? ` (${code.slice(0, 40)})` : ''}`)
 }
 
-module.exports = { fmtTime, metersToMiles, metersToFeet, loadTss, debugLog, upstreamError }
+// Best efforts (CIQ-146) come from src/lib/bestEfforts.js, loaded the same way.
+let effortsModule = null
+function loadEfforts() {
+  effortsModule ??= import('../src/lib/bestEfforts.js')
+  return effortsModule
+}
+
+module.exports = { fmtTime, metersToMiles, metersToFeet, loadTss, loadEfforts, debugLog, upstreamError }
