@@ -3,10 +3,11 @@ import { useProfile } from '../../context/ProfileContext'
 import RidesStatus from '../../components/RidesStatus'
 import GarminNotice from '../../components/GarminNotice'
 import { loadRides } from '../../services/ridesApi'
-import { getWhoopHistory } from '../../services/whoopApi'
+import { loadHealthDays, whoopSyncDone } from '../../services/recoveryApi'
+import { healthDays } from '../../lib/healthDays'
 import { useAuth } from '../../context/AuthContext'
 import { todayIso } from '../../lib/dates'
-import { pmcSeries, extendTo, historyStart } from '../../lib/pmc'
+import { pmcSeries, extendTo, historyStart, addDays } from '../../lib/pmc'
 import { loadDailyMetrics, saveDailyMetrics } from '../../services/dailyMetricsApi'
 import ReadinessJournal from './ReadinessJournal'
 import LoadTab from './LoadTab'
@@ -16,6 +17,7 @@ import RangeSelector from './RangeSelector'
 import { RANGES } from './analyticsCharts'
 
 const TABS   = ['Load', 'Performance', 'Health', 'Journal']
+const HEALTH_DAYS = 365 // the longest range
 
 // initialTab: the tab to open on (the Overview's links open Journal, Health or Load).
 export default function AnalyticsSection({ embedded = false, initialTab = 'Load' }) {
@@ -25,7 +27,8 @@ export default function AnalyticsSection({ embedded = false, initialTab = 'Load'
   const [activeTab, setActiveTab]     = useState(initialTab)
   const [range, setRange]             = useState(RANGES[1]) // default 12W
   const [activities, setActivities]   = useState([])
-  const [whoopHistory, setWhoopHistory] = useState(undefined) // undefined = loading, null = none
+  const [health, setHealth]           = useState(undefined) // saved recovery days (CIQ-131): undefined = loading, null = failed
+  const [healthKey, setHealthKey]     = useState(0)
   const [ridesStatus, setRidesStatus] = useState('loading') // 'loading' | 'ready' | 'saved' | 'error'
   const [reloadKey, setReloadKey]     = useState(0)
   const [storedPmc, setStoredPmc]     = useState(undefined) // daily_metrics: undefined = loading, null = none / local-only
@@ -50,9 +53,19 @@ export default function AnalyticsSection({ embedded = false, initialTab = 'Load'
     loadRides(userId, start, end, profile.ftp)
       .then(data => { if (current) { setActivities(Object.values(data.byDate).flat()); setRidesStatus(data.status) } })
       .catch(() => { if (current) setRidesStatus('error') })
-    getWhoopHistory(180).then(h => { if (current) setWhoopHistory(h) })
     return () => { current = false }
   }, [userId, profile.ftp, reloadKey]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Health from saved recovery days, any wearable (CIQ-131), after a Whoop sync that's running.
+  useEffect(() => {
+    let current = true
+    setHealth(undefined)
+    whoopSyncDone(userId)
+      .then(() => loadHealthDays(userId, addDays(today, -HEALTH_DAYS), today))
+      .then(days => { if (current) setHealth(healthDays(days)) })
+      .catch(() => { if (current) setHealth(null) })
+    return () => { current = false }
+  }, [userId, today, healthKey])
 
   const ridesIn = ridesStatus === 'ready' || ridesStatus === 'saved'
   const computedPmc = useMemo(() => (ridesIn ? pmcSeries(activities, today) : null), [ridesIn, activities, today])
@@ -99,7 +112,7 @@ export default function AnalyticsSection({ embedded = false, initialTab = 'Load'
           )}
           {activeTab === 'Load'        && <LoadTab        pmc={pmc ?? []} range={range} />}
           {activeTab === 'Performance' && <PerformanceTab activities={activities} range={range} profile={profile} />}
-          {activeTab === 'Health'      && <HealthTab      whoopHistory={whoopHistory} range={range} />}
+          {activeTab === 'Health'      && <HealthTab      days={health} range={range} today={today} onRetry={() => setHealthKey(k => k + 1)} />}
           {activeTab === 'Journal'     && <ReadinessJournal userId={userId} activities={activities} today={today} />}
           {activeTab !== 'Health' && <GarminNotice rides={activities} className="mt-3" />}
         </>

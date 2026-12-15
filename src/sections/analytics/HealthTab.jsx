@@ -10,62 +10,61 @@ import CiqTooltip from './CiqTooltip'
 import KpiTile from './KpiTile'
 import EmptyChart from './EmptyChart'
 import { AXIS_STYLE, GRID_PROPS, tickInterval } from './analyticsCharts'
+import { healthSummary, sourcesText } from '../../lib/healthDays'
+import { addDays } from '../../lib/pmc'
+import { OPEN_SETTINGS } from '../../lib/connections'
 
-// Whoop recovery, strain, sleep and calories.
-export default function HealthTab({ whoopHistory, range }) {
-  if (whoopHistory === undefined) {
+const muted = { color: 'var(--color-text-muted)' }
+const fmtD = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+
+// Recovery, HRV, sleep, strain and calories from the saved recovery days of any wearable
+// (CIQ-131: recovery_days, one source per date, lib/healthDays.js), not read live.
+// days: healthDays() result; undefined while loading, null when it couldn't be read.
+export default function HealthTab({ days, range, today, onRetry }) {
+  if (days === undefined) {
     return (
       <div className="h-56 flex items-center justify-center">
-        <p className="text-sm" style={{ color: 'var(--color-text-muted)' }}>Loading Whoop history…</p>
+        <p className="text-sm" style={muted}>Loading your saved health data…</p>
       </div>
     )
   }
-  if (!whoopHistory || (whoopHistory.recovery.length === 0 && whoopHistory.sleep.length === 0)) {
+  if (days === null) {
     return (
-      <div className="card p-8 text-center space-y-1">
-        <p className="text-sm font-semibold">Whoop not connected</p>
-        <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
-          Go to Settings → Whoop to connect and see HRV, sleep, and recovery trends.
+      <div className="card p-8 text-center space-y-2">
+        <p className="text-sm font-semibold">Couldn&apos;t load your saved health data</p>
+        <button onClick={onRetry} className="btn-ghost">Retry</button>
+      </div>
+    )
+  }
+  if (days.length === 0) {
+    return (
+      <div className="card p-8 text-center space-y-2">
+        <p className="text-sm font-semibold">No health data saved yet</p>
+        <p className="text-xs" style={muted}>
+          Connect a wearable (Whoop today; Oura and Apple Watch are coming) to see recovery, HRV, sleep and strain here.
+          A newly connected Whoop fills in its last 180 days.
         </p>
+        <button onClick={() => window.dispatchEvent(new CustomEvent(OPEN_SETTINGS, { detail: 'connections' }))} className="btn-ghost">
+          Open connections
+        </button>
       </div>
     )
   }
 
-  const cutoff = new Date()
-  cutoff.setDate(cutoff.getDate() - range.days)
-  const fmtD = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-
-  const recovery = whoopHistory.recovery.filter(r => new Date(r.date + 'T12:00:00') >= cutoff)
-  const sleep    = whoopHistory.sleep.filter(s => new Date(s.date + 'T12:00:00') >= cutoff)
-  const cycles   = (whoopHistory.cycles || []).filter(c => new Date(c.date + 'T12:00:00') >= cutoff)
-
-  // Build a date-keyed map of cycle data for joining onto recovery chart
-  const cycleByDate = {}
-  for (const c of cycles) cycleByDate[c.date] = c
-
-  const latestRec   = recovery[recovery.length - 1]
-  const latestSleep = sleep[sleep.length - 1]
-  const hrvArr      = recovery.filter(r => r.hrv != null)
-  const avgHRV      = hrvArr.length ? Math.round(hrvArr.reduce((s, r) => s + r.hrv, 0) / hrvArr.length) : null
-  const strainArr   = cycles.filter(c => c.strain != null)
-  const avgStrain   = strainArr.length ? +(strainArr.reduce((s, c) => s + c.strain, 0) / strainArr.length).toFixed(1) : null
-
-  const recChartData  = recovery.map(r => ({
-    label:    fmtD(r.date),
-    recovery: r.recoveryScore,
-    strain:   cycleByDate[r.date]?.strain ?? null,
-  }))
-  const sleepChartData = sleep.map(s => ({ label: fmtD(s.date), sleep: +(s.hoursOfSleep || 0).toFixed(1) }))
-  const calChartData   = cycles.filter(c => c.calories != null).map(c => ({ label: fmtD(c.date), calories: c.calories }))
-
+  const s = healthSummary(days, addDays(today, -(range.days - 1)))
+  const recChartData   = s.days.filter(d => d.recovery != null || d.strain != null)
+    .map(d => ({ label: fmtD(d.date), recovery: d.recovery, strain: d.strain }))
+  const sleepChartData = s.days.filter(d => d.sleep != null).map(d => ({ label: fmtD(d.date), sleep: +d.sleep.toFixed(1) }))
+  const calChartData   = s.days.filter(d => d.calories != null).map(d => ({ label: fmtD(d.date), calories: d.calories }))
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-4 gap-3">
-        <KpiTile label="Recovery"              value={latestRec?.recoveryScore ?? '—'}                unit="%" />
-        <KpiTile label={`Average HRV, last ${range.long}`}    value={avgHRV}                                        unit="ms" />
-        <KpiTile label="Last sleep"            value={latestSleep?.hoursOfSleep?.toFixed(1) ?? '—'}   unit="h"  />
-        <KpiTile label={`Average strain, last ${range.long}`} value={avgStrain}                                      unit=""   />
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <KpiTile label={s.latestRecovery ? `Recovery, ${fmtD(s.latestRecovery.date)}` : 'Recovery'} value={s.latestRecovery?.recovery ?? '—'} unit="%" />
+        <KpiTile label={`Average HRV, last ${range.long}`}    value={s.avgHrv ?? '—'} unit="ms" />
+        <KpiTile label={s.latestSleep ? `Sleep, ${fmtD(s.latestSleep.date)}` : 'Last sleep'} value={s.latestSleep?.sleep?.toFixed(1) ?? '—'} unit="h" />
+        <KpiTile label={`Average strain, last ${range.long}`} value={s.avgStrain ?? '—'} unit="" />
       </div>
+      {s.sources.length > 0 && <p className="text-[11px] -mt-2" style={muted}>{sourcesText(s.sources)}, saved each day.</p>}
 
       {/* Recovery + Strain */}
       <div className="card p-5">

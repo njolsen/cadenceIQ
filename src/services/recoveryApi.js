@@ -8,13 +8,15 @@ import { apiFetch } from './apiFetch'
 // them, so past days keep their recovery even when Whoop is slow or down.
 //
 // App shape (what readiness reads, same names as the live /api/whoop/recovery):
-//   { date, recovery, hrv, rhr, sleep, sleepEfficiency, sleepPerformance, strain, wakeTime: 'HH:MM' | null }
+//   { date, source, recovery, hrv, rhr, sleep, sleepEfficiency, sleepPerformance, strain, calories,
+//     wakeTime: 'HH:MM' | null }
+// Analytics → Health reads every source with loadHealthDays() (CIQ-131).
 
 const LOCAL_KEY    = 'ciq_recovery'
 const SOURCE       = 'whoop'
 const BACKFILL_DAYS = 180
 const OVERLAP_DAYS  = 3   // re-fetch the last few days: today's strain grows, late scores land
-const COLUMNS = 'date, recovery_score, hrv_ms, resting_hr, sleep_hours, sleep_efficiency, sleep_performance, strain, wake_time'
+const COLUMNS = 'date, source, recovery_score, hrv_ms, resting_hr, sleep_hours, sleep_efficiency, sleep_performance, strain, calories, wake_time'
 
 const inDb = userId => Boolean(supabase && userId)
 
@@ -38,6 +40,7 @@ function wakeClock(iso) {
 function fromRow(r) {
   return {
     date:             r.date,
+    source:           r.source ?? SOURCE,
     recovery:         r.recovery_score,
     hrv:              r.hrv_ms,
     rhr:              r.resting_hr,
@@ -45,6 +48,7 @@ function fromRow(r) {
     sleepEfficiency:  r.sleep_efficiency,
     sleepPerformance: r.sleep_performance,
     strain:           r.strain != null ? Number(r.strain) : null,
+    calories:         r.calories ?? null,
     wakeTime:         wakeClock(r.wake_time),
   }
 }
@@ -72,6 +76,30 @@ export async function loadRecoveryDays(userId, start, end) {
   return Object.fromEntries(data.map(r => [r.date, fromRow(r)]))
 }
 
+// Every source's saved days from start to end (Analytics → Health, CIQ-131) → [day], oldest
+// first; lib/healthDays.js picks one source per date.
+export async function loadHealthDays(userId, start, end) {
+  if (!inDb(userId)) return Object.values(await loadRecoveryDays(userId, start, end))
+  const rows = []
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase.from('recovery_days').select(COLUMNS)
+      .gte('date', start).lte('date', end).order('date').order('source').range(from, from + 999)
+    if (error) throw new Error("Couldn't load your saved health data")
+    rows.push(...data)
+    if (data.length < 1000) return rows.map(fromRow)
+  }
+}
+
+// Days saved before calories were kept (CIQ-131) have none: until one has, sync re-reads the
+// whole backfill once instead of only the last few days.
+async function hasCalories(userId) {
+  if (!inDb(userId)) return true
+  const { data, error } = await supabase.from('recovery_days').select('date')
+    .eq('source', SOURCE).not('calories', 'is', null).limit(1)
+  if (error) throw new Error("Couldn't read saved recovery")
+  return data.length > 0
+}
+
 async function newestSavedDate(userId) {
   if (!inDb(userId)) return Object.keys(readLocal()).sort().pop() ?? null
   const { data, error } = await supabase.from('recovery_days').select('date')
@@ -90,9 +118,14 @@ export function syncWhoopDays(userId) {
   return syncing.get(key)
 }
 
+// The Whoop sync running now, if any (resolves either way), so Health can read after it.
+export function whoopSyncDone(userId) {
+  return (syncing.get(userId ?? 'local') ?? Promise.resolve()).catch(() => {})
+}
+
 async function runSync(userId) {
   const newest = await newestSavedDate(userId)
-  const since = newest ? shift(newest, -OVERLAP_DAYS) : shift(toIsoDate(), -BACKFILL_DAYS)
+  const since = newest && await hasCalories(userId) ? shift(newest, -OVERLAP_DAYS) : shift(toIsoDate(), -BACKFILL_DAYS)
 
   const r = await apiFetch(`/api/whoop/days?${new URLSearchParams({ since })}`)
   const body = await r.json().catch(() => ({}))
