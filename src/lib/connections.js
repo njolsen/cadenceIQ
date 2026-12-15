@@ -9,31 +9,61 @@
 //       'local'  read from the computer that runs the API (Zwift's folder)
 //       'upload' always there: a file the rider uploads
 //       'soon'   not available yet; story = the backlog story that brings it
-// group: 'calendar' for calendars (CIQ-127): listed together under Calendars, with the
-//        calendars added by link (Outlook, iCloud, …), and merged into one schedule.
+// bucket: what the source is the record for (CIQ-166, the owner's rule): 'bike' bike computers
+//        (outdoor rides), 'indoor' indoor platforms (indoor rides), 'wearable' wearables (health:
+//        recovery, HRV, sleep, calories; one counts, healthSource()), 'calendar' calendars (CIQ-127:
+//        listed with the calendars added by link and merged into one schedule), 'extra' extras.
 // short: a few words for the landing page; note: more about it (Settings); leaving: what Disconnect does, shown before it's confirmed.
 import { streakAlert } from './syncHealth'
 
 export const SOURCES = [
-  { key: 'garmin', short: 'Rides direct from your Garmin', name: 'Garmin Connect', icon: 'watch', kind: 'oauth', brings: 'Every new ride from your Garmin, sent by Garmin Connect as soon as it syncs.',
+  { key: 'garmin', bucket: 'bike', short: 'Rides direct from your Garmin', name: 'Garmin Connect', icon: 'watch', kind: 'oauth', brings: 'Every new ride from your Garmin, sent by Garmin Connect as soon as it syncs.',
     note: 'Your outdoor rides come from Garmin from the first one it sends; older rides come through Strava (Garmin doesn\'t send history), and from then on Strava\'s copies of outdoor rides aren\'t counted. Turn off activity sharing in Garmin Connect and new rides stop.',
     leaving: 'CadenceIQ ends its access at Garmin Connect and deletes the rides it saved from Garmin. Rides from Strava, Zwift and uploads stay.' },
-  { key: 'zwift', short: 'Indoor rides', name: 'Zwift', icon: 'bike', kind: 'local', brings: 'Your Zwift rides: through Strava online, or from the Zwift folder when CadenceIQ runs on your computer.',
+  { key: 'zwift', bucket: 'indoor', short: 'Indoor rides', name: 'Zwift', icon: 'bike', kind: 'local', brings: 'Your Zwift rides: through Strava online, or from the Zwift folder when CadenceIQ runs on your computer.',
     note: 'Zwift is the record for indoor rides. It has no public API, so online, connect Zwift to Strava (Zwift settings → Connections) and your Zwift rides come in with the Strava sync; a Garmin copy of the same ride counts once, with Zwift\'s numbers.' },
-  { key: 'upload', short: 'Any ride file', name: '.fit upload', icon: 'upload', kind: 'upload', brings: 'A ride file from any device: ↑ Upload .fit on the calendar.' },
-  { key: 'strava', short: 'Gear mileage, segments and your ride history', name: 'Strava', icon: 'activity', kind: 'oauth', brings: 'Extras only Strava has: your bikes\' mileage and your ride history (the last 2 years), plus rides from devices CadenceIQ doesn\'t connect to yet.',
+  { key: 'upload', bucket: 'extra', short: 'Any ride file', name: '.fit upload', icon: 'upload', kind: 'upload', brings: 'A ride file from any device: ↑ Upload .fit on the calendar.' },
+  { key: 'strava', bucket: 'extra', short: 'Gear mileage, segments and your ride history', name: 'Strava', icon: 'activity', kind: 'oauth', brings: 'Extras only Strava has: your bikes\' mileage and your ride history (the last 2 years), plus rides from devices CadenceIQ doesn\'t connect to yet.',
     note: 'Rides come from the device that recorded them (Garmin outdoors, Zwift indoors). Strava fills in your outdoor history until your first Garmin ride; after that, outdoor rides come from Garmin only. Zwift rides still come through Strava.',
     leaving: 'CadenceIQ stops reading Strava, gives up its access there and deletes the rides it saved from Strava (Strava\'s terms). Garmin, Zwift, Whoop and uploaded rides stay.' },
-  { key: 'whoop', short: 'Recovery, sleep and strain', name: 'Whoop', icon: 'heart-pulse', kind: 'oauth', brings: 'Recovery, HRV, sleep and strain, for your daily readiness, plus the calories and strain of each ride.',
+  { key: 'whoop', bucket: 'wearable', short: 'Recovery, sleep and strain', name: 'Whoop', icon: 'heart-pulse', kind: 'oauth', brings: 'Recovery, HRV, sleep and strain, for your daily readiness, plus the calories and strain of each ride.',
     note: 'Whoop is the record for health: recovery, sleep, calories and strain. Its workouts don\'t show as rides; the ride comes from your Garmin or Zwift.',
     leaving: 'CadenceIQ stops reading Whoop. Recovery days already saved stay.' },
-  { key: 'google', group: 'calendar', short: 'Your busy times, read only', name: 'Google Calendar', icon: 'calendar', kind: 'oauth', brings: 'Your busy times, so the free time for riding is worked out. Read only.',
+  { key: 'google', bucket: 'calendar', short: 'Your busy times, read only', name: 'Google Calendar', icon: 'calendar', kind: 'oauth', brings: 'Your busy times, so the free time for riding is worked out. Read only.',
     note: 'Meetings and events for today and the next 7 days become blocks in each day\'s schedule, together with any calendar added by link below (a meeting on both counts once). Today\'s count toward readiness on the Overview, where you can edit or remove any of them; the calendar and the week strip show the hours booked each day. All-day events, declined invites and events marked free are left out. CadenceIQ never changes your calendar.',
     leaving: 'CadenceIQ stops reading your calendar and gives up its access. Blocks it added to today and the coming days go the next time your calendars are read; ones you edited stay.' },
-  { key: 'wahoo', short: 'Rides and workouts', name: 'Wahoo', icon: 'navigation', kind: 'soon', story: 'CIQ-56', brings: 'Rides and workouts sent to your head unit.' },
-  { key: 'oura', short: 'Sleep and readiness', name: 'Oura Ring', icon: 'circle-dot', kind: 'soon', brings: 'Sleep and readiness from your ring.' },
-  { key: 'apple', short: 'Workouts and heart rate', name: 'Apple Watch', icon: 'watch', kind: 'soon', brings: 'Workouts, heart rate and sleep from Apple Health.' },
+  { key: 'wahoo', bucket: 'bike', short: 'Rides and workouts', name: 'Wahoo', icon: 'navigation', kind: 'soon', story: 'CIQ-56', brings: 'Rides and workouts sent to your head unit.' },
+  { key: 'mywhoosh', bucket: 'indoor', short: 'Indoor rides', name: 'MyWhoosh', icon: 'bike', kind: 'soon', story: 'CIQ-172', brings: 'Your MyWhoosh rides as indoor rides.' },
+  { key: 'rouvy', bucket: 'indoor', short: 'Indoor rides', name: 'Rouvy', icon: 'bike', kind: 'soon', story: 'CIQ-172', brings: 'Your Rouvy rides as indoor rides.' },
+  { key: 'apple', bucket: 'wearable', short: 'Sleep, HRV and heart rate', name: 'Apple Watch', icon: 'watch', kind: 'soon', story: 'CIQ-168', brings: 'Sleep, HRV, resting heart rate and calories from Apple Health, sent each morning.' },
+  { key: 'oura', bucket: 'wearable', short: 'Sleep and readiness', name: 'Oura Ring', icon: 'circle-dot', kind: 'soon', story: 'CIQ-170', brings: 'Readiness, HRV and sleep from your ring.' },
+  { key: 'fitbit', bucket: 'wearable', short: 'Sleep, HRV and heart rate', name: 'Fitbit', icon: 'watch', kind: 'soon', story: 'CIQ-171', brings: 'Sleep, HRV, resting heart rate and calories from your Fitbit.' },
 ]
+
+// The buckets, in the order they're shown, with what each is the record for (CIQ-166).
+export const BUCKETS = [
+  { key: 'bike', title: 'Bike computers', role: 'Your outdoor rides come from here.' },
+  { key: 'indoor', title: 'Indoor platforms', role: 'Your indoor rides come from here.' },
+  { key: 'wearable', title: 'Wearables', role: 'Recovery, HRV, sleep and calories come only from your wearable. It\'s optional: without one, readiness works from your riding and your day, and nothing counts against you.' },
+  { key: 'calendar', title: 'Calendars', role: 'Every calendar you add counts as one: busy time for today and the next 7 days goes on each day\'s schedule, and a meeting on two calendars counts once.' },
+  { key: 'extra', title: 'Extras', role: 'Not a source of rides or health: a file from any device, and what only Strava has.' },
+]
+
+// Rows (or sources) by bucket, in BUCKETS order: [{ ...bucket, rows }], empty buckets left out.
+export function byBucket(rows) {
+  return BUCKETS.map(b => ({ ...b, rows: rows.filter(r => r.bucket === b.key) })).filter(b => b.rows.length)
+}
+
+// Wearables that can be the health source.
+export const WEARABLES = SOURCES.filter(s => s.bucket === 'wearable').map(s => s.key)
+
+// The one wearable whose health data counts (CIQ-166): the rider's choice while it's connected,
+// else the first connected wearable in SOURCES order, else null (no wearable: health isn't read).
+// rows: connectionRows(); chosen: profiles.health_source.
+export function healthSource(rows, chosen) {
+  const connected = rows.filter(r => r.bucket === 'wearable' && r.state === 'connected').map(r => r.key)
+  return connected.includes(chosen) ? chosen : connected[0] ?? null
+}
 
 const fmtDate = iso => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 

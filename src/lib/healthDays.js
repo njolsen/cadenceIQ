@@ -7,18 +7,20 @@
 export const HEALTH_SOURCES = ['whoop', 'garmin', 'manual']
 export const SOURCE_NAMES = { whoop: 'Whoop', garmin: 'Garmin', manual: 'entered by hand' }
 
-const rank = s => {
+const rank = (s, preferred) => {
+  if (preferred && s === preferred) return -1
   const i = HEALTH_SOURCES.indexOf(s)
   return i < 0 ? HEALTH_SOURCES.length : i
 }
 
-// Saved days from any source → one per date, oldest first.
-export function healthDays(days) {
+// Saved days from any source → one per date, oldest first. preferred: the wearable the rider
+// picked to count for health (profiles.health_source, CIQ-166), ahead of the usual order.
+export function healthDays(days, preferred = null) {
   const byDate = new Map()
   for (const d of days ?? []) {
     if (!d?.date) continue
     const have = byDate.get(d.date)
-    if (!have || rank(d.source) < rank(have.source)) byDate.set(d.date, d)
+    if (!have || rank(d.source, preferred) < rank(have.source, preferred)) byDate.set(d.date, d)
   }
   return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date))
 }

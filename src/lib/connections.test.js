@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SOURCES, connectedCount, connectionRows, STRAVA_FULL, STRAVA_INSTEAD, STRAVA_LIMIT_HINT, STRAVA_OPEN } from './connections'
+import { BUCKETS, SOURCES, WEARABLES, byBucket, healthSource, connectedCount, connectionRows, STRAVA_FULL, STRAVA_INSTEAD, STRAVA_LIMIT_HINT, STRAVA_OPEN } from './connections'
 
 const byKey = rows => Object.fromEntries(rows.map(r => [r.key, r]))
 const notConnected = { connected: false, configured: true }
@@ -11,6 +11,33 @@ describe('SOURCES', () => {
   })
   it('every source you can disconnect says what disconnecting does', () => {
     for (const s of SOURCES.filter(x => x.kind === 'oauth')) expect(s.leaving).toBeTruthy()
+  })
+})
+
+describe('buckets (CIQ-166)', () => {
+  it('every source is in a known bucket, and each bucket says what it is the record for', () => {
+    const keys = BUCKETS.map(b => b.key)
+    for (const s of SOURCES) expect(keys).toContain(s.bucket)
+    for (const b of BUCKETS) expect(b.role).toBeTruthy()
+  })
+  it('groups rows in bucket order and leaves empty buckets out', () => {
+    const groups = byBucket(SOURCES)
+    expect(groups.map(b => b.key)).toEqual(['bike', 'indoor', 'wearable', 'calendar', 'extra'])
+    expect(groups.find(b => b.key === 'bike').rows.map(s => s.key)).toEqual(['garmin', 'wahoo'])
+    expect(groups.find(b => b.key === 'indoor').rows.map(s => s.key)).toEqual(['zwift', 'mywhoosh', 'rouvy'])
+    expect(groups.find(b => b.key === 'extra').rows.map(s => s.key)).toEqual(['upload', 'strava'])
+    expect(byBucket(SOURCES.filter(s => s.bucket === 'wearable')).map(b => b.key)).toEqual(['wearable'])
+  })
+  it('wearables are the only health sources', () => {
+    expect(WEARABLES).toEqual(['whoop', 'apple', 'oura', 'fitbit'])
+  })
+  it('one wearable counts for health: the pick while connected, else the first connected, else none', () => {
+    const row = (key, state) => ({ key, bucket: 'wearable', state })
+    expect(healthSource([row('whoop', 'available')], null)).toBeNull()
+    expect(healthSource([row('whoop', 'connected'), row('oura', 'connected')], null)).toBe('whoop')
+    expect(healthSource([row('whoop', 'connected'), row('oura', 'connected')], 'oura')).toBe('oura')
+    expect(healthSource([row('whoop', 'connected'), row('oura', 'available')], 'oura')).toBe('whoop')
+    expect(healthSource([{ key: 'strava', bucket: 'extra', state: 'connected' }], 'strava')).toBeNull()
   })
 })
 

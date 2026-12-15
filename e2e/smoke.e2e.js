@@ -76,6 +76,9 @@ test.describe('signed in', () => {
   test('Settings', async ({ page }) => {
     await page.goto('/athlete?settings=connections')
     await expect(page.getByText('Garmin Connect').first()).toBeVisible()
+    for (const title of ['Bike computers', 'Indoor platforms', 'Wearables', 'Calendars', 'Extras']) {
+      await expect(page.getByRole('region', { name: title })).toBeVisible()
+    }
     await expect(page.getByText('Your data').first()).toBeVisible()
   })
 
