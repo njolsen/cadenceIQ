@@ -10,7 +10,7 @@ const { getZwiftActivities, getZwiftStatus }                                    
 const { saveUpload, getUploadedActivities }                                        = require('./uploads.cjs')
 const { getAuthUrl, connectWhoop, getWhoopStatus, disconnectWhoop,
         getLatestRecovery, getLatestSleep, getWhoopActivities,
-        getWhoopHistory, getWhoopDays }                                              = require('./whoop.cjs')
+        getWhoopDays }                                              = require('./whoop.cjs')
 const { getAuthUrl: getStravaAuthUrl, connectStrava, getStravaStatus, disconnectStrava,
         getStravaActivities, getStravaHistory }                                      = require('./strava.cjs')
 const { getAuthUrl: getGoogleAuthUrl, connectGoogle, getGoogleStatus, disconnectGoogle,
@@ -476,16 +476,6 @@ app.get('/api/whoop/days', async (req, res) => {
   } catch (err) {
     console.error('/api/whoop/days error:', err.message)
     res.status(502).json({ error: err.message })
-  }
-})
-
-app.get('/api/whoop/history', async (req, res) => {
-  const days = parseInt(req.query.days || '180', 10)
-  try {
-    res.json(await getWhoopHistory(days))
-  } catch (err) {
-    console.error('/api/whoop/history error:', err.message)
-    res.json({ recovery: [], sleep: [] })
   }
 })
 

@@ -330,37 +330,8 @@ async function getWhoopActivities(startDate, endDate) {
   return { activities, connected: true }
 }
 
-async function getWhoopHistory(days = 180) {
-  if (!(await getSession())) return { recovery: [], sleep: [], cycles: [] }
-  const end   = new Date()
-  const start = new Date(end - days * 86400000)
-  const [recoveryRecs, sleepRecs, cycleRecs] = await Promise.all([
-    fetchAll('/recovery',        { start: start.toISOString(), end: end.toISOString() }),
-    fetchAll('/activity/sleep',  { start: start.toISOString(), end: end.toISOString() }),
-    fetchAll('/cycle',           { start: start.toISOString(), end: end.toISOString() }),
-  ])
-  const recovery = recoveryRecs
-    .map(mapRecovery)
-    .filter(r => r.state === 'SCORED' && r.recoveryScore != null)
-    .sort((a, b) => a.date.localeCompare(b.date))
-  const sleep = sleepRecs
-    .map(mapSleep)
-    .filter(s => !s.nap && s.state === 'SCORED' && s.hoursOfSleep != null)
-    .sort((a, b) => a.date.localeCompare(b.date))
-  const cycles = cycleRecs
-    .filter(c => c.score_state === 'SCORED' && c.score)
-    .map(c => ({
-      date:     isoToDateStr(c.start),
-      strain:   c.score.strain   != null ? +c.score.strain.toFixed(1)                    : null,
-      calories: c.score.kilojoule != null ? Math.round(c.score.kilojoule * 0.239006)    : null,
-    }))
-    .filter(c => c.date)
-    .sort((a, b) => a.date.localeCompare(b.date))
-  return { recovery, sleep, cycles }
-}
-
 // One row per day for the recovery_days table: the morning's recovery, the sleep it was
-// scored from, and the strain of the cycle (Whoop's day) that began with that sleep.
+// scored from, and the strain and calories of the cycle (Whoop's day) that began with that sleep.
 // The date is the wake date in the athlete's local time. Unscored recoveries are skipped.
 async function getWhoopDays(since) {
   if (!(await getSession())) throw new Error('Not connected to Whoop')
@@ -371,6 +342,11 @@ async function getWhoopDays(since) {
     fetchAll('/activity/sleep', { start, end }),
     fetchAll('/cycle',          { start, end }),
   ])
+  return whoopDayRows(recoveryRecs, sleepRecs, cycleRecs, since)
+}
+
+// Whoop's recoveries, sleeps and cycles → recovery_days rows from `since` on. Pure.
+function whoopDayRows(recoveryRecs, sleepRecs, cycleRecs, since) {
   const sleeps = new Map(sleepRecs.map(s => [s.id, s]))
   const cycles = new Map(cycleRecs.map(c => [c.id, c]))
 
@@ -397,6 +373,7 @@ async function getWhoopDays(since) {
       sleep_efficiency:  sleep?.state === 'SCORED' && sleep.efficiency != null ? Math.round(sleep.efficiency) : null,
       sleep_performance: sleep?.state === 'SCORED' && sleep.performance != null ? Math.round(sleep.performance) : null,
       strain:            cycle?.score?.strain != null ? +cycle.score.strain.toFixed(1) : null,
+      calories:          cycle?.score?.kilojoule != null ? Math.round(cycle.score.kilojoule * 0.239006) : null,
       wake_time:         sleepRec?.end ?? null,
     })
   }
@@ -413,6 +390,6 @@ module.exports = {
   getLatestRecovery,
   getLatestSleep,
   getWhoopActivities,
-  getWhoopHistory,
   getWhoopDays,
+  whoopDayRows,
 }

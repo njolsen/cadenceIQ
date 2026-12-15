@@ -29,10 +29,3 @@ export async function getWhoopRecovery() {
   if (!r.ok) throw new Error(`Whoop recovery error ${r.status}`)
   return r.json()
 }
-
-// Daily recovery, sleep and cycles for the Health charts, or null when Whoop can't be read.
-export async function getWhoopHistory(days) {
-  const r = await apiFetch(`/api/whoop/history?${new URLSearchParams({ days })}`).catch(() => null)
-  const h = r?.ok ? await r.json().catch(() => null) : null
-  return h ? { recovery: h.recovery ?? [], sleep: h.sleep ?? [], cycles: h.cycles ?? [] } : null
-}
