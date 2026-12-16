@@ -29,13 +29,15 @@ export const SOURCES = [
   { key: 'whoop', bucket: 'wearable', short: 'Recovery, sleep and strain', name: 'Whoop', icon: 'heart-pulse', kind: 'oauth', brings: 'Recovery, HRV, sleep and strain, for your daily readiness, plus the calories and strain of each ride.',
     note: 'Whoop is the record for health: recovery, sleep, calories and strain. Its workouts don\'t show as rides; the ride comes from your Garmin or Zwift.',
     leaving: 'CadenceIQ stops reading Whoop. Recovery days already saved stay.' },
+  { key: 'apple', bucket: 'wearable', short: 'Sleep, HRV and heart rate', name: 'Apple Watch', icon: 'watch', kind: 'key', brings: 'Last night\'s sleep, HRV and resting heart rate, and yesterday\'s calories, from Apple Health each morning.',
+    note: 'Apple Health has no web connection, so a Shortcut on your iPhone sends the day each morning with your own key. Apple gives no recovery score yet, so readiness reads the rest; HRV is Apple\'s (SDNN), compared only with your own days.',
+    leaving: 'Your key stops working, so the Shortcut can\'t send days any more. Days already saved stay.' },
   { key: 'google', bucket: 'calendar', short: 'Your busy times, read only', name: 'Google Calendar', icon: 'calendar', kind: 'oauth', brings: 'Your busy times, so the free time for riding is worked out. Read only.',
     note: 'Meetings and events for today and the next 7 days become blocks in each day\'s schedule, together with any calendar added by link below (a meeting on both counts once). Today\'s count toward readiness on the Overview, where you can edit or remove any of them; the calendar and the week strip show the hours booked each day. All-day events, declined invites and events marked free are left out. CadenceIQ never changes your calendar.',
     leaving: 'CadenceIQ stops reading your calendar and gives up its access. Blocks it added to today and the coming days go the next time your calendars are read; ones you edited stay.' },
   { key: 'wahoo', bucket: 'bike', short: 'Rides and workouts', name: 'Wahoo', icon: 'navigation', kind: 'soon', story: 'CIQ-56', brings: 'Rides and workouts sent to your head unit.' },
   { key: 'mywhoosh', bucket: 'indoor', short: 'Indoor rides', name: 'MyWhoosh', icon: 'bike', kind: 'soon', story: 'CIQ-172', brings: 'Your MyWhoosh rides as indoor rides.' },
   { key: 'rouvy', bucket: 'indoor', short: 'Indoor rides', name: 'Rouvy', icon: 'bike', kind: 'soon', story: 'CIQ-172', brings: 'Your Rouvy rides as indoor rides.' },
-  { key: 'apple', bucket: 'wearable', short: 'Sleep, HRV and heart rate', name: 'Apple Watch', icon: 'watch', kind: 'soon', story: 'CIQ-168', brings: 'Sleep, HRV, resting heart rate and calories from Apple Health, sent each morning.' },
   { key: 'oura', bucket: 'wearable', short: 'Sleep and readiness', name: 'Oura Ring', icon: 'circle-dot', kind: 'soon', story: 'CIQ-170', brings: 'Readiness, HRV and sleep from your ring.' },
   { key: 'fitbit', bucket: 'wearable', short: 'Sleep, HRV and heart rate', name: 'Fitbit', icon: 'watch', kind: 'soon', story: 'CIQ-171', brings: 'Sleep, HRV, resting heart rate and calories from your Fitbit.' },
 ]
@@ -66,6 +68,7 @@ export function healthSource(rows, chosen) {
 }
 
 const fmtDate = iso => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+const fmtDay = day => fmtDate(`${day}T12:00:00`) // a 'YYYY-MM-DD' date, never shifted by time zone
 
 // Strava's athlete limit (CIQ-140): a new Strava app lets only a few riders connect until Strava
 // reviews it (CIQ-139). Full → no Connect, these words and the other ways to bring rides in.
@@ -76,15 +79,15 @@ export const STRAVA_OPEN = 'Strava has room now: connect when you\'re ready'
 // No limit set on the server: Connect shows, with a word on what to do if Strava says no.
 export const STRAVA_LIMIT_HINT = 'If Strava says "Limit of connected athletes exceeded", come back here and use Garmin or a .fit upload.'
 
-// Each source with what to show. statuses: { strava, whoop, google, garmin } as their /status endpoints
+// Each source with what to show. statuses: { strava, whoop, google, garmin, apple } as their /status endpoints
 // give them (undefined while checking, null when the server can't be reached) and zwift
 // (getZwiftStatus()); stravaSync: StravaContext's sync; lastRuns: { provider: sync_runs row };
 // stravaWaiting: the rider asked to be told when Strava has room (CIQ-140).
 // → [{ ...source, state, line, canConnect, canDisconnect, detail, alert }] where alert = the nightly
 // sync failed ALERT_NIGHTS+ runs in a row (CIQ-33), and state is
 // checking | unreachable | connected | available | full | not_set_up | via_strava | soon.
-export function connectionRows({ strava, whoop, google, zwift, garmin }, { stravaSync, lastRuns = {}, stravaWaiting = false } = {}) {
-  const status = { strava, whoop, google, garmin }
+export function connectionRows({ strava, whoop, google, zwift, garmin, apple }, { stravaSync, lastRuns = {}, stravaWaiting = false } = {}) {
+  const status = { strava, whoop, google, garmin, apple }
   return SOURCES.map(s => {
     if (s.kind === 'soon') return { ...s, state: 'soon', line: 'Coming soon' }
     if (s.kind === 'upload') return { ...s, state: 'available', line: 'Always available' }
@@ -114,6 +117,7 @@ export function connectionRows({ strava, whoop, google, zwift, garmin }, { strav
 // The line under a connected source: Strava's saved rides (or its import), else the nightly
 // job's last run.
 function detailFor(key, stravaSync, run, st) {
+  if (key === 'apple') return st?.lastDay ? `Last day received ${fmtDay(st.lastDay)}` : 'Waiting for the first day from your Shortcut'
   if (key === 'garmin') return st?.activities === false ? 'Activity sharing is off in Garmin Connect: new rides won\'t arrive' : 'New rides arrive when your Garmin syncs'
   if (key === 'strava' && stravaSync) {
     if (stravaSync.state === 'syncing') return stravaSync.summary?.count ? `Syncing… ${stravaSync.summary.count} rides saved so far` : 'Importing the last 2 years of rides…'
@@ -124,8 +128,8 @@ function detailFor(key, stravaSync, run, st) {
   return null
 }
 
-// How many sources the rider has connected (oauth ones), for the first-sign-in step.
-export const connectedCount = rows => rows.filter(r => r.kind === 'oauth' && r.state === 'connected').length
+// How many sources the rider has connected (oauth ones and the Apple Health key), for the first-sign-in step.
+export const connectedCount = rows => rows.filter(r => (r.kind === 'oauth' || r.kind === 'key') && r.state === 'connected').length
 
 // Opens Settings from anywhere: window.dispatchEvent(new CustomEvent(OPEN_SETTINGS, { detail: 'connections' })).
 export const OPEN_SETTINGS = 'ciq:open-settings'

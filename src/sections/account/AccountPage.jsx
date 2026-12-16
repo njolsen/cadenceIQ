@@ -37,7 +37,7 @@ export default function AccountPage() {
   useEffect(() => { document.title = 'Your account · CadenceIQ' }, [])
 
   const name = [profile.firstName, profile.lastName].filter(Boolean).join(' ')
-  const apps = rows.filter(r => r.kind === 'oauth' || r.kind === 'local')
+  const apps = rows.filter(r => r.kind === 'oauth' || r.kind === 'key' || r.kind === 'local')
   const launch = (
     <Link to="/athlete" className="landing-btn px-4 py-2 rounded-lg font-semibold no-underline whitespace-nowrap text-[15px]">Launch CadenceIQ</Link>
   )

@@ -12,7 +12,8 @@ const pill = {
 // One source in the Connections list (CIQ-94). row: from connectionRows(); manage: Settings
 // (Disconnect, Sync now, the longer note) rather than the first-sign-in step. A full source
 // (Strava at its athlete limit, CIQ-140) shows what to use instead and Tell me when it opens.
-export default function ConnectionRow({ row, error, manage, onConnect, onDisconnect, onNotify, onSync, syncing }) {
+// children: more under the row (the Apple Health Shortcut's setup, CIQ-168).
+export default function ConnectionRow({ row, error, manage, onConnect, onDisconnect, onNotify, onSync, syncing, children = null }) {
   const [confirming, setConfirming] = useState(false)
   const connected = row.state === 'connected'
 
@@ -65,6 +66,8 @@ export default function ConnectionRow({ row, error, manage, onConnect, onDisconn
           )}
         </div>
       )}
+
+      {children}
 
       {error && <p className="text-xs rounded-xl px-3 py-2 mt-3" style={{ backgroundColor: 'rgb(var(--rgb-bad) / 0.08)', color: 'var(--color-bad-text)' }}>{error}</p>}
 

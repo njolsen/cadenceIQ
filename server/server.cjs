@@ -27,6 +27,7 @@ const { signupRouter }                                                          
 const { getSegments }                                                               = require('./stravaSegments.cjs')
 const { STRAVA_FULL }                                                              = require('./stravaCapacity.cjs')
 const { webhookRouter }                                                             = require('./stravaWebhook.cjs')
+const { appleHealthRouter, appleRouter }                                            = require('./appleHealth.cjs')
 const { coachRouter }                                                               = require('./coach.cjs')
 const { storyRouter }                                                               = require('./coachStory.cjs')
 const { reviewRouter }                                                              = require('./coachReview.cjs')
@@ -65,6 +66,9 @@ app.use('/api/signup', signupRouter({ frontendOrigin: FRONTEND_ORIGIN }))
 // Strava webhook events (CIQ-97): public too (Strava has no session); each event is checked
 // with Strava before anything is deleted.
 app.use('/api/strava/webhook', webhookRouter())
+// Apple Health days from the rider's iPhone Shortcut (CIQ-168): public too (a Shortcut has no
+// session); the rider's own key in the Authorization header is the proof.
+app.use('/api/apple/health', appleHealthRouter())
 
 // Who is asking: the rider behind "Authorization: Bearer <Supabase session>", as req.userId.
 // Hosted, every /api route needs one (BikeReg too, so it isn't an open proxy); the OAuth
@@ -83,6 +87,7 @@ app.use('/api', async (req, res, next) => {
 // The owner's Testers card (CIQ-28): invite, list, remove / restore testers.
 app.use('/api/admin', adminRouter({ frontendOrigin: FRONTEND_ORIGIN }))
 app.use('/api/calendars', calendarFeedsRouter()) // calendars added by ICS link (CIQ-81)
+app.use('/api/apple', appleRouter()) // the rider's Apple Health key: status, make one, disconnect (CIQ-168)
 
 // The AI coach (CIQ-70): off unless ANTHROPIC_API_KEY is set and the owner switched it on.
 app.use('/api/coach/story', storyRouter()) // the Overview's wording (CIQ-71)

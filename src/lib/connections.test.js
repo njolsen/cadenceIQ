@@ -98,6 +98,28 @@ describe('connectionRows', () => {
   })
 })
 
+describe('Apple Watch by iPhone Shortcut (CIQ-168)', () => {
+  it('is a wearable connected with a key, not coming soon', () => {
+    const apple = SOURCES.find(s => s.key === 'apple')
+    expect(apple.bucket).toBe('wearable')
+    expect(apple.kind).toBe('key')
+    expect(WEARABLES).toContain('apple')
+  })
+  it('shows Connect, then the last day received', () => {
+    expect(byKey(connectionRows({ apple: { connected: false, configured: true } })).apple.state).toBe('available')
+    const waiting = byKey(connectionRows({ apple: { connected: true, connectedAt: '2026-12-16T08:00:00Z', lastDay: null } })).apple
+    expect(waiting.state).toBe('connected')
+    expect(waiting.detail).toBe('Waiting for the first day from your Shortcut')
+    const got = byKey(connectionRows({ apple: { connected: true, lastDay: '2026-12-15' } })).apple
+    expect(got.detail).toMatch(/^Last day received /)
+    expect(got.canDisconnect).toBe(true)
+  })
+  it('counts as a connected app', () => {
+    const rows = connectionRows({ apple: { connected: true }, whoop: { connected: false, configured: true } })
+    expect(connectedCount(rows)).toBe(1)
+  })
+})
+
 describe('Strava at its athlete limit (CIQ-140)', () => {
   it('replaces Connect with what to use instead and Tell me when it opens', () => {
     const rows = byKey(connectionRows({ strava: { connected: false, configured: true, limit: 1, full: true } }))

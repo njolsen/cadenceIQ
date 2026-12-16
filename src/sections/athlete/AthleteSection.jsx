@@ -14,8 +14,8 @@ import BuildMyPlan from './calendar/build/BuildMyPlan'
 import { loadDay, saveDay } from '../../services/scheduleApi'
 import { loadRides } from '../../services/ridesApi'
 import { toIsoDate, todayIso } from '../../lib/dates'
-import { getWhoopStatus, getWhoopRecovery, WHOOP_DISCONNECTED } from '../../services/whoopApi'
-import { syncWhoopDays, loadRecoveryDays } from '../../services/recoveryApi'
+import { loadRecoveryDays } from '../../services/recoveryApi'
+import { useWearable } from './useWearable'
 import AnalyticsSection from '../analytics/AnalyticsSection'
 import ActivityDetailModal from './ActivityDetailModal'
 import WeeklyCalendar from './calendar/WeeklyCalendar'
@@ -61,49 +61,8 @@ export default function AthleteSection() {
   const [legacyEvents, setLegacyEvents] = useState([]) // races found in the old workouts file
   const [activityModal, setActivityModal] = useState(null) // { all: [...], primary: {...}, ... }
 
-  // Whoop live data — null = not connected / not yet fetched
-  const [whoopStatus, setWhoopStatus] = useState({ connected: false, checked: false })
-  const [whoopLive,   setWhoopLive]   = useState(null)
-  const [whoopError,  setWhoopError]  = useState(null)
-  const [whoopLoadFailed, setWhoopLoadFailed] = useState(false)
-
-  // On mount: check for OAuth redirect (?whoop=connected or ?whoop_error=...) + fetch status
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search)
-    const oauthError = params.get('whoop_error')
-    if (oauthError) {
-      setWhoopError(decodeURIComponent(oauthError))
-      window.history.replaceState({}, '', window.location.pathname)
-    } else if (params.get('whoop') === 'connected') {
-      window.history.replaceState({}, '', window.location.pathname)
-    }
-    getWhoopStatus().then(status => {
-      setWhoopStatus(status)
-      if (!status.connected) return
-      fetchWhoopRecovery()
-      // Save recent days to recovery_days (180 days the first time) so past days keep their
-      // recovery. Background work: a failure only means past days stay as last saved.
-      syncWhoopDays(userId).catch(err => console.warn('Whoop days not saved:', err.message))
-    }).catch(() => setWhoopStatus({ connected: false }))
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Disconnected here or from Settings.
-  useEffect(() => {
-    function onDisconnected() {
-      setWhoopStatus({ connected: false })
-      setWhoopLive(null)
-      setWhoopLoadFailed(false)
-    }
-    window.addEventListener(WHOOP_DISCONNECTED, onDisconnected)
-    return () => window.removeEventListener(WHOOP_DISCONNECTED, onDisconnected)
-  }, [])
-
-  function fetchWhoopRecovery() {
-    setWhoopLoadFailed(false)
-    getWhoopRecovery()
-      .then(data => setWhoopLive(data))
-      .catch(() => setWhoopLoadFailed(true))
-  }
+  // This morning's wearable values (Whoop live, or the Apple Health Shortcut's day, CIQ-168).
+  const { whoopStatus, whoopLive, whoopLoadFailed, whoopError, setWhoopError, fetchWhoopRecovery } = useWearable(userId, todayDate, profile.healthSource)
 
   // TSS is scored with the athlete's FTP, so a new FTP means rescoring every ride.
   useEffect(() => {
@@ -163,11 +122,11 @@ export default function AthleteSection() {
   const [recoveryHistory, setRecoveryHistory] = useState(null)
   useEffect(() => {
     let current = true
-    loadRecoveryDays(userId, addDays(todayDate, -BASELINE_DAYS), addDays(todayDate, -1))
+    loadRecoveryDays(userId, addDays(todayDate, -BASELINE_DAYS), addDays(todayDate, -1), profile.healthSource)
       .then(days => { if (current) setRecoveryHistory(days) })
       .catch(() => {})
     return () => { current = false }
-  }, [userId, todayDate])
+  }, [userId, todayDate, profile.healthSource])
 
   // Today's schedule, bedtime and modifiers.
   useEffect(() => {

@@ -91,7 +91,7 @@ year for the keys above that can be swapped without riders noticing.
 |---|---|---|
 | `profiles` | name, FTP, weight, zones, units, timezone, consent, race categories, onboarding, Build my plan answers, which wearable counts for health (`health_source`) | Personal (weight: Health) |
 | `activities` | rides from every source; `device` = the recording device's model (Garmin); `strava_extras` = a Strava ride's notable segment efforts (CIQ-117), only on `source = 'strava'` rows (a check constraint); `best_efforts` = best 1 / 5 / 8 / 20-minute power from the ride's own samples (CIQ-146), never on Strava rows (a check constraint), never sent to AI (the coach's lookups name their columns) | Personal; `source = 'strava'` rows (with their `strava_extras`): Strava |
-| `recovery_days` | a wearable's daily recovery, HRV, resting HR, sleep, strain and calories (CIQ-131; Whoop today); Analytics → Health reads these saved days, one source per date | Health |
+| `recovery_days` | a wearable's daily recovery, HRV, resting HR, sleep, strain and calories (CIQ-131; Whoop, and since CIQ-168 Apple Watch: `source = 'apple'`, HRV (SDNN), resting HR, sleep and calories, written only by the server from the rider's own iPhone Shortcut); Analytics → Health reads these saved days, one source per date | Health |
 | `schedule_days` | wake / bed, commitments, stress, injury, illness, readiness, picks, AI wording | Health + Personal |
 | `daily_metrics` | fitness / fatigue / form | Personal |
 | `seasons`, `races`, `workouts`, `training_plans` | season, races (and results, CIQ-55), planned sessions | Personal |
@@ -101,7 +101,7 @@ year for the keys above that can be swapped without riders noticing.
 | `coach_usage` | tokens and cost per question, no text | Operational |
 | `feedback` | testers' notes, page, browser, screenshot path | Personal |
 | `calendar_feeds` | calendars added by ICS link (CIQ-81): name, host, `url_enc` = the link, encrypted; riders read only name / host / date (column grants), only the server writes or reads the link | Personal; `url_enc`: Credential (not in the export) |
-| `integration_tokens` | Whoop / Strava / Google / Garmin tokens; `account_id` = Strava athlete id / Garmin user id | Credential |
+| `integration_tokens` | Whoop / Strava / Google / Garmin tokens; `account_id` = Strava athlete id / Garmin user id; for `provider = 'apple'` (CIQ-168) `account_id` = the SHA-256 of the rider's Apple Health key (the key itself is shown once and never stored; unique; a new key or Disconnect replaces / deletes the row) | Credential |
 | `sync_runs`, `app_settings`, `app_admins` | job runs, switches, who's admin | Operational |
 | `waitlist` | email, consent time (no account) | Personal |
 | bucket `bike-photos` | bike photos | Personal |
@@ -194,6 +194,7 @@ values and no deployment addresses.
 | 2026-12-14 | Supabase Storage | bucket `bike-photos` briefly took `image/webp` / `image/png` at 6 MB for CIQ-126's cut-outs, then set back to `image/jpeg`, 2 MB the same day when the feature was dropped (no cut-out was saved); the migration's history row was removed with its file | CIQ-126 (reverted) | Claude |
 | 2026-12-14 | Supabase schema | `activities.best_efforts` jsonb (Personal class; only from .fit files and Garmin activity details, never on `source = 'strava'` rows; exported with the rides, deleted with them) | CIQ-146 | Claude |
 | 2026-12-15 | Supabase schema | `recovery_days.calories` integer (0–20000; Health class, from Whoop's daily cycle; exported and deleted with the row; not read by the coach, whose lookup names its columns); privacy policy lists calories, `POLICY_VERSION` 2026-12-15.1 | CIQ-131 | Claude |
+| 2026-12-16 | Supabase schema + API | `integration_tokens` provider `apple` (hash of the rider's key in `account_id`, unique index) and `recovery_days` source `apple`; new public endpoint `POST /api/apple/health` (mounted before the sign-in check): `Authorization: Bearer <key>` (not in the URL, so it never reaches request logs), JSON ≤ 16 kB, one day within the last 8 days, upserts only that rider's `apple` row; unknown key 401. Health class, exported and deleted with `recovery_days`; the key row goes on Disconnect, tester removal and account delete (cascade). Privacy policy names Apple Watch, `POLICY_VERSION` 2026-12-16.1 | CIQ-168 | Claude |
 | 2026-12-15 | Supabase schema | `profiles.health_source` text (whoop / apple / oura / fitbit or null; Personal class, a preference, no health data; exported and deleted with the profile row) | CIQ-166 | Claude |
 | 2026-12-13 | Supabase schema | `activities.strava_extras` jsonb (Strava class; allowed only on `source = 'strava'` rows, so it goes with them on disconnect, deauthorization or a delete at Strava) | CIQ-117 | Claude |
 | 2026-12-13 | Supabase schema | `groups`, `group_members`, `group_events`, `group_event_rsvps` + RPCs `create_group`, `join_group`, `new_invite_code`, `group_roster`, `group_shared_races` (security definer, intended: the advisor's 5 warnings for them are expected); membership helpers in a `private` schema the API doesn't expose; `races.result_*` | CIQ-55 | Claude |
