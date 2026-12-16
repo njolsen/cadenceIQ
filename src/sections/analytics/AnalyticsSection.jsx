@@ -62,10 +62,10 @@ export default function AnalyticsSection({ embedded = false, initialTab = 'Load'
     setHealth(undefined)
     whoopSyncDone(userId)
       .then(() => loadHealthDays(userId, addDays(today, -HEALTH_DAYS), today))
-      .then(days => { if (current) setHealth(healthDays(days)) })
+      .then(days => { if (current) setHealth(healthDays(days, profile.healthSource)) })
       .catch(() => { if (current) setHealth(null) })
     return () => { current = false }
-  }, [userId, today, healthKey])
+  }, [userId, today, healthKey, profile.healthSource])
 
   const ridesIn = ridesStatus === 'ready' || ridesStatus === 'saved'
   const computedPmc = useMemo(() => (ridesIn ? pmcSeries(activities, today) : null), [ridesIn, activities, today])

@@ -41,6 +41,15 @@ describe('profile setup state (CIQ-61)', () => {
     expect(again.weight).toBe(70.31)
   })
 
+  it('keeps the health source only when it is a wearable (CIQ-166)', async () => {
+    const p = await loadProfile(null)
+    expect(p.healthSource).toBeNull()
+    await saveProfile(null, { ...p, healthSource: 'oura' })
+    expect((await loadProfile(null)).healthSource).toBe('oura')
+    await saveProfile(null, { ...p, healthSource: 'strava' })
+    expect((await loadProfile(null)).healthSource).toBeNull()
+  })
+
   it('keeps racing categories and the license, cleaned', async () => {
     const p = await loadProfile(null)
     await saveProfile(null, { ...p, raceCategories: { road: '1', cx: '', bmx: '2' }, usacLicense: '12-345' })

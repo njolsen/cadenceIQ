@@ -89,7 +89,7 @@ year for the keys above that can be swapped without riders noticing.
 
 | Where | Holds | Class |
 |---|---|---|
-| `profiles` | name, FTP, weight, zones, units, timezone, consent, race categories, onboarding, Build my plan answers | Personal (weight: Health) |
+| `profiles` | name, FTP, weight, zones, units, timezone, consent, race categories, onboarding, Build my plan answers, which wearable counts for health (`health_source`) | Personal (weight: Health) |
 | `activities` | rides from every source; `device` = the recording device's model (Garmin); `strava_extras` = a Strava ride's notable segment efforts (CIQ-117), only on `source = 'strava'` rows (a check constraint); `best_efforts` = best 1 / 5 / 8 / 20-minute power from the ride's own samples (CIQ-146), never on Strava rows (a check constraint), never sent to AI (the coach's lookups name their columns) | Personal; `source = 'strava'` rows (with their `strava_extras`): Strava |
 | `recovery_days` | a wearable's daily recovery, HRV, resting HR, sleep, strain and calories (CIQ-131; Whoop today); Analytics → Health reads these saved days, one source per date | Health |
 | `schedule_days` | wake / bed, commitments, stress, injury, illness, readiness, picks, AI wording | Health + Personal |
@@ -194,6 +194,7 @@ values and no deployment addresses.
 | 2026-12-14 | Supabase Storage | bucket `bike-photos` briefly took `image/webp` / `image/png` at 6 MB for CIQ-126's cut-outs, then set back to `image/jpeg`, 2 MB the same day when the feature was dropped (no cut-out was saved); the migration's history row was removed with its file | CIQ-126 (reverted) | Claude |
 | 2026-12-14 | Supabase schema | `activities.best_efforts` jsonb (Personal class; only from .fit files and Garmin activity details, never on `source = 'strava'` rows; exported with the rides, deleted with them) | CIQ-146 | Claude |
 | 2026-12-15 | Supabase schema | `recovery_days.calories` integer (0–20000; Health class, from Whoop's daily cycle; exported and deleted with the row; not read by the coach, whose lookup names its columns); privacy policy lists calories, `POLICY_VERSION` 2026-12-15.1 | CIQ-131 | Claude |
+| 2026-12-15 | Supabase schema | `profiles.health_source` text (whoop / apple / oura / fitbit or null; Personal class, a preference, no health data; exported and deleted with the profile row) | CIQ-166 | Claude |
 | 2026-12-13 | Supabase schema | `activities.strava_extras` jsonb (Strava class; allowed only on `source = 'strava'` rows, so it goes with them on disconnect, deauthorization or a delete at Strava) | CIQ-117 | Claude |
 | 2026-12-13 | Supabase schema | `groups`, `group_members`, `group_events`, `group_event_rsvps` + RPCs `create_group`, `join_group`, `new_invite_code`, `group_roster`, `group_shared_races` (security definer, intended: the advisor's 5 warnings for them are expected); membership helpers in a `private` schema the API doesn't expose; `races.result_*` | CIQ-55 | Claude |
 | 2026-12-12 | Supabase schema | `calendar_feeds` (RLS: riders select name / host / date and delete own rows; only the service key inserts or reads `url_enc`) | CIQ-81 | Claude |

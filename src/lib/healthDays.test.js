@@ -17,6 +17,12 @@ describe('healthDays', () => {
     const [d] = healthDays([day('2026-12-01', 'whoop', { recovery: 70 }), day('2026-12-01', 'garmin', { sleep: 8 })])
     expect(d.sleep).toBeNull()
   })
+  it('the wearable the rider picked comes first (CIQ-166)', () => {
+    const days = [day('2026-12-01', 'whoop', { recovery: 70 }), day('2026-12-01', 'oura', { recovery: 55 })]
+    expect(healthDays(days)[0].source).toBe('whoop')
+    expect(healthDays(days, 'oura')[0].source).toBe('oura')
+    expect(healthDays([day('2026-12-01', 'whoop')], 'oura')[0].source).toBe('whoop')
+  })
   it('handles nothing', () => {
     expect(healthDays(null)).toEqual([])
     expect(healthDays([{ source: 'whoop' }])).toEqual([])
