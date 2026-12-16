@@ -14,7 +14,7 @@ import BuildMyPlan from './calendar/build/BuildMyPlan'
 import { loadDay, saveDay } from '../../services/scheduleApi'
 import { loadRides } from '../../services/ridesApi'
 import { toIsoDate, todayIso } from '../../lib/dates'
-import { getWhoopStatus, getWhoopRecovery, connectWhoop, WHOOP_DISCONNECTED } from '../../services/whoopApi'
+import { getWhoopStatus, getWhoopRecovery, WHOOP_DISCONNECTED } from '../../services/whoopApi'
 import { syncWhoopDays, loadRecoveryDays } from '../../services/recoveryApi'
 import AnalyticsSection from '../analytics/AnalyticsSection'
 import ActivityDetailModal from './ActivityDetailModal'
@@ -498,7 +498,6 @@ export default function AthleteSection() {
           whoopLive={whoopLive}
           whoopLoadFailed={whoopLoadFailed}
           onRetryWhoop={fetchWhoopRecovery}
-          onConnectWhoop={() => connectWhoop().catch(err => setWhoopError(err.message))}
         />
       )}
       {planOverlays}

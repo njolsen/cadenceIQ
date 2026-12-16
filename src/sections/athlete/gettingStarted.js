@@ -6,13 +6,13 @@
 
 export const STEPS = [
   { key: 'ftp',    title: 'Add your FTP',           why: 'Every TSS, zone and workout target is scored with it.', action: 'Add FTP' },
-  { key: 'apps',   title: 'Connect your apps',      why: 'Garmin brings your rides, Whoop your recovery, Strava your gear and ride history, Google Calendar your busy times.', action: 'Connections' },
+  { key: 'apps',   title: 'Connect your apps',      why: 'Garmin brings your rides, a wearable (optional) your recovery, Strava your gear and ride history, Google Calendar your busy times.', action: 'Connections' },
   { key: 'season', title: 'Set up your season',     why: 'Season dates and your A, B and C races.', action: 'Set up' },
   { key: 'bike',   title: 'Add your bike',          why: 'Tracks wear on chains, tyres and the rest.', action: 'Add bike' },
 ]
 
 // While Strava is at its athlete limit (CIQ-140) the step doesn't mention it.
-const APPS_WHY_NO_STRAVA = 'Garmin brings your rides, Whoop your recovery, Google Calendar your busy times.'
+const APPS_WHY_NO_STRAVA = 'Garmin brings your rides, a wearable (optional) your recovery, Google Calendar your busy times.'
 
 // state = { ftp, strava, whoop, garmin, season, races, bikes, seasonLoaded } where strava / whoop / garmin are the
 // connection statuses ({ connected, configured } | undefined while checking), bikes a count (or

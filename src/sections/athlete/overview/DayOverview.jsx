@@ -27,14 +27,15 @@ import { isFtpTest } from '../../../lib/ftpTest'
 // baseline: recoveryBaseline() for today's reasons; onAddWorkout / onRemoveWorkout:
 // the calendar's handlers, used by "Do this" (each resolves to the saved item / true, or
 // undefined when the save failed and the page shows the error).
-export default function DayOverview({ children, day, readOnly, onSave, recapState, nav, calendarSync = null, planEvents = [], dayItems = [], dayRides = [], races = [], forecasts = null, context = null, week = null, baseline = null, onAddWorkout, onRemoveWorkout, whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop, onConnectWhoop }) {
+export default function DayOverview({ children, day, readOnly, onSave, recapState, nav, calendarSync = null, planEvents = [], dayItems = [], dayRides = [], races = [], forecasts = null, context = null, week = null, baseline = null, onAddWorkout, onRemoveWorkout, whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop }) {
   const [scheduleOpen, setScheduleOpen] = useState(false)
   const [picking, setPicking] = useState(false)
   const closeSchedule = useCallback(() => setScheduleOpen(false), [])
   const whoop = internalHealth(whoopLive)
   // 'past' | 'disconnected' | 'loading' | 'error' | 'ready'
   // A past day shows the Whoop recovery saved for it (recovery_days), or 'past' when none was saved.
-  const whoopState = readOnly ? (whoopLive ? 'ready' : 'past') : !whoopStatus?.connected ? 'disconnected' : whoopLive ? 'ready' : whoopLoadFailed ? 'error' : 'loading'
+  // No wearable is 'disconnected' on any day: nothing is missing, so nothing is said (CIQ-167).
+  const whoopState = !whoopStatus?.connected && !whoopLive ? 'disconnected' : readOnly ? (whoopLive ? 'ready' : 'past') : whoopLive ? 'ready' : whoopLoadFailed ? 'error' : 'loading'
 
   // Wake comes from Whoop when available (read-only); otherwise the athlete sets it. Whoop's
   // wake is saved with the day so a past day's timeline can be redrawn without Whoop.
@@ -118,7 +119,7 @@ export default function DayOverview({ children, day, readOnly, onSave, recapStat
       <StoryHeader
         day={day} scores={scores} whoopState={whoopState} readOnly={readOnly}
         yesterday={yesterday} today={story} why={why} nav={nav} save={save}
-        onConnectWhoop={onConnectWhoop} onRetryWhoop={onRetryWhoop} onOpenSchedule={() => setScheduleOpen(true)}
+        onRetryWhoop={onRetryWhoop} onOpenSchedule={() => setScheduleOpen(true)}
       />
       <TodayOptions result={options} take={take} saved={day.readiness} choice={day.choice ?? null} readOnly={readOnly}
         busy={picking} onPick={pick} onUndo={undoPick} />

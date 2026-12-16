@@ -124,6 +124,23 @@ describe('dayScores', () => {
     expect(s.parts.map(p => [p.key, p.score, p.weight])).toEqual([['fresh', 94, 0.25], ['form', 63, 0.25], ['recovery', 71, 0.3], ['life', 100, 0.2]])
     expect(s).toMatchObject({ readiness: 81, history: true, partial: false, cap: null }) // was 65
   })
+  it('rides and no wearable: the formula over the known parts, no cap, nothing lower (CIQ-167)', () => {
+    const load = { ctl: 58, atl: 74.2, yesterdayTss: 12 }
+    const s = dayScores({ ...free, load, outlook: none })
+    expect(s.parts.map(p => [p.key, p.score])).toEqual([['fresh', 94], ['form', 63], ['life', 100]])
+    expect(s.parts.map(p => p.weight)).toEqual([0.25 / 0.7, 0.25 / 0.7, 0.2 / 0.7])
+    expect(s.readiness).toBe(Math.round((94 * 0.25 + 63 * 0.25 + 100 * 0.2) / 0.7)) // 85
+    expect(s.cap).toBeNull()
+    // An ordinary wearable morning (recovery at the usual = 75) doesn't score above it by much,
+    // and a rider without one is never below what the known parts say.
+    const withUsual = dayScores({ ...free, load, outlook: none, recovery: 65, usual: 65 })
+    expect(Math.abs(withUsual.readiness - s.readiness)).toBeLessThanOrEqual(5)
+  })
+  it('the 75 cap is only for a day with no rides and no wearable', () => {
+    expect(dayScores({ ...free, outlook: none }).cap).toEqual({ key: 'noData', max: 75 })
+    expect(dayScores({ ...free, outlook: none, recovery: 70 }).cap).toBeNull()
+    expect(dayScores({ ...free, outlook: none, load: { ctl: 40, atl: 40, yesterdayTss: 0 } }).cap).toBeNull()
+  })
   it('the same morning reads differently in a build week and in an A race week', () => {
     const load = { ctl: 60, atl: 75, yesterdayTss: 60 } // form −25%, a usual day yesterday
     expect(dayScores({ ...free, recovery: 66, usual: 60, load, outlook: build }).readiness).toBe(79)

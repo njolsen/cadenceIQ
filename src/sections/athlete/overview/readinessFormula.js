@@ -19,8 +19,10 @@ const NAMES = { fresh: 'Fresh', form: 'Form', recovery: 'Recovery', life: 'Life'
 const MISSING = {
   fresh: `Not counted: too few rides yet (fitness under ${MIN_CTL})`,
   form: `Not counted: too few rides yet (fitness under ${MIN_CTL})`,
-  recovery: 'Not counted: no wearable recovery this morning',
+  recovery: 'Not counted: no recovery from your wearable this morning yet',
 }
+// No wearable at all (CIQ-167): said once, here, as what one would add, never as missing data.
+export const NO_WEARABLE = 'No wearable connected, so the other parts share its weight and nothing counts against you. A wearable would add this morning\'s recovery against your usual (Settings → Connections).'
 
 function inputs(p, outlook) {
   switch (p.key) {
@@ -31,18 +33,18 @@ function inputs(p, outlook) {
   }
 }
 
-export function formulaRows(scores) {
+export function formulaRows(scores, { wearable = true } = {}) {
   const by = Object.fromEntries(scores.parts.map(p => [p.key, p]))
   const rows = Object.keys(WEIGHTS).map(key => {
     const p = by[key]
     return p
       ? { key, name: NAMES[key], rule: FORMULA_RULES[key], inputs: inputs(p, scores.outlook), score: p.score, weight: pct(p.weight), points: p.points }
-      : { key, name: NAMES[key], rule: FORMULA_RULES[key], inputs: MISSING[key], score: null, weight: null, points: null }
+      : { key, name: NAMES[key], rule: FORMULA_RULES[key], inputs: key === 'recovery' && !wearable ? NO_WEARABLE : MISSING[key], score: null, weight: null, points: null }
   })
   const counted = scores.parts.length < Object.keys(WEIGHTS).length
     ? ` (the parts counted, weights rescaled from ${Object.entries(WEIGHTS).map(([k, w]) => `${NAMES[k]} ${pct(w)}`).join(', ')})`
     : ''
-  const CAP = { illness: 'sick', injury: 'a major injury', recovery: 'a red recovery', noData: 'no rides or wearable to go on' }
+  const CAP = { illness: 'sick', injury: 'a major injury', recovery: 'a red recovery', noData: 'only your day to go on (no rides yet and no wearable)' }
   return {
     rows,
     total: `Readiness = ${scores.parts.map(p => `${NAMES[p.key]} ${p.score} × ${pct(p.weight)}`).join(' + ')}${counted}`,

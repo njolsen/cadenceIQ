@@ -96,8 +96,14 @@ export default function ReadinessJournal({ userId, activities, today }) {
           </div>
         ) : (
           <p className="text-[12px]" style={{ color: 'var(--color-text-muted)' }}>
-            Shows Whoop recovery the morning after days you followed the advice, went easier or went harder.
-            Needs {MIN_OUTCOME_DAYS} scored days with a Whoop recovery the next morning ({stats.outcomeDays} so far).
+            {rows.some(r => r.recovery != null || r.nextRecovery != null) ? (
+              <>
+                Shows your wearable&apos;s recovery the morning after days you followed the advice, went easier or went harder.
+                Needs {MIN_OUTCOME_DAYS} scored days with a recovery the next morning ({stats.outcomeDays} so far).
+              </>
+            ) : (
+              'Optional: with a wearable, this shows your recovery the morning after days you followed the advice, went easier or went harder. The journal works without one.'
+            )}
           </p>
         )}
       </div>
@@ -120,7 +126,7 @@ export default function ReadinessJournal({ userId, activities, today }) {
                 style={{ borderBottom: 'var(--border)' }}>
                 <span className="font-medium">{dayLabel(r.date)}{r.date === today && <span className="ml-1.5 text-[10px]" style={{ color: 'var(--color-pink-text)' }}>today</span>}</span>
                 <span className="sm:order-none order-1 text-right sm:text-left"
-                  title={recomputed ? 'Recomputed from the saved day: logged before the journal saved scores' : r.readiness?.partial ? 'No wearable recovery that morning' : undefined}>
+                  title={recomputed ? 'Recomputed from the saved day: logged before the journal saved scores' : undefined}>
                   <span className="sm:hidden text-[11px] mr-1" style={{ color: 'var(--color-text-muted)' }}>Ready</span>
                   <Score value={r.readiness?.score} prefix={recomputed ? '~' : ''} />
                 </span>

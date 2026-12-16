@@ -4,9 +4,9 @@ const soft = a => `rgb(var(--rgb-white) / ${a})`
 
 // How readiness is worked out (CIQ-124), opened from the score on the navy header: each part's
 // rule, today's inputs, its score, weight and what it adds, then the sum and the caps.
-// scores: dayScores().
-export default function ReadinessFormula({ scores }) {
-  const { rows, total, cap, caps } = formulaRows(scores)
+// scores: dayScores(); wearable: one is connected.
+export default function ReadinessFormula({ scores, wearable }) {
+  const { rows, total, cap, caps } = formulaRows(scores, { wearable })
   return (
     <div className="mt-2 rounded px-3 py-2.5 text-[12px] space-y-2" style={{ backgroundColor: soft(0.05), color: soft(0.75) }}>
       <p style={{ color: soft(0.9) }}>Readiness is a weighted average of four scores out of 100, where 70 is an ordinary day.</p>
