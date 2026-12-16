@@ -41,7 +41,7 @@ export default function HealthTab({ days, range, today, onRetry }) {
       <div className="card p-8 text-center space-y-2">
         <p className="text-sm font-semibold">No health data saved yet</p>
         <p className="text-xs" style={muted}>
-          Connect a wearable (Whoop today; Oura and Apple Watch are coming) to see recovery, HRV, sleep and strain here.
+          Optional: with a wearable (Whoop today; Apple Watch, Oura and Fitbit are coming) you'd see recovery, HRV, sleep and calories here. Everything else works without one.
           A newly connected Whoop fills in its last 180 days.
         </p>
         <button onClick={() => window.dispatchEvent(new CustomEvent(OPEN_SETTINGS, { detail: 'connections' }))} className="btn-ghost">

@@ -4,13 +4,13 @@ import ReadinessFormula from './ReadinessFormula'
 
 const soft = a => `rgb(var(--rgb-white) / ${a})`
 const NAMES = { fresh: 'Fresh', form: 'Form', recovery: 'Recovery', life: 'Life' }
-const CAP_LABEL = { illness: 'sick', injury: 'injured', recovery: 'red recovery', noData: 'no rides or wearable' }
+const CAP_LABEL = { illness: 'sick', injury: 'injured', recovery: 'red recovery', noData: 'only your day to go on' }
 const tone = score => (score >= 80 ? 'var(--color-good)' : score < 60 ? 'var(--color-medium)' : 'var(--color-white)')
 
 // How today's readiness is built (CIQ-124), on the navy header: each part's score and weight,
 // the weighted average, a cap; then the phase and race it was judged against, and the full
-// formula one tap away (ReadinessFormula). scores: dayScores().
-export default function ScoreBuild({ scores }) {
+// formula one tap away (ReadinessFormula). scores: dayScores(); wearable: one is connected.
+export default function ScoreBuild({ scores, wearable }) {
   const [open, setOpen] = useState(false)
   const { outlook } = scores
   const race = outlook.race
@@ -41,7 +41,7 @@ export default function ScoreBuild({ scores }) {
         </button>
       </p>
       <p style={{ color: soft(0.55) }}>Ahead: {ahead}{!scores.history && ' · too few rides yet to score fresh and form'}</p>
-      {open && <ReadinessFormula scores={scores} />}
+      {open && <ReadinessFormula scores={scores} wearable={wearable} />}
     </div>
   )
 }

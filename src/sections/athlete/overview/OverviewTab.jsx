@@ -21,7 +21,7 @@ const shiftDate = (iso, days) => {
 }
 
 // Today is editable; earlier days are shown as they were saved and can't be changed.
-export default function OverviewTab({ todayDate, today, todayStatus, onRetryToday, onSaveToday, calendarSync, booked, workouts, activityByDate, races, forecasts, trainingPlan, seasonWeeks, recoveryHistory, onOpenCalendar, onOpenAnalytics, onAddWorkout, onRemoveWorkout, ridesStatus, onRetryRides, whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop, onConnectWhoop }) {
+export default function OverviewTab({ todayDate, today, todayStatus, onRetryToday, onSaveToday, calendarSync, booked, workouts, activityByDate, races, forecasts, trainingPlan, seasonWeeks, recoveryHistory, onOpenCalendar, onOpenAnalytics, onAddWorkout, onRemoveWorkout, ridesStatus, onRetryRides, whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop }) {
   const { user } = useAuth()
   const userId = user?.id ?? null
   const [viewDate, setViewDate] = useState(todayDate)
@@ -98,7 +98,6 @@ export default function OverviewTab({ todayDate, today, todayStatus, onRetryToda
           whoopLive={isToday ? whoopLive : past.recovery}
           whoopLoadFailed={whoopLoadFailed}
           onRetryWhoop={onRetryWhoop}
-          onConnectWhoop={onConnectWhoop}
         >
           <WeekStrip strip={strip} booked={booked} onOpenCalendar={onOpenCalendar} />
           {ridesStatus !== 'ready' && <RidesStatus status={ridesStatus} onRetry={onRetryRides} />}

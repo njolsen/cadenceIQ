@@ -40,7 +40,6 @@ export function adviceFactors({ scores, whoop = {}, baseline = null, limit = 3 }
   const fromRides = parts.some(p => p.group === 'past')
 
   add(80, `Readiness ${r}`, tone(r), fromRides)
-  if (scores.partial) add(60, 'No wearable recovery this morning', 'neutral')
 
   // The window: limiting when more time would have meant a bigger day.
   const avail = scores.availHours ?? 0
@@ -85,7 +84,7 @@ export function adviceFactors({ scores, whoop = {}, baseline = null, limit = 3 }
   const o = scores.outlook
   if (o?.race && o.race.days <= 14) add(70, `${o.label}: an ${o.race.priority[0]} race in ${o.race.days} ${o.race.days === 1 ? 'day' : 'days'}`, 'neutral')
   else if (o && o.phase !== 'none') add(30, `${o.label} phase`, 'neutral')
-  const CAP = { illness: 'Sick', injury: 'A major injury', recovery: 'A red recovery', noData: 'No rides or wearable to go on' }
+  const CAP = { illness: 'Sick', injury: 'A major injury', recovery: 'A red recovery', noData: 'Only your day to go on (no rides yet, no wearable)' }
   if (scores.cap) add(95, `${CAP[scores.cap.key]}: readiness capped at ${scores.cap.max}`, 'bad')
 
   return out.sort((a, b) => b.weight - a.weight).slice(0, limit).map(({ text, tone: t, ride }) => (ride ? { text, tone: t, ride } : { text, tone: t }))

@@ -42,14 +42,17 @@ describe('adviceFactors', () => {
     const f = adviceFactors({ scores: scoresFor(day(4, { illness: 'sick' }), 90) })
     expect(f[0]).toEqual({ text: 'Sick: readiness capped at 30', tone: 'bad' })
   })
-  it('without a wearable says so; a roomy window counts in favour', () => {
+  it('with nothing but the day, says the cap; a roomy window counts in favour', () => {
     const f = adviceFactors({ scores: scoresFor(day(4), null), limit: 5 })
-    expect(f.slice(0, 3)).toEqual([
-      { text: 'No rides or wearable to go on: readiness capped at 75', tone: 'bad' },
+    expect(f.slice(0, 2)).toEqual([
+      { text: 'Only your day to go on (no rides yet, no wearable): readiness capped at 75', tone: 'bad' },
       { text: 'Readiness 75', tone: 'good' },
-      { text: 'No wearable recovery this morning', tone: 'neutral' },
     ])
     expect(f.map(x => x.text)).toContain('4h free window')
+  })
+  it('no wearable is never a reason against the advice (CIQ-167)', () => {
+    const f = adviceFactors({ scores: scoresFor(day(4), null, { load: { ctl: 50, atl: 50, yesterdayTss: 0 } }), limit: 10 })
+    expect(f.map(x => x.text).join(' ')).not.toMatch(/wearable|recovery/i)
   })
   it('marks what holds ride numbers, so it never goes to the AI coach', () => {
     const outlook = dayOutlook({ day: DAY, seasonWeeks: [{ start: '2026-12-07', end: '2026-12-13', phase: 'base' }] })

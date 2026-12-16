@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { formulaRows, FORMULA_RULES } from './readinessFormula'
+import { formulaRows, FORMULA_RULES, NO_WEARABLE } from './readinessFormula'
 import { dayScores, dayOutlook } from './readiness'
 
 const DAY = '2026-12-13'
@@ -22,7 +22,8 @@ describe('formulaRows', () => {
   it('says what was left out, how the weights were rescaled, and a cap', () => {
     const f = formulaRows(dayScores({ ...free, stress: 'mild', illness: 'sick' }))
     expect(f.rows[0]).toMatchObject({ inputs: 'Not counted: too few rides yet (fitness under 10)', score: null })
-    expect(f.rows[2].inputs).toBe('Not counted: no wearable recovery this morning')
+    expect(f.rows[2].inputs).toBe('Not counted: no recovery from your wearable this morning yet')
+    expect(formulaRows(dayScores({ ...free }), { wearable: false }).rows[2].inputs).toBe(NO_WEARABLE)
     expect(f.rows[3].inputs).toBe('Mild stress −20, Feeling sick −100')
     expect(f.total).toMatch(/^Readiness = Life 0 × 100% \(the parts counted, weights rescaled from Fresh 25%, Form 25%, Recovery 30%, Life 20%\)$/)
   })
