@@ -23,6 +23,12 @@ describe('healthDays', () => {
     expect(healthDays(days, 'oura')[0].source).toBe('oura')
     expect(healthDays([day('2026-12-01', 'whoop')], 'oura')[0].source).toBe('whoop')
   })
+  it('Whoop before Apple Watch unless the rider picked Apple (CIQ-168)', () => {
+    const days = [day('2026-12-01', 'apple', { hrv: 48 }), day('2026-12-01', 'whoop', { recovery: 70 })]
+    expect(healthDays(days)[0].source).toBe('whoop')
+    expect(healthDays(days, 'apple')[0].source).toBe('apple')
+    expect(healthDays([day('2026-12-01', 'apple')])[0].source).toBe('apple')
+  })
   it('handles nothing', () => {
     expect(healthDays(null)).toEqual([])
     expect(healthDays([{ source: 'whoop' }])).toEqual([])

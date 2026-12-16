@@ -6,6 +6,7 @@ import { getWhoopStatus, connectWhoop, disconnectWhoop, WHOOP_DISCONNECTED } fro
 import { getGoogleStatus, connectGoogle, disconnectGoogle, GOOGLE_DISCONNECTED } from '../services/googleCalendarApi'
 import { getGarminStatus, connectGarmin, disconnectGarmin } from '../services/garminApi'
 import { getZwiftStatus } from '../services/activitiesApi'
+import { getAppleStatus, createAppleKey, disconnectApple } from '../services/appleHealthApi'
 import { loadLastSyncs } from '../services/syncRunsApi'
 import { connectionRows } from '../lib/connections'
 
@@ -21,6 +22,8 @@ export function useConnections() {
   const [google, setGoogle] = useState(undefined)
   const [zwift, setZwift] = useState(undefined)
   const [garmin, setGarmin] = useState(undefined)
+  const [apple, setApple] = useState(undefined)
+  const [appleKey, setAppleKey] = useState(null) // a new Apple Health key, shown once (CIQ-168)
   const [lastRuns, setLastRuns] = useState({})
   const [errors, setErrors] = useState({})
 
@@ -29,6 +32,7 @@ export function useConnections() {
     getGoogleStatus().then(setGoogle).catch(() => setGoogle(null))
     getZwiftStatus().then(setZwift).catch(() => setZwift(null))
     getGarminStatus().then(setGarmin).catch(() => setGarmin(null))
+    getAppleStatus().then(setApple).catch(() => setApple(null))
     const offWhoop = () => setWhoop(s => (s ? { ...s, connected: false, name: null, connectedAt: null } : s))
     const offGoogle = () => setGoogle(s => (s ? { ...s, connected: false, name: null } : s))
     window.addEventListener(WHOOP_DISCONNECTED, offWhoop)
@@ -57,8 +61,8 @@ export function useConnections() {
     window.history.replaceState({}, '', window.location.pathname + (rest ? `?${rest}` : ''))
   }, [])
 
-  const rows = useMemo(() => connectionRows({ strava: strava.status, whoop, google, zwift, garmin }, { stravaSync: strava.sync, lastRuns, stravaWaiting }),
-    [strava.status, strava.sync, whoop, google, zwift, garmin, lastRuns, stravaWaiting])
+  const rows = useMemo(() => connectionRows({ strava: strava.status, whoop, google, zwift, garmin, apple }, { stravaSync: strava.sync, lastRuns, stravaWaiting }),
+    [strava.status, strava.sync, whoop, google, zwift, garmin, apple, lastRuns, stravaWaiting])
 
   const fail = (key, err) => setErrors(e => ({ ...e, [key]: err.message }))
   const connect = useCallback(key => {
@@ -67,6 +71,13 @@ export function useConnections() {
     if (key === 'whoop') return connectWhoop().catch(err => fail(key, err))
     if (key === 'google') return connectGoogle().catch(err => fail(key, err))
     if (key === 'garmin') return connectGarmin().catch(err => fail(key, err))
+    // Apple Watch: a new key for the Shortcut, shown once; the old key stops working.
+    if (key === 'apple') {
+      return createAppleKey().then(k => {
+        setAppleKey(k)
+        setApple(a => ({ ...(a ?? {}), connected: true, configured: true, connectedAt: new Date().toISOString(), lastDay: a?.connected ? a.lastDay : null }))
+      }).catch(err => fail(key, err))
+    }
   }, [strava])
 
   // Resolves true when disconnected; the error shows on the row otherwise.
@@ -77,6 +88,7 @@ export function useConnections() {
       if (key === 'whoop') await disconnectWhoop()
       if (key === 'google') await disconnectGoogle()
       if (key === 'garmin') { await disconnectGarmin(); setGarmin(g => (g ? { ...g, connected: false, connectedAt: null } : g)) }
+      if (key === 'apple') { await disconnectApple(); setAppleKey(null); setApple(a => (a ? { ...a, connected: false, connectedAt: null } : a)) }
       return true
     } catch (err) {
       fail(key, err)
@@ -103,5 +115,5 @@ export function useConnections() {
   }, [profile.onboarding, updateProfile])
 
   const stravaError = strava.sync.state === 'error' ? strava.sync.message : null
-  return { rows, errors: { ...errors, strava: errors.strava ?? stravaError }, connect, disconnect, notify, runStravaSync: strava.runSync, canSaveStrava: strava.canSave, stravaSyncing: strava.sync.state === 'syncing' }
+  return { appleKey, hideAppleKey: () => setAppleKey(null), rows, errors: { ...errors, strava: errors.strava ?? stravaError }, connect, disconnect, notify, runStravaSync: strava.runSync, canSaveStrava: strava.canSave, stravaSyncing: strava.sync.state === 'syncing' }
 }
