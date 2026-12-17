@@ -52,4 +52,11 @@ function loadPlatforms() {
   return platformsModule
 }
 
-module.exports = { fmtTime, metersToMiles, metersToFeet, loadTss, loadEfforts, loadPlatforms, debugLog, upstreamError }
+// GPX / TCX ride files (CIQ-148).
+let tracksModule
+function loadTracks() {
+  tracksModule ??= import('../src/lib/trackFiles.js')
+  return tracksModule
+}
+
+module.exports = { fmtTime, metersToMiles, metersToFeet, loadTss, loadEfforts, loadPlatforms, loadTracks, debugLog, upstreamError }

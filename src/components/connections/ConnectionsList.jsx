@@ -1,6 +1,7 @@
 import ConnectionRow from './ConnectionRow'
 import HealthSourceChoice from './HealthSourceChoice'
 import AppleSetup from './AppleSetup'
+import HistoryImport from './HistoryImport'
 import { byBucket } from '../../lib/connections'
 
 // Every source CadenceIQ connects to (CIQ-94), in buckets (CIQ-166): bike computers, indoor
@@ -15,6 +16,7 @@ export default function ConnectionsList({ connections, manage, calendarLinks = n
   const row = r => (
     <ConnectionRow key={r.key} row={r} error={errors[r.key]} manage={manage} onConnect={connect} onDisconnect={disconnect} onNotify={notify}
       onSync={r.key === 'strava' && canSaveStrava ? runStravaSync : null} syncing={r.key === 'strava' && stravaSyncing}>
+      {r.key === 'upload' && <HistoryImport />}
       {r.key === 'apple' && <AppleSetup appleKey={appleKey} connected={r.state === 'connected'} onNewKey={() => connect('apple')} onHide={hideAppleKey} />}
     </ConnectionRow>
   )

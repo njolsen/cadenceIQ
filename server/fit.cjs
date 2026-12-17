@@ -41,18 +41,22 @@ function parse(buf) {
 
 // Local 'YYYY-MM-DD' of the ride's start. The activity message carries the device's local
 // time next to UTC, which gives the rider's offset; without it, the server's timezone is used.
-function localStartDate(start, activity) {
+// timezone: the rider's (an IANA name) for files without local time, else the server's.
+function localStartDate(start, activity, timezone) {
   const ts = activity?.timestamp, local = activity?.local_timestamp
   if (ts instanceof Date && local instanceof Date) {
     const offsetMs = local.getTime() - ts.getTime() // local_timestamp is local time written as if UTC
     return new Date(start.getTime() + offsetMs).toISOString().substring(0, 10)
+  }
+  if (timezone) {
+    try { return new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(start) } catch { /* not a timezone: the server's */ }
   }
   const d = start
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
 // Returns null for files that aren't a usable ride (unreadable, no session, under 5 minutes).
-async function rideFromFit(buf, { ftp, rideLoad }) {
+async function rideFromFit(buf, { ftp, rideLoad, timezone }) {
   if (!isFitFile(buf)) return null
   const data = await parse(buf)
   const s = data?.sessions?.[0]
@@ -81,7 +85,7 @@ async function rideFromFit(buf, { ftp, rideLoad }) {
   return {
     sport: sport === 'cycling' || sport === 'e_biking' ? 'cycling' : sport,
     sport_type: virtual ? 'virtual_ride' : sport,
-    date: localStartDate(start, data.activity),
+    date: localStartDate(start, data.activity, timezone),
     start_time: start,
     moving_time_s: movingSecs,
     duration: fmtTime(movingSecs),

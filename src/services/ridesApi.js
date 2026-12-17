@@ -47,6 +47,24 @@ export async function setRideBike(userId, rideIds, bikeId) {
   }
 }
 
+// The rides list changed outside the Athlete page's own loads (a history import, CIQ-148):
+// the page and Analytics reload.
+export const RIDES_CHANGED = 'ciq:rides-changed'
+export const ridesChanged = () => window.dispatchEvent(new Event(RIDES_CHANGED))
+
+// External ids of the rider's saved uploads (start time in ms), so an import skips them.
+export async function loadUploadIds(userId) {
+  const ids = new Set()
+  if (!inDb(userId)) return ids
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase.from('activities').select('external_id')
+      .eq('user_id', userId).eq('source', 'upload').range(from, from + PAGE - 1)
+    if (error) throw new Error("Couldn't check your saved rides")
+    for (const r of data ?? []) ids.add(String(r.external_id))
+    if ((data?.length ?? 0) < PAGE) return ids
+  }
+}
+
 // Saves activities in the API shape (e.g. a just-uploaded .fit ride). No-op when local-only.
 export async function saveRides(userId, activities) {
   if (!inDb(userId) || !activities.length) return

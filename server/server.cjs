@@ -200,17 +200,18 @@ app.get('/api/activities/local', async (req, res) => {
   }
 })
 
-// A .fit file sent as the raw request body, scored with the shared formula. Locally it's
+// A .fit file sent as the raw request body (or, since CIQ-148, a .gpx / .tcx, either gzipped), scored with the shared formula; tz = the rider's timezone for files without local time. Locally it's
 // kept in data/uploads/ and the activity cache is cleared so the next load includes it;
 // hosted it's only read (Vercel takes request bodies up to about 4.5 MB).
 app.post('/api/activities/upload', express.raw({ type: '*/*', limit: '25mb' }), async (req, res) => {
   const ftp = parseInt(req.query.ftp, 10) || null
+  const timezone = typeof req.query.tz === 'string' && /^[A-Za-z_]+(\/[A-Za-z0-9_+-]+){0,2}$/.test(req.query.tz) ? req.query.tz : null
   try {
-    const result = await saveUpload(req.body, ftp, { keep: !HOSTED })
+    const result = await saveUpload(req.body, ftp, { keep: !HOSTED, timezone })
     if (!result.duplicate) activityCache = null
     res.json(result)
   } catch (err) {
-    res.status(400).json({ error: err.message })
+    res.status(400).json({ error: err.message, ...(err.code === 'no_ride' ? { code: 'no_ride' } : {}) })
   }
 })
 

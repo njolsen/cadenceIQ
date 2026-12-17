@@ -1,7 +1,7 @@
 // Every app CadenceIQ connects to or will (CIQ-94), defined once: the first-sign-in Connect your
 // apps step, Settings → Connections, the Getting started checklist and the landing page's
 // "Connects to" (CIQ-41) all read this list. Ride sources come first, device first (CIQ-116):
-// rides straight from where they're recorded; Strava adds extras and history. One source of truth
+// rides straight from where they're recorded; Strava adds extras and history; an export file brings history too (CIQ-148). One source of truth
 // per kind of data (CIQ-120, lib/mergeActivities.js): outdoor rides from the device, indoor rides
 // from the indoor platform (Zwift, MyWhoosh, Rouvy), health (recovery, sleep, calories, strain) from the wearable.
 //
@@ -20,11 +20,11 @@ import { streakAlert } from './syncHealth'
 
 export const SOURCES = [
   { key: 'garmin', bucket: 'bike', short: 'Rides direct from your Garmin', name: 'Garmin Connect', icon: 'watch', kind: 'oauth', brings: 'Every new ride from your Garmin, sent by Garmin Connect as soon as it syncs.',
-    note: 'Your outdoor rides come from Garmin from the first one it sends; older rides come through Strava (Garmin doesn\'t send history), and from then on Strava\'s copies of outdoor rides aren\'t counted. Turn off activity sharing in Garmin Connect and new rides stop.',
+    note: 'Your outdoor rides come from Garmin from the first one it sends; Garmin doesn\'t send history, so bring older rides in from Garmin Connect\'s export (Ride files, below) or through Strava; from then on Strava\'s copies of outdoor rides aren\'t counted. Turn off activity sharing in Garmin Connect and new rides stop.',
     leaving: 'CadenceIQ ends its access at Garmin Connect and deletes the rides it saved from Garmin. Rides from Strava, Zwift and uploads stay.' },
   { key: 'zwift', bucket: 'indoor', short: 'Indoor rides', name: 'Zwift', icon: 'bike', kind: 'local', brings: 'Your Zwift rides, with Zwift\'s numbers: through Garmin Connect online, as .fit files you upload (many at once), or from the Zwift folder when CadenceIQ runs on your computer.',
     note: 'Zwift is the record for its indoor rides. It has no public API, so: in Zwift, open Settings → Connections and connect Garmin Connect; with Garmin Connect connected here, each Zwift ride then arrives as an indoor ride, counted as Zwift. For older rides, download the .fit files from your activities on zwift.com and upload them all at once with ↑ Upload .fit on the calendar. A Garmin or Strava copy of the same ride counts once, with Zwift\'s numbers.' },
-  { key: 'upload', bucket: 'extra', short: 'Any ride file', name: '.fit upload', icon: 'upload', kind: 'upload', brings: 'A ride file from any device: ↑ Upload .fit on the calendar.' },
+  { key: 'upload', bucket: 'extra', short: 'Any ride file, or your whole history', name: 'Ride files', icon: 'upload', kind: 'upload', brings: 'A ride file from any device (↑ Upload .fit on the calendar), or your whole ride history from Garmin Connect\'s or Strava\'s export.' },
   { key: 'strava', bucket: 'extra', short: 'Gear mileage, segments and your ride history', name: 'Strava', icon: 'activity', kind: 'oauth', brings: 'Extras only Strava has: your bikes\' mileage and your ride history (the last 2 years), plus rides from devices CadenceIQ doesn\'t connect to yet.',
     note: 'Rides come from the device that recorded them (Garmin outdoors, Zwift indoors). Strava fills in your outdoor history until your first outdoor Garmin ride; after that, outdoor rides come from Garmin only. Zwift rides can come through Garmin Connect instead.',
     leaving: 'CadenceIQ stops reading Strava, gives up its access there and deletes the rides it saved from Strava (Strava\'s terms). Garmin, Zwift, Whoop and uploaded rides stay.' },
