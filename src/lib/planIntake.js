@@ -8,7 +8,7 @@ import { toIsoDate } from './dates.js'
 import { weightToDisplay } from './units.js'
 
 const EXPERIENCE = ['Under a year', '1–3 years', '3–5 years', 'Over 5 years']
-const TESTS = [
+export const TESTS = [
   { value: 'ramp', label: 'Ramp test', prompt: 'a ramp test (1-minute steps to exhaustion; FTP = 75% of the best minute)' },
   { value: '20min', label: '20-minute test', prompt: 'a 20-minute all-out test after an opener (FTP = 95% of its average power)' },
   { value: '8min', label: '2 × 8-minute test', prompt: 'two 8-minute all-out efforts with 10 minutes easy between (FTP = 90% of their average)' },

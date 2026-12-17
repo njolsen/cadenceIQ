@@ -31,7 +31,7 @@ export const PHASE_COLORS = {
   transition: 'rgb(var(--rgb-ink) / 0.10)',
 }
 
-const EASE_OFF = 0.65 // every 4th week of base and build
+export const EASE_OFF = 0.65 // every 4th week of base and build
 const B_RACE = 0.85 // a week with a B race (outside taper / race week)
 
 const days = (a, b) => Math.round((new Date(`${b}T12:00:00`) - new Date(`${a}T12:00:00`)) / 864e5)
