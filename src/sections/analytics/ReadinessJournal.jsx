@@ -29,7 +29,8 @@ function Stat({ label, children, sub }) {
 }
 
 // Each day's readiness and advice next to what was actually done (CIQ-19), last 90 days.
-export default function ReadinessJournal({ userId, activities, today }) {
+// timeOffPlan: the plan as adjusted for time off (CIQ-182), shown against the plan as written.
+export default function ReadinessJournal({ userId, activities, today, timeOffPlan = null }) {
   const start = addDays(today, -(JOURNAL_DAYS - 1))
   const [data, setData] = useState({ status: 'loading', days: [], recoveries: {} })
   const [reload, setReload] = useState(0)
@@ -45,8 +46,8 @@ export default function ReadinessJournal({ userId, activities, today }) {
   }, [userId, start, today, reload])
 
   const rows = useMemo(
-    () => buildJournal({ days: data.days, recoveries: data.recoveries, rides: activities, start, end: today }),
-    [data, activities, start, today])
+    () => buildJournal({ days: data.days, recoveries: data.recoveries, rides: activities, start, end: today, timeOffPlan }),
+    [data, activities, start, today, timeOffPlan])
   const stats = useMemo(() => journalStats(rows, today), [rows, today])
 
   if (data.status !== 'ready') {
@@ -136,6 +137,11 @@ export default function ReadinessJournal({ userId, activities, today }) {
                   {r.target ? r.target.label : 'Not scored'}
                   {r.target?.option && (
                     <span className="text-[10px] ml-1.5" style={{ color: 'var(--color-text-muted)' }}>picked · {(ROLE_LABEL[r.target.option] ?? r.target.option).toLowerCase()}</span>
+                  )}
+                  {r.timeOff && (r.timeOff.label || r.timeOff.changes.length > 0) && (
+                    <span className="block text-[11px] truncate" style={{ color: 'var(--color-text-muted)' }} title={r.timeOff.changes.join(' · ')}>
+                      {[r.timeOff.label, r.timeOff.changes.length ? `plan: ${r.timeOff.changes.join(' · ')}` : null].filter(Boolean).join(' · ')}
+                    </span>
                   )}
                 </span>
                 <span className="col-span-2 sm:col-span-1 order-3 sm:order-none truncate" title={r.actual.names.join(', ')}>

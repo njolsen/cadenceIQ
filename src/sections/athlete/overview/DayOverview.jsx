@@ -14,6 +14,8 @@ import { useAiStory } from './useAiStory'
 import DaySchedule from './DaySchedule'
 import FtpTestResult from '../../../components/FtpTestResult'
 import { isFtpTest } from '../../../lib/ftpTest'
+import TimeOffPlan from './TimeOffPlan'
+import { choiceLimit } from './planAdjust'
 
 // One day on the Overview as a story: the story header (yesterday → so today → the call,
 // CIQ-82, with how readiness is built and how the rider is, CIQ-122), today's choices and the
@@ -27,7 +29,8 @@ import { isFtpTest } from '../../../lib/ftpTest'
 // baseline: recoveryBaseline() for today's reasons; onAddWorkout / onRemoveWorkout:
 // the calendar's handlers, used by "Do this" (each resolves to the saved item / true, or
 // undefined when the save failed and the page shows the error).
-export default function DayOverview({ children, day, readOnly, onSave, recapState, nav, calendarSync = null, planEvents = [], dayItems = [], dayRides = [], races = [], forecasts = null, context = null, week = null, baseline = null, onAddWorkout, onRemoveWorkout, whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop }) {
+// timeOff: useTimeOff() (CIQ-182): the plan around time off; dayItems are already adjusted.
+export default function DayOverview({ children, day, readOnly, onSave, recapState, nav, calendarSync = null, planEvents = [], dayItems = [], dayRides = [], races = [], forecasts = null, context = null, week = null, baseline = null, onAddWorkout, onRemoveWorkout, timeOff = null, whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop }) {
   const [scheduleOpen, setScheduleOpen] = useState(false)
   const [picking, setPicking] = useState(false)
   const closeSchedule = useCallback(() => setScheduleOpen(false), [])
@@ -65,7 +68,9 @@ export default function DayOverview({ children, day, readOnly, onSave, recapStat
   const race = next && !readOnly && forecasts?.[next.id] ? { ...next, forecast: forecasts[next.id] } : next
   // An FTP test today (CIQ-138): Enter your result under the choices.
   const ftpTest = readOnly ? null : dayItems.find(i => i.type === 'bike' && isFtpTest(i.name)) ?? null
-  const options = readOnly ? null : todayOptions({ scores, load, planned: plannedItem, race, week })
+  // Time off (CIQ-182): no choices on a day off; easing back caps them.
+  const offStatus = timeOff?.plan.status[day.date] ?? null
+  const options = readOnly || offStatus === 'off' ? null : todayOptions({ scores, load, planned: plannedItem, race, week, limit: choiceLimit(offStatus) })
 
   // Why the advice is what it is, and what would change it (CIQ-21).
   const factors = adviceFactors({ scores, whoop, baseline })
@@ -73,7 +78,7 @@ export default function DayOverview({ children, day, readOnly, onSave, recapStat
 
   // The story told at the top (CIQ-82): yesterday, then what it means for today.
   const planned = plannedItem ? { ...plannedWorkout(plannedItem), name: plannedItem.name || 'Planned workout' } : null
-  const rulesStory = todayStory({ scores, options, choice: day.choice ?? null, planned, factors, race, saved: readOnly ? day.readiness : null })
+  const rulesStory = todayStory({ scores, options, choice: day.choice ?? null, planned, factors, race, saved: readOnly ? day.readiness : null, off: !readOnly && offStatus === 'off' })
   // The coach's take beside the choices (CIQ-83), from the same reasons and yesterday's ride.
   const rulesTake = options ? coachTake({ result: options, factors, yesterday: recapState.status === 'ready' ? recapState.recap.yesterday : null }) : null
   // While the coach is on (CIQ-71), Claude words 'So today' and the take from the facts above
@@ -121,8 +126,9 @@ export default function DayOverview({ children, day, readOnly, onSave, recapStat
         yesterday={yesterday} today={story} why={why} nav={nav} save={save}
         onRetryWhoop={onRetryWhoop} onOpenSchedule={() => setScheduleOpen(true)}
       />
-      <TodayOptions result={options} take={take} saved={day.readiness} choice={day.choice ?? null} readOnly={readOnly}
-        busy={picking} onPick={pick} onUndo={undoPick} />
+      {!readOnly && <TimeOffPlan timeOff={timeOff} today={day.date} />}
+      {(readOnly || offStatus !== 'off') && <TodayOptions result={options} take={take} saved={day.readiness} choice={day.choice ?? null} readOnly={readOnly}
+        busy={picking} onPick={pick} onUndo={undoPick} />}
       {ftpTest && <FtpTestResult title={ftpTest.name} rides={dayRides} />}
       {children}
       {/* Rendered on <body> so the page's spacing and stacking don't apply to the overlay */}

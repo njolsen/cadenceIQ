@@ -5,6 +5,9 @@
 // off training, saved with the day as `timeOff` (scheduleApi.js). CIQ-182 uses it to clear
 // the plan, check in each morning and ease back in. Rules of thumb, not medical advice.
 
+// CIQ-182 (planAdjust.js) reads the saved record to clear and ease the plan; the record also
+// keeps the morning check-ins (`checks`, `endsOn`), Undo (`undone`) and race decisions (`races`).
+
 // The level of each item that asks for more.
 export const SEVERE = { stress: 'severe', illness: 'severe', injury: 'severe' }
 export const isSevere = (kind, level) => SEVERE[kind] === level
@@ -81,7 +84,13 @@ export function levelPatch(day, kind, level) {
 }
 
 // The patch saving one item's answers (null answers = skipped: estimate from nothing asked).
-export const answersPatch = (day, kind, answers, from) => ({ timeOff: { ...(day?.timeOff ?? {}), [kind]: timeOffRecord(kind, answers ?? {}, from) } })
+// New answers keep the rider's Undo and race decisions (CIQ-182).
+export function answersPatch(day, kind, answers, from) {
+  const was = day?.timeOff?.[kind]
+  const rec = timeOffRecord(kind, answers ?? {}, from)
+  const kept = Object.fromEntries(['undone', 'races'].filter(k => was?.[k] != null).map(k => [k, was[k]]))
+  return { timeOff: { ...(day?.timeOff ?? {}), [kind]: rec && { ...rec, ...kept } } }
+}
 
 // The longest time off saved for a day, or null (what CIQ-182 plans around).
 export function longestTimeOff(day) {
@@ -99,12 +108,37 @@ export function cleanAnswers(kind, answers = {}) {
   return out
 }
 
-// The last day of the time off (inclusive) for a record starting on `from` ('YYYY-MM-DD').
-export function timeOffEnd(record) {
-  if (!record?.from || !record.days) return null
-  const d = new Date(`${record.from}T12:00:00`)
-  d.setDate(d.getDate() + record.days - 1)
+const shift = (iso, n) => {
+  const d = new Date(`${iso}T12:00:00`)
+  d.setDate(d.getDate() + n)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+// The last day of the time off (inclusive) for a record starting on `from` ('YYYY-MM-DD'):
+// the estimate, or where the morning check-ins moved it (`endsOn`, CIQ-182).
+export function timeOffEnd(record) {
+  if (!record?.from) return null
+  if (record.endsOn) return record.endsOn
+  return record.days ? shift(record.from, record.days - 1) : null
+}
+
+// ── The morning check-in while off (CIQ-182). Each answer is kept in `checks` by date.
+// Still not right: the time off runs through tomorrow at least.
+export const STILL_OFF_DAYS = 2
+export function stillOff(record, today) {
+  const end = timeOffEnd(record)
+  const atLeast = shift(today, STILL_OFF_DAYS - 1)
+  return { ...record, endsOn: end && end > atLeast ? end : atLeast, checks: { ...(record.checks ?? {}), [today]: 'still' } }
+}
+// Feeling better: the time off ended yesterday, so today starts the way back.
+export function feelingBetter(record, today) {
+  const y = shift(today, -1)
+  return { ...record, endsOn: y < record.from ? record.from : y, checks: { ...(record.checks ?? {}), [today]: 'better' } }
+}
+// The check-in shows from the day after the start through the day after the end, until answered that day.
+export function needsCheckIn(record, today) {
+  const end = timeOffEnd(record)
+  return Boolean(end && today > record.from && today <= shift(end, 1) && !record.checks?.[today])
 }
 
 export const NOT_MEDICAL = 'A rule of thumb, not medical advice. Change your answers as things change.'

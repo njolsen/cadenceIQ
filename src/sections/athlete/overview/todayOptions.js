@@ -128,7 +128,8 @@ export function loadContext(rides, day) {
 // is heavy or the window is too short. coach: what the coach would ride: `matches` names the
 // choice it agrees with ('plan' / 'pick' / 'easier'), else `option` is its own version (the
 // plan trimmed, or the advice's workout) and `change` says what changed.
-export function todayOptions({ scores, load = null, planned = null, race = null, week = null }) {
+// limit: easing back after time off (CIQ-182, planAdjust.js choiceLimit()): { max step, why }.
+export function todayOptions({ scores, load = null, planned = null, race = null, week = null, limit = null }) {
   const avail = Math.round((scores.availHours ?? 0) * 60)
   const readiness = scores.adviceReadiness
   const hasLoad = load?.ctl != null && load?.atl != null
@@ -144,7 +145,8 @@ export function todayOptions({ scores, load = null, planned = null, race = null,
   // The advice, stepped down until it fits the window.
   let advice = STEP_OF_KIND[scores.rec.kind] ?? 0
   while (advice > 0 && template(advice, scores.rec.kind === 'long' ? 'long' : 'hard', avail) == null) advice--
-  const mid = hasPlan ? STEP_OF_KIND[plannedInfo.kind] : advice
+  if (limit) advice = Math.min(advice, limit.max)
+  const mid = hasPlan ? Math.min(STEP_OF_KIND[plannedInfo.kind], limit?.max ?? 4) : advice
 
   function build(role, { step, name, info, blocks = null, why, note = null, planned: isPlanned = false }) {
     const tomorrow = hasLoad ? stepLoad(load, (load.doneTss ?? 0) + (info.tss ?? 0)).tsb : null
@@ -200,6 +202,7 @@ export function todayOptions({ scores, load = null, planned = null, race = null,
     max = advice
     capped = `${load.last7Tss} TSS in the last 7 days is well above your usual week (${usualWeek}), so not today.`
   }
+  if (limit && limit.max < max) { max = limit.max; capped = limit.why }
   const up = mid + 1
   let push = null
   if (up <= max) {

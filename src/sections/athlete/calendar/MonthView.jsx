@@ -8,12 +8,13 @@ import { PHASE_COLORS } from '../season/seasonPlan'
 import SeasonWeekTag from './SeasonWeekTag'
 import { weekTarget } from '../season/weekTarget'
 import { garminLabel, fromGarmin } from '../../../lib/garmin'
+import { STATUS_LABEL } from '../overview/planAdjust'
 
 // The day's ride recorded by a Garmin device, for Garmin's attribution (CIQ-114).
 const garminAct = day => (day.all ?? [day.primary]).find(fromGarmin)
 
 // MonthView renders only the scrollable grid content — nav/headers live in WeeklyCalendar
-export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDayAdd, onDaySelectItem, onRemoveItem, onCopyItem, onPasteToDay, getDaySummary, userWorkouts, copiedItem, scheduleBlocks = [], booked = {}, seasonWeeks = [], trainingPlan = null, onActivitySelect }) {
+export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDayAdd, onDaySelectItem, onRemoveItem, onCopyItem, onPasteToDay, getDaySummary, userWorkouts, copiedItem, scheduleBlocks = [], booked = {}, seasonWeeks = [], trainingPlan = null, timeOffNotes = {}, onActivitySelect }) {
   const today = TODAY
   const seasonWeek = Object.fromEntries(seasonWeeks.map(w => [w.start, w])) // CIQ-36: by Monday
   const [contextMenu, setContextMenu] = useState(null)
@@ -161,8 +162,18 @@ export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDay
                               </div>
                             )}
 
+                            {/* Time off (CIQ-182): the plan stays as written here, with what changed marked */}
+                            {timeOffNotes[dateStr] && (timeOffNotes[dateStr].status || timeOffNotes[dateStr].movedIn.length > 0) && (
+                              <div className="mt-1 text-[10px] leading-tight" style={{ color: 'var(--color-text-muted)' }}>
+                                {timeOffNotes[dateStr].status && <span className="font-semibold px-1 rounded" style={{ backgroundColor: 'rgb(var(--rgb-bad) / 0.08)', color: 'var(--color-bad-text)' }}>{STATUS_LABEL[timeOffNotes[dateStr].status]}</span>}
+                                {timeOffNotes[dateStr].movedIn.map(n => <span key={n} className="block truncate" title={`${n}: moved here after time off`}>★ Moved here: {n}</span>)}
+                              </div>
+                            )}
+
                             {/* User-added items — each in its own mini-box */}
                             {(userWorkouts[dateStr] ?? []).map((w, wi2) => {
+                              const cleared = timeOffNotes[dateStr]?.cleared.includes(w.id)
+                              const easedTo = timeOffNotes[dateStr]?.eased[w.id]?.name
                               const color  = ITEM_TYPE_COLOR[w.type] ?? 'var(--color-blue)'
                               const bg     = w.type === 'gym'   ? 'rgb(var(--rgb-icon) / 0.08)'
                                            : w.type === 'event' ? 'rgb(var(--rgb-pink) / 0.06)'
@@ -175,12 +186,13 @@ export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDay
                               const label = w.name || (w.type === 'gym' ? 'Gym' : w.type === 'event' ? 'Event' : w.type === 'plan' ? 'Life Event' : 'Ride')
                               return (
                                 <div key={wi2} className="rounded-lg px-1 sm:px-2 py-1.5 mt-1 cursor-pointer min-w-0"
-                                  style={{ backgroundColor: bg, border: `0.5px solid ${border}` }}
+                                  style={{ backgroundColor: bg, border: `0.5px solid ${border}`, opacity: cleared ? 0.5 : 1 }}
+                                  title={cleared ? 'Cleared for time off' : easedTo ? `Eased for time off: ${easedTo}` : undefined}
                                   onClick={e => { e.stopPropagation(); onDaySelectItem(dateStr, w.id) }}
                                   onContextMenu={e => { e.preventDefault(); e.stopPropagation(); setContextMenu({ dateStr, itemId: w.id, item: w, label, x: e.clientX, y: e.clientY }) }}>
                                   <div className="flex items-center gap-1.5 min-w-0">
                                     <SportIcon type={w.type} size={12} color={color} />
-                                    <span className="text-xs font-medium truncate min-w-0" style={{ color }}>{label}</span>
+                                    <span className="text-xs font-medium truncate min-w-0" style={{ color, textDecoration: cleared ? 'line-through' : undefined }}>{label}</span>
                                     {w.planId && (
                                       <span className="ml-auto shrink-0 hidden sm:inline text-[11px] font-semibold px-1 rounded"
                                         style={{ color: 'var(--color-text-muted)', backgroundColor: 'rgb(var(--rgb-ink) / 0.06)' }}
@@ -189,7 +201,8 @@ export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDay
                                       </span>
                                     )}
                                   </div>
-                                  {w.tss > 0 && (
+                                  {easedTo && <p className="text-[10px] mt-0.5 truncate" style={{ color: 'var(--color-text-muted)' }}>→ {easedTo}</p>}
+                                  {w.tss > 0 && !cleared && !easedTo && (
                                     <p className="data-value text-[10px] font-semibold mt-0.5" style={{ color }}>~{w.tss}<span className="hidden sm:inline"> TSS</span></p>
                                   )}
                                 </div>
