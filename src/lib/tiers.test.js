@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { currentTier, inForce, atLeast, tierLine, TIERS } from './tiers'
+import { currentTier, inForce, atLeast, tierLine, TIERS, BETA, grantEnd, grantEndsOn, viewedTier } from './tiers'
 
 const NOW = Date.parse('2026-12-17T12:00:00Z')
 const row = (tier, source, starts_at, ends_at = null) => ({ tier, source, starts_at, ends_at })
@@ -39,5 +39,22 @@ describe('which tier a rider is on (CIQ-157)', () => {
     expect(tierLine({ source: 'beta', endsAt: '2027-03-31T12:00:00Z' })).toBe('Beta grant until March 31, 2027')
     expect(tierLine({ source: 'billing', endsAt: null })).toBe('Paid plan')
     expect(tierLine({ source: null })).toBe(null)
+  })
+})
+
+describe('beta grants and the owner\'s View as (CIQ-159)', () => {
+  it('ends a grant at the end of its last day, and reads the day back', () => {
+    expect(grantEnd(BETA.endsOn)).toBe('2027-08-31T23:59:59Z')
+    expect(grantEndsOn('2027-08-31T23:59:59+00:00')).toBe('2027-08-31')
+    expect(grantEndsOn(null)).toBe(null)
+    expect(currentTier([{ tier: 'base', source: 'beta', ends_at: grantEnd('2027-08-31') }], Date.parse('2027-08-31T20:00:00Z')).tier).toBe('base')
+    expect(currentTier([{ tier: 'base', source: 'beta', ends_at: grantEnd('2027-08-31') }], Date.parse('2027-09-01T00:00:00Z')).tier).toBe('free')
+  })
+
+  it('previews a tier only when one is picked', () => {
+    const real = { tier: 'base', name: 'Base', source: 'beta', endsAt: '2027-08-31T23:59:59Z' }
+    expect(viewedTier(real, null)).toBe(real)
+    expect(viewedTier(real, 'nonsense')).toBe(real)
+    expect(viewedTier(real, 'peak')).toEqual({ tier: 'peak', name: 'Peak', source: null, endsAt: null, preview: true })
   })
 })

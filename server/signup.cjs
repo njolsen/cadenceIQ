@@ -14,7 +14,7 @@
 
 const express = require('express')
 const { getAdmin } = require('./supabaseAdmin.cjs')
-const { allUsers, isRemoved, adminIds, activeRiders, loadSignupSettings } = require('./riders.cjs')
+const { grantBeta, allUsers, isRemoved, adminIds, activeRiders, loadSignupSettings } = require('./riders.cjs')
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify'
@@ -74,13 +74,16 @@ function signupRouter({ frontendOrigin, getDb = getAdmin, captchaSecret = proces
       const existing = (await allUsers(db)).find(u => u.email?.toLowerCase() === email)
       if (existing && isRemoved(existing)) return res.json(SENT)
       const confirmed = existing && (existing.email_confirmed_at || existing.last_sign_in_at)
-      const { error } = confirmed
+      const { data, error } = confirmed
         ? await db.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: redirectTo } })
         : await db.auth.admin.inviteUserByEmail(email, { redirectTo })
       if (error) {
         if (error.status === 429) return fail(res, 429, 'Too many sign-ups right now. Try again in an hour, or join the waitlist')
         throw new Error(error.message)
       }
+      // A new account in the beta is a tester: Base until the beta ends (CIQ-159). The account
+      // stands without it; the owner sees Free in the Testers card and can set it.
+      if (!confirmed) await grantBeta(db, data?.user?.id).catch(err => console.error('Beta grant failed:', err.message))
       res.json(SENT)
     } catch (err) {
       console.error('Sign-up failed:', err.message)

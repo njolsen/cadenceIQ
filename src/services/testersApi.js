@@ -26,7 +26,7 @@ async function call(path, body) {
   return json
 }
 
-// → { testers: [{ id, email, name, admin, invitedAt, joinedAt, lastSignInAt, removed }], max }
+// → { testers: [{ id, email, name, admin, invitedAt, joinedAt, lastSignInAt, removed, tier, grant: { tier, endsOn } | null, activeDays, feedback }], max }
 export const loadTesters = () => call('/testers')
 // send: true → Supabase emails the invite ({ sent }); false → { link } to send yourself.
 export const inviteTester = (email, send) => call('/invite', { email, send })
@@ -46,3 +46,6 @@ export const loadStravaCapacity = () => call('/strava-capacity')
 export const loadStravaWebhook = () => call('/strava-webhook')
 export const turnOnStravaWebhook = () => call('/strava-webhook', {})
 export const loadGarminPush = () => call('/garmin-push')
+
+// A tester's tier (CIQ-159): sets their beta grant; 'free' removes it. endsOn 'YYYY-MM-DD'.
+export const setTesterTier = (id, tier, endsOn) => call(`/testers/${id}/tier`, { tier, endsOn })

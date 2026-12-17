@@ -13,6 +13,7 @@ function fakeDb(users, settings) {
   const from = name => {
     const builder = {
       select: () => builder,
+      upsert: (row, opts) => { calls.push(`grant ${row.user_id} ${row.tier} ${row.source}${opts.ignoreDuplicates ? ' keep' : ''}`); return Promise.resolve({ error: null }) },
       maybeSingle: () => Promise.resolve({ data: name === 'app_settings' ? settings : null, error: null }),
       then: (ok, bad) => Promise.resolve({ data: name === 'app_admins' ? [{ user_id: 'owner' }] : [], error: null }).then(ok, bad),
     }
@@ -25,7 +26,7 @@ function fakeDb(users, settings) {
       signInWithOtp: async ({ email, options }) => { calls.push(`link ${email} ${options.shouldCreateUser} ${options.emailRedirectTo}`); return { error: null } },
       admin: {
         listUsers: async () => ({ data: { users }, error: null }),
-        inviteUserByEmail: async (email, opts) => { calls.push(`invite ${email} ${opts.redirectTo}`); return { error: null } },
+        inviteUserByEmail: async (email, opts) => { calls.push(`invite ${email} ${opts.redirectTo}`); return { data: { user: { id: `id-${email}` } }, error: null } },
       },
     },
   }
@@ -83,14 +84,14 @@ describe('sign up from the landing page (CIQ-95)', () => {
     const r = await post({ email: ' New@Example.com ', ...ok })
     expect(await r.json()).toEqual({ sent: true })
     expect(verified).toEqual([['https://challenges.cloudflare.com/turnstile/v0/siteverify', 'turnstile-secret', 'tok']])
-    expect(db.calls).toEqual(['invite new@example.com https://app.test/athlete'])
+    expect(db.calls).toEqual(['invite new@example.com https://app.test/athlete', 'grant id-new@example.com base beta keep'])
   })
 
   it('answers the same for existing, invited and removed accounts, so accounts can\'t be found out', async () => {
     for (const email of ['member@example.com', 'invited@example.com', 'removed@example.com']) {
       expect(await (await post({ email, ...ok })).json()).toEqual({ sent: true })
     }
-    expect(db.calls).toEqual(['link member@example.com false https://app.test/athlete', 'invite invited@example.com https://app.test/athlete'])
+    expect(db.calls).toEqual(['link member@example.com false https://app.test/athlete', 'invite invited@example.com https://app.test/athlete', 'grant id-invited@example.com base beta keep'])
   })
 
   it('refuses a bad email, no agreement, a failed captcha, and sign-up while shut or full', async () => {

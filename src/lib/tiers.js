@@ -42,3 +42,27 @@ export function tierLine(t) {
   const until = new Date(t.endsAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
   return `${label} until ${until}`
 }
+
+// Beta testers (CIQ-159): every tester gets Base as a beta grant until the beta ends; the owner
+// can raise a closely involved tester to Peak, or drop one to Free, in Settings → Beta testers.
+// What testers keep after the beta is the owner's call (docs/tiers.md).
+export const BETA = { tier: 'base', endsOn: '2027-08-31' }
+
+// A grant's last day ('YYYY-MM-DD') → ends_at: the end of that day in UTC, so the date reads the
+// same in every US timezone.
+export const grantEnd = endsOn => `${endsOn}T23:59:59Z`
+// ends_at → its 'YYYY-MM-DD' (for the owner's date field).
+export const grantEndsOn = endsAt => (endsAt ? String(endsAt).slice(0, 10) : null)
+
+// The owner's 'View as' (CIQ-159): for their own session only, so they can check what each tier
+// sees. Kept in sessionStorage and never sent to the server: gates the server enforces (CIQ-158)
+// read the real grant.
+export const VIEW_AS_KEY = 'ciq_view_as'
+export const VIEW_AS_CHANGED = 'ciq:view-as'
+
+// The rider's tier with the owner's preview applied: → the tier for `viewAs`, marked preview.
+export function viewedTier(t, viewAs) {
+  const tier = TIER[viewAs]
+  if (!tier) return t
+  return { tier: tier.key, name: tier.name, source: null, endsAt: null, preview: true }
+}

@@ -30,7 +30,9 @@ function fakeDb(users, extra = {}) {
     }
     const builder = {
       select: () => builder,
-      eq: (col, v) => { q.filters.push([col, [v]]); if (q.op === 'delete') { calls.push(`delete ${name} ${v}`); return Promise.resolve({ error: null }) } return builder },
+      eq: (col, v) => { q.filters.push([col, [v]]); return builder },
+      lte: () => builder,
+      upsert: (row, opts) => { calls.push(`upsert ${name} ${row.user_id} ${row.tier} ${row.ends_at}${opts?.ignoreDuplicates ? ' keep' : ''}`); return Promise.resolve({ error: null }) },
       in: (col, v) => { q.filters.push([col, v]); return builder },
       not: () => builder,
       gte: () => builder,
@@ -38,7 +40,10 @@ function fakeDb(users, extra = {}) {
       limit: () => builder,
       delete: () => { q.op = 'delete'; return builder },
       maybeSingle: () => Promise.resolve({ data: run()[0] ?? null, error: null }),
-      then: (ok, bad) => Promise.resolve({ data: run(), count: run().length, error: null }).then(ok, bad),
+      then: (ok, bad) => {
+        if (q.op === 'delete') { calls.push(`delete ${name} ${q.filters.map(f => f[1][0]).join(' ')}`); return Promise.resolve({ error: null }).then(ok, bad) }
+        return Promise.resolve({ data: run(), count: run().length, error: null }).then(ok, bad)
+      },
     }
     return builder
   }
@@ -48,8 +53,8 @@ function fakeDb(users, extra = {}) {
     auth: {
       admin: {
         listUsers: async () => ({ data: { users }, error: null }),
-        inviteUserByEmail: async (email, opts) => { calls.push(`invite ${email} ${opts.redirectTo}`); return { error: null } },
-        generateLink: async ({ type, email }) => { calls.push(`link ${type} ${email}`); return { data: { properties: { action_link: 'https://example.test/verify?token=x' } }, error: null } },
+        inviteUserByEmail: async (email, opts) => { calls.push(`invite ${email} ${opts.redirectTo}`); return { data: { user: { id: `new-${email}` } }, error: null } },
+        generateLink: async ({ type, email }) => { calls.push(`link ${type} ${email}`); return { data: { user: { id: `new-${email}` }, properties: { action_link: 'https://example.test/verify?token=x' } }, error: null } },
         updateUserById: async (id, { ban_duration }) => { calls.push(`ban ${id} ${ban_duration}`); return { error: null } },
       },
     },
@@ -105,7 +110,10 @@ describe('admin routes (CIQ-28)', () => {
   it('invites by email or returns a link, back to the app', async () => {
     expect(await (await post('/invite', { email: ' New@Example.com ', send: true })).json()).toEqual({ sent: true })
     expect(await (await post('/invite', { email: 'd@example.com', send: false })).json()).toEqual({ link: 'https://example.test/verify?token=x' })
-    expect(db.calls).toEqual(['invite new@example.com https://app.test/athlete', 'link invite d@example.com'])
+    expect(db.calls).toEqual([
+      'invite new@example.com https://app.test/athlete', 'upsert entitlements new-new@example.com base 2027-08-31T23:59:59Z keep',
+      'link invite d@example.com', 'upsert entitlements new-d@example.com base 2027-08-31T23:59:59Z keep',
+    ])
   })
 
   it('re-invites someone who never signed in, but not a member or a removed tester', async () => {
@@ -199,5 +207,44 @@ describe('Strava capacity (CIQ-140)', () => {
     } finally {
       if (prev === undefined) delete process.env.STRAVA_ATHLETE_LIMIT; else process.env.STRAVA_ATHLETE_LIMIT = prev
     }
+  })
+
+  describe('tiers (CIQ-159)', () => {
+    it('lists each tester\'s tier, beta grant and involvement, without reading their data', async () => {
+      const recent = new Date(Date.now() - 2 * 86400000).toISOString()
+      const day = recent.slice(0, 10)
+      db = fakeDb(users, {
+        entitlements: [{ user_id: 't1', tier: 'peak', source: 'beta', starts_at: '2026-12-01T00:00:00Z', ends_at: '2027-08-31T23:59:59Z' }],
+        schedule_days: [{ user_id: 't1', date: day }, { user_id: 't1', date: '2026-12-16' }],
+        feedback: [{ user_id: 't1' }, { user_id: 't2' }],
+      })
+      const r = await (await fetch(`${base}/testers`)).json()
+      const t1 = r.testers.find(t => t.id === 't1')
+      expect(t1.tier).toMatchObject({ tier: 'peak', source: 'beta' })
+      expect(t1.grant).toEqual({ tier: 'peak', endsOn: '2027-08-31' })
+      expect(t1.activeDays).toBe(2)
+      expect(t1.feedback).toBe(1)
+      const t2 = r.testers.find(t => t.id === 't2')
+      expect(t2.tier.tier).toBe('free')
+      expect(t2.grant).toBe(null)
+    })
+
+    it('sets a tester\'s beta grant, or removes it for Free', async () => {
+      expect((await post('/testers/t1/tier', { tier: 'peak', endsOn: '2027-06-30' })).status).toBe(200)
+      expect((await post('/testers/t2/tier', { tier: 'free' })).status).toBe(200)
+      expect(db.calls).toEqual(['upsert entitlements t1 peak 2027-06-30T23:59:59Z', 'delete entitlements t2 beta'])
+    })
+
+    it('refuses a bad tier or date, the owner, and an unknown id', async () => {
+      expect((await post('/testers/t1/tier', { tier: 'gold', endsOn: '2027-06-30' })).status).toBe(400)
+      expect((await post('/testers/t1/tier', { tier: 'base', endsOn: '2020-01-01' })).status).toBe(400)
+      expect((await post('/testers/t1/tier', { tier: 'base', endsOn: '2099-01-01' })).status).toBe(400)
+      expect((await post('/testers/t1/tier', { tier: 'base' })).status).toBe(400)
+      expect((await post(`/testers/${OWNER}/tier`, { tier: 'peak', endsOn: '2027-06-30' })).status).toBe(400)
+      expect((await post('/testers/nobody/tier', { tier: 'peak', endsOn: '2027-06-30' })).status).toBe(404)
+      expect(db.calls).toEqual([])
+      asUser = 't1'
+      expect((await post('/testers/t1/tier', { tier: 'peak', endsOn: '2027-06-30' })).status).toBe(403)
+    })
   })
 })
