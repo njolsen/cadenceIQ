@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import Logo from '../../components/Logo'
 import Avatar from '../../components/Avatar'
@@ -8,7 +8,8 @@ import { useProfile } from '../../context/ProfileContext'
 import { useConnections } from '../../hooks/useConnections'
 import { SETTINGS_PARAM } from '../../lib/connections'
 import { tierLine } from '../../lib/tiers'
-import { loadTier } from '../../services/tierApi'
+import { setViewAs } from '../../services/tierApi'
+import { useTier } from '../../hooks/useTier'
 import '../landing/landing.css'
 
 const muted = { color: 'var(--color-text-muted)' }
@@ -31,18 +32,27 @@ function Section({ title, children, action }) {
 
 // Your plan (CIQ-157): the tier from the rider's entitlements, never a made-up value while it loads
 // or when the read fails. Free, with no grant, still says the beta is free.
-function PlanBody({ tier, onRetry }) {
+function PlanBody({ tier }) {
   if (tier.status === 'loading') return <p className="m-0 text-[15px]" style={muted}>Loading your plan…</p>
   if (tier.status === 'error') {
     return (
       <p className="m-0 text-[15px]" style={muted}>
         {tier.message}.{' '}
-        <button type="button" onClick={onRetry} className="font-semibold" style={{ color: 'var(--color-blue-text)' }}>Retry</button>
+        <button type="button" onClick={tier.retry} className="font-semibold" style={{ color: 'var(--color-blue-text)' }}>Retry</button>
       </p>
     )
   }
-  const t = tier.value
+  const t = tier.tier
   const line = tierLine(t)
+  if (t.preview) {
+    return (
+      <p className="m-0 text-[15px]" style={muted}>
+        <span className="text-[16px] font-semibold" style={{ color: 'var(--color-text)' }}>{t.name}</span>{' '}
+        · you&apos;re viewing the app as {t.name} (owner&apos;s View as, this tab only).{' '}
+        <button type="button" onClick={() => setViewAs(null)} className="font-semibold" style={{ color: 'var(--color-blue-text)' }}>Back to my plan</button>
+      </p>
+    )
+  }
   return (
     <>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -66,17 +76,8 @@ export default function AccountPage() {
   const { user, signOut } = useAuth()
   const { profile } = useProfile()
   const { rows } = useConnections()
-  const [tier, setTier] = useState({ status: 'loading' })
+  const tier = useTier()
   useEffect(() => { document.title = 'Your account · CadenceIQ' }, [])
-
-  const userId = user?.id
-  const readTier = useCallback(() => {
-    setTier({ status: 'loading' })
-    loadTier(userId)
-      .then(value => setTier({ status: 'ok', value }))
-      .catch(err => setTier({ status: 'error', message: err.message }))
-  }, [userId])
-  useEffect(() => { readTier() }, [readTier])
 
   const name = [profile.firstName, profile.lastName].filter(Boolean).join(' ')
   const apps = rows.filter(r => r.kind === 'oauth' || r.kind === 'key' || r.kind === 'local')
@@ -101,7 +102,7 @@ export default function AccountPage() {
       </div>
 
       <main className="max-w-[880px] mx-auto px-5 py-8 grid gap-5">
-        <Section title="Your plan"><PlanBody tier={tier} onRetry={readTier} /></Section>
+        <Section title="Your plan"><PlanBody tier={tier} /></Section>
 
         <Section title="Connected apps"
           action={<Link to={`/athlete?${SETTINGS_PARAM}=connections`} className="text-[15px] font-semibold whitespace-nowrap">Manage connections</Link>}>

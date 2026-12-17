@@ -12,7 +12,7 @@
 
 const express = require('express')
 const { getAdmin, forgetUser } = require('./supabaseAdmin.cjs')
-const { MODES, allUsers, isRemoved, adminIds, activeRiders, loadSignupSettings, saveSignupSettings } = require('./riders.cjs')
+const { grantBeta, MODES, allUsers, isRemoved, adminIds, activeRiders, loadSignupSettings, saveSignupSettings } = require('./riders.cjs')
 const { DEFAULT_MODEL, loadCoachSettings, saveCoachSettings, periodStarts } = require('./coachLimits.cjs')
 const stravaWebhook = require('./stravaWebhook.cjs')
 const garminPush = require('./garminPush.cjs')
@@ -23,6 +23,9 @@ const SYNCED = ['strava', 'whoop', 'oura']    // the providers the nightly job s
 const SYNC_HISTORY_DAYS = 21
 const FOREVER = '876000h' // Supabase bans for a duration: 100 years
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const DATE = /^\d{4}-\d{2}-\d{2}$/
+const ACTIVE_DAYS = 30      // involvement window on the Testers card (CIQ-159)
+const MAX_GRANT_DAYS = 3 * 365
 
 const fail = (res, status, error) => res.status(status).json({ error })
 
@@ -33,7 +36,7 @@ async function isAdmin(db, userId) {
 }
 
 // auth user + profile → what the Testers card shows.
-function tester(u, profile, admins) {
+function tester(u, profile, admins, extra = {}) {
   const name = [profile?.first_name, profile?.last_name].filter(Boolean).join(' ')
   return {
     id: u.id,
@@ -44,7 +47,35 @@ function tester(u, profile, admins) {
     joinedAt: u.email_confirmed_at ?? u.confirmed_at ?? null,
     lastSignInAt: u.last_sign_in_at ?? null,
     removed: isRemoved(u),
+    ...extra,
   }
+}
+
+// What the owner sees to judge a tester's tier (CIQ-159), per rider id: their tier in force, their
+// beta grant (the picker edits it), and how involved they've been in the last ACTIVE_DAYS days:
+// days the Overview was opened (a schedule_days row with a readiness snapshot; only ids and dates
+// are read, never what's in it) and feedback sent (counted, not read).
+async function tiersAndInvolvement(db, ids) {
+  const { currentTier, grantEndsOn } = await import('../src/lib/tiers.js')
+  const { toIsoDate } = await import('../src/lib/dates.js')
+  const since = new Date(Date.now() - ACTIVE_DAYS * 86400000)
+  const [grants, days, notes] = await Promise.all([
+    db.from('entitlements').select('user_id, tier, source, starts_at, ends_at').in('user_id', ids),
+    db.from('schedule_days').select('user_id, date').in('user_id', ids).gte('date', toIsoDate(since)).lte('date', toIsoDate(new Date())).not('readiness', 'is', null),
+    db.from('feedback').select('user_id').in('user_id', ids).gte('created_at', since.toISOString()),
+  ])
+  const failed = [grants, days, notes].find(r => r.error)
+  if (failed) throw new Error(`Couldn't read tiers and activity (${failed.error.message})`)
+  return new Map(ids.map(id => {
+    const mine = grants.data.filter(g => g.user_id === id)
+    const beta = mine.find(g => g.source === 'beta')
+    return [id, {
+      tier: currentTier(mine),
+      grant: beta ? { tier: beta.tier, endsOn: grantEndsOn(beta.ends_at) } : null,
+      activeDays: days.data.filter(r => r.user_id === id).length, // one row per rider per date
+      feedback: notes.data.filter(r => r.user_id === id).length,
+    }]
+  }))
 }
 
 // getDb: the service-key client (tests pass a fake). captcha: whether the server has the
@@ -72,14 +103,16 @@ function adminRouter({
   router.get('/testers', async (req, res) => {
     try {
       const users = await allUsers(req.db)
-      const [{ data: profiles, error }, admins, settings] = await Promise.all([
-        req.db.from('profiles').select('id, first_name, last_name').in('id', users.map(u => u.id)),
+      const ids = users.map(u => u.id)
+      const [{ data: profiles, error }, admins, settings, extras] = await Promise.all([
+        req.db.from('profiles').select('id, first_name, last_name').in('id', ids),
         adminIds(req.db),
         loadSignupSettings(req.db),
+        tiersAndInvolvement(req.db, ids),
       ])
       if (error) throw new Error(error.message)
       const byId = new Map(profiles.map(p => [p.id, p]))
-      const list = users.map(u => tester(u, byId.get(u.id), admins))
+      const list = users.map(u => tester(u, byId.get(u.id), admins, extras.get(u.id)))
         .sort((a, b) => Number(b.admin) - Number(a.admin) || (a.invitedAt ?? a.joinedAt ?? '').localeCompare(b.invitedAt ?? b.joinedAt ?? ''))
       res.json({ testers: list, max: settings.maxRiders })
     } catch (err) {
@@ -99,17 +132,23 @@ function adminRouter({
       if (activeRiders(users, admins, existing?.id) >= maxRiders) return fail(res, 409, `The beta is full (${maxRiders} riders). Remove one or raise the limit first`)
 
       const redirectTo = `${frontendOrigin}/athlete`
+      // Every tester starts on Base until the beta ends (CIQ-159). The invite stands without it:
+      // the answer says so and the owner sets it in the list.
+      const grant = id => grantBeta(req.db, id).then(() => ({}), err => {
+        console.error('Beta grant failed:', err.message)
+        return { grantFailed: true }
+      })
       if (req.body?.send) {
-        const { error } = await req.db.auth.admin.inviteUserByEmail(email, { redirectTo })
+        const { data, error } = await req.db.auth.admin.inviteUserByEmail(email, { redirectTo })
         if (error) {
           if (error.status === 429) return fail(res, 429, "Supabase's free email limit was hit (a few emails an hour). Copy the invite link instead and send it yourself")
           throw new Error(error.message)
         }
-        return res.json({ sent: true })
+        return res.json({ sent: true, ...(await grant(data?.user?.id)) })
       }
       const { data, error } = await req.db.auth.admin.generateLink({ type: 'invite', email, options: { redirectTo } })
       if (error) throw new Error(error.message)
-      res.json({ link: data.properties.action_link })
+      res.json({ link: data.properties.action_link, ...(await grant(data?.user?.id)) })
     } catch (err) {
       console.error('Supabase invite failed:', err.message)
       fail(res, 502, `Couldn't invite: ${err.message}`)
@@ -235,6 +274,34 @@ function adminRouter({
       fail(res, 502, err.message)
     }
   }
+  // A tester's tier (CIQ-159): { tier: 'free' | 'base' | 'peak', endsOn: 'YYYY-MM-DD' }. Sets
+  // their beta grant; Free removes it (the grant only: nothing of theirs is deleted). Other
+  // grants (paid, given by CadenceIQ) aren't touched here.
+  router.post('/testers/:id/tier', async (req, res) => {
+    const id = req.params.id
+    const tier = req.body?.tier
+    const endsOn = String(req.body?.endsOn ?? '')
+    if (!['free', 'base', 'peak'].includes(tier)) return fail(res, 400, 'Choose Free, Base or Peak')
+    const { toIsoDate } = await import('../src/lib/dates.js')
+    const { grantEnd } = await import('../src/lib/tiers.js')
+    const today = toIsoDate(new Date())
+    const latest = toIsoDate(new Date(Date.now() + MAX_GRANT_DAYS * 86400000))
+    if (tier !== 'free' && (!DATE.test(endsOn) || endsOn <= today || endsOn > latest)) return fail(res, 400, 'Pick an end date after today and within 3 years')
+    try {
+      if (id === req.userId || (await isAdmin(req.db, id))) return fail(res, 400, "The owner's own plan isn't set here: use View as")
+      const users = await allUsers(req.db)
+      if (!users.some(u => u.id === id)) return fail(res, 404, 'No such tester')
+      const q = req.db.from('entitlements')
+      const { error } = tier === 'free'
+        ? await q.delete().eq('user_id', id).eq('source', 'beta')
+        : await q.upsert({ user_id: id, tier, source: 'beta', ends_at: grantEnd(endsOn), updated_at: new Date().toISOString() }, { onConflict: 'user_id,source' })
+      if (error) throw new Error(`Couldn't save their tier (${error.message})`)
+      res.json({ ok: true })
+    } catch (err) {
+      fail(res, 502, err.message)
+    }
+  })
+
   router.post('/testers/:id/remove', (req, res) => setRemoved(req, res, true))
   router.post('/testers/:id/restore', (req, res) => setRemoved(req, res, false))
 

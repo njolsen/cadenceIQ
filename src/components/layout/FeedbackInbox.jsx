@@ -69,7 +69,7 @@ export default function FeedbackInbox() {
               <div className="flex-1 min-w-0">
                 <p className="text-[12px] whitespace-pre-wrap break-words">{f.note}</p>
                 <p className="text-[10px] mt-1" style={{ color: 'var(--color-text-muted)' }}>
-                  {state.names[f.user_id] ?? 'A rider'} · {when(f.created_at)} · {f.page || '/'} · {f.viewport}{f.app_version ? ` · ${f.app_version}` : ''}
+                  {state.names[f.user_id] ?? 'A rider'} · {when(f.created_at)} · {f.page || '/'} · {f.viewport}{f.app_version ? ` · ${f.app_version}` : ''}{f.tier ? ` · ${f.tier[0].toUpperCase()}${f.tier.slice(1)}` : ''}
                 </p>
               </div>
             </div>

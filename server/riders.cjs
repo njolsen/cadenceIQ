@@ -37,4 +37,14 @@ async function saveSignupSettings(db, { mode, maxRiders }) {
   if (error) throw new Error(`Couldn't save the sign-up setting (${error.message})`)
 }
 
-module.exports = { MODES, allUsers, isRemoved, adminIds, activeRiders, loadSignupSettings, saveSignupSettings }
+// Every new tester's beta grant (CIQ-159): Base until the beta ends (BETA in src/lib/tiers.js).
+// Never lowers a grant the owner already changed (the row is left as it is).
+async function grantBeta(db, userId) {
+  if (!userId) throw new Error('No account to grant')
+  const { BETA, grantEnd } = await import('../src/lib/tiers.js')
+  const { error } = await db.from('entitlements')
+    .upsert({ user_id: userId, tier: BETA.tier, source: 'beta', ends_at: grantEnd(BETA.endsOn) }, { onConflict: 'user_id,source', ignoreDuplicates: true })
+  if (error) throw new Error(`Couldn't save the beta grant (${error.message})`)
+}
+
+module.exports = { grantBeta, MODES, allUsers, isRemoved, adminIds, activeRiders, loadSignupSettings, saveSignupSettings }

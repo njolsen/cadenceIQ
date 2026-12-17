@@ -66,7 +66,7 @@ export async function sendFeedback(userId, note, screenshot) {
 // it is a user_id: the inbox names riders from the Testers list (/api/admin/testers).
 export async function loadFeedback(limit = 50) {
   const { data, error } = await supabase.from('feedback')
-    .select('id, user_id, created_at, note, page, viewport, user_agent, app_version, screenshot_path, status')
+    .select('id, user_id, created_at, note, page, viewport, user_agent, app_version, screenshot_path, status, tier')
     .order('created_at', { ascending: false }).limit(limit)
   if (error) throw new Error("Couldn't load feedback")
   const paths = data.map(f => f.screenshot_path).filter(Boolean)
