@@ -7,6 +7,7 @@ import { getGoogleStatus, connectGoogle, disconnectGoogle, GOOGLE_DISCONNECTED }
 import { getGarminStatus, connectGarmin, disconnectGarmin } from '../services/garminApi'
 import { getZwiftStatus } from '../services/activitiesApi'
 import { getAppleStatus, createAppleKey, disconnectApple } from '../services/appleHealthApi'
+import { getOuraStatus, connectOura, disconnectOura } from '../services/ouraApi'
 import { loadLastSyncs } from '../services/syncRunsApi'
 import { connectionRows } from '../lib/connections'
 
@@ -23,6 +24,7 @@ export function useConnections() {
   const [zwift, setZwift] = useState(undefined)
   const [garmin, setGarmin] = useState(undefined)
   const [apple, setApple] = useState(undefined)
+  const [oura, setOura] = useState(undefined)
   const [appleKey, setAppleKey] = useState(null) // a new Apple Health key, shown once (CIQ-168)
   const [lastRuns, setLastRuns] = useState({})
   const [errors, setErrors] = useState({})
@@ -33,6 +35,7 @@ export function useConnections() {
     getZwiftStatus().then(setZwift).catch(() => setZwift(null))
     getGarminStatus().then(setGarmin).catch(() => setGarmin(null))
     getAppleStatus().then(setApple).catch(() => setApple(null))
+    getOuraStatus().then(setOura).catch(() => setOura(null))
     const offWhoop = () => setWhoop(s => (s ? { ...s, connected: false, name: null, connectedAt: null } : s))
     const offGoogle = () => setGoogle(s => (s ? { ...s, connected: false, name: null } : s))
     window.addEventListener(WHOOP_DISCONNECTED, offWhoop)
@@ -48,21 +51,22 @@ export function useConnections() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     const found = {}
-    const garminBack = params.has('garmin')
-    params.delete('garmin') // ?garmin=connected: the status above already shows it
-    for (const key of ['whoop', 'google', 'garmin']) {
+    const back = params.has('garmin') || params.has('oura')
+    params.delete('garmin') // ?garmin=connected / ?oura=connected: the status above already shows it
+    params.delete('oura')
+    for (const key of ['whoop', 'google', 'garmin', 'oura']) {
       if (!params.get(`${key}_error`)) continue
       found[key] = params.get(`${key}_error`)
       params.delete(`${key}_error`)
     }
-    if (!Object.keys(found).length && !garminBack) return
+    if (!Object.keys(found).length && !back) return
     setErrors(e => ({ ...e, ...found }))
     const rest = params.toString()
     window.history.replaceState({}, '', window.location.pathname + (rest ? `?${rest}` : ''))
   }, [])
 
-  const rows = useMemo(() => connectionRows({ strava: strava.status, whoop, google, zwift, garmin, apple }, { stravaSync: strava.sync, lastRuns, stravaWaiting }),
-    [strava.status, strava.sync, whoop, google, zwift, garmin, apple, lastRuns, stravaWaiting])
+  const rows = useMemo(() => connectionRows({ strava: strava.status, whoop, google, zwift, garmin, apple, oura }, { stravaSync: strava.sync, lastRuns, stravaWaiting }),
+    [strava.status, strava.sync, whoop, google, zwift, garmin, apple, oura, lastRuns, stravaWaiting])
 
   const fail = (key, err) => setErrors(e => ({ ...e, [key]: err.message }))
   const connect = useCallback(key => {
@@ -71,6 +75,7 @@ export function useConnections() {
     if (key === 'whoop') return connectWhoop().catch(err => fail(key, err))
     if (key === 'google') return connectGoogle().catch(err => fail(key, err))
     if (key === 'garmin') return connectGarmin().catch(err => fail(key, err))
+    if (key === 'oura') return connectOura().catch(err => fail(key, err))
     // Apple Watch: a new key for the Shortcut, shown once; the old key stops working.
     if (key === 'apple') {
       return createAppleKey().then(k => {
@@ -88,6 +93,7 @@ export function useConnections() {
       if (key === 'whoop') await disconnectWhoop()
       if (key === 'google') await disconnectGoogle()
       if (key === 'garmin') { await disconnectGarmin(); setGarmin(g => (g ? { ...g, connected: false, connectedAt: null } : g)) }
+      if (key === 'oura') { await disconnectOura(); setOura(o => (o ? { ...o, connected: false, connectedAt: null } : o)) }
       if (key === 'apple') { await disconnectApple(); setAppleKey(null); setApple(a => (a ? { ...a, connected: false, connectedAt: null } : a)) }
       return true
     } catch (err) {

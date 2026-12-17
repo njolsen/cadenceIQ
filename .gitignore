@@ -5,10 +5,14 @@
 
 # OAuth / session caches — contain live tokens, never commit
 .whoop-session.json
-.garmin-session.json   # retired (CIQ-16); the server deletes an old one at startup
+# retired (CIQ-16); the server deletes an old one at startup
+.garmin-session.json
 .strava-session.json
 .google-session.json
-.garmin-oauth-session.json   # official Garmin API (CIQ-39), local only
+# official Garmin API (CIQ-39), local only
+.garmin-oauth-session.json
+# Oura Ring (CIQ-170), local only
+.oura-session.json
 
 # Logs
 logs

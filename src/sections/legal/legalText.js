@@ -3,7 +3,7 @@
 // POLICY_VERSION whenever what riders agree to changes: everyone is asked again on next load.
 // Each section is { heading, text: [paragraphs] } or { heading, list: [items] } (or both).
 
-export const POLICY_VERSION = '2026-12-17.1'
+export const POLICY_VERSION = '2026-12-17.2'
 export const POLICY_DATE = 'December 17, 2026'
 
 // Shown on the pages when set (VITE_CONTACT_EMAIL); otherwise riders use the Feedback button.
@@ -14,7 +14,7 @@ export const CONTACT_EMAIL = import.meta.env.VITE_CONTACT_EMAIL || ''
 export const needsConsent = (profile, signedIn) => Boolean(signedIn) && profile?.consentVersion !== POLICY_VERSION
 
 export const CONSENT_POINTS = [
-  'CadenceIQ keeps your rides, your profile, and — if you connect Whoop or an Apple Watch — your recovery, heart-rate variability, resting heart rate and sleep, to give you training advice.',
+  'CadenceIQ keeps your rides, your profile, and — if you connect Whoop, an Oura Ring or an Apple Watch — your recovery, heart-rate variability, resting heart rate and sleep, to give you training advice.',
   'Only you see your data in the app. It is never sold and never used for ads. If you join a group, its members see only your first name, last initial and photo, the events you post and answer, and the races you choose to share with it; never your rides or health data.',
   'You can disconnect an app at any time, and ask for everything to be deleted.',
 ]
@@ -32,14 +32,14 @@ export const PRIVACY = [
       'Your sign-in email address.',
       'Your profile: name, location, photo, FTP, weight, power zones, units, time zone, racing categories and USA Cycling license number — whatever you choose to enter.',
       'Your rides: time, duration, distance, climbing, power, heart rate, cadence, calories and which bike, from Strava, Garmin Connect, Zwift, Whoop and .fit files you upload (rides from MyWhoosh and Rouvy come through these). From Garmin Connect we also keep the name of the device that recorded the ride, and for an indoor ride the app that recorded it (Zwift, MyWhoosh or Rouvy). From rides that carry second-by-second power (Garmin Connect and .fit files), we keep your best 1, 5, 8 and 20-minute power, so an FTP test can be filled in for you. From Strava we also keep the segment results of a recent ride when you open it (its PRs, KOM / QOM, top 10s and Local Legends), deleted with your other Strava data. We do not keep GPS tracks or maps.',
-      'Health data, if you connect Whoop: daily recovery, heart-rate variability (HRV), resting heart rate, sleep, strain and calories burned. If you connect an Apple Watch: what your own iPhone Shortcut sends from Apple Health each morning (HRV, resting heart rate, sleep and calories burned); nothing else is read from Apple Health, and Apple is not involved.',
+      'Health data, if you connect Whoop: daily recovery, heart-rate variability (HRV), resting heart rate, sleep, strain and calories burned. If you connect an Oura Ring: Oura’s daily readiness score, HRV, resting heart rate and sleep from your main sleep each night, and the day’s calories burned (read only; nothing else is read from Oura). If you connect an Apple Watch: what your own iPhone Shortcut sends from Apple Health each morning (HRV, resting heart rate, sleep and calories burned); nothing else is read from Apple Health, and Apple is not involved.',
       'Your days: wake and bed times, the commitments you add (and, if you connect Google Calendar or add a calendar by its link, the times and titles of the events for today and the next 7 days, saved on each of those days), how stressed, injured or ill you said you felt, and the readiness and advice the app showed you (worked out from your training history, your wearable’s recovery against your usual, your calendar, your season plan, training plan and races, and what you said you felt).',
       'Your plans and calendar: races (and, if you add them, your results: place, field size, time and a note), season dates and season plan, workouts and training plans.',
       'Groups, if you start or join one: the groups you’re in, events you post (title, time, place, details, link) and whether you’re going.',
       'Your answers to Build my plan, if you save them: goals, fitness, the time you have, work and family, injuries and preferences.',
       'Your garage: bikes, parts, wear, bike fits, and any bike photos or fit reports you upload.',
       'Feedback you send, with a picture of the screen if you leave that ticked.',
-      'The keys that let us read Strava, Garmin Connect, Whoop and Google Calendar for you (never your passwords for those apps), a fingerprint of your Apple Health key (the key itself is never kept), and the private links of calendars you add by link. These are stored encrypted, and a link is never shown again or included in your data download (its name and web address are).',
+      'The keys that let us read Strava, Garmin Connect, Whoop, Oura and Google Calendar for you (never your passwords for those apps), a fingerprint of your Apple Health key (the key itself is never kept), and the private links of calendars you add by link. These are stored encrypted, and a link is never shown again or included in your data download (its name and web address are).',
       'If you join the waitlist on the home page, without an account: your email address and when you joined. We use it only to email you when sign-up opens, and delete it when you ask.',
     ],
   },
@@ -53,7 +53,7 @@ export const PRIVACY = [
   {
     heading: 'Your health data',
     text: [
-      'Heart-rate variability, resting heart rate, sleep and recovery are health data. We keep and use them only with your explicit consent, given in the app before you start, and only to give you training advice. You can withdraw consent at any time by disconnecting Whoop or Apple Watch in Settings (nothing new is collected after that) and asking us to delete what was kept.',
+      'Heart-rate variability, resting heart rate, sleep and recovery are health data. We keep and use them only with your explicit consent, given in the app before you start, and only to give you training advice. You can withdraw consent at any time by disconnecting Whoop, Oura or Apple Watch in Settings (nothing new is collected after that) and asking us to delete what was kept.',
     ],
   },
   {
@@ -63,8 +63,9 @@ export const PRIVACY = [
       'Members of a group you’re in. They see your first name, the first letter of your last name and your photo; the group’s events and who said they’re going; and your upcoming races (name, date, priority, place) only if you turn on sharing for that group. They never see your rides, results, health data, plans, garage or anything else. Joining needs the group’s invite code; you can leave, and an owner can remove members or delete the group, at any time.',
       'The owner, who runs the database, can see stored data when that’s needed to fix a problem or answer your feedback, and does not look otherwise.',
       'The services the app runs on, which store or carry the data for us and may not use it for anything else: Supabase (database, sign-in and file storage, in the United States), Vercel (hosting, United States) and GitHub (runs the nightly sync).',
-      'The apps you connect (Strava, Garmin, Whoop, Google) receive our requests for your data, as you allowed when you connected them. We send them nothing else.',
+      'The apps you connect (Strava, Garmin, Whoop, Oura, Google) receive our requests for your data, as you allowed when you connected them. We send them nothing else.',
       'Rides that came from Strava are shown only to you, as Strava’s terms require, and are never sent to an AI model.',
+      'Oura: if you connect your Oura Ring, what we read from Oura is used only for your own readiness and health charts. It is never sent to an AI model, including our AI coach, and never used to train or improve AI models.',
       'Garmin Connect: if you connect it, Garmin sends us your activities (time, duration, distance, climbing, power, heart rate, cadence, calories and the device that recorded them). We use them only to show your rides and work out your training load, fitness and fatigue, and equipment wear, for you alone. They are stored with Supabase and served through Vercel, like the rest of your data. They are never sold, never shared with anyone else, never sent to an AI model and never used to train, evaluate or improve AI models. Disconnecting Garmin in Settings, or removing CadenceIQ in Garmin Connect, stops it and deletes the Garmin rides we saved.',
       'Build my plan gives you a prompt to paste into an AI chat of your choice. It holds only what you typed, and that service handles it under its own terms; we never send it anywhere ourselves.',
       'Mail you send to an @cadenceiqcycling.com address passes through Cloudflare Email Routing on its way to the owner’s inbox.',
@@ -85,7 +86,7 @@ export const PRIVACY = [
     list: [
       'See and correct your data in the app at any time.',
       'Leave a group, stop sharing your races with it, or take back an answer, in Social at any time.',
-      'Disconnect Strava, Garmin Connect, Whoop, Apple Watch or Google Calendar in Settings: we stop collecting from them at once and delete the keys. Disconnecting Strava or Garmin Connect also deletes the rides we saved from it, and Garmin is told to stop sending us your data.',
+      'Disconnect Strava, Garmin Connect, Whoop, Oura, Apple Watch or Google Calendar in Settings: we stop collecting from them at once and delete the keys. Disconnecting Strava or Garmin Connect also deletes the rides we saved from it, and Garmin is told to stop sending us your data.',
       'Download everything we keep about you, or delete your account and all of it, in Settings → Your data (or ask us to).',
     ],
   },
@@ -137,7 +138,7 @@ export const TERMS = [
   {
     heading: 'Connected apps',
     text: [
-      'Strava, Garmin, Whoop, Google and BikeReg are separate services with their own terms. CadenceIQ is not made by or endorsed by them, and it can only show what they provide.',
+      'Strava, Garmin, Whoop, Oura, Google and BikeReg are separate services with their own terms. CadenceIQ is not made by or endorsed by them, and it can only show what they provide.',
     ],
   },
   {

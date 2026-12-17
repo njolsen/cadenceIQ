@@ -16,6 +16,7 @@ const { getAuthUrl: getStravaAuthUrl, connectStrava, getStravaStatus, disconnect
 const { getAuthUrl: getGoogleAuthUrl, connectGoogle, getGoogleStatus, disconnectGoogle,
         getBusyEvents }                                                              = require('./google.cjs')
 const { getAuthUrl: getGarminAuthUrl, connectGarmin, getGarminStatus, disconnectGarmin } = require('./garmin.cjs')
+const { getAuthUrl: getOuraAuthUrl, connectOura, disconnectOura, ouraRouter } = require('./oura.cjs')
 const { pushRouter: garminPushRouter }                                              = require('./garminPush.cjs')
 const { createState, takeState }                                                    = require('./oauthState.cjs')
 const { getAdmin, userFromRequest }                                                 = require('./supabaseAdmin.cjs')
@@ -97,7 +98,7 @@ app.use('/api/coach', coachRouter())
 app.use('/api/plan-ai', planAiRouter())
 
 // Delete my account (CIQ-35): disconnect apps, delete files, delete the account (rows cascade).
-app.use('/api/account', accountRouter({ disconnects: [disconnectStrava, disconnectGoogle, disconnectWhoop, disconnectGarmin] }))
+app.use('/api/account', accountRouter({ disconnects: [disconnectStrava, disconnectGoogle, disconnectWhoop, disconnectGarmin, disconnectOura] }))
 
 
 // ─── Merge helpers ─────────────────────────────────────────────────────────────
@@ -358,6 +359,30 @@ app.post('/api/garmin/disconnect', async (_req, res) => {
     res.status(500).json({ error: err.message })
   }
 })
+
+// ─── Oura Ring (CIQ-170) ───────────────────────────────────────────────────────
+
+app.post('/api/oura/connect', (req, res) => startOAuth('oura', getOuraAuthUrl, req, res))
+
+// Oura redirects back with ?code and ?state (or ?error).
+app.get('/auth/oura/callback', async (req, res) => {
+  const { code, error } = req.query
+  debugLog('[Oura callback] code received:', Boolean(code), 'error:', error || 'none')
+  const fail = msg => res.redirect(`${FRONTEND_ORIGIN}/athlete?oura_error=${encodeURIComponent(msg)}`)
+  if (error || !code) return fail(error === 'access_denied' ? 'Oura access was declined' : 'Oura login failed')
+  const started = finishOAuth('oura', req, res)
+  if (!started) return fail('Oura login expired or was not started here. Try again')
+  try {
+    await asRider(started.userId, () => connectOura(code))
+    res.redirect(`${FRONTEND_ORIGIN}/athlete?oura=connected`)
+  } catch (err) {
+    console.error('/auth/oura/callback error:', err.message)
+    fail(err.message)
+  }
+})
+
+// status, sync (saves new days to recovery_days), disconnect
+app.use('/api/oura', ouraRouter())
 
 // ─── Google Calendar (read-only, CIQ-20) ───────────────────────────────────────
 

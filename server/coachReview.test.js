@@ -30,6 +30,7 @@ function fakeDb(tables) {
       select: (_c, o = {}) => { opts = o; return b },
       eq: (k, v) => { filters.push(r => r[k] === v); return b },
       neq: (k, v) => { filters.push(r => r[k] !== v); return b },
+      in: (k, vs) => { filters.push(r => vs.includes(r[k])); return b },
       gte: (k, v) => { filters.push(r => r[k] >= v); return b },
       lte: (k, v) => { filters.push(r => r[k] <= v); return b },
       order: () => b,

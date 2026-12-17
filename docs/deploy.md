@@ -36,6 +36,7 @@ Supabase key with that prefix is the publishable one.
 | `SUPABASE_SECRET_KEY` | Supabase → API Keys → **Secret** key | API only: never a `VITE_` variable |
 | `WHOOP_CLIENT_ID`, `WHOOP_CLIENT_SECRET` | developer.whoop.com app | API |
 | `WHOOP_REDIRECT_URI` | `https://<your-domain>/auth/whoop/callback` | API |
+| `OURA_CLIENT_ID`, `OURA_CLIENT_SECRET`, `OURA_REDIRECT_URI` | the Oura API app (CIQ-170, see Oura Ring below); redirect `https://<your-domain>/auth/oura/callback` | API |
 | `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` | strava.com/settings/api | API |
 | `STRAVA_REDIRECT_URI` | `https://<your-domain>/auth/strava/callback` | API |
 | `STRAVA_ATHLETE_LIMIT` (optional, not secret) | the athlete capacity on strava.com/settings/api ("My API Application"; 1 until Strava reviews the app, CIQ-139). Once that many riders are connected, the others see Garmin / .fit upload instead of Connect (CIQ-140). Unset: Connect always shows, with a note on Strava's limit. Raise it when Strava raises the capacity | API |
@@ -205,6 +206,30 @@ nonce cookie, nothing stored), `server/garminPush.cjs` (the pushes; the address 
 derived from `OAUTH_STATE_SECRET`, so changing that secret changes the addresses: re-enter them).
 Disconnect and Delete my account deregister the rider at Garmin, then delete their Garmin rides
 and tokens. Rides show "Garmin <device model>" under the title (Garmin's brand rules).
+
+## Oura Ring (CIQ-170)
+
+Oura's API is free. Until Oura reviews the app, at most 10 riders can connect it.
+
+1. **Register an app** at cloud.ouraring.com → API Applications (signed in with an Oura
+   account): name "CadenceIQ", the privacy and terms links (`https://<your-domain>/privacy`,
+   `/terms`), Redirect URI `https://<your-domain>/auth/oura/callback` (and
+   `http://localhost:3001/auth/oura/callback` for local work). Scope: **daily** only.
+2. Put the client ID and secret into Vercel (Production, **Sensitive** for the secret) as
+   `OURA_CLIENT_ID` / `OURA_CLIENT_SECRET`, plus `OURA_REDIRECT_URI` =
+   `https://<your-domain>/auth/oura/callback`; the same two as **Actions secrets** for the
+   nightly sync; locally in `.env`. Never in chat, the repo or a `VITE_` variable. Redeploy.
+3. Settings → Connections → **Connect** on Oura Ring. The first sync saves the last 180 days.
+4. Log steps 1–2 in `docs/security.md` section 8.
+
+How it works: `server/oura.cjs` (OAuth 2.0, `daily` scope, rotating refresh tokens kept in
+`integration_tokens` like Whoop's). On each Athlete page load the app asks the server to save new
+days (`POST /api/oura/sync`), and the nightly job does the same. Each day = daily readiness
+(→ recovery score), the main sleep (HRV, lowest heart rate, sleep time, efficiency, wake time)
+and daily activity (calories) in `recovery_days` with `source = 'oura'`. Oura's API agreement
+bars using its data for AI, so the coach never reads Oura days (`server/coachData.cjs`) and the
+Overview never sends Oura readings to it (`adviceFactors()`). Disconnect revokes at Oura and
+deletes the tokens; saved days stay until the rider deletes their account.
 
 ## Google Calendar (CIQ-20)
 

@@ -27,8 +27,9 @@ const level = kind => ({ rest: 0, easy: 1, endurance: 2, hard: 3, long: 3 }[kind
 // adviceFactors({ scores, whoop, baseline }) → up to 3 of [{ text, tone: 'good' |
 // 'medium' | 'bad' | 'neutral', ride? }], the inputs that weighed most on today's advice.
 // ride: true when the text holds numbers from rides (the past's parts: fresh and form, or a
-// readiness that counts them): those never go to the AI coach (storyFacts()), so no Strava or
-// Garmin data does.
+// readiness that counts them) or from Oura (CIQ-170: its readings, a recovery part or cap from
+// them, and a readiness that counts them): those never go to the AI coach (storyFacts()), so no
+// Strava, Garmin or Oura data does.
 // scores: dayScores() (its parts: past fresh / form, present recovery / life with its items;
 // its outlook);
 // whoop: internalHealth(); baseline: recoveryBaseline() | null.
@@ -37,9 +38,10 @@ export function adviceFactors({ scores, whoop = {}, baseline = null, limit = 3 }
   const add = (weight, text, t, ride = false) => out.push({ weight, text, tone: t, ride })
   const r = scores.adviceReadiness
   const parts = scores.parts ?? []
-  const fromRides = parts.some(p => p.group === 'past')
+  const oura = whoop.source === 'oura'
+  const noAi = p => p.group === 'past' || (oura && p.key === 'recovery')
 
-  add(80, `Readiness ${r}`, tone(r), fromRides)
+  add(80, `Readiness ${r}`, tone(r), parts.some(noAi))
 
   // The window: limiting when more time would have meant a bigger day.
   const avail = scores.availHours ?? 0
@@ -54,18 +56,18 @@ export function adviceFactors({ scores, whoop = {}, baseline = null, limit = 3 }
   if (whoop.recovery != null) {
     if (whoop.hrv != null && baseline?.hrv) {
       const pct = Math.round(((whoop.hrv - baseline.hrv) / baseline.hrv) * 100)
-      if (Math.abs(pct) >= 5) add(50 + Math.abs(pct), `HRV ${pct < 0 ? 'down' : 'up'} ${Math.abs(pct)}% on your 7-day average`, pct < 0 ? 'bad' : 'good')
+      if (Math.abs(pct) >= 5) add(50 + Math.abs(pct), `HRV ${pct < 0 ? 'down' : 'up'} ${Math.abs(pct)}% on your 7-day average`, pct < 0 ? 'bad' : 'good', oura)
     } else if (whoop.hrvTrend === 'down' || whoop.hrvTrend === 'up') {
-      add(35, `HRV ${whoop.hrvTrend} since yesterday`, whoop.hrvTrend === 'down' ? 'bad' : 'good')
+      add(35, `HRV ${whoop.hrvTrend} since yesterday`, whoop.hrvTrend === 'down' ? 'bad' : 'good', oura)
     }
     if (whoop.rhr != null && baseline?.rhr) {
       const diff = Math.round(whoop.rhr - baseline.rhr)
-      if (Math.abs(diff) >= 3) add(45 + Math.abs(diff) * 3, `Resting HR ${diff > 0 ? 'up' : 'down'} ${Math.abs(diff)} bpm on your average`, diff > 0 ? 'bad' : 'good')
+      if (Math.abs(diff) >= 3) add(45 + Math.abs(diff) * 3, `Resting HR ${diff > 0 ? 'up' : 'down'} ${Math.abs(diff)} bpm on your average`, diff > 0 ? 'bad' : 'good', oura)
     }
     if (whoop.sleep != null) {
       const h = Math.round(whoop.sleep * 10) / 10
-      if (h < 7) add(50 + (7 - h) * 20, `Only ${h} h of sleep`, 'bad')
-      else if (h >= 8) add(35, `${h} h of sleep`, 'good')
+      if (h < 7) add(50 + (7 - h) * 20, `Only ${h} h of sleep`, 'bad', oura)
+      else if (h >= 8) add(35, `${h} h of sleep`, 'good', oura)
     }
   }
 
@@ -78,14 +80,14 @@ export function adviceFactors({ scores, whoop = {}, baseline = null, limit = 3 }
     }
     const off = p.score - ORDINARY_DAY
     if (Math.abs(off) < 10) continue
-    add(40 + Math.abs(off) * p.weight, `${partText(p, scores.outlook)}: ${p.score}/100`, off > 0 ? 'good' : 'bad', p.group === 'past')
+    add(40 + Math.abs(off) * p.weight, `${partText(p, scores.outlook)}: ${p.score}/100`, off > 0 ? 'good' : 'bad', noAi(p))
   }
   // What it was judged against: the phase and a race close by (from the plan, not from rides).
   const o = scores.outlook
   if (o?.race && o.race.days <= 14) add(70, `${o.label}: an ${o.race.priority[0]} race in ${o.race.days} ${o.race.days === 1 ? 'day' : 'days'}`, 'neutral')
   else if (o && o.phase !== 'none') add(30, `${o.label} phase`, 'neutral')
   const CAP = { illness: 'Sick', injury: 'A major injury', recovery: 'A red recovery', noData: 'Only your day to go on (no rides yet, no wearable)' }
-  if (scores.cap) add(95, `${CAP[scores.cap.key]}: readiness capped at ${scores.cap.max}`, 'bad')
+  if (scores.cap) add(95, `${CAP[scores.cap.key]}: readiness capped at ${scores.cap.max}`, 'bad', oura && scores.cap.key === 'recovery')
 
   return out.sort((a, b) => b.weight - a.weight).slice(0, limit).map(({ text, tone: t, ride }) => (ride ? { text, tone: t, ride } : { text, tone: t }))
 }

@@ -61,6 +61,18 @@ describe('adviceFactors', () => {
     expect(f.map(x => x.text)).toContain('Base phase') // the plan, not rides
     expect(adviceFactors({ scores: scoresFor(day(4), 80) }).some(x => x.ride)).toBe(false)
   })
+  it('marks everything read from Oura, so it never goes to the AI coach (CIQ-170)', () => {
+    const scores = scoresFor(day(4), 40)
+    const whoop = { recovery: 40, hrv: 40, rhr: 58, sleep: 6, source: 'oura' }
+    const baseline = { hrv: 60, rhr: 50, sleep: 7.5 }
+    const f = adviceFactors({ scores, whoop, baseline, limit: 10 })
+    const sent = f.filter(x => !x.ride).map(x => x.text).join(' ')
+    expect(sent).not.toMatch(/HRV|Resting HR|sleep|Readiness|ecovery/)
+    expect(f.some(x => x.ride && /HRV/.test(x.text))).toBe(true)
+    // The same readings from Whoop may go.
+    const whoopF = adviceFactors({ scores, whoop: { ...whoop, source: 'whoop' }, baseline, limit: 10 })
+    expect(whoopF.some(x => x.ride)).toBe(false)
+  })
   it('falls back to the direction since yesterday when there is no baseline', () => {
     const d = day(4)
     const f = adviceFactors({ scores: scoresFor(d, 70), whoop: { recovery: 70, hrvTrend: 'down' } })

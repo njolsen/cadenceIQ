@@ -12,6 +12,10 @@
 // Garmin Connect (source 'garmin') are left out the same way: the owner's Garmin app says Garmin
 // data never goes to AI (CIQ-39).
 //
+// Oura (CIQ-170): Oura's API agreement bars using its data for AI, so recovery days with
+// source = 'oura' are left out of get_recovery (in the query and in code), and a journal day
+// that has an Oura row loses its recovery part (the score is re-averaged over life only).
+//
 // Also left out on purpose: names, emails, locations, ride titles and the day's schedule blocks
 // (Google Calendar event titles are personal).
 
@@ -27,6 +31,7 @@ const RIDE_COLUMNS = 'source, sport, sport_type, start_time, date, moving_time_s
 // Rows a lookup may pass on: never one from Strava or Garmin, whatever the query returned.
 const NO_AI_SOURCES = ['strava', 'garmin'] // Strava's terms; Garmin's: never to AI (CIQ-39)
 const withoutStrava = rows => rows.filter(r => !NO_AI_SOURCES.includes(r.source))
+const NO_AI_HEALTH = ['oura'] // Oura's API agreement: never to AI (CIQ-170)
 
 function addDays(iso, n) {
   const d = new Date(`${iso}T00:00:00Z`)
@@ -76,22 +81,27 @@ async function ridesBetween(db, userId, start, end, columns = RIDE_COLUMNS) {
 // out and the rest re-averaged; CIQ-123 snapshots had signed points and CIQ-122 ones a
 // 'yesterday' deduction, taken back off the score. A capped score stays the cap. With rides
 // counted, no advice either.
-function readinessForCoach(r) {
+function readinessForCoach(r, noRecovery = false) {
   if (!r) return null
   const parts = Array.isArray(r.parts) ? r.parts
     : (Array.isArray(r.deductions) ? r.deductions : []).map(d => ({ group: d.key === 'yesterday' ? 'past' : 'present', key: d.key, points: -d.points }))
   const past = parts.filter(p => p.group === 'past')
-  const present = parts.filter(p => p.group !== 'past')
+  const present = parts.filter(p => p.group !== 'past' && !(noRecovery && p.key === 'recovery'))
+  // A cap from the recovery (red recovery) says something about it: dropped with it.
+  const cap = noRecovery && r.cap === 'recovery' ? null : r.cap
   let score = r.score
-  if (!r.cap && parts.some(p => p.weight != null)) {
+  if (noRecovery && r.cap === 'recovery') {
+    const w = present.reduce((s, p) => s + (p.weight ?? 0), 0)
+    score = w ? Math.round(present.reduce((s, p) => s + p.score * p.weight, 0) / w) : null
+  } else if (!cap && parts.some(p => p.weight != null)) {
     const w = present.reduce((s, p) => s + p.weight, 0)
     score = w ? Math.round(present.reduce((s, p) => s + p.score * p.weight, 0) / w) : null
-  } else if (!r.cap) {
+  } else if (!cap) {
     score = Math.max(0, Math.min(100, r.score - past.reduce((s, p) => s + (p.points ?? 0), 0)))
   }
   return {
     score,
-    recovery: r.recovery ?? null,
+    recovery: noRecovery ? null : r.recovery ?? null,
     parts: present.map(({ key, score: s, points }) => (s != null ? { key, score: s } : { key, points })),
     life: Array.isArray(r.life) ? r.life : undefined,
     phase: r.phase ?? null,
@@ -151,9 +161,9 @@ const LOOKUPS = {
       const { start, end } = dateRange(input, today)
       const { data, error } = await db.from('recovery_days')
         .select('date, source, recovery_score, hrv_ms, resting_hr, sleep_hours, sleep_performance, strain')
-        .eq('user_id', userId).gte('date', start).lte('date', end).order('date')
+        .eq('user_id', userId).neq('source', 'oura').gte('date', start).lte('date', end).order('date')
       if (error) throw new Error('Could not read recovery')
-      return { start, end, days: data.map(d => ({
+      return { start, end, days: data.filter(d => !NO_AI_HEALTH.includes(d.source)).map(d => ({
         date: d.date, source: d.source, recovery_score: d.recovery_score, hrv_ms: d.hrv_ms, resting_hr: d.resting_hr,
         sleep_hours: d.sleep_hours != null ? Number(d.sleep_hours) : null, sleep_performance: d.sleep_performance,
         strain: d.strain != null ? Number(d.strain) : null,
@@ -166,11 +176,16 @@ const LOOKUPS = {
     input_schema: dateSchema(),
     run: async ({ db, userId, today }, input) => {
       const { start, end } = dateRange(input, today)
-      const { data, error } = await db.from('schedule_days').select('date, modifiers, readiness, choice')
-        .eq('user_id', userId).gte('date', start).lte('date', end).order('date')
-      if (error) throw new Error('Could not read the journal')
+      const [{ data, error }, oura] = await Promise.all([
+        db.from('schedule_days').select('date, modifiers, readiness, choice')
+          .eq('user_id', userId).gte('date', start).lte('date', end).order('date'),
+        db.from('recovery_days').select('date')
+          .eq('user_id', userId).in('source', NO_AI_HEALTH).gte('date', start).lte('date', end),
+      ])
+      if (error || oura.error) throw new Error('Could not read the journal')
+      const ouraDays = new Set(oura.data.map(d => d.date))
       return { start, end, days: data.filter(d => d.readiness).map(d => ({
-        date: d.date, stress: d.modifiers?.stress ?? 'none', injury: d.modifiers?.injury ?? 'none', illness: d.modifiers?.illness ?? 'none', readiness: readinessForCoach(d.readiness), picked: d.choice ? { option: d.choice.option, kind: d.choice.kind, label: d.choice.label, minutes: d.choice.minutes, tss: d.choice.tss } : null,
+        date: d.date, stress: d.modifiers?.stress ?? 'none', injury: d.modifiers?.injury ?? 'none', illness: d.modifiers?.illness ?? 'none', readiness: readinessForCoach(d.readiness, ouraDays.has(d.date)), picked: d.choice ? { option: d.choice.option, kind: d.choice.kind, label: d.choice.label, minutes: d.choice.minutes, tss: d.choice.tss } : null,
       })) }
     },
   },

@@ -3,8 +3,9 @@ import { toIsoDate } from '../lib/dates'
 import { apiFetch } from './apiFetch'
 import { healthDays } from '../lib/healthDays'
 import { withEstimates, BASELINE_DAYS } from '../lib/recoveryEstimate'
+import { syncOuraDaysNow } from './ouraApi'
 
-// Wearable days (Whoop; Apple Watch since CIQ-168): recovery, HRV, resting HR, sleep, strain saved per day: `recovery_days`
+// Wearable days (Whoop; Apple Watch since CIQ-168; Oura since CIQ-170): recovery, HRV, resting HR, sleep, strain saved per day: `recovery_days`
 // (one row per user, date and source), or localStorage when the app runs local-only.
 // The server builds the rows from Whoop (GET /api/whoop/days); this file saves and reads
 // them, so past days keep their recovery even when Whoop is slow or down.
@@ -22,7 +23,7 @@ const SOURCE       = 'whoop'
 const BACKFILL_DAYS = 180
 const OVERLAP_DAYS  = 3   // re-fetch the last few days: today's strain grows, late scores land
 // The wearables readiness reads (CIQ-168): one per date, the rider's pick first, else this order.
-const WEARABLE_SOURCES = ['whoop', 'apple']
+const WEARABLE_SOURCES = ['whoop', 'oura', 'apple']
 const COLUMNS = 'date, source, recovery_score, hrv_ms, resting_hr, sleep_hours, sleep_efficiency, sleep_performance, strain, calories, wake_time'
 
 const inDb = userId => Boolean(supabase && userId)
@@ -132,9 +133,17 @@ export function syncWhoopDays(userId) {
   return syncing.get(key)
 }
 
-// The Whoop sync running now, if any (resolves either way), so Health can read after it.
-export function whoopSyncDone(userId) {
-  return (syncing.get(userId ?? 'local') ?? Promise.resolve()).catch(() => {})
+// The wearable syncs running now (Whoop, Oura), if any (resolves either way), so Health can read after them.
+export function wearableSyncDone(userId) {
+  const key = userId ?? 'local'
+  return Promise.all([syncing.get(key), syncing.get(`oura:${key}`)].map(p => (p ?? Promise.resolve()).catch(() => {})))
+}
+
+// Oura (CIQ-170): the server reads Oura and saves the days itself; concurrent calls share one.
+export function syncOuraDays(userId) {
+  const key = `oura:${userId ?? 'local'}`
+  if (!syncing.has(key)) syncing.set(key, syncOuraDaysNow().finally(() => syncing.delete(key)))
+  return syncing.get(key)
 }
 
 async function runSync(userId) {

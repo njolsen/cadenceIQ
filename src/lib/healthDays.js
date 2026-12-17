@@ -4,8 +4,8 @@
 // source's day, never a mix: the first in HEALTH_SOURCES that saved that date.
 // A day: { date, source, recovery, hrv, rhr, sleep, strain, calories } (nulls where unknown).
 
-export const HEALTH_SOURCES = ['whoop', 'apple', 'garmin', 'manual']
-export const SOURCE_NAMES = { whoop: 'Whoop', apple: 'Apple Watch', garmin: 'Garmin', manual: 'entered by hand' }
+export const HEALTH_SOURCES = ['whoop', 'oura', 'apple', 'garmin', 'manual']
+export const SOURCE_NAMES = { whoop: 'Whoop', oura: 'Oura', apple: 'Apple Watch', garmin: 'Garmin', manual: 'entered by hand' }
 
 const rank = (s, preferred) => {
   if (preferred && s === preferred) return -1

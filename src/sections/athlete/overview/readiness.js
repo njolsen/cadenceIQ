@@ -15,6 +15,7 @@ export function internalHealth(live) {
     rhr:          live?.rhr ?? null,
     rhrTrend:     live?.rhrTrend ?? null,
     wakeTime:     live?.wakeTime ?? null,
+    source:       live?.source ?? null,   // the wearable's: Oura's never goes to the AI coach (CIQ-170)
   }
 }
 
