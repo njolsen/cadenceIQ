@@ -1,6 +1,7 @@
 import {
   WEIGHTS, FRESH_PER_DAY, FORM_AT_LINE, FORM_BELOW, RECOVERY_AT_USUAL, READINESS_CAP, MIN_CTL, lifeText,
 } from './readiness'
+import { ESTIMATE_WEIGHTS, USUAL_SCORE, POINTS_PER_SD, BASELINE_DAYS, MIN_DAYS, ESTIMATED_BY } from '../../../lib/recoveryEstimate'
 
 // The readiness formula written out for the rider (CIQ-124), from the same constants as
 // dayScores(), with today's inputs. ReadinessFormula.jsx draws it.
@@ -19,8 +20,11 @@ const NAMES = { fresh: 'Fresh', form: 'Form', recovery: 'Recovery', life: 'Life'
 const MISSING = {
   fresh: `Not counted: too few rides yet (fitness under ${MIN_CTL})`,
   form: `Not counted: too few rides yet (fitness under ${MIN_CTL})`,
-  recovery: 'Not counted: no recovery from your wearable this morning yet',
+  recovery: `Not counted: no recovery from your wearable this morning yet (a watch without its own score needs ${MIN_DAYS} days of readings first)`,
 }
+// A wearable without its own recovery score (CIQ-169): how CadenceIQ works one out.
+export const ESTIMATE_RULE = `Your wearable gives no recovery score, so it's ${ESTIMATED_BY}: ${USUAL_SCORE} + ${POINTS_PER_SD} × how far this morning sits from your own last ${BASELINE_DAYS} days, in your usual day-to-day spread (HRV ${pct(ESTIMATE_WEIGHTS.hrv)}, resting heart rate ${pct(ESTIMATE_WEIGHTS.rhr)}, sleep ${pct(ESTIMATE_WEIGHTS.sleep)}), 1–99`
+
 // No wearable at all (CIQ-167): said once, here, as what one would add, never as missing data.
 export const NO_WEARABLE = 'No wearable connected, so the other parts share its weight and nothing counts against you. A wearable would add this morning\'s recovery against your usual (Settings → Connections).'
 
@@ -28,7 +32,7 @@ function inputs(p, outlook) {
   switch (p.key) {
     case 'fresh': return `${p.value} TSS ÷ CTL ${p.ctl}`
     case 'form': return `${signed(p.value)}% of fitness, line ${signed(p.line)}%${outlook.phase !== 'none' ? ` (${outlook.label.toLowerCase()})` : ''}`
-    case 'recovery': return `${p.value} vs ${p.usual ? 'your usual' : 'a typical'} ${p.ref}`
+    case 'recovery': return `${p.value}${p.estimated ? ` (${ESTIMATED_BY})` : ''} vs ${p.usual ? 'your usual' : 'a typical'} ${p.ref}`
     default: return p.items.length ? p.items.map(i => `${lifeText(i)} ${signed(i.points)}`).join(', ') : 'Nothing booked or reported'
   }
 }
@@ -38,7 +42,7 @@ export function formulaRows(scores, { wearable = true } = {}) {
   const rows = Object.keys(WEIGHTS).map(key => {
     const p = by[key]
     return p
-      ? { key, name: NAMES[key], rule: FORMULA_RULES[key], inputs: inputs(p, scores.outlook), score: p.score, weight: pct(p.weight), points: p.points }
+      ? { key, name: NAMES[key], rule: p.estimated ? `${FORMULA_RULES[key]}. ${ESTIMATE_RULE}` : FORMULA_RULES[key], inputs: inputs(p, scores.outlook), score: p.score, weight: pct(p.weight), points: p.points }
       : { key, name: NAMES[key], rule: FORMULA_RULES[key], inputs: key === 'recovery' && !wearable ? NO_WEARABLE : MISSING[key], score: null, weight: null, points: null }
   })
   const counted = scores.parts.length < Object.keys(WEIGHTS).length

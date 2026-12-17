@@ -1,4 +1,5 @@
 import { gapsFromBlocks, toDec } from './dayTime'
+import { ESTIMATED_BY } from '../../../lib/recoveryEstimate'
 
 // Today's Whoop readings, or null for anything missing. Never filled with sample values:
 // a missing reading stays missing so the screen can say so (CIQ-49).
@@ -6,6 +7,7 @@ export function internalHealth(live) {
   return {
     recovery:     live?.recovery ?? null,
     recoveryDate: live?.recoveryDate ?? null,   // date Whoop scored it; may be yesterday early in the day
+    recoveryEstimated: Boolean(live?.recoveryEstimated),   // worked out by CadenceIQ (CIQ-169), not the wearable's own
     hrv:          live?.hrv ?? null,
     hrvTrend:     live?.hrvTrend ?? null,
     sleep:        live?.sleep ?? null,
@@ -178,7 +180,7 @@ export function partText(part, outlook = null) {
       const line = `the ${outlook && outlook.phase !== 'none' ? `${outlook.label.toLowerCase()} ` : ''}line of ${minus(part.line)}%`
       return part.value >= 0 ? `Fresh: form +${part.value}% of fitness` : `Form ${minus(part.value)}% of fitness, ${part.value >= part.line ? 'within' : 'past'} ${line}`
     }
-    case 'recovery': return `Recovery ${part.value} vs ${part.usual ? 'your usual' : 'a typical'} ${part.ref}`
+    case 'recovery': return `Recovery ${part.value}${part.estimated ? ` (${ESTIMATED_BY})` : ''} vs ${part.usual ? 'your usual' : 'a typical'} ${part.ref}`
     case 'life': return part.items.length ? part.items.map(lifeText).join(', ') : 'Nothing taken off for the day'
     default: return lifeText(part)
   }
@@ -218,7 +220,7 @@ function recForReadiness(availHours, readiness) {
 //     riding to judge), parts: [{ group: 'past' | 'present', key, score, weight (its share of
 //     the known parts), points (score × share), value, … }], outlook, cap: { key, max } | null,
 //     externalScore (the life score), readiness, adviceReadiness, rec }
-export function dayScores({ wake, bed, blocks = [], stress = 'none', injury = 'none', illness = 'none', recovery = null, usual = null, load = null, outlook = null }) {
+export function dayScores({ wake, bed, blocks = [], stress = 'none', injury = 'none', illness = 'none', recovery = null, recoveryEstimated = false, usual = null, load = null, outlook = null }) {
   const windows = gapsFromBlocks(wake, bed, blocks)
   const availHours = windows[0]?.duration ?? 0
   const freeHours = windows.reduce((s, w) => s + w.duration, 0)
@@ -231,7 +233,7 @@ export function dayScores({ wake, bed, blocks = [], stress = 'none', injury = 'n
   const parts = [...pastParts(load, out)]
   if (recovery != null) {
     const ref = usual ?? WEARABLE_TYPICAL
-    parts.push({ group: 'present', key: 'recovery', score: recoveryScore(recovery, ref), value: recovery, ref, usual: usual != null })
+    parts.push({ group: 'present', key: 'recovery', score: recoveryScore(recovery, ref), value: recovery, ref, usual: usual != null, estimated: recoveryEstimated })
   }
   parts.push(life)
 
@@ -266,7 +268,7 @@ export function dayScores({ wake, bed, blocks = [], stress = 'none', injury = 'n
 export function scoreDay(day, whoop, readOnly = false, context = {}) {
   const wake = (readOnly ? day.wake : null) ?? whoop.wakeTime ?? day.wake ?? '06:00'
   const bed = day.bed ?? '22:00'
-  const scores = dayScores({ wake, bed, blocks: day.blocks, stress: day.stress, injury: day.injury, illness: day.illness, recovery: whoop.recovery, ...context })
+  const scores = dayScores({ wake, bed, blocks: day.blocks, stress: day.stress, injury: day.injury, illness: day.illness, recovery: whoop.recovery, recoveryEstimated: whoop.recoveryEstimated, ...context })
   return { wake, bed, scores }
 }
 
@@ -277,6 +279,7 @@ export function readinessSnapshot(scores, recovery) {
     score: scores.readiness,
     partial: scores.partial,
     recovery: recovery ?? null,
+    ...(scores.parts.some(p => p.estimated) ? { recoveryEstimated: true } : {}),
     external: scores.externalScore,
     parts: scores.parts.map(({ group, key, score, weight }) => ({ group, key, score, weight: Math.round(weight * 1000) / 1000 })),
     life: scores.parts.find(p => p.key === 'life').items.map(({ key, points }) => ({ key, points })),
