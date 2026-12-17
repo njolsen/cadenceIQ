@@ -29,6 +29,7 @@ describe('formulaRows', () => {
   })
   it('names a cap', () => {
     expect(formulaRows(dayScores({ ...free, recovery: 95, injury: 'major' })).cap).toBe('Capped at 40: a major injury')
+    expect(formulaRows(dayScores({ ...free, recovery: 95, illness: 'severe' })).cap).toBe('Capped at 15: very sick')
   })
   it('writes out a recovery worked out by CadenceIQ (CIQ-169)', () => {
     const row = formulaRows(dayScores({ ...free, recovery: 64, recoveryEstimated: true, usual: 60 })).rows[2]

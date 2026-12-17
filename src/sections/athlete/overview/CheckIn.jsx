@@ -1,5 +1,7 @@
 import { CalendarDays } from 'lucide-react'
 import { STRESS_OPTIONS, INJURY_OPTIONS, ILLNESS_OPTIONS } from './readiness'
+import { levelPatch } from './timeOff'
+import TimeOffCheck from './TimeOffCheck'
 
 const soft = a => `rgb(var(--rgb-white) / ${a})`
 const LIGHT = new Set(['mild', 'minor'])
@@ -29,18 +31,22 @@ function Choice({ label, options, value, onChange, disabled }) {
 }
 
 // How the rider is today (CIQ-122): stress, injury and illness, each taking readiness down
-// at once, and the schedule behind the calendar's part. Past days show what was saved.
+// at once, and the schedule behind the calendar's part. The most severe level of each asks a
+// few questions for the time off (TimeOffCheck, CIQ-181). Past days show what was saved.
 // day: the saved day; bookedHours: dayScores().bookedHours; save(patch); onOpenSchedule().
 export default function CheckIn({ day, bookedHours, readOnly, save, onOpenSchedule }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-4" style={{ borderTop: `1px solid ${soft(0.12)}` }}>
-      <Choice label="Stress" options={STRESS_OPTIONS} value={day.stress ?? 'none'} onChange={v => save({ stress: v })} disabled={readOnly} />
-      <Choice label="Injury" options={INJURY_OPTIONS} value={day.injury ?? 'none'} onChange={v => save({ injury: v })} disabled={readOnly} />
-      <Choice label="Illness" options={ILLNESS_OPTIONS} value={day.illness ?? 'none'} onChange={v => save({ illness: v })} disabled={readOnly} />
+    <div className="pt-4" style={{ borderTop: `1px solid ${soft(0.12)}` }}>
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+      <Choice label="Stress" options={STRESS_OPTIONS} value={day.stress ?? 'none'} onChange={v => save(levelPatch(day, 'stress', v))} disabled={readOnly} />
+      <Choice label="Injury" options={INJURY_OPTIONS} value={day.injury ?? 'none'} onChange={v => save(levelPatch(day, 'injury', v))} disabled={readOnly} />
+      <Choice label="Illness" options={ILLNESS_OPTIONS} value={day.illness ?? 'none'} onChange={v => save(levelPatch(day, 'illness', v))} disabled={readOnly} />
       <button onClick={onOpenSchedule} className="md:ml-auto flex items-center gap-1.5 text-[12px] font-semibold" style={{ color: 'var(--color-blue)' }}>
         <CalendarDays size={14} strokeWidth={1.75} />
         Schedule <span className="data-value font-normal" style={{ color: soft(0.7) }}>{bookedHours} h booked</span>
       </button>
+    </div>
+    <TimeOffCheck day={day} save={save} readOnly={readOnly} />
     </div>
   )
 }

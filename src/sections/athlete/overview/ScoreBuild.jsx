@@ -34,7 +34,7 @@ export default function ScoreBuild({ scores, wearable }) {
         ))}
         {op('=')}
         <span className="data-value font-semibold" style={{ color: 'var(--color-white)' }}>{scores.cap ? Math.round(scores.parts.reduce((s, p) => s + p.score * p.weight, 0)) : scores.readiness}</span>
-        {scores.cap && <span className="whitespace-nowrap">{op('→')} {CAP_LABEL[scores.cap.key]}, capped at <span className="data-value font-semibold" style={{ color: 'var(--color-bad)' }}>{scores.cap.max}</span></span>}
+        {scores.cap && <span className="whitespace-nowrap">{op('→')} {scores.cap.level === 'severe' ? (scores.cap.key === 'illness' ? 'very sick' : 'can\'t train') : CAP_LABEL[scores.cap.key]}, capped at <span className="data-value font-semibold" style={{ color: 'var(--color-bad)' }}>{scores.cap.max}</span></span>}
         <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open}
           className="font-semibold underline underline-offset-2" style={{ color: 'var(--color-blue)' }}>
           {open ? 'Hide formula' : 'How it\'s worked out'}

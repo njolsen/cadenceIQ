@@ -175,6 +175,9 @@ describe('dayScores', () => {
   it('the recommendation carries a kind', () => {
     expect(dayScores({ ...free, recovery: 90 }).rec).toMatchObject({ kind: 'long' })
     expect(dayScores({ ...free, illness: 'sick' }).rec).toMatchObject({ kind: 'rest', label: 'Rest day' })
+    // CIQ-181: the most severe levels cap lower still.
+    expect(dayScores({ ...free, recovery: 95, illness: 'severe' })).toMatchObject({ readiness: 15, cap: { key: 'illness', max: 15, level: 'severe' } })
+    expect(dayScores({ ...free, recovery: 95, injury: 'severe' }).cap).toMatchObject({ key: 'injury', max: 15 })
   })
 })
 

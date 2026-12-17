@@ -48,11 +48,11 @@ export function formulaRows(scores, { wearable = true } = {}) {
   const counted = scores.parts.length < Object.keys(WEIGHTS).length
     ? ` (the parts counted, weights rescaled from ${Object.entries(WEIGHTS).map(([k, w]) => `${NAMES[k]} ${pct(w)}`).join(', ')})`
     : ''
-  const CAP = { illness: 'sick', injury: 'a major injury', recovery: 'a red recovery', noData: 'only your day to go on (no rides yet and no wearable)' }
+  const CAP = { illness: scores.cap?.level === 'severe' ? 'very sick' : 'sick', injury: scores.cap?.level === 'severe' ? 'an injury you can\'t train with' : 'a major injury', recovery: 'a red recovery', noData: 'only your day to go on (no rides yet and no wearable)' }
   return {
     rows,
     total: `Readiness = ${scores.parts.map(p => `${NAMES[p.key]} ${p.score} × ${pct(p.weight)}`).join(' + ')}${counted}`,
     cap: scores.cap ? `Capped at ${scores.cap.max}: ${CAP[scores.cap.key]}` : null,
-    caps: `Caps: sick ${READINESS_CAP.illness.sick}, major injury ${READINESS_CAP.injury.major}, red recovery ${READINESS_CAP.recovery}, nothing but the day ${READINESS_CAP.noData}.`,
+    caps: `Caps: sick ${READINESS_CAP.illness.sick}, very sick ${READINESS_CAP.illness.severe}, major injury ${READINESS_CAP.injury.major}, can't train ${READINESS_CAP.injury.severe}, red recovery ${READINESS_CAP.recovery}, nothing but the day ${READINESS_CAP.noData}.`,
   }
 }

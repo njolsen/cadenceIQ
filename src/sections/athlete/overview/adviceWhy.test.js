@@ -41,6 +41,7 @@ describe('adviceFactors', () => {
   it('names a cap', () => {
     const f = adviceFactors({ scores: scoresFor(day(4, { illness: 'sick' }), 90) })
     expect(f[0]).toEqual({ text: 'Sick: readiness capped at 30', tone: 'bad' })
+    expect(adviceFactors({ scores: scoresFor(day(4, { illness: 'severe' }), 90) })[0].text).toBe('Very sick: readiness capped at 15')
   })
   it('with nothing but the day, says the cap; a roomy window counts in favour', () => {
     const f = adviceFactors({ scores: scoresFor(day(4), null), limit: 5 })
