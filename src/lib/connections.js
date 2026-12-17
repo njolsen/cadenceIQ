@@ -31,6 +31,9 @@ export const SOURCES = [
   { key: 'whoop', bucket: 'wearable', short: 'Recovery, sleep and strain', name: 'Whoop', icon: 'heart-pulse', kind: 'oauth', brings: 'Recovery, HRV, sleep and strain, for your daily readiness, plus the calories and strain of each ride.',
     note: 'Whoop is the record for health: recovery, sleep, calories and strain. Its workouts don\'t show as rides; the ride comes from your Garmin or Zwift.',
     leaving: 'CadenceIQ stops reading Whoop. Recovery days already saved stay.' },
+  { key: 'oura', bucket: 'wearable', short: 'Readiness, sleep and HRV', name: 'Oura Ring', icon: 'circle-dot', kind: 'oauth', brings: 'Oura\'s readiness score, HRV, resting heart rate, sleep and the day\'s calories, for your daily readiness.',
+    note: 'Oura is the record for health while it\'s your wearable: its readiness is used as your recovery, with HRV, resting heart rate and sleep from your main sleep. Days are read when you open CadenceIQ and each night (the last 180 days the first time). CadenceIQ only reads Oura, and Oura data is never sent to the AI coach. Until Oura approves CadenceIQ, only 10 riders can connect.',
+    leaving: 'CadenceIQ stops reading Oura and gives up its access there. Days already saved stay.' },
   { key: 'apple', bucket: 'wearable', short: 'Sleep, HRV and heart rate', name: 'Apple Watch', icon: 'watch', kind: 'key', brings: 'Last night\'s sleep, HRV and resting heart rate, and yesterday\'s calories, from Apple Health each morning.',
     note: 'Apple Health has no web connection, so a Shortcut on your iPhone sends the day each morning with your own key. Apple gives no recovery score yet, so readiness reads the rest; HRV is Apple\'s (SDNN), compared only with your own days.',
     leaving: 'Your key stops working, so the Shortcut can\'t send days any more. Days already saved stay.' },
@@ -42,7 +45,6 @@ export const SOURCES = [
     note: 'MyWhoosh has no public API. Connect MyWhoosh to Strava (in MyWhoosh\'s connected apps) and its rides come in with the Strava sync, or export a ride\'s .fit file from MyWhoosh and upload it on the calendar. CadenceIQ recognises MyWhoosh\'s rides and counts each once, as an indoor ride with MyWhoosh\'s numbers, even when your Garmin or Strava has a copy too.' },
   { key: 'rouvy', bucket: 'indoor', short: 'Indoor rides', name: 'Rouvy', icon: 'bike', kind: 'synced', via: 'Comes through Garmin Connect, Strava or a .fit upload', brings: 'Your Rouvy rides as indoor rides, with Rouvy\'s numbers.',
     note: 'Rouvy has no public API. Turn on Rouvy\'s Garmin Connect or Strava sync (in Rouvy\'s connected apps) and its rides come in with those, or export a ride\'s .fit file and upload it on the calendar. CadenceIQ recognises Rouvy\'s rides and counts each once, as an indoor ride with Rouvy\'s numbers, even when another source has a copy too.' },
-  { key: 'oura', bucket: 'wearable', short: 'Sleep and readiness', name: 'Oura Ring', icon: 'circle-dot', kind: 'soon', story: 'CIQ-170', brings: 'Readiness, HRV and sleep from your ring.' },
   { key: 'fitbit', bucket: 'wearable', short: 'Sleep, HRV and heart rate', name: 'Fitbit', icon: 'watch', kind: 'soon', story: 'CIQ-171', brings: 'Sleep, HRV, resting heart rate and calories from your Fitbit.' },
 ]
 
@@ -83,15 +85,15 @@ export const STRAVA_OPEN = 'Strava has room now: connect when you\'re ready'
 // No limit set on the server: Connect shows, with a word on what to do if Strava says no.
 export const STRAVA_LIMIT_HINT = 'If Strava says "Limit of connected athletes exceeded", come back here and use Garmin or a .fit upload.'
 
-// Each source with what to show. statuses: { strava, whoop, google, garmin, apple } as their /status endpoints
+// Each source with what to show. statuses: { strava, whoop, google, garmin, apple, oura } as their /status endpoints
 // give them (undefined while checking, null when the server can't be reached) and zwift
 // (getZwiftStatus()); stravaSync: StravaContext's sync; lastRuns: { provider: sync_runs row };
 // stravaWaiting: the rider asked to be told when Strava has room (CIQ-140).
 // → [{ ...source, state, line, canConnect, canDisconnect, detail, alert }] where alert = the nightly
 // sync failed ALERT_NIGHTS+ runs in a row (CIQ-33), and state is
 // checking | unreachable | connected | available | full | not_set_up | via_strava | via | soon.
-export function connectionRows({ strava, whoop, google, zwift, garmin, apple }, { stravaSync, lastRuns = {}, stravaWaiting = false } = {}) {
-  const status = { strava, whoop, google, garmin, apple }
+export function connectionRows({ strava, whoop, google, zwift, garmin, apple, oura }, { stravaSync, lastRuns = {}, stravaWaiting = false } = {}) {
+  const status = { strava, whoop, google, garmin, apple, oura }
   return SOURCES.map(s => {
     if (s.kind === 'soon') return { ...s, state: 'soon', line: 'Coming soon' }
     if (s.kind === 'upload') return { ...s, state: 'available', line: 'Always available' }

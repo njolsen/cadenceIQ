@@ -30,6 +30,7 @@ function fakeDb(tables, { ignoreNeq = false } = {}) {
       select: (_cols, o = {}) => { opts = o; reads.push(name); return b },
       eq: (k, v) => { filters.push(r => r[k] === v); return b },
       neq: (k, v) => { if (!ignoreNeq) filters.push(r => r[k] !== v); return b },
+      in: (k, vs) => { filters.push(r => vs.includes(r[k])); return b },
       gte: (k, v) => { filters.push(r => r[k] >= v); return b },
       lte: (k, v) => { filters.push(r => r[k] <= v); return b },
       order: (k, o = {}) => { if (k === 'id' || k === 'created_at') sort = { k, asc: o.ascending !== false }; return b },
@@ -333,6 +334,29 @@ describe('the lookups', () => {
 
     expect((await run('get_recovery', { start: fixture.d(30) })).days[0]).toMatchObject({ recovery_score: 70, sleep_hours: 7.5, strain: 12.1 })
     expect((await run('get_upcoming_races')).races).toEqual([{ name: 'Spring Crit', date: '2999-04-01', priority: 'A', event_type: 'Crit', distance: '40 km' }])
+  })
+
+  it('never pass on Oura data: no Oura days, no recovery on a day Oura scored (CIQ-170)', async () => {
+    const tables = {
+      recovery_days: [
+        { user_id: ME, date: fixture.d(2), source: 'oura', recovery_score: 31, hrv_ms: 22, resting_hr: 61, sleep_hours: '5.10' },
+        { user_id: ME, date: fixture.d(3), source: 'whoop', recovery_score: 70, hrv_ms: 80, resting_hr: 50, sleep_hours: '7.50' },
+      ],
+      schedule_days: [
+        { user_id: ME, date: fixture.d(2), modifiers: {}, readiness: { score: 31, recovery: 31, cap: 'recovery', parts: [{ group: 'present', key: 'recovery', score: 46, weight: 0.6 }, { group: 'present', key: 'life', score: 90, weight: 0.4 }] } },
+        { user_id: ME, date: fixture.d(3), modifiers: {}, readiness: { score: 76, recovery: 70, parts: [{ group: 'present', key: 'recovery', score: 85, weight: 0.6 }, { group: 'present', key: 'life', score: 62, weight: 0.4 }] } },
+      ],
+    }
+    for (const ignoreNeq of [false, true]) {
+      const c = { db: fakeDb(tables, { ignoreNeq }), userId: ME, today: fixture.today }
+      const recovery = JSON.parse((await runLookup(c, 'get_recovery', { start: fixture.d(30) })).content)
+      expect(recovery.days.map(d => d.source)).toEqual(['whoop'])
+      const journal = JSON.parse((await runLookup(c, 'get_readiness_journal', { start: fixture.d(30) })).content)
+      const ouraDay = journal.days.find(d => d.date === fixture.d(2))
+      expect(ouraDay.readiness).toMatchObject({ score: 90, recovery: null, parts: [{ key: 'life', score: 90 }] })
+      expect(JSON.stringify(ouraDay)).not.toMatch(/31|46/)
+      expect(journal.days.find(d => d.date === fixture.d(3)).readiness).toMatchObject({ score: 76, recovery: 70 })
+    }
   })
 
   it('read the rider\'s own memories and thumbs, nobody else\'s (CIQ-73)', async () => {

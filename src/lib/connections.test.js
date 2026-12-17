@@ -29,7 +29,7 @@ describe('buckets (CIQ-166)', () => {
     expect(byBucket(SOURCES.filter(s => s.bucket === 'wearable')).map(b => b.key)).toEqual(['wearable'])
   })
   it('wearables are the only health sources', () => {
-    expect(WEARABLES).toEqual(['whoop', 'apple', 'oura', 'fitbit'])
+    expect(WEARABLES).toEqual(['whoop', 'oura', 'apple', 'fitbit'])
   })
   it('one wearable counts for health: the pick while connected, else the first connected, else none', () => {
     const row = (key, state) => ({ key, bucket: 'wearable', state })
@@ -126,6 +126,21 @@ describe('Apple Watch by iPhone Shortcut (CIQ-168)', () => {
   it('counts as a connected app', () => {
     const rows = connectionRows({ apple: { connected: true }, whoop: { connected: false, configured: true } })
     expect(connectedCount(rows)).toBe(1)
+  })
+})
+
+describe('Oura Ring (CIQ-170)', () => {
+  it('is a wearable connected by OAuth, not coming soon', () => {
+    const oura = SOURCES.find(s => s.key === 'oura')
+    expect(oura).toMatchObject({ bucket: 'wearable', kind: 'oauth' })
+    expect(oura.note).toMatch(/never sent to the AI coach/)
+  })
+  it('shows not set up, Connect, then connected with the nightly sync', () => {
+    expect(byKey(connectionRows({ oura: { connected: false, configured: false } })).oura.state).toBe('not_set_up')
+    expect(byKey(connectionRows({ oura: { connected: false, configured: true } })).oura.canConnect).toBe(true)
+    const on = byKey(connectionRows({ oura: { connected: true, connectedAt: '2026-12-17T08:00:00Z' } }, { lastRuns: { oura: { status: 'ok', finished_at: '2026-12-16T12:30:00Z' } } })).oura
+    expect(on).toMatchObject({ state: 'connected', canDisconnect: true, line: 'Connected · since Dec 17, 2026' })
+    expect(on.detail).toMatch(/^Last nightly sync /)
   })
 })
 

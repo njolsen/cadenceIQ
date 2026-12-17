@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 import { getWhoopStatus, getWhoopRecovery, WHOOP_DISCONNECTED } from '../../services/whoopApi'
 import { getAppleStatus } from '../../services/appleHealthApi'
-import { syncWhoopDays, loadRecoveryDay } from '../../services/recoveryApi'
+import { getOuraStatus, OURA_DISCONNECTED } from '../../services/ouraApi'
+import { syncWhoopDays, syncOuraDays, loadRecoveryDay } from '../../services/recoveryApi'
 
-// The wearable behind today's readiness (CIQ-168): Whoop's live values, or the day the
-// rider's Apple Health Shortcut sent this morning. Apple counts when it's the only wearable or
-// the rider picked it (profiles.health_source). whoopLive keeps its name: it's this morning's
+// The wearable behind today's readiness (CIQ-168): Whoop's live values, or today's saved day
+// from Oura (CIQ-170, synced by the server first) or the rider's Apple Health Shortcut. The one
+// that counts is the rider's pick (profiles.health_source) while it's connected, else the first
+// connected of Whoop, Oura, Apple. whoopLive keeps its name: it's this morning's
 // health values (Apple's recovery is worked out by CadenceIQ, CIQ-169, once it has 7 days), null when there are none.
 // → { whoopStatus, whoopLive, whoopLoadFailed, whoopError, setWhoopError, fetchWhoopRecovery }
 export function useWearable(userId, todayDate, preferred) {
@@ -21,21 +23,22 @@ export function useWearable(userId, todayDate, preferred) {
       .catch(() => setWhoopLoadFailed(true))
   }
 
-  // On mount: a Whoop OAuth redirect (?whoop=connected or ?whoop_error=...), then both statuses.
+  // On mount: a Whoop or Oura OAuth redirect (?whoop=connected or ?whoop_error=...), then the statuses.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     const oauthError = params.get('whoop_error')
     if (oauthError) {
       setWhoopError(decodeURIComponent(oauthError))
       window.history.replaceState({}, '', window.location.pathname)
-    } else if (params.get('whoop') === 'connected') {
+    } else if (params.get('whoop') === 'connected' || params.get('oura') === 'connected') {
       window.history.replaceState({}, '', window.location.pathname)
     }
     let current = true
     Promise.all([
       getWhoopStatus().catch(() => ({ connected: false })),
+      getOuraStatus().catch(() => ({ connected: false })),
       getAppleStatus().catch(() => ({ connected: false })),
-    ]).then(([whoop, apple]) => {
+    ]).then(([whoop, oura, apple]) => {
       if (!current) return
       setWhoopStatus({ ...whoop, checked: true })
       if (whoop.connected) {
@@ -43,11 +46,18 @@ export function useWearable(userId, todayDate, preferred) {
         // recovery. Background work: a failure only means past days stay as last saved.
         syncWhoopDays(userId).catch(err => console.warn('Whoop days not saved:', err.message))
       }
-      if (apple.connected && (!whoop.connected || preferred === 'apple')) {
-        loadRecoveryDay(userId, todayDate, 'apple')
-          .then(day => { if (current && day?.source === 'apple') setWhoopLive({ ...day, recoveryDate: day.date }) })
-          .catch(() => {}) // nothing sent yet today: readiness works without it
-      } else if (whoop.connected) {
+      // Oura: the server reads Oura and saves the days; today's comes from there.
+      const ouraSync = oura.connected
+        ? syncOuraDays(userId).catch(err => console.warn('Oura days not saved:', err.message))
+        : null
+      const connected = { whoop: whoop.connected, oura: oura.connected, apple: apple.connected }
+      const pick = connected[preferred] ? preferred : ['whoop', 'oura', 'apple'].find(k => connected[k])
+      if (pick === 'oura' || pick === 'apple') {
+        Promise.resolve(pick === 'oura' ? ouraSync : null)
+          .then(() => loadRecoveryDay(userId, todayDate, pick))
+          .then(day => { if (current && day?.source === pick) setWhoopLive({ ...day, recoveryDate: day.date }) })
+          .catch(() => {}) // nothing saved yet today: readiness works without it
+      } else if (pick === 'whoop') {
         fetchWhoopRecovery()
       }
     })
@@ -61,8 +71,11 @@ export function useWearable(userId, todayDate, preferred) {
       setWhoopLive(null)
       setWhoopLoadFailed(false)
     }
+    // Oura's day goes with it; Whoop's status stays as it was.
+    function onOuraOff() { setWhoopLive(live => (live?.source === 'oura' ? null : live)) }
     window.addEventListener(WHOOP_DISCONNECTED, onDisconnected)
-    return () => window.removeEventListener(WHOOP_DISCONNECTED, onDisconnected)
+    window.addEventListener(OURA_DISCONNECTED, onOuraOff)
+    return () => { window.removeEventListener(WHOOP_DISCONNECTED, onDisconnected); window.removeEventListener(OURA_DISCONNECTED, onOuraOff) }
   }, [])
 
   return { whoopStatus, whoopLive, whoopLoadFailed, whoopError, setWhoopError, fetchWhoopRecovery }

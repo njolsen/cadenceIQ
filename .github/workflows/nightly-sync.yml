@@ -1,6 +1,7 @@
-# CIQ-14: pull new Strava rides and Whoop recovery into Supabase every morning.
+# CIQ-14: pull new Strava rides and Whoop / Oura recovery into Supabase every morning.
 # Secrets (repo Settings → Secrets and variables → Actions): SUPABASE_URL, SUPABASE_SECRET_KEY,
-# WHOOP_CLIENT_ID, WHOOP_CLIENT_SECRET, STRAVA_CLIENT_ID, STRAVA_CLIENT_SECRET, and
+# WHOOP_CLIENT_ID, WHOOP_CLIENT_SECRET, STRAVA_CLIENT_ID, STRAVA_CLIENT_SECRET, OURA_CLIENT_ID,
+# OURA_CLIENT_SECRET (CIQ-170, once the Oura app exists), and
 # TOKEN_ENCRYPTION_KEY once tokens are encrypted (CIQ-29: the same key as the server's).
 # A run turns red (GitHub emails the repo owner) when a rider's sync failed 2 runs in a row or the
 # job's own writes failed (CIQ-33); one bad night is a warning. Logs are public: the job prints
@@ -38,4 +39,6 @@ jobs:
           WHOOP_CLIENT_SECRET: ${{ secrets.WHOOP_CLIENT_SECRET }}
           STRAVA_CLIENT_ID: ${{ secrets.STRAVA_CLIENT_ID }}
           STRAVA_CLIENT_SECRET: ${{ secrets.STRAVA_CLIENT_SECRET }}
+          OURA_CLIENT_ID: ${{ secrets.OURA_CLIENT_ID }}
+          OURA_CLIENT_SECRET: ${{ secrets.OURA_CLIENT_SECRET }}
           TOKEN_ENCRYPTION_KEY: ${{ secrets.TOKEN_ENCRYPTION_KEY }}

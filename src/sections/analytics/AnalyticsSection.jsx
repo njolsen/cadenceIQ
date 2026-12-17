@@ -3,7 +3,7 @@ import { useProfile } from '../../context/ProfileContext'
 import RidesStatus from '../../components/RidesStatus'
 import GarminNotice from '../../components/GarminNotice'
 import { loadRides } from '../../services/ridesApi'
-import { loadHealthDays, whoopSyncDone } from '../../services/recoveryApi'
+import { loadHealthDays, wearableSyncDone } from '../../services/recoveryApi'
 import { healthDays } from '../../lib/healthDays'
 import { useAuth } from '../../context/AuthContext'
 import { todayIso } from '../../lib/dates'
@@ -60,7 +60,7 @@ export default function AnalyticsSection({ embedded = false, initialTab = 'Load'
   useEffect(() => {
     let current = true
     setHealth(undefined)
-    whoopSyncDone(userId)
+    wearableSyncDone(userId)
       .then(() => loadHealthDays(userId, addDays(today, -HEALTH_DAYS), today))
       .then(days => { if (current) setHealth(healthDays(days, profile.healthSource)) })
       .catch(() => { if (current) setHealth(null) })

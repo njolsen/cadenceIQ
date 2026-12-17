@@ -43,6 +43,7 @@ Whoever controls these accounts controls CadenceIQ. The owner keeps the status c
 | Strava (API app owner) | Strava API app, callback domain | [ ] | |
 | Garmin Connect Developer Program | Garmin app, client secret, push endpoints (CIQ-27/39) | [ ] | |
 | Whoop developer dashboard | Whoop API app, redirect URIs | n/a | no 2FA offered: unique password, protected email |
+| Oura developer portal | Oura API app, redirect URI (CIQ-170, when set up) | [ ] | |
 | Google Cloud | Google Calendar OAuth client (when set up, CIQ-109) | [ ] | |
 | Anthropic Console | the coach's API key (only once CIQ-75 is approved) | [ ] | spending limit set there too |
 
@@ -65,6 +66,7 @@ revoke the old one.
 | `STRAVA_CLIENT_SECRET` | the Strava API app | Vercel (prod), Actions, local `.env` | strava.com/settings/api; riders' tokens keep working |
 | `GARMIN_CLIENT_SECRET` | the Garmin Connect app (CIQ-39) | Vercel (prod only, Sensitive), local `.env` | Garmin developer portal → Apps; riders' tokens keep working. Never in browser code (Garmin's rule too) |
 | `WHOOP_CLIENT_SECRET` | the Whoop API app | Vercel (prod only), Actions, local `.env` | Whoop developer dashboard |
+| `OURA_CLIENT_SECRET` | the Oura API app (CIQ-170) | **not set** until the owner registers the app: then Vercel (prod only, Sensitive), Actions, local `.env` | Oura developer portal → the app; riders' tokens keep working |
 | `GOOGLE_CLIENT_SECRET` | Google OAuth client | local `.env` only so far (CIQ-109) | Google Cloud → Credentials |
 | `TURNSTILE_SECRET_KEY` | checks the sign-up robot test | Vercel (prod) | Cloudflare → Turnstile → rotate |
 | `ANTHROPIC_API_KEY` | the coach's key to Claude | **not set** until CIQ-75 | Anthropic Console; Sensitive in Vercel |
@@ -72,7 +74,7 @@ revoke the old one.
 
 Public by design (safe in the browser, still not committed): `VITE_SUPABASE_URL`,
 `VITE_SUPABASE_PUBLISHABLE_KEY` (row-level security does the protecting),
-`VITE_TURNSTILE_SITE_KEY`, the Strava / Whoop / Google client IDs.
+`VITE_TURNSTILE_SITE_KEY`, the Strava / Whoop / Oura / Google client IDs.
 
 **Rotate** after any suspected leak (section 7), when someone with access leaves, and once a
 year for the keys above that can be swapped without riders noticing.
@@ -91,7 +93,7 @@ year for the keys above that can be swapped without riders noticing.
 |---|---|---|
 | `profiles` | name, FTP, weight, zones, units, timezone, consent, race categories, onboarding, Build my plan answers, which wearable counts for health (`health_source`) | Personal (weight: Health) |
 | `activities` | rides from every source; `device` = the recording device's model (Garmin), or the indoor platform that recorded the ride (Zwift / MyWhoosh / Rouvy, from a .fit file's manufacturer or Strava's upload name, CIQ-172); `strava_extras` = a Strava ride's notable segment efforts (CIQ-117), only on `source = 'strava'` rows (a check constraint); `best_efforts` = best 1 / 5 / 8 / 20-minute power from the ride's own samples (CIQ-146), never on Strava rows (a check constraint), never sent to AI (the coach's lookups name their columns) | Personal; `source = 'strava'` rows (with their `strava_extras`): Strava |
-| `recovery_days` | a wearable's daily recovery, HRV, resting HR, sleep, strain and calories (CIQ-131; Whoop, and since CIQ-168 Apple Watch: `source = 'apple'`, HRV (SDNN), resting HR, sleep and calories, written only by the server from the rider's own iPhone Shortcut); Analytics → Health reads these saved days, one source per date | Health |
+| `recovery_days` | a wearable's daily recovery, HRV, resting HR, sleep, strain and calories (CIQ-131; Whoop, and since CIQ-168 Apple Watch: `source = 'apple'`, HRV (SDNN), resting HR, sleep and calories, written only by the server from the rider's own iPhone Shortcut; since CIQ-170 Oura: `source = 'oura'`, readiness score as `recovery_score`, HRV (RMSSD), lowest heart rate as resting HR, sleep, sleep efficiency, calories and wake time, written only by the server (the app's sync and the nightly job); **never read by the AI coach** (Oura's API agreement)); Analytics → Health reads these saved days, one source per date | Health |
 | `schedule_days` | wake / bed, commitments, stress, injury, illness, readiness, picks, AI wording | Health + Personal |
 | `daily_metrics` | fitness / fatigue / form | Personal |
 | `seasons`, `races`, `workouts`, `training_plans` | season, races (and results, CIQ-55), planned sessions | Personal |
@@ -101,7 +103,7 @@ year for the keys above that can be swapped without riders noticing.
 | `coach_usage` | tokens and cost per question, no text | Operational |
 | `feedback` | testers' notes, page, browser, screenshot path | Personal |
 | `calendar_feeds` | calendars added by ICS link (CIQ-81): name, host, `url_enc` = the link, encrypted; riders read only name / host / date (column grants), only the server writes or reads the link | Personal; `url_enc`: Credential (not in the export) |
-| `integration_tokens` | Whoop / Strava / Google / Garmin tokens; `account_id` = Strava athlete id / Garmin user id; for `provider = 'apple'` (CIQ-168) `account_id` = the SHA-256 of the rider's Apple Health key (the key itself is shown once and never stored; unique; a new key or Disconnect replaces / deletes the row) | Credential |
+| `integration_tokens` | Whoop / Strava / Google / Garmin / Oura tokens; `account_id` = Strava athlete id / Garmin user id; for `provider = 'apple'` (CIQ-168) `account_id` = the SHA-256 of the rider's Apple Health key (the key itself is shown once and never stored; unique; a new key or Disconnect replaces / deletes the row) | Credential |
 | `sync_runs`, `app_settings`, `app_admins` | job runs, switches, who's admin | Operational |
 | `waitlist` | email, consent time (no account) | Personal |
 | bucket `bike-photos` | bike photos | Personal |
@@ -129,11 +131,12 @@ class; added to `EXPORT_TABLES` / the bucket lists in `services/exportApi.js` an
 | Cloudflare | DNS, Turnstile on sign-up | DNS lookups; browser + IP during the robot check | global |
 | Cloudflare Email Routing | forwards mail sent to hello@ / privacy@ | those messages in transit | global |
 | Strava, Whoop, Google | sources the rider connects | their own data, read-only scopes | US |
+| Oura | Oura Ring, a source the rider connects (CIQ-170) | our read-only requests (`daily` scope) for the rider's readiness, sleep and daily activity; we send nothing else. Oura data is never sent to AI or used to train AI (Oura's API agreement) | US / EU |
 | A calendar added by ICS link (Outlook, iCloud, …) | the rider's own calendar host, read by our server (CIQ-81) | a plain request for the feed from Vercel's address; we send nothing about the rider | the host's |
 | Garmin | Garmin Connect, a source the rider connects (CIQ-39) | pushes the rider's activities to us; we call it only for the user id, permissions and deregistration; Garmin data is never sold, shared, sent to AI or used to train AI (our Garmin app's terms) | US |
 | Google Fonts | the app's fonts, loaded by the browser | the browser's address on page load | global |
 | OpenStreetMap (Overpass, Nominatim) | Find shops near me in My Garage, called by the browser | the rider's location, only when they click it; not saved by us | EU |
-| Anthropic | the AI coach, only when switched on (CIQ-75) | the rider's question + lookups, never Strava or Garmin data, names or calendar titles | US |
+| Anthropic | the AI coach, only when switched on (CIQ-75) | the rider's question + lookups, never Strava, Garmin or Oura data, names or calendar titles | US |
 
 A new service is added here, to the privacy policy's "Who can see it" and to the Garmin
 application's processor list (CIQ-27) before it receives any rider data.
@@ -190,6 +193,7 @@ values and no deployment addresses.
 
 | Date | System | Change | Why | By |
 |---|---|---|---|---|
+| 2026-12-17 | Supabase schema | `integration_tokens` provider `oura`, `recovery_days` source `oura`, `sync_runs` provider `oura` (check constraints widened, migration `20261217100000_oura.sql`); Health class, exported and deleted with `recovery_days`, tokens encrypted and removed on Disconnect / tester removal / account delete; Oura days never reach the coach (`coachData.cjs`). Privacy policy names Oura, `POLICY_VERSION` 2026-12-17.2. Still for the owner: register the Oura app, add the redirect URI, set `OURA_CLIENT_ID` / `OURA_CLIENT_SECRET` / `OURA_REDIRECT_URI` (log that here) | CIQ-170 | Claude |
 | 2026-12-14 | Strava API app + Vercel env | Athlete capacity raised from 1 to 10 on Strava's My API Application page (Upgrade); `STRAVA_ATHLETE_LIMIT=10` set (Production, plain: not a secret); redeployed | CIQ-139, CIQ-140 | owner, Claude |
 | 2026-12-14 | Supabase Storage | bucket `bike-photos` briefly took `image/webp` / `image/png` at 6 MB for CIQ-126's cut-outs, then set back to `image/jpeg`, 2 MB the same day when the feature was dropped (no cut-out was saved); the migration's history row was removed with its file | CIQ-126 (reverted) | Claude |
 | 2026-12-14 | Supabase schema | `activities.best_efforts` jsonb (Personal class; only from .fit files and Garmin activity details, never on `source = 'strava'` rows; exported with the rides, deleted with them) | CIQ-146 | Claude |
@@ -234,6 +238,7 @@ values and no deployment addresses.
 ## Open items
 
 - Garmin (CIQ-39): enter the push addresses in Garmin's endpoint configuration (24–48 h domain review); log it in section 8.
+- Oura (CIQ-170): register the Oura API app (read-only `daily` scope), set its env vars in Vercel and Actions; log it in section 8. Until Oura approves the app, 10 riders at most.
 - 2FA ticks in section 2 (owner); Cloudflare is done.
 - Confirm DNSSEC shows Active (Cloudflare, domain → Registrations → Settings) (CIQ-105).
 - CIQ-111 send auth email through Resend + DMARC reports (before beta).

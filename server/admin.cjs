@@ -19,7 +19,7 @@ const garminPush = require('./garminPush.cjs')
 const garmin = require('./garmin.cjs')
 const { stravaCapacity, stravaWaiting } = require('./stravaCapacity.cjs')
 
-const SYNCED = ['strava', 'whoop']    // the providers the nightly job syncs (jobs/sync.cjs)
+const SYNCED = ['strava', 'whoop', 'oura']    // the providers the nightly job syncs (jobs/sync.cjs)
 const SYNC_HISTORY_DAYS = 21
 const FOREVER = '876000h' // Supabase bans for a duration: 100 years
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
