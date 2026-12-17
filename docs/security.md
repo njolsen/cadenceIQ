@@ -106,6 +106,7 @@ year for the keys above that can be swapped without riders noticing.
 | `integration_tokens` | Whoop / Strava / Google / Garmin / Oura tokens; `account_id` = Strava athlete id / Garmin user id; for `provider = 'apple'` (CIQ-168) `account_id` = the SHA-256 of the rider's Apple Health key (the key itself is shown once and never stored; unique; a new key or Disconnect replaces / deletes the row) | Credential |
 | `entitlements` | each rider's plan tier (CIQ-157): tier (free / base / peak), source (beta / owner / billing), start and end dates; written only with the service key (no insert / update / delete grants): beta grants at invite / sign-up and from the owner's Testers card (CIQ-159, `docs/tiers.md`), a rider reads their own row through RLS; no row = Free; a grant that ends drops the rider back to Free and deletes nothing. The owner's View as is a browser-only preview and never changes a row | Personal |
 | `sync_runs`, `app_settings`, `app_admins` | job runs, switches, who's admin | Operational |
+| `private.rate_counts` | API rate limits (CIQ-135): one row per rule and fixed window, `bucket` = the rule + a keyed hash (HMAC-SHA-256, key derived from `OAUTH_STATE_SECRET`) of the rider id or IP address, and a hit count; never the address or id itself; written only through `public.rate_hit()` (security definer, `service_role` only); rows older than a day are deleted as hits come in. Not in the export (it can't be tied back to a rider) | Operational (pseudonymous) |
 | `waitlist` | email, consent time (no account) | Personal |
 | bucket `bike-photos` | bike photos | Personal |
 | bucket `fit-reports` | fitters' PDFs (may include body measurements) | Personal |
@@ -117,6 +118,16 @@ is fixed in the migration's header comment and checked by `supabase/tests/rls_gr
 after any change to the social tables, with `rls_own_rows.sql`). Joining needs the invite code
 (`join_group()`, 12 random hex characters (48 bits), the owner can replace it); nobody can add someone else. Strava
 and Garmin rides never appear there (their terms), and nor does anything worked out from them.
+
+**Rate limits (CIQ-135).** Every `/api` and `/auth` request is counted by address, every
+signed-in request by rider, with stricter rules on sign-up, the Apple Shortcut, ride uploads, AI,
+connects / manual syncs and BikeReg (`RULES` in `server/rateLimit.cjs`, all numbers there). Over
+a limit → 429 with `Retry-After`; the app shows a notice and the history import waits and goes on.
+Counts live in the database (Vercel keeps no memory between requests) under a keyed hash only.
+If the count can't be read the request goes through (a limit never takes the app down), and the
+log says only which rule. Garmin pushes and Strava webhooks come from the providers' servers and
+are mounted before the limits. The waitlist is written straight from the browser, so a trigger
+caps it at 30 new emails a minute.
 
 **Rules for a new table or bucket:** `user_id` + RLS "own rows only"; added to this table with a
 class; added to `EXPORT_TABLES` / the bucket lists in `services/exportApi.js` and
@@ -164,6 +175,7 @@ blocks it. After a change, open the site with the browser console showing and lo
 | Garmin rides | until the rider disconnects Garmin (deregistered at Garmin too) or removes CadenceIQ in Garmin Connect (a deregistration push, checked with Garmin) | CIQ-39 |
 | Removed testers' data | kept so they can come back, unless they ask for deletion | privacy policy |
 | Waitlist emails | until sign-up opens for them or they ask | privacy policy |
+| Rate-limit counts | at most a day (deleted by `rate_hit()` as new hits come in) | privacy policy, CIQ-135 |
 | Feedback | until resolved and no longer needed (review yearly) | this doc |
 | Vercel / Actions logs | the platforms' defaults; must contain no personal data | `CLAUDE.md` logging rules |
 | Backups | none beyond Supabase's own yet: CIQ-108 | — |
@@ -194,6 +206,7 @@ values and no deployment addresses.
 
 | Date | System | Change | Why | By |
 |---|---|---|---|---|
+| 2026-12-17 | Supabase schema | migration `20261217320000_rate_limits.sql`: table `private.rate_counts` (RLS on, no policies, no grants), function `public.rate_hit(bucket, window)` (security definer, `search_path` empty, execute revoked from `public` / `anon` / `authenticated`, granted to `service_role` only; checked: anon and authenticated can't execute it), and a trigger capping waitlist inserts at 30 a minute across everyone (the waitlist takes rows straight from the browser, so the API's limits don't cover it). Advisors: only the intended 'RLS enabled, no policy' note on the new table. Privacy policy says requests are counted under a scrambled code for up to a day, `POLICY_VERSION` 2026-12-17.9 | CIQ-135 | Claude |
 | 2026-12-17 | Supabase schema + data | `feedback.tier` (set before insert by `private.feedback_tier()`, security invoker, from the sender's grants in force, so a rider can't set it), migration `20261217310000_tester_tiers.sql`; the same migration gave the 2 existing testers (not admins, not removed) a Base beta grant until 2027-08-31. Trigger checked as a rider (sent `peak`, recorded `base`), advisors unchanged. Privacy policy: feedback carries the plan, `POLICY_VERSION` 2026-12-17.8 | CIQ-159 | Claude |
 | 2026-12-17 | Supabase schema | new table `entitlements` (migration `20261217300000_entitlements.sql`): RLS on, riders select their own rows only, no write grants to `anon` / `authenticated`; advisors showed nothing new; `rls_own_rows.sql` logic passed with a test row (31 tables). Personal class, in the export, deleted with the account (cascade). Privacy policy mentions the plan, `POLICY_VERSION` 2026-12-17.7. Until the admin screen (CIQ-159) the owner grants tiers with SQL | CIQ-157 | Claude |
 | 2026-12-17 | Supabase schema | `integration_tokens` provider `oura`, `recovery_days` source `oura`, `sync_runs` provider `oura` (check constraints widened, migration `20261217100000_oura.sql`); Health class, exported and deleted with `recovery_days`, tokens encrypted and removed on Disconnect / tester removal / account delete; Oura days never reach the coach (`coachData.cjs`). Privacy policy names Oura, `POLICY_VERSION` 2026-12-17.2. Still for the owner: register the Oura app, add the redirect URI, set `OURA_CLIENT_ID` / `OURA_CLIENT_SECRET` / `OURA_REDIRECT_URI` (log that here) | CIQ-170 | Claude |

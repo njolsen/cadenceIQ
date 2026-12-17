@@ -1,4 +1,4 @@
-import { apiFetch } from './apiFetch'
+import { apiFetch, retryAfterSeconds } from './apiFetch'
 // Requests go through the Vite dev-server proxy → Express on :3001
 // In production, set up a real reverse proxy (nginx, etc.)
 
@@ -26,7 +26,8 @@ export async function uploadRideFile(body, ftp, timezone = null) {
     body,
   })
   const data = await r.json().catch(() => ({}))
-  if (!r.ok) throw Object.assign(new Error(data.error || "Upload failed. Is the CadenceIQ server running?"), { code: data.code })
+  if (!r.ok) throw Object.assign(new Error(data.error || "Upload failed. Is the CadenceIQ server running?"),
+    { code: data.code, retryAfter: r.status === 429 ? retryAfterSeconds(r) : undefined })
   return data
 }
 

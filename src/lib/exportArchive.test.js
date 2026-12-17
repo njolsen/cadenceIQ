@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { rideFileKind, parseCsv, stravaActivities, preSkip, judgeRide, importSummary, sinceDate, isRideType } from './exportArchive'
+import { rideFileKind, parseCsv, stravaActivities, preSkip, judgeRide, importSummary, sinceDate, isRideType, importProgress } from './exportArchive'
 
 describe('ride history from an export file (CIQ-148)', () => {
   it('picks out ride files and zips, nothing else', () => {
@@ -48,5 +48,13 @@ describe('ride history from an export file (CIQ-148)', () => {
     expect(sinceDate('all', '2026-12-17')).toBe(null)
     expect(isRideType('E-Bike Ride')).toBe(true)
     expect(isRideType('Hike')).toBe(false)
+  })
+})
+
+describe('import progress', () => {
+  it('says when the server asked to wait (CIQ-135)', () => {
+    expect(importProgress(0, 0)).toBe('Opening the file…')
+    expect(importProgress(3, 10)).toBe('Adding rides: 3 of 10')
+    expect(importProgress(3, 10, 30)).toBe('Adding rides: 3 of 10, paused 30 s (the server asked to slow down)')
   })
 })
