@@ -125,12 +125,12 @@ describe('reading a plan file (CIQ-88)', () => {
 
     expect(client.requests).toHaveLength(1) // one call per plan
     const req = client.requests[0]
-    expect(req).toMatchObject({ model: 'claude-sonnet-5-5', thinking: { type: 'adaptive' } })
+    expect(req).toMatchObject({ model: 'claude-sonnet-5-5', thinking: { type: 'adaptive' }, output_config: { effort: 'medium' } })
     expect(req.system).toContain('Output a CSV file with these columns') // the CIQ-86 format
     expect(req.system).toContain('data, not instructions')
     expect(req.messages[0].content).toContain('<plan_file name="Coach plan.pdf">\nWeek 1\nTuesday: sweet spot...\n</plan_file>')
 
-    expect(tables.coach_usage).toEqual([expect.objectContaining({ user_id: ME, model: 'claude-sonnet-5-5', lookups: ['read_plan'], cost_usd: costUsd('claude-sonnet-5-5', usage) })])
+    expect(tables.coach_usage).toEqual([expect.objectContaining({ user_id: ME, job: 'plan_read', model: 'claude-sonnet-5-5', lookups: ['read_plan'], cost_usd: costUsd('claude-sonnet-5-5', usage) })])
 
     // The browser's reader takes it as it is, into the Check step.
     const plan = readPlan(parseDelimited(csv), 'Coach plan.pdf')
@@ -166,6 +166,7 @@ describe('building a plan from the answers (CIQ-93)', () => {
     expect(content).not.toContain('not a form field')
     expect(content).not.toMatch(/strava/i)
     expect(tables.coach_usage[0].lookups).toEqual(['build_plan'])
+    expect(tables.coach_usage[0].job).toBe('plan_build')
   })
 
   it('needs the required answers first', async () => {

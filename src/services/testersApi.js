@@ -37,6 +37,10 @@ export const restoreTester = id => call(`/testers/${id}/restore`, {})
 export const loadSignupSettings = () => call('/signup')
 export const saveSignupSettings = (mode, maxRiders) => call('/signup', { mode, maxRiders })
 
+// The AI coach's switch and spend (CIQ-70 / CIQ-151): → { enabled, dailyCap, monthlyLimitUsd, keySet,
+// spentUsd, models: { job: { model, effort } }, byJob: { job: { calls, costUsd, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens } } }
+export const loadCoachSpend = () => call('/coach')
+
 // Is the nightly sync working? (CIQ-33) → { lastRunAt, stale, connections, failing: [{ userId, provider, nights, lastError, lastOkAt }] }
 export const loadSyncHealth = () => call('/sync-health')
 

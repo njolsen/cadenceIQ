@@ -138,7 +138,7 @@ describe("the coach's weekly review (CIQ-74)", () => {
     expect(tables.coach_reviews).toHaveLength(1)
     expect(tables.coach_reviews[0]).toMatchObject({ user_id: ME, week_start: WEEK, ...REVIEW })
     expect(tables.coach_usage).toHaveLength(1)
-    expect(tables.coach_usage[0]).toMatchObject({ user_id: ME, lookups: ['review'] })
+    expect(tables.coach_usage[0]).toMatchObject({ user_id: ME, job: 'review', lookups: ['review'] })
     tables.app_settings[0].coach_daily_cap = 1
     const again = await (await ask()).json()
     expect(again).toMatchObject({ saved: true, review: { week_start: WEEK, summary: REVIEW.summary } })
@@ -148,7 +148,8 @@ describe("the coach's weekly review (CIQ-74)", () => {
   it("sends Claude the week from the lookups: never Strava's rides, names, titles or schedule blocks", async () => {
     await ask()
     const req = client.requests[0]
-    expect(req).toMatchObject({ model: 'claude-opus-5-5', thinking: { type: 'adaptive' } })
+    expect(req).toMatchObject({ model: 'claude-opus-5-5', thinking: { type: 'adaptive' }, output_config: { effort: 'medium' } })
+    expect(req.cache_control).toBeUndefined() // one call, nothing to read back
     const facts = JSON.parse(req.messages[0].content)
     expect(facts.week).toEqual({ start: WEEK, end: day(6) })
     expect(facts.rides.map(r => [r.date, r.source])).toEqual([[day(1), 'zwift'], [day(5), 'upload']])

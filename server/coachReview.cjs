@@ -15,7 +15,7 @@
 
 const express = require('express')
 const { getAdmin } = require('./supabaseAdmin.cjs')
-const { COACH_OFF, DEFAULT_MODEL, coachGate, recordUsage } = require('./coachLimits.cjs')
+const { COACH_OFF, JOBS, jobModel, coachGate, recordUsage } = require('./coachLimits.cjs')
 const { LOOKUPS } = require('./coachData.cjs')
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
@@ -87,7 +87,7 @@ async function weekFacts(ctx, week) {
 function reviewRouter({
   getDb = getAdmin,
   apiKey = process.env.ANTHROPIC_API_KEY,
-  model = process.env.COACH_MODEL || DEFAULT_MODEL,
+  model = jobModel('review'),
   makeClient = key => { const Anthropic = require('@anthropic-ai/sdk'); return new Anthropic({ apiKey: key }) },
 } = {}) {
   const router = express.Router()
@@ -127,6 +127,8 @@ function reviewRouter({
     try {
       const reply = await client.messages.create({
         model, max_tokens: MAX_TOKENS, thinking: { type: 'adaptive' },
+        output_config: { effort: JOBS.review.effort },
+        // One call per review, so no cache marker: a cache write costs more and nothing reads it back.
         system: SYSTEM,
         messages: [{ role: 'user', content: JSON.stringify(facts) }],
       })
@@ -136,7 +138,7 @@ function reviewRouter({
       console.error('Coach review failed:', err.status ?? '', err.name)
     }
     try {
-      await recordUsage(db, { userId: req.userId, model, usage, lookups: ['review'] })
+      await recordUsage(db, { userId: req.userId, job: 'review', model, usage, lookups: ['review'] })
     } catch (err) {
       console.error('Coach review usage not saved:', err.message)
     }

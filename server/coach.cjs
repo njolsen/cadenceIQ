@@ -24,7 +24,7 @@
 
 const express = require('express')
 const { getAdmin } = require('./supabaseAdmin.cjs')
-const { COACH_OFF, DEFAULT_MODEL, coachGate, recordUsage } = require('./coachLimits.cjs')
+const { COACH_OFF, JOBS, jobModel, coachGate, recordUsage } = require('./coachLimits.cjs')
 const { COACH_TOOLS, runLookup, lookupLabel } = require('./coachData.cjs')
 
 const MAX_QUESTION = 2000
@@ -69,8 +69,10 @@ function historyTurns(rows = []) {
 
 // One question → { answer, lookups, seen, stopped }. stopped: end_turn | refusal | max_tokens | turns.
 // Tokens and lookups are added to `usage` and `lookups` as they happen, so a question that
-// fails half-way still counts what it spent. The tools and system prompt are cached, so the
-// loop's follow-up requests read them back.
+// fails half-way still counts what it spent. The tools and system prompt are cached (the marker
+// on the system block), and the top-level cache_control moves a second marker to the end of the
+// conversation on each turn, so the loop's follow-up requests read the earlier turns back too.
+// Effort: JOBS.chat (low: the lookups do the reading, answers are short).
 // history: historyTurns() of the conversation so far.
 async function askClaude({ client, model, question, ctx, history = [], usage = {}, lookups = [] }) {
   const messages = [...history, { role: 'user', content: `Today is ${ctx.today}.\n\n${question}` }]
@@ -80,6 +82,8 @@ async function askClaude({ client, model, question, ctx, history = [], usage = {
       model,
       max_tokens: MAX_TOKENS,
       thinking: { type: 'adaptive' },
+      output_config: { effort: JOBS.chat.effort },
+      cache_control: { type: 'ephemeral' },
       system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
       tools: COACH_TOOLS,
       messages,
@@ -108,7 +112,7 @@ async function askClaude({ client, model, question, ctx, history = [], usage = {
 function coachRouter({
   getDb = getAdmin,
   apiKey = process.env.ANTHROPIC_API_KEY,
-  model = process.env.COACH_MODEL || DEFAULT_MODEL,
+  model = jobModel('chat'),
   makeClient = key => { const Anthropic = require('@anthropic-ai/sdk'); return new Anthropic({ apiKey: key }) },
 } = {}) {
   const router = express.Router()
@@ -156,7 +160,7 @@ function coachRouter({
     }
     // Every asked question counts towards the daily cap, and its tokens towards the month's spend.
     try {
-      await recordUsage(db, { userId: req.userId, model, usage, lookups })
+      await recordUsage(db, { userId: req.userId, job: 'chat', model, usage, lookups })
     } catch (err) {
       console.error('Coach usage not saved:', err.message)
     }

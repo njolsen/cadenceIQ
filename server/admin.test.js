@@ -22,7 +22,7 @@ function fakeDb(users, extra = {}) {
   const table = name => {
     const q = { filters: [], op: 'select' }
     if (name === 'app_settings') return settingsTable
-    const rows = () => (extra[name] ?? (name === 'app_admins' ? admins : name === 'coach_usage' ? [{ cost_usd: '0.125' }, { cost_usd: '0.2' }] : name === 'profiles' ? users.map(u => ({ id: u.id, first_name: u.first ?? null, last_name: null })) : []))
+    const rows = () => (extra[name] ?? (name === 'app_admins' ? admins : name === 'coach_usage' ? [{ job: 'chat', cost_usd: '0.125', cache_read_tokens: 900 }, { job: 'story', cost_usd: '0.2' }] : name === 'profiles' ? users.map(u => ({ id: u.id, first_name: u.first ?? null, last_name: null })) : []))
     const run = () => {
       let r = rows()
       for (const [col, vals] of q.filters) r = r.filter(x => vals.includes(x[col]))
@@ -66,7 +66,7 @@ async function start() {
   const app = express()
   app.use(express.json())
   app.use((req, _res, next) => { req.userId = asUser; next() })
-  app.use('/api/admin', adminRouter({ frontendOrigin: 'https://app.test', getDb: () => db }))
+  app.use('/api/admin', adminRouter({ frontendOrigin: 'https://app.test', getDb: () => db, env: {} }))
   await new Promise(r => { server = app.listen(0, r) })
   base = `http://127.0.0.1:${server.address().port}/api/admin`
 }
@@ -153,7 +153,12 @@ describe('admin routes (CIQ-28)', () => {
 
 describe('the AI coach switch (CIQ-70)', () => {
   it('is off and $0 until the owner changes it, and checks what is saved', async () => {
-    expect(await (await fetch(`${base}/coach`)).json()).toEqual({ enabled: false, dailyCap: 20, monthlyLimitUsd: 0, keySet: false, model: 'claude-opus-5-5', spentUsd: 0.33 })
+    const got = await (await fetch(`${base}/coach`)).json()
+    expect(got).toMatchObject({ enabled: false, dailyCap: 20, monthlyLimitUsd: 0, keySet: false, spentUsd: 0.33 })
+    expect(got.models).toMatchObject({ story: { model: 'claude-haiku-5-5', effort: 'low' }, chat: { model: 'claude-sonnet-5-5', effort: 'low' } })
+    expect(got.byJob.chat).toMatchObject({ calls: 1, costUsd: 0.125, cacheReadTokens: 900 })
+    expect(got.byJob.story).toMatchObject({ calls: 1, costUsd: 0.2 })
+    expect(got.byJob.review.calls).toBe(0)
     expect((await post('/coach', { enabled: 'yes', dailyCap: 5, monthlyLimitUsd: 5 })).status).toBe(400)
     expect((await post('/coach', { enabled: true, dailyCap: 1.5, monthlyLimitUsd: 5 })).status).toBe(400)
     expect((await post('/coach', { enabled: true, dailyCap: 5, monthlyLimitUsd: -1 })).status).toBe(400)
