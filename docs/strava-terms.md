@@ -24,6 +24,14 @@ three pages once and tick the open questions below.**
 | A new app may connect only as many athletes as its **capacity** on Strava's My API Application page (1 until upgraded; Strava shows "Limit of connected athletes exceeded" on its own page past it). | Raised to 10 on 14 December 2026 (CIQ-139). The server's `STRAVA_ATHLETE_LIMIT` holds the same number: once that many riders are connected, the others see Garmin and .fit upload instead of Connect (CIQ-140, `server/stravaCapacity.cjs`). Raise both together. |
 | Standard-tier access needs an **active Strava subscription** for apps under 10,000 users (2026). | The owner's developer account; nothing in the code. |
 
+## Decided: a rider's own Strava archive (CIQ-148)
+
+Owner decision, 2026-12-17: rides a rider brings in from Strava's "Download your data" archive
+are the rider's own files, not data from Strava's API, so they're saved as ordinary uploads
+(`source = 'upload'`) and treated like any uploaded .fit file, the AI coach included. Only the
+ride files are read (opened in the browser, sent one at a time, not kept); the archive's photos
+and other files are never sent.
+
 ## Open questions for the owner
 
 1. **How long Strava data may be kept.** A developer-forum reply says the agreement
