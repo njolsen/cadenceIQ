@@ -354,8 +354,10 @@ The function sets `VERCEL`, which turns on hosted mode in `server/server.cjs`:
   (`server/riderState.cjs`). BikeReg search is behind sign-in too, so it isn't an open proxy.
 - **OAuth state is signed, not stored** (`server/oauthState.cjs`), so the callback can land on
   any function instance; a cookie set when the login starts ties it to the same browser.
-- **No Zwift folder.** Connect Zwift to Strava (Zwift → Settings → Connections) and Zwift rides
-  arrive with the Strava sync. Settings → Connections says so.
+- **No Zwift folder.** Connect Zwift to Garmin Connect (Zwift → Settings → Connections) and, with
+  Garmin Connect connected in CadenceIQ, Zwift rides arrive with the Garmin push as indoor rides
+  counted as Zwift (CIQ-128); older rides are uploaded as .fit files, many at once. Strava still
+  carries them for riders who connect it. Settings → Connections says so.
 - **Uploaded .fit files are read, not kept on disk**; the app saves the ride to the database as
   before. Vercel accepts request bodies up to 4.5 MB, so larger files fail there.
 - The one-time import of the old Mac workouts file only runs locally.

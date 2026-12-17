@@ -55,7 +55,9 @@ describe('connectionRows', () => {
     expect(rows.whoop).toMatchObject({ state: 'not_set_up' })
     expect(rows.whoop.canConnect).toBeFalsy()
     expect(rows.google.state).toBe('unreachable')
-    expect(rows.zwift).toMatchObject({ state: 'via_strava', line: 'Comes through Strava' })
+    expect(rows.zwift).toMatchObject({ state: 'via', line: 'Comes through Garmin Connect or a .fit upload' })
+    expect(landingStatus(rows.zwift)).toBe('Comes through Garmin Connect or a .fit upload')
+    expect(rows.zwift.note).not.toMatch(/Strava \(Zwift settings/)
   })
 
   it('lists MyWhoosh and Rouvy as indoor platforms whose rides come through other sources (CIQ-172)', () => {

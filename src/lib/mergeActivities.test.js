@@ -73,6 +73,19 @@ describe('mergeActivities', () => {
     expect(mergeActivities([whooshViaStrava, upload])[0].id).toBe('upload_1')
   })
 
+  it('counts a Zwift ride synced to Garmin Connect as Zwift (CIQ-128)', () => {
+    const zwiftViaGarmin = { ...ga, sport_type: 'virtual_ride', device: null }
+    const zwiftViaStrava = { ...st, sport_type: 'virtual_ride' }
+    // The Garmin copy names Zwift (by its virtual ride), so it beats Strava's carrier copy…
+    expect(mergeActivities([zwiftViaStrava, zwiftViaGarmin])[0].id).toBe('garmin_1')
+    // …but not Zwift's own file.
+    expect(mergeActivities([zwiftViaGarmin, zw])[0].id).toBe('zwift_a')
+    // Indoors, it never counts as the rider's first outdoor ride.
+    const old = { id: 'strava_old', source: 'strava', sport_type: 'ride', date: '2026-11-01', start_time: '2026-11-01T12:00:00Z', moving_time_s: 3600, est_tss: 50 }
+    const after = { ...old, id: 'strava_new', date: '2026-12-05', start_time: '2026-12-05T12:00:00Z' }
+    expect(mergeActivities([old, zwiftViaGarmin, after]).map(a => a.id)).toContain('strava_new')
+  })
+
   it('counts a platform ride as indoor, so Strava\'s copy stays after the first Garmin ride (CIQ-172)', () => {
     const rouvy = { id: 'strava_r', source: 'strava', date: '2026-12-05', start_time: '2026-12-05T18:00:00Z', moving_time_s: 3600, est_tss: 50, device: 'Rouvy' }
     expect(mergeActivities([ga, rouvy]).map(a => a.id)).toEqual(['garmin_1', 'strava_r'])

@@ -26,6 +26,15 @@ describe('Garmin attribution (CIQ-114)', () => {
     expect(garminLabel({ source: 'garmin', device: 'Rouvy' })).toBe('Garmin')
   })
 
+  it('names a ride an indoor app synced to Garmin Connect by the app (CIQ-128)', () => {
+    expect(sourcesLabel({ source: 'garmin', sport_type: 'virtual_ride' })).toBe('Zwift (via Garmin Connect)')
+    expect(sourcesLabel({ source: 'garmin', sport_type: 'virtual_ride', device: 'Zwift' })).toBe('Zwift (via Garmin Connect)')
+    expect(sourcesLabel({ source: 'garmin', sport_type: 'virtual_ride', device: 'Rouvy' })).toBe('Rouvy (via Garmin Connect)')
+    expect(sourcesLabel({ source: 'garmin', sport_type: 'indoor_cycling', device: 'Edge 840' })).toBe('Garmin Edge 840')
+    // Garmin's attribution stays on the ride.
+    expect(garminLabel({ source: 'garmin', sport_type: 'virtual_ride' })).toBe('Garmin')
+  })
+
   it('finds Garmin rides in a list or a day map', () => {
     expect(usesGarmin([{ source: 'zwift' }])).toBe(false)
     expect(usesGarmin({ '2026-12-01': [{ source: 'strava' }], '2026-12-02': [{ source: 'garmin' }] })).toBe(true)

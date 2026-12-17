@@ -5,7 +5,8 @@
 // and are recognised by what they carry:
 //   - a .fit file (uploaded, or Zwift's folder): the file's manufacturer (FIT profile names);
 //   - Strava (MyWhoosh, Rouvy and Zwift sync there): the upload's file name or the device name;
-//   - Garmin Connect (Rouvy and Zwift sync there): the device name Garmin sends.
+//   - Garmin Connect (Rouvy and Zwift sync there): the device name Garmin sends, else a Garmin
+//     virtual ride is Zwift's (CIQ-128).
 // A recognised ride is kept in `activities.device` as the platform's name, and is the record for
 // that indoor ride whichever copy it came in (lib/mergeActivities.js).
 
@@ -40,5 +41,9 @@ export function platformFromText(...texts) {
 export function platformOf(act) {
   if (!act) return null
   if (act.source === 'zwift') return 'zwift'
-  return platformFromText(act.device)
+  const named = platformFromText(act.device)
+  if (named) return named
+  // Garmin calls a ride another app recorded a virtual ride; one that names no platform is
+  // Zwift's, synced to Garmin Connect (CIQ-128). A Garmin on a trainer is indoor_cycling.
+  return act.source === 'garmin' && act.sport_type === 'virtual_ride' ? 'zwift' : null
 }
