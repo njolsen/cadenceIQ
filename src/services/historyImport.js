@@ -83,7 +83,7 @@ function join(chunks) {
 
 // Sends the ride files and saves the rides. onProgress({ done, total }); signal: an AbortSignal
 // (Stop): rides already saved stay. → results [{ name, status, reason?, text }].
-export async function importRides({ files, strava, userId, ftp, timezone, since, onProgress, signal }) {
+export async function importRides({ files, strava, userId, ftp, timezone, since, onProgress, signal, wait = pause }) {
   const existing = await loadUploadIds(userId)
   const seen = new Set(), results = [], batch = []
   let done = 0, next = 0, saveError = null
@@ -103,6 +103,21 @@ export async function importRides({ files, strava, userId, ftp, timezone, since,
     }
   }
 
+  // The server's rate limit (CIQ-135): wait as long as it asks, then send the same file again.
+  async function uploadWaiting(body) {
+    for (;;) {
+      try {
+        return await uploadRideFile(body, ftp, timezone)
+      } catch (e) {
+        if (e.code !== 'rate_limited' || signal?.aborted) throw e
+        onProgress?.({ done, total, waiting: e.retryAfter })
+        await wait(e.retryAfter, signal)
+        if (signal?.aborted) throw e
+        onProgress?.({ done, total })
+      }
+    }
+  }
+
   async function work() {
     while (next < files.length && !signal?.aborted && !saveError) {
       const f = files[next++]
@@ -110,7 +125,7 @@ export async function importRides({ files, strava, userId, ftp, timezone, since,
       if (skip) results.push({ name: f.name, ...skip })
       else {
         try {
-          const { activity } = await uploadRideFile(f.gz ? f.data : gzipSync(f.data), ftp, timezone)
+          const { activity } = await uploadWaiting(f.gz ? f.data : gzipSync(f.data))
           const verdict = judgeRide(activity, { since, existing, seen })
           if (verdict.status === 'added') { seen.add(verdict.id); batch.push(activity) }
           results.push({ name: f.name, ...verdict, text: verdict.text ?? `${activity.date} · ${activity.duration}` })
@@ -135,4 +150,12 @@ export async function importRides({ files, strava, userId, ftp, timezone, since,
     throw err
   }
   return results
+}
+
+// Waits seconds (at least 1), or until the import is stopped.
+function pause(seconds, signal) {
+  return new Promise(resolve => {
+    const id = setTimeout(resolve, Math.max(1, seconds || 60) * 1000)
+    signal?.addEventListener('abort', () => { clearTimeout(id); resolve() }, { once: true })
+  })
 }

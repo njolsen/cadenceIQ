@@ -74,7 +74,7 @@ export default function HistoryImport() {
           onChange={e => start(e.target.files)} />
         {busy ? (
           <>
-            <span className="text-[11px] data-value" role="status">{step === 'reading' ? importProgress(0, 0) : importProgress(step.done, step.total)}</span>
+            <span className="text-[11px] data-value" role="status">{step === 'reading' ? importProgress(0, 0) : importProgress(step.done, step.total, step.waiting)}</span>
             {step !== 'reading' && <button type="button" onClick={() => stopRef.current?.abort()} className="btn-ghost text-[11px] px-2 py-0.5">Stop</button>}
           </>
         ) : (

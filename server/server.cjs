@@ -33,6 +33,7 @@ const { coachRouter }                                                           
 const { storyRouter }                                                               = require('./coachStory.cjs')
 const { reviewRouter }                                                              = require('./coachReview.cjs')
 const { planAiRouter }                                                              = require('./planAi.cjs')
+const { rateLimit }                                                                 = require('./rateLimit.cjs')
 const { debugLog }                                                                  = require('./utils.cjs')
 
 const app  = express()
@@ -62,13 +63,20 @@ app.use(cors({ origin: FRONTEND_ORIGIN }))
 app.use('/api/garmin/push', garminPushRouter())
 app.use(express.json({ limit: '512kb' })) // a plan file's text for /api/plan-ai/read (CIQ-88)
 
-// Sign up from the landing page (CIQ-95): public, so it comes before the sign-in check below.
-app.use('/api/signup', signupRouter({ frontendOrigin: FRONTEND_ORIGIN }))
 // Strava webhook events (CIQ-97): public too (Strava has no session); each event is checked
-// with Strava before anything is deleted.
+// with Strava before anything is deleted. Like Garmin's pushes, it comes from the provider's
+// servers in bursts, so it's mounted before the rate limits.
 app.use('/api/strava/webhook', webhookRouter())
+
+// Rate limits (CIQ-135, server/rateLimit.cjs): every request by address, then stricter rules
+// on the public routes below and, after the sign-in check, per rider.
+app.use(['/api', '/auth'], rateLimit('ip'))
+// Sign up from the landing page (CIQ-95): public, so it comes before the sign-in check below.
+app.post('/api/signup', rateLimit('signup'))
+app.use('/api/signup', signupRouter({ frontendOrigin: FRONTEND_ORIGIN }))
 // Apple Health days from the rider's iPhone Shortcut (CIQ-168): public too (a Shortcut has no
 // session); the rider's own key in the Authorization header is the proof.
+app.post('/api/apple/health', rateLimit('apple'))
 app.use('/api/apple/health', appleHealthRouter())
 
 // Who is asking: the rider behind "Authorization: Bearer <Supabase session>", as req.userId.
@@ -84,6 +92,15 @@ app.use('/api', async (req, res, next) => {
   if (HOSTED && !req.userId) return res.status(401).json({ error: 'Sign in to CadenceIQ first' })
   asRider(req.userId, next) // Whoop / Strava calls below use this rider's tokens
 })
+app.use('/api', rateLimit('rider'))
+// Stricter per-rider rules: AI (on top of the coach's own caps), ride files, anything that
+// calls a provider on demand, and BikeReg.
+const POST_ONLY = mw => (req, res, next) => (req.method === 'POST' ? mw(req, res, next) : next())
+app.use(['/api/coach/ask', '/api/coach/story', '/api/coach/review', '/api/plan-ai/read', '/api/plan-ai/build'], POST_ONLY(rateLimit('ai')))
+app.post('/api/activities/upload', rateLimit('upload'))
+app.post(['/api/strava/connect', '/api/garmin/connect', '/api/oura/connect', '/api/google/connect', '/api/whoop/connect',
+  '/api/oura/sync', '/api/apple/key', '/api/admin/invite'], rateLimit('connect'))
+app.get('/api/bikereg/search', rateLimit('bikereg'))
 
 // The owner's Testers card (CIQ-28): invite, list, remove / restore testers.
 app.use('/api/admin', adminRouter({ frontendOrigin: FRONTEND_ORIGIN }))

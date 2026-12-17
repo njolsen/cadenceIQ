@@ -2,12 +2,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { zipSync, gzipSync, strToU8, gunzipSync, strFromU8 } from 'fflate'
 
 const uploads = []
+const limited = { count: 0 }
 vi.mock('./activitiesApi', () => ({
   uploadRideFile: vi.fn(async (body, ftp, tz) => {
     const text = strFromU8(gunzipSync(body))
     uploads.push({ text, ftp, tz })
     if (text === 'short') throw Object.assign(new Error("Couldn't read a ride"), { code: 'no_ride' })
     if (text === 'broken') throw new Error('Bad file')
+    if (text.startsWith('busy') && limited.count-- > 0) throw Object.assign(new Error('Too many requests'), { code: 'rate_limited', retryAfter: 30 })
     const [id, sport = 'cycling', date = '2026-06-01'] = text.split('|')
     return { activity: { id: `upload_${id}`, sport, date, duration: '1h 0m' } }
   }),
@@ -75,5 +77,17 @@ describe('importing ride history from an export (CIQ-148)', () => {
     const results = await importRides({ files: [{ name: 'a.fit', data: strToU8('1'), kind: 'fit', gz: false }], userId: 'u', since: null, signal: ctrl.signal })
     expect(results).toEqual([])
     expect(uploads).toHaveLength(0)
+  })
+
+  it('waits when the server says too many requests, then sends the same file again (CIQ-135)', async () => {
+    limited.count = 2
+    const waits = [], steps = []
+    const files = [{ name: 'busy.fit', data: strToU8('busy7'), kind: 'fit' }]
+    const results = await importRides({ files, userId: 'u', ftp: 250, since: null,
+      onProgress: p => steps.push(p), wait: async s => { waits.push(s) } })
+    expect(waits).toEqual([30, 30])
+    expect(steps.some(p => p.waiting === 30)).toBe(true)
+    expect(results.map(r => r.status)).toEqual(['added'])
+    expect(saved.map(a => a.id)).toEqual(['upload_busy7'])
   })
 })

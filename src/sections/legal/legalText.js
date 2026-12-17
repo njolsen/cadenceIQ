@@ -3,7 +3,7 @@
 // POLICY_VERSION whenever what riders agree to changes: everyone is asked again on next load.
 // Each section is { heading, text: [paragraphs] } or { heading, list: [items] } (or both).
 
-export const POLICY_VERSION = '2026-12-17.8'
+export const POLICY_VERSION = '2026-12-17.9'
 export const POLICY_DATE = 'December 17, 2026'
 
 // Shown on the pages when set (VITE_CONTACT_EMAIL); otherwise riders use the Feedback button.
@@ -42,6 +42,7 @@ export const PRIVACY = [
       'Feedback you send, with a picture of the screen if you leave that ticked, and which plan you were on.',
       'The keys that let us read Strava, Garmin Connect, Whoop, Oura and Google Calendar for you (never your passwords for those apps), a fingerprint of your Apple Health key (the key itself is never kept), and the private links of calendars you add by link. These are stored encrypted, and a link is never shown again or included in your data download (its name and web address are).',
       'If you join the waitlist on the home page, without an account: your email address and when you joined. We use it only to email you when sign-up opens, and delete it when you ask.',
+      'To stop abuse and runaway costs, we count how many requests come from your account and from your internet address over the last few minutes. Each is kept only as a scrambled code that can\'t be turned back into your address or account, and the counts are deleted within a day.',
     ],
   },
   {

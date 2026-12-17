@@ -111,4 +111,7 @@ export function importSummary(results) {
   return { text: parts.join(' · '), added, failed, ok: failed === 0 }
 }
 
-export const importProgress = (done, total) => (total ? `Adding rides: ${done} of ${total}` : 'Opening the file…')
+// waiting: seconds the server asked to wait (its rate limit, CIQ-135).
+export const importProgress = (done, total, waiting) => (!total ? 'Opening the file…'
+  : waiting ? `Adding rides: ${done} of ${total}, paused ${waiting} s (the server asked to slow down)`
+  : `Adding rides: ${done} of ${total}`)
