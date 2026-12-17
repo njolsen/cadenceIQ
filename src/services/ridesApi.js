@@ -10,7 +10,7 @@ import { apiFetch } from './apiFetch'
 // Completed rides for the calendar, the Today strip and Analytics.
 //
 // Signed in: rides are read from the `activities` table. Strava fills it through
-// services/stravaApi.js and the nightly job (Garmin rides arrive through Strava); Zwift, Whoop and uploaded .fit rides
+// services/stravaApi.js and the nightly job (Strava history); Zwift, Whoop and uploaded .fit rides
 // only exist on the machine running the API, so syncLocalRides() saves them first
 // (upsert on (user_id, source, external_id), so repeats are safe). Every ride is scored
 // at the current FTP when read, and one ride recorded by several sources is merged

@@ -12,7 +12,7 @@ import '../landing/landing.css'
 const muted = { color: 'var(--color-text-muted)' }
 const STATE_STYLE = {
   connected: { label: 'Connected', color: 'var(--color-good-text)', bg: 'rgb(var(--rgb-good) / 0.10)' },
-  via_strava: { label: 'Through Strava', color: 'var(--color-text-muted)', bg: 'var(--color-bg)' },
+  via: { label: 'Through other apps', color: 'var(--color-text-muted)', bg: 'var(--color-bg)' },
 }
 
 function Section({ title, children, action }) {

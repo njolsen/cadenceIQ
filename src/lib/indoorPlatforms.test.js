@@ -24,6 +24,11 @@ describe('indoor platforms', () => {
     expect(platformOf({ source: 'zwift' })).toBe('zwift')
     expect(platformOf({ source: 'strava', device: 'Rouvy' })).toBe('rouvy')
     expect(platformOf({ source: 'garmin', device: 'Edge 840' })).toBeNull()
+    // CIQ-128: Garmin's virtual ride naming no platform is Zwift's; a trainer ride on the Edge isn't.
+    expect(platformOf({ source: 'garmin', sport_type: 'virtual_ride' })).toBe('zwift')
+    expect(platformOf({ source: 'garmin', sport_type: 'virtual_ride', device: 'Rouvy' })).toBe('rouvy')
+    expect(platformOf({ source: 'garmin', sport_type: 'indoor_cycling', device: 'Edge 840' })).toBeNull()
+    expect(platformOf({ source: 'strava', sport_type: 'virtual_ride' })).toBeNull()
     expect(platformOf(null)).toBeNull()
     expect(platformName('mywhoosh')).toBe('MyWhoosh')
     expect(platformName('nope')).toBeNull()

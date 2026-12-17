@@ -125,7 +125,7 @@ const activityInFlight = new Map()  // key → shared Promise while a parse is r
 
 // Every source's activities for a date range, unmerged. A failing Whoop or Strava leaves the
 // other sources showing. Strava is optional: the app imports it on its own (CIQ-12). The
-// hosted server has no Zwift folder or uploads (Zwift rides come through Strava there).
+// hosted server has no Zwift folder or uploads (Zwift rides come through Garmin Connect or uploads there, CIQ-128).
 const NO_FILES = { activities: [] }
 async function fetchSources(start, end, ftp, { strava = true } = {}) {
   const soft = name => err => {

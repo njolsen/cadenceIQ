@@ -11,14 +11,14 @@
 // One source of truth per kind of data (CIQ-120), so sources never overlap:
 //   - outdoor rides: the device that recorded them (Garmin; Wahoo later), or a file the rider uploaded;
 //   - indoor rides: the indoor platform (Zwift, MyWhoosh, Rouvy: lib/indoorPlatforms.js, CIQ-172),
-//     whichever copy names it (Zwift's folder or a .fit upload, then Garmin, then Strava); a Strava
-//     "virtual ride" that names no platform is taken as Zwift's ride through Strava; then whatever
-//     else recorded it;
+//     whichever copy names it (Zwift's folder or a .fit upload, then Garmin, then Strava); a Garmin
+//     or Strava "virtual ride" that names no platform is taken as Zwift's (synced to Garmin Connect,
+//     CIQ-128, or Strava); then whatever else recorded it;
 //   - health (calories, strain): the wearable (Whoop). A wearable never makes a ride of its own:
 //     a Whoop workout with no ride from a ride source is dropped, and one that matches a ride
 //     only lends it calories and strain;
-//   - Strava: history. A Strava-only outdoor ride counts only before the rider's first ride from
-//     an outdoor device (Garmin pushes have no history); after that the device is the record.
+//   - Strava: history. A Strava-only outdoor ride counts only before the rider's first outdoor ride
+//     from an outdoor device (Garmin pushes have no history); after that the device is the record.
 
 import { platformOf } from './indoorPlatforms.js'
 
@@ -93,9 +93,10 @@ function combine(group) {
   return merged
 }
 
-// The first day an outdoor device recorded a ride; Strava-only outdoor rides from then on are left out.
+// The first day an outdoor device recorded an outdoor ride; Strava-only outdoor rides from then on
+// are left out. An indoor ride from Garmin (a Zwift ride synced there, CIQ-128) doesn't count.
 function deviceStart(activities) {
-  const dates = activities.filter(a => OUTDOOR_DEVICES.includes(a.source) && a.date).map(a => a.date)
+  const dates = activities.filter(a => OUTDOOR_DEVICES.includes(a.source) && a.date && !isIndoorRide(a)).map(a => a.date)
   return dates.length ? dates.reduce((m, d) => (d < m ? d : m)) : null
 }
 
