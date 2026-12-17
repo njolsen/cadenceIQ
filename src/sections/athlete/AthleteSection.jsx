@@ -13,7 +13,8 @@ import PlanUpload from './calendar/upload/PlanUpload'
 import BuildMyPlan from './calendar/build/BuildMyPlan'
 import { loadDay, saveDay } from '../../services/scheduleApi'
 import { loadRides, RIDES_CHANGED } from '../../services/ridesApi'
-import { toIsoDate, todayIso } from '../../lib/dates'
+import { toIsoDate } from '../../lib/dates'
+import { useToday } from '../../hooks/useToday'
 import { loadRecoveryDays } from '../../services/recoveryApi'
 import { useWearable } from './useWearable'
 import AnalyticsSection from '../analytics/AnalyticsSection'
@@ -47,7 +48,7 @@ export default function AthleteSection() {
   const [ridesStatus, setRidesStatus]   = useState('loading') // 'loading' | 'ready' | 'saved' | 'error'
   const [ridesFtp, setRidesFtp]         = useState(null)      // the FTP the loaded rides were scored with
   const ridesRequest = useRef(0)
-  const [todayDate]                     = useState(todayIso) // fixed for the session (see Known gaps)
+  const todayDate                       = useToday() // moves on at midnight (CIQ-134)
   const [today, setToday]               = useState(null)    // today's schedule day; null until loaded
   const [todayStatus, setTodayStatus]   = useState('loading') // 'loading' | 'ready' | 'error'
   const [todayReload, setTodayReload]   = useState(0)
@@ -67,9 +68,10 @@ export default function AthleteSection() {
   const { whoopStatus, whoopLive, whoopLoadFailed, whoopError, setWhoopError, fetchWhoopRecovery } = useWearable(userId, todayDate, profile.healthSource)
 
   // TSS is scored with the athlete's FTP, so a new FTP means rescoring every ride.
+  // A new day (CIQ-134) reads up to the new today.
   useEffect(() => {
     refreshActivities()
-  }, [profile.ftp]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [profile.ftp, todayDate]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Strava rides are read from the database, so reload once a Strava import finishes.
   // A disconnect deletes the rides saved from Strava (CIQ-40), so reload then too.
@@ -140,6 +142,7 @@ export default function AthleteSection() {
   useEffect(() => {
     let current = true
     setTodayStatus('loading')
+    todayRef.current = null // nothing saves until the day is loaded (a new day at midnight, CIQ-134)
     loadDay(userId, todayDate)
       .then(day => { if (current) { todayRef.current = day; setToday(day); setTodayStatus('ready') } })
       .catch(() => { if (current) setTodayStatus('error') })
@@ -151,6 +154,7 @@ export default function AthleteSection() {
   // patch may be a function of the latest saved day (→ patch, or null to save nothing).
   const handleSaveToday = patch => {
     daySaves.current = daySaves.current.then(() => saveData(async () => {
+      if (!todayRef.current) return // still loading: never saved onto the day before
       const p = typeof patch === 'function' ? patch(todayRef.current) : patch
       if (!p) return
       const saved = await saveDay(userId, { ...todayRef.current, ...p })
@@ -378,6 +382,7 @@ export default function AthleteSection() {
         {/* Calendar fills the remaining height, full width; on a phone it's one screen tall below the nav */}
         <div className="h-[calc(100dvh-56px)] shrink-0 sm:h-auto sm:flex-1 sm:shrink overflow-hidden px-4 pb-4">
           <WeeklyCalendar
+            todayDate={todayDate}
             seasonData={seasonData}
             seasonWeeks={plan.weeks}
             trainingPlan={trainingPlan}

@@ -1,11 +1,13 @@
 import { useState, useRef, useEffect, useMemo } from 'react'
-import { MONTH_NAMES, DAY_NAMES, MONTHS_RANGE, TODAY } from './calendarData'
+import { MONTH_NAMES, DAY_NAMES, monthsAround } from './calendarData'
 import DayAddModal from './DayAddModal'
 import FitUpload from './FitUpload'
 import MonthView from './MonthView'
 import TodayRecommendation from './TodayRecommendation'
 
+// todayDate: today's date, which moves on at midnight (useToday(), CIQ-134); today: today's saved day.
 export default function WeeklyCalendar({
+  todayDate,
   seasonData,
   seasonWeeks = [],
   trainingPlan = null,
@@ -29,6 +31,9 @@ export default function WeeklyCalendar({
 }) {
   const [dayModal, setDayModal] = useState(null)   // null | { date, mode: 'pick'|'bike'|'gym'|'event'|'plan' }
   const [copiedItem, setCopiedItem] = useState(null) // item copied for paste to another day
+  const months = useMemo(() => monthsAround(todayDate), [todayDate])
+  const monthsRef = useRef(months)
+  monthsRef.current = months
 
   // Everything shown on a day: planned workouts plus the races on that date (as 'event' items).
   const races = useMemo(() => seasonData?.races ?? [], [seasonData])
@@ -90,8 +95,8 @@ export default function WeeklyCalendar({
       let current = { year: now.getFullYear(), month: now.getMonth() }
       if (Math.abs(scroller.scrollTop - openTop) > 4) {
         const bandBottom = scroller.getBoundingClientRect().top + scroller.clientHeight * 0.12
-        current = MONTHS_RANGE[0]
-        for (const r of MONTHS_RANGE) {
+        current = monthsRef.current[0]
+        for (const r of monthsRef.current) {
           const el = dividerRefs.current[r.key]
           if (el && el.getBoundingClientRect().top <= bandBottom) current = r
         }
@@ -110,8 +115,8 @@ export default function WeeklyCalendar({
   }, [])
 
   const jumpMonth = dir => {
-    const idx  = MONTHS_RANGE.findIndex(r => r.year === displayYear && r.month === displayMonth)
-    const next = MONTHS_RANGE[Math.max(0, Math.min(MONTHS_RANGE.length - 1, idx + dir))]
+    const idx  = months.findIndex(r => r.year === displayYear && r.month === displayMonth)
+    const next = months[Math.max(0, Math.min(months.length - 1, idx + dir))]
     const el   = dividerRefs.current[next.key]
     if (el && scrollRef.current) scrollRef.current.scrollTo({ top: getRelativeTop(el) - 4, behavior: 'smooth' })
   }
@@ -176,7 +181,8 @@ export default function WeeklyCalendar({
             seasonWeeks={seasonWeeks}
             trainingPlan={trainingPlan}
             recoveryHistory={recoveryHistory}
-            timeOff={timeOffNotes[TODAY] ?? null}
+            todayDate={todayDate}
+            timeOff={timeOffNotes[todayDate] ?? null}
           />
         </div>
 
@@ -213,6 +219,8 @@ export default function WeeklyCalendar({
       {/* ── SCROLLABLE: month grids ── */}
       <div ref={scrollRef} className="flex-1 overflow-y-auto">
         <MonthView
+          todayDate={todayDate}
+          months={months}
           dividerRefs={dividerRefs}
           todayRowRef={todayRowRef}
           onDaySelect={handleDaySelect}

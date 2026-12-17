@@ -25,6 +25,13 @@ export default function OverviewTab({ todayDate, today, todayStatus, onRetryToda
   const { user } = useAuth()
   const userId = user?.id ?? null
   const [viewDate, setViewDate] = useState(todayDate)
+  // At midnight (CIQ-134) a rider looking at today moves on to the new today; one looking at
+  // an earlier day stays there.
+  const [shownToday, setShownToday] = useState(todayDate)
+  if (shownToday !== todayDate) {
+    setShownToday(todayDate)
+    if (viewDate === shownToday) setViewDate(todayDate)
+  }
   const [past, setPast] = useState({ status: 'idle', day: null, recovery: null }) // the past day being viewed
   const [pastReload, setPastReload] = useState(0)
   const isToday = viewDate === todayDate

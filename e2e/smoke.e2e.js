@@ -48,6 +48,21 @@ test.describe('signed in', () => {
     await expect(page.getByLabel("How today's readiness is built")).toBeVisible()
   })
 
+  // CIQ-134: left open over midnight, the Overview moves on to the new day.
+  test('today rolls over at midnight', async ({ page }) => {
+    const now = new Date()
+    const late = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 40)
+    const day = d => `${d.toLocaleDateString('en-US', { weekday: 'long' })}, ${d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}`
+    await page.clock.install({ time: late })
+    await page.goto('/athlete')
+    await expect(page.getByLabel("How today's readiness is built")).toBeVisible()
+    await expect(page.getByText(day(late), { exact: true }).first()).toBeVisible()
+    await page.clock.runFor(30000)
+    const next = new Date(late.getFullYear(), late.getMonth(), late.getDate() + 1, 12)
+    await expect(page.getByText(day(next), { exact: true }).first()).toBeVisible()
+    await expect(page.getByLabel("How today's readiness is built")).toBeVisible()
+  })
+
   test('Training & Racing Calendar', async ({ page }) => {
     await page.goto('/athlete')
     // The tab reads just 'Calendar' on a phone.
