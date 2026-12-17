@@ -130,13 +130,13 @@ class; added to `EXPORT_TABLES` / the bucket lists in `services/exportApi.js` an
 | GitHub Actions | nightly sync | data in transit; logs are **public** (outcomes only, no data) | US |
 | Cloudflare | DNS, Turnstile on sign-up | DNS lookups; browser + IP during the robot check | global |
 | Cloudflare Email Routing | forwards mail sent to hello@ / privacy@ | those messages in transit | global |
-| Strava, Whoop, Google | sources the rider connects | their own data, read-only scopes | US |
+| Strava, Whoop, Google | sources the rider connects | their own data, read-only scopes. Whoop's API terms (Oct 6, 2026) bar using WHOOP Data to create, test, train, fine-tune or improve AI: the coach may read a rider's own Whoop days to answer that rider's question, never to test, evaluate or tune the AI (owner, 2026-12-17) | US |
 | Oura | Oura Ring, a source the rider connects (CIQ-170) | our read-only requests (`daily` scope) for the rider's readiness, sleep and daily activity; we send nothing else. Oura data is never sent to AI or used to train AI (Oura's API agreement) | US / EU |
 | A calendar added by ICS link (Outlook, iCloud, …) | the rider's own calendar host, read by our server (CIQ-81) | a plain request for the feed from Vercel's address; we send nothing about the rider | the host's |
 | Garmin | Garmin Connect, a source the rider connects (CIQ-39) | pushes the rider's activities to us; we call it only for the user id, permissions and deregistration; Garmin data is never sold, shared, sent to AI or used to train AI (our Garmin app's terms) | US |
 | Google Fonts | the app's fonts, loaded by the browser | the browser's address on page load | global |
 | OpenStreetMap (Overpass, Nominatim) | Find shops near me in My Garage, called by the browser | the rider's location, only when they click it; not saved by us | EU |
-| Anthropic | the AI coach, only when switched on (CIQ-75) | the rider's question + lookups, never Strava, Garmin or Oura data, names or calendar titles | US |
+| Anthropic | the AI coach, only when switched on (CIQ-75) | the rider's question + lookups (their own Whoop days included, answers only), never Strava, Garmin or Oura data, names or calendar titles; Anthropic doesn't train on API data | US |
 
 A new service is added here, to the privacy policy's "Who can see it" and to the Garmin
 application's processor list (CIQ-27) before it receives any rider data.

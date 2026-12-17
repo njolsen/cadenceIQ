@@ -12,6 +12,12 @@
 // Garmin Connect (source 'garmin') are left out the same way: the owner's Garmin app says Garmin
 // data never goes to AI (CIQ-39).
 //
+// Whoop (owner's decision 2026-12-17, CIQ-40): WHOOP's API terms bar using WHOOP Data to
+// create, develop, test, train, fine-tune or improve AI models. Reading a rider's own Whoop days
+// to answer that rider's own question is use, not training, so get_recovery and the journal
+// include them. Never use Whoop data (anyone's) to test, evaluate or tune the coach (prompts,
+// model choice, quality checks: CIQ-152), and Anthropic's API doesn't train on what we send.
+//
 // Oura (CIQ-170): Oura's API agreement bars using its data for AI, so recovery days with
 // source = 'oura' are left out of get_recovery (in the query and in code), and a journal day
 // that has an Oura row loses its recovery part (the score is re-averaged over life only).
