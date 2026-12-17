@@ -55,3 +55,34 @@ export function timezoneOptions(current) {
   if (!zones.includes('UTC')) zones = [...zones, 'UTC']
   return current && !zones.includes(current) ? [current, ...zones] : zones
 }
+
+// Distances in the garage (CIQ-132): it counts in miles (stored as metres); the profile's units
+// only change what's shown and typed. 'mi' | 'km'.
+export const KM_PER_MI = 1.609344
+export const distanceUnit = units => (units === 'metric' ? 'km' : 'mi')
+
+// Miles → the whole number shown in the profile's units.
+export function distanceToDisplay(mi, units) {
+  const n = Number(mi)
+  if (!Number.isFinite(n)) return 0
+  return Math.round(units === 'metric' ? n * KM_PER_MI : n)
+}
+
+// '1,234 km' / '767 mi'.
+export const formatDistance = (mi, units) => `${distanceToDisplay(mi, units).toLocaleString('en-US')} ${distanceUnit(units)}`
+
+// What the rider typed in the profile's units → miles, unrounded so km round-trip exactly.
+// '' → null; not a number or below 0 → NaN.
+export function distanceFromDisplay(value, units) {
+  if (value === '' || value == null) return null
+  const n = Number(value)
+  if (!Number.isFinite(n) || n < 0) return NaN
+  return units === 'metric' ? n / KM_PER_MI : n
+}
+
+// '… at 2,500 mi …' in a default part's note → '… at 4,000 km …' for a metric rider (rounded to
+// the nearest 100 km, as a guideline should be).
+export function distanceInText(text, units) {
+  if (units !== 'metric' || !text) return text
+  return text.replace(/(\d[\d,]*) mi\b/g, (_, n) => `${(Math.round((Number(n.replace(/,/g, '')) * KM_PER_MI) / 100) * 100).toLocaleString('en-US')} km`)
+}

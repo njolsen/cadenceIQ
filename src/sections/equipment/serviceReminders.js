@@ -1,4 +1,5 @@
 import { todayIso } from '../../lib/dates'
+import { distanceToDisplay, formatDistance } from '../../lib/units'
 import { componentWear, isAgeBased } from './garageData'
 import { assignRides, ridesByBike, bikeLinked } from '../../lib/rideBikes'
 
@@ -34,10 +35,10 @@ export function serviceReminders({ bikes, components, rideRows = [] }, today = t
   return out.sort((a, b) => (a.level === b.level ? b.pct - a.pct : a.level === 'due' ? -1 : 1))
 }
 
-// "86% of 2,500 mi" / "2,710 of 2,500 mi" / "6 years old".
-export function reminderDetail(r) {
+// "86% of 2,500 mi" / "2,710 of 2,500 mi" / "6 years old", in the profile's units (CIQ-132).
+export function reminderDetail(r, units) {
   if (r.years != null) return `${r.years} years old`
   return r.level === 'due'
-    ? `${Math.round(r.miles).toLocaleString()} of ${r.limit.toLocaleString()} mi`
-    : `${Math.round(r.pct * 100)}% of ${r.limit.toLocaleString()} mi`
+    ? `${distanceToDisplay(r.miles, units).toLocaleString('en-US')} of ${formatDistance(r.limit, units)}`
+    : `${Math.round(r.pct * 100)}% of ${formatDistance(r.limit, units)}`
 }

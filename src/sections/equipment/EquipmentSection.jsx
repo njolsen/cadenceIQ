@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
+import { distanceInText } from '../../lib/units'
 import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { useProfile } from '../../context/ProfileContext'
@@ -72,7 +73,7 @@ export default function EquipmentSection() {
   const setComps = (bikeId, fn) => setGarage(g => ({ ...g, components: { ...g.components, [bikeId]: fn(g.components[bikeId] ?? []) } }))
 
   const handleAddBike = bike => save(async () => {
-    const saved = await addBike(userId, bike, defaultComponents(bike.type).map(c => ({ ...c, miles: 0, installedWithBike: true })))
+    const saved = await addBike(userId, bike, defaultComponents(bike.type).map(c => ({ ...c, note: distanceInText(c.note, profile.units), miles: 0, installedWithBike: true })))
     addSaved(saved)
     setOpenBike(saved.bike.id)
   })
@@ -120,7 +121,7 @@ export default function EquipmentSection() {
   async function handleAddExample() {
     setAddingExample(true)
     await save(async () => {
-      for (const { bike, components, fit } of EXAMPLE_GARAGE) addSaved(await addBike(userId, bike, components, fit))
+      for (const { bike, components, fit } of EXAMPLE_GARAGE) addSaved(await addBike(userId, bike, components.map(c => ({ ...c, note: distanceInText(c.note, profile.units) })), fit))
     })
     setAddingExample(false)
   }

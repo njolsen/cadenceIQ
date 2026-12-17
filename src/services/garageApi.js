@@ -26,7 +26,7 @@ export const FIT_COLUMNS = 'id, bike_id, fit_date, fitter, fitter_email, fitter_
 
 const inDb = userId => Boolean(supabase && userId)
 const toM = mi => Math.round((Number(mi) || 0) * M_PER_MI * 10) / 10
-const toMi = m => Math.round((Number(m) || 0) / M_PER_MI)
+const toMi = m => Math.round(((Number(m) || 0) / M_PER_MI) * 100) / 100 // 2 decimals, so km typed by a metric rider round-trip (CIQ-132)
 
 const bikeFromRow = r => ({
   id: r.id, name: r.name, type: r.category, purchasedOn: r.purchased_on ?? '',

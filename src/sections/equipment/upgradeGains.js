@@ -1,6 +1,7 @@
 import { todayIso } from '../../lib/dates'
 import { addDays } from '../../lib/pmc'
 import { bikeLinked, isIndoor } from '../../lib/rideBikes'
+import { KM_PER_MI } from '../../lib/units'
 
 // Did that upgrade make me faster? (CIQ-38) An equipment change (a part's install date, a
 // bike fit, a new bike) splits the rides on that bike into the weeks before and after it;
@@ -11,7 +12,6 @@ import { bikeLinked, isIndoor } from '../../lib/rideBikes'
 export const WINDOW_DAYS = 56     // 8 weeks either side
 export const MIN_RIDES = 3        // per side, for any verdict
 export const MIN_MINUTES = 20     // shorter rides say little
-const KM_PER_MI = 1.609344
 
 // Every change in the garage worth comparing, newest first:
 // [{ id, kind: 'part' | 'fit' | 'bike', bikeId, bikeName, date, label, linked }]

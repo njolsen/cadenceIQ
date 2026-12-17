@@ -1,17 +1,20 @@
 import { useState } from 'react'
+import { useProfile } from '../../context/ProfileContext'
+import { distanceUnit, distanceFromDisplay } from '../../lib/units'
 import { todayIso } from '../../lib/dates'
 import { BIKE_TYPES, EQUIPMENT_TYPES, TYPE_COLORS, TYPE_PLACEHOLDERS, TYPE_DESCS } from './garageData'
 
-// Pick a type, name and starting mileage for a new bike or piece of equipment.
+// Pick a type, name and starting odometer for a new bike or piece of equipment.
 export default function AddBikeModal({ group, onAdd, onClose }) {
   const types = group === 'Bikes' ? BIKE_TYPES : EQUIPMENT_TYPES
   const [type,  setType]  = useState(types[0])
   const [name,  setName]  = useState('')
-  const [miles, setMiles] = useState('')
+  const { profile: { units } } = useProfile()
+  const [miles, setMiles] = useState('') // typed in the profile's units (CIQ-132)
   const [purchasedOn, setPurchasedOn] = useState('')
 
   function handleAdd() {
-    onAdd({ name: name.trim(), type, miles: Number(miles) || 0, purchasedOn })
+    onAdd({ name: name.trim(), type, miles: distanceFromDisplay(miles, units) || 0, purchasedOn })
     onClose()
   }
 
@@ -76,7 +79,7 @@ export default function AddBikeModal({ group, onAdd, onClose }) {
         {/* Starting mileage + purchase date: together they let component wear be estimated */}
         <div className="mb-6 grid grid-cols-2 gap-3">
           <label className="block">
-            <span className="section-title mb-2 block">Odometer (mi) <span className="normal-case font-normal tracking-normal">(optional)</span></span>
+            <span className="section-title mb-2 block">Odometer ({distanceUnit(units)}) <span className="normal-case font-normal tracking-normal">(optional)</span></span>
             <input type="number" min="0"
               className="w-full rounded-xl px-3 py-2.5 text-sm outline-none data-value"
               style={{ border: '0.5px solid rgb(var(--rgb-ink) / 0.12)', backgroundColor: 'rgb(var(--rgb-ink) / 0.03)', color: 'var(--color-text)' }}

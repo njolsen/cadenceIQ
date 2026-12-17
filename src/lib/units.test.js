@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { weightToDisplay, weightFromDisplay, weightError, weightUnit, timezoneOptions } from './units'
+import { weightToDisplay, weightFromDisplay, weightError, weightUnit, timezoneOptions, distanceUnit, distanceToDisplay, formatDistance, distanceFromDisplay, distanceInText } from './units'
 
 describe('weight units', () => {
   it('shows kg as lb to one decimal for imperial, unchanged for metric', () => {
@@ -38,5 +38,34 @@ describe('timezoneOptions', () => {
   it('includes UTC and keeps an unknown saved zone', () => {
     expect(timezoneOptions()).toContain('UTC')
     expect(timezoneOptions('Mars/Olympus')[0]).toBe('Mars/Olympus')
+  })
+})
+
+describe('garage distances (CIQ-132)', () => {
+  it('shows miles as whole km or mi', () => {
+    expect(distanceUnit('metric')).toBe('km')
+    expect(distanceUnit('imperial')).toBe('mi')
+    expect(distanceToDisplay(2500, 'metric')).toBe(4023)
+    expect(distanceToDisplay(2500.4, 'imperial')).toBe(2500)
+    expect(formatDistance(1000, 'metric')).toBe('1,609 km')
+    expect(formatDistance(767, 'imperial')).toBe('767 mi')
+    expect(distanceToDisplay('x', 'metric')).toBe(0)
+  })
+
+  it('turns what was typed back into miles that round-trip', () => {
+    const mi = distanceFromDisplay('1000', 'metric')
+    expect(distanceToDisplay(mi, 'metric')).toBe(1000)
+    expect(distanceToDisplay(Math.round(mi * 100) / 100, 'metric')).toBe(1000) // garageApi keeps 2 decimals
+    expect(distanceFromDisplay('250', 'imperial')).toBe(250)
+    expect(distanceFromDisplay('', 'metric')).toBe(null)
+    expect(distanceFromDisplay('-3', 'metric')).toBeNaN()
+    expect(distanceFromDisplay('abc', 'imperial')).toBeNaN()
+  })
+
+  it('rewrites default notes for metric riders only', () => {
+    expect(distanceInText('Replace at 2,500 mi or when stretch reaches 0.75%.', 'metric')).toBe('Replace at 4,000 km or when stretch reaches 0.75%.')
+    expect(distanceInText('Replace every 2,000 mi or when worn.', 'metric')).toBe('Replace every 3,200 km or when worn.')
+    expect(distanceInText('Replace at 2,500 mi.', 'imperial')).toBe('Replace at 2,500 mi.')
+    expect(distanceInText('', 'metric')).toBe('')
   })
 })

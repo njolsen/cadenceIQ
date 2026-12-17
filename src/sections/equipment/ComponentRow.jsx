@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { todayIso } from '../../lib/dates'
+import { distanceUnit, distanceToDisplay, distanceFromDisplay, formatDistance } from '../../lib/units'
+import { useProfile } from '../../context/ProfileContext'
 import { STATUS, deriveStatus, deriveAgeStatus, computeOwned, componentWear, outdoorOnly } from './garageData'
 
 const inputStyle = { backgroundColor: 'var(--color-white)', border: '0.5px solid rgb(var(--rgb-ink) / 0.12)', color: 'var(--color-text)' }
@@ -7,19 +9,22 @@ const inputStyle = { backgroundColor: 'var(--color-white)', border: '0.5px solid
 const fmtDate = iso => new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 const pctOf = (miles, limit) => (limit ? Math.min(Math.round((miles / limit) * 100), 100) : 0)
 
-// How the wear number was reached, or what's missing to count ridden miles.
-function wearExplainer(w, comp) {
-  if (w.missing) return `Set the ${w.missing === 'odometer' ? "bike's odometer" : w.missing === 'purchase date' ? "bike's purchase date" : 'install date'} to count miles ridden since it went on.`
-  return `${w.base.toLocaleString()} at install + ${w.estimated ? '~' : ''}${w.ridden.toLocaleString()} ridden since ${fmtDate(w.installedOn)} = ${w.miles.toLocaleString()} mi`
-    + (w.estimated ? " · estimated from the bike's odometer: make it your bike for outdoor or indoor rides, or link its Strava bike, above for real miles" : '')
+// How the wear number was reached, or what's missing to count ridden distance (in the profile's units, CIQ-132).
+function wearExplainer(w, comp, units) {
+  const n = mi => distanceToDisplay(mi, units).toLocaleString('en-US')
+  if (w.missing) return `Set the ${w.missing === 'odometer' ? "bike's odometer" : w.missing === 'purchase date' ? "bike's purchase date" : 'install date'} to count the distance ridden since it went on.`
+  return `${n(w.base)} at install + ${w.estimated ? '~' : ''}${n(w.ridden)} ridden since ${fmtDate(w.installedOn)} = ${formatDistance(w.miles, units)}`
+    + (w.estimated ? " · estimated from the bike's odometer: make it your bike for outdoor or indoor rides, or link its Strava bike, above for the real distance" : '')
     + (w.linked ? ' · from the rides on this bike' : '')
-    + (w.linked && w.indoor > 0 ? (outdoorOnly(comp) ? ` (${w.indoor.toLocaleString()} indoor mi left out)` : ` (incl. ${w.indoor.toLocaleString()} indoor mi)`) : '')
+    + (w.linked && w.indoor > 0 ? (outdoorOnly(comp) ? ` (${formatDistance(w.indoor, units)} indoors left out)` : ` (incl. ${formatDistance(w.indoor, units)} indoors)`) : '')
 }
 
 // One component's wear row: miles at install plus miles ridden on the bike since it was
 // installed (see componentWear). Clicking opens an edit panel; changes are saved with
 // onUpdate(patch), "Mark as replaced today" starts it again from 0, Retire takes it off the bike.
 export default function ComponentRow({ comp, bike, ageBased, open, onToggle, onUpdate, onRetire }) {
+  const { profile: { units } } = useProfile()
+  const unit = distanceUnit(units)
   const [draft, setDraft] = useState(null)
   const [confirmRetire, setConfirmRetire] = useState(false)
   const purchasedOn = bike.purchasedOn
@@ -32,11 +37,13 @@ export default function ComponentRow({ comp, bike, ageBased, open, onToggle, onU
     : pctOf(wear.miles, comp.limit)
 
   const d = draft ?? {
-    miles: String(comp.miles), limit: comp.limit == null ? '' : String(comp.limit),
+    miles: String(distanceToDisplay(comp.miles, units)), limit: comp.limit == null ? '' : String(distanceToDisplay(comp.limit, units)),
     lastReplaced: comp.lastReplaced ?? '', installedWithBike: comp.installedWithBike,
   }
-  const dLimit = Number(d.limit) || 0
-  const dWear = componentWear({ ...d, name: comp.name, miles: Number(d.miles) || 0 }, bike)
+  // The draft is in the profile's units; wear is worked out in miles.
+  const dMiles = distanceFromDisplay(d.miles, units) || 0
+  const dLimit = distanceFromDisplay(d.limit, units) || 0
+  const dWear = componentWear({ ...d, name: comp.name, miles: dMiles }, bike)
   const dPct = pctOf(dWear.miles, dLimit)
   const dStatus = STATUS[deriveStatus(dWear.miles, dLimit)]
 
@@ -65,7 +72,7 @@ export default function ComponentRow({ comp, bike, ageBased, open, onToggle, onU
         <span className="data-value text-[10px] shrink-0 text-right whitespace-nowrap" style={{ width: 120, color: 'var(--color-text-muted)' }}>
           {ageBased
             ? (ageYears != null ? computeOwned(purchasedOn) : 'Set purchase date')
-            : `${wear.estimated ? '~' : ''}${wear.miles.toLocaleString()} / ${comp.limit != null ? comp.limit.toLocaleString() : '—'} mi`}
+            : `${wear.estimated ? '~' : ''}${distanceToDisplay(wear.miles, units).toLocaleString('en-US')} / ${comp.limit != null ? distanceToDisplay(comp.limit, units).toLocaleString('en-US') : '—'} ${unit}`}
         </span>
       </button>
 
@@ -76,7 +83,7 @@ export default function ComponentRow({ comp, bike, ageBased, open, onToggle, onU
           {!ageBased && (
             <>
               <div className="grid grid-cols-3 gap-3 mb-3">
-                {[['Miles at install', 'miles'], ['Mile limit', 'limit']].map(([label, field]) => (
+                {[[`${unit === 'km' ? 'Km' : 'Miles'} at install`, 'miles'], [`Limit (${unit})`, 'limit']].map(([label, field]) => (
                   <label key={field} className="block">
                     <span className="section-title mb-1.5 block">{label}</span>
                     <input type="number" min={0}
@@ -102,7 +109,7 @@ export default function ComponentRow({ comp, bike, ageBased, open, onToggle, onU
               <div className="h-1.5 rounded-full mb-1.5" style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.08)' }}>
                 <div className="h-1.5 rounded-full transition-all" style={{ width: `${dPct}%`, backgroundColor: dStatus.bar }} />
               </div>
-              <p className="data-value text-[10px] mb-3" style={{ color: 'var(--color-text-muted)' }}>{wearExplainer(dWear, comp)}</p>
+              <p className="data-value text-[10px] mb-3" style={{ color: 'var(--color-text-muted)' }}>{wearExplainer(dWear, comp, units)}</p>
             </>
           )}
 
@@ -114,7 +121,7 @@ export default function ComponentRow({ comp, bike, ageBased, open, onToggle, onU
                   style={{ backgroundColor: 'rgb(var(--rgb-blue) / 0.10)', color: 'var(--color-blue-text)', border: '0.5px solid rgb(var(--rgb-blue) / 0.25)' }}>
                   Mark as replaced today
                 </button>
-                <button onClick={() => save({ miles: Number(d.miles) || 0, limit: d.limit === '' ? null : dLimit, lastReplaced: d.lastReplaced, installedWithBike: d.installedWithBike })}
+                <button onClick={() => save({ miles: dMiles, limit: d.limit === '' ? null : dLimit, lastReplaced: d.lastReplaced, installedWithBike: d.installedWithBike })}
                   className="flex-1 rounded-xl py-2 text-sm font-medium"
                   style={{ backgroundColor: 'var(--color-navy)', color: 'var(--color-white)' }}>
                   Save changes
