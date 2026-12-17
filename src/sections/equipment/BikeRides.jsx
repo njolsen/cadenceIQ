@@ -1,3 +1,6 @@
+import { useProfile } from '../../context/ProfileContext'
+import { formatDistance } from '../../lib/units'
+
 const fieldStyle = { border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.03)', color: 'var(--color-text)' }
 const shortDate = iso => new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 
@@ -6,8 +9,9 @@ const shortDate = iso => new Date(iso + 'T12:00:00').toLocaleDateString('en-US',
 // rides count on it (CIQ-22). gear = [{ id, rides, miles, indoorMiles, lastDate, linkedTo }] from
 // saved rides (linkedTo: another bike's name); onLink(gearId | null) and onDefault(kind, on)
 // resolve true once saved. Strava only sends the bike's id, so each option shows its rides,
-// miles and last ride to recognise it by. A ride's own bike can be changed from its detail.
+// distance and last ride to recognise it by. A ride's own bike can be changed from its detail.
 export default function BikeRides({ bike, gear, onLink, onDefault }) {
+  const { profile: { units } } = useProfile()
   const linked = gear.find(g => g.id === bike.stravaGearId)
   const counted = bike.stravaGearId || bike.defaultOutdoor || bike.defaultIndoor
   return (
@@ -38,7 +42,7 @@ export default function BikeRides({ bike, gear, onLink, onDefault }) {
             <option value="">Not linked</option>
             {gear.map(g => (
               <option key={g.id} value={g.id} disabled={Boolean(g.linkedTo)}>
-                {`Strava bike ${g.id} · ${g.rides} rides · ${g.miles.toLocaleString()} mi · last ${shortDate(g.lastDate)}`}
+                {`Strava bike ${g.id} · ${g.rides} rides · ${formatDistance(g.miles, units)} · last ${shortDate(g.lastDate)}`}
                 {g.linkedTo ? ` (on ${g.linkedTo})` : ''}
               </option>
             ))}
@@ -50,7 +54,7 @@ export default function BikeRides({ bike, gear, onLink, onDefault }) {
         {counted
           ? 'Wear counts the real distance of this bike’s rides since each part went on.'
           : 'No rides count on this bike yet, so wear is estimated from the odometer (~).'}
-        {linked?.indoorMiles > 0 && ` ${linked.indoorMiles.toLocaleString()} Strava mi were indoors: they count for the drivetrain, not for tyres and brakes.`}
+        {linked?.indoorMiles > 0 && ` ${formatDistance(linked.indoorMiles, units)} of its Strava rides were indoors: they count for the drivetrain, not for tyres and brakes.`}
       </p>
     </div>
   )

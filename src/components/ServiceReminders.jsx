@@ -1,4 +1,5 @@
 import { reminderDetail } from '../sections/equipment/serviceReminders'
+import { useProfile } from '../context/ProfileContext'
 
 const LEVEL = {
   due:  { label: 'Replace', fill: 'var(--color-bad)', text: 'var(--color-bad-text)' },
@@ -9,6 +10,7 @@ const LEVEL = {
 // an Open link (onOpen(reminder)). Shows at most `max`, then how many more. Renders nothing
 // when no part needs attention.
 export default function ServiceReminders({ reminders, onOpen, max = 4, openLabel = 'Open' }) {
+  const { profile: { units } } = useProfile()
   if (reminders.length === 0) return null
   const due = reminders.filter(r => r.level === 'due').length
   return (
@@ -27,7 +29,7 @@ export default function ServiceReminders({ reminders, onOpen, max = 4, openLabel
               <span className="font-medium" style={{ color: 'var(--color-text)' }}>{r.name}</span>
               {r.bikeName !== r.name && <span style={{ color: 'var(--color-text-muted)' }}> · {r.bikeName}</span>}
             </span>
-            <span className="data-value text-[11px] shrink-0 hidden sm:inline" style={{ color: LEVEL[r.level].text }}>{reminderDetail(r)}</span>
+            <span className="data-value text-[11px] shrink-0 hidden sm:inline" style={{ color: LEVEL[r.level].text }}>{reminderDetail(r, units)}</span>
             <span className="text-[11px] font-semibold shrink-0 w-14" style={{ color: LEVEL[r.level].text }}>{LEVEL[r.level].label}</span>
             <button onClick={() => onOpen(r)} className="text-[11px] font-semibold shrink-0" style={{ color: 'var(--color-blue-text)' }}>{openLabel}</button>
           </li>

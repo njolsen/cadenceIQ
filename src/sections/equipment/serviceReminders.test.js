@@ -16,6 +16,9 @@ describe('serviceReminders', () => {
     expect(r.map(x => [x.name, x.level])).toEqual([['Rear Tyre', 'due'], ['Chain', 'near']])
     expect(reminderDetail(r[0])).toBe('4,000 of 3,000 mi')
     expect(reminderDetail(r[1])).toBe('80% of 5,000 mi')
+    // a metric rider sees km (CIQ-132)
+    expect(reminderDetail(r[0], 'metric')).toBe('6,437 of 4,828 km')
+    expect(reminderDetail(r[1], 'metric')).toBe('80% of 8,047 km')
   })
 
   it('skips retired bikes', () => {
