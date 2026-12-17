@@ -29,16 +29,17 @@ function Card({ n, title, active, children }) {
 // read in the browser (planFiles → planRead); nothing is saved before Add, and the file itself
 // is never uploaded or kept. A file not in the format can be read by AI instead (CIQ-88)
 // while the coach is on: only its text goes to the server, and only when the rider asks.
-// built: a plan the coach wrote from Build my plan's answers (CIQ-93), opened at Check.
+// built: a plan from Build my plan's answers, opened at Check: built by CadenceIQ's rules
+// (source 'built', CIQ-183, with the answers' start date) or written by the coach (CIQ-93).
 // onSave(plan, sessions) resolves to an error message or null.
 export default function PlanUpload({ races, workouts, today, built, onSave, onClose, onOpenGuide, onBuildPlan }) {
-  const [file, setFile] = useState(built ? { name: 'Plan from the coach' } : null) // { name, buffer? }
+  const [file, setFile] = useState(built ? { name: built.source === 'built' ? 'Plan built by CadenceIQ' : 'Plan from the coach' } : null) // { name, buffer? }
   const [status, setStatus] = useState(built ? 'ready' : 'idle') // idle | reading | ready | error
   const [error, setError] = useState(null)
   const [draft, setDraft] = useState(built ?? null)
   const [ai, setAi] = useState({ on: false, message: null })
   const nextMonday = useMemo(() => { const m = mondayOf(today); return m === today ? today : addDays(m, 7) }, [today])
-  const [startDate, setStartDate] = useState(nextMonday)
+  const [startDate, setStartDate] = useState(built?.startDate ?? nextMonday)
   const upcoming = useMemo(() => races.filter(r => r.date >= today).sort((a, b) => a.date.localeCompare(b.date)), [races, today])
   const [goalRaceId, setGoalRaceId] = useState(() => upcoming.find(r => r.priority === 'A Race')?.id ?? '')
   const [keepExisting, setKeepExisting] = useState(true)
@@ -94,7 +95,7 @@ export default function PlanUpload({ races, workouts, today, built, onSave, onCl
     setSaving(true); setSaveError(null)
     const plan = {
       name: draft.name.slice(0, 120), startDate: placement.planStart, weeksCount: Math.min(104, placement.weeksCount),
-      goalRaceId: goalRaceId || null, sourceFile: draft.source === 'ai-built' ? null : file.name.slice(0, 255), phases: draft.phases, weeks: draft.weeks,
+      goalRaceId: goalRaceId || null, sourceFile: ['built', 'ai-built'].includes(draft.source) ? null : file.name.slice(0, 255), phases: draft.phases, weeks: draft.weeks,
     }
     const err = await onSave(plan, placement.toAdd)
     if (err) { setSaveError(err); setSaving(false) }
@@ -106,7 +107,7 @@ export default function PlanUpload({ races, workouts, today, built, onSave, onCl
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-8 flex flex-col gap-5">
         <div className="rounded-2xl px-5 sm:px-7 py-5 flex flex-wrap items-center justify-between gap-4" style={{ backgroundColor: 'var(--color-navy)', color: 'var(--color-white)' }}>
           <div className="min-w-0">
-            <h1 className="text-[22px] font-semibold">Upload my training plan</h1>
+            <h1 className="text-[22px] font-semibold">{built ? 'Check your new plan' : 'Upload my training plan'}</h1>
             <p className="text-[14px]" style={{ color: 'rgb(var(--rgb-white) / 0.72)' }}>Its sessions go on your calendar, and the Overview measures each day against it.</p>
           </div>
           <div className="flex items-center gap-2 text-[13px]">
@@ -118,7 +119,7 @@ export default function PlanUpload({ races, workouts, today, built, onSave, onCl
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
-          <Card n={1} title="Upload" active>
+          <Card n={1} title={built ? 'Your plan' : 'Upload'} active>
             <div className="rounded-xl flex flex-col items-center justify-center gap-2 text-center px-4 py-6 min-h-[180px]"
               style={{ border: `2px dashed var(--color-blue)`, backgroundColor: dragging ? 'rgb(var(--rgb-blue) / 0.12)' : 'rgb(var(--rgb-blue) / 0.05)' }}
               onDragOver={e => { e.preventDefault(); setDragging(true) }} onDragLeave={() => setDragging(false)}
@@ -170,7 +171,7 @@ export default function PlanUpload({ races, workouts, today, built, onSave, onCl
             </label>
           </Card>
 
-          <Card n={2} title="Check what we read" active={Boolean(draft)}>
+          <Card n={2} title={built ? 'Check your plan' : 'Check what we read'} active={Boolean(draft)}>
             {draft ? <PlanCheck draft={draft} ftp={profile.ftp} onEdit={(ref, fields) => setDraft(d => editSession(d, ref, fields))} onAddFtpTest={() => setDraft(addFtpTest)} />
               : <p className="text-[13px]" style={muted}>Weeks, phases and sessions show here once your file is read. Nothing is saved until you add it.</p>}
           </Card>

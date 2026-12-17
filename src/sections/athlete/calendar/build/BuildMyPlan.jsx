@@ -5,18 +5,21 @@ import { INTAKE_SECTIONS, cleanIntake, intakeHints, intakeMissing, intakePrefill
 import { aiBuildPlan, loadPlanAiStatus } from '../../../../services/planAiApi'
 import { parseDelimited } from '../upload/planFiles'
 import { readPlan } from '../upload/planRead'
+import { buildPlan } from './planBuilder'
 import IntakeField from './IntakeField'
 
 const muted = { color: 'var(--color-text-muted)' }
 const link = { color: 'var(--color-blue-text)' }
 
 // Build my plan (CIQ-92): the questions a coach would ask, answered once and saved to the
-// profile (profiles.coach_intake), then a prompt for any AI chat that writes the plan in the
-// CadenceIQ format; the reply goes in through Upload my plan (CIQ-87). While the coach is on
+// profile (profiles.coach_intake). Build my plan (CIQ-183) turns them into a plan by CadenceIQ's
+// own rules (planBuilder.js, no AI) and opens it at the upload's Check step. Or a prompt for any
+// AI chat writes the plan in the CadenceIQ format; the reply goes in through Upload my plan
+// (CIQ-87). While the coach is on
 // (CIQ-70), Build it for me (CIQ-93) has the server send the saved answers, and only them, to
 // Claude, after the rider confirms; the plan opens at the upload's Check step.
 // races: the season's; activityByDate: the loaded rides, for hints only; onUpload: opens the
-// upload; onBuilt(draft): opens it with the coach's plan.
+// upload; onBuilt(draft): opens the upload at Check with a built plan.
 export default function BuildMyPlan({ races, activityByDate, today, onClose, onUpload, onBuilt }) {
   const { profile, updateProfile } = useProfile()
   const [answers, setAnswers] = useState(() => profile.coachIntake ?? intakePrefill({ profile, races, today }))
@@ -27,6 +30,7 @@ export default function BuildMyPlan({ races, activityByDate, today, onClose, onU
   const [ai, setAi] = useState({ on: false, message: null })
   const [building, setBuilding] = useState(null) // null | 'confirm' | 'sending'
   const [buildError, setBuildError] = useState(null)
+  const [hereError, setHereError] = useState(null)
 
   useEffect(() => { let live = true; loadPlanAiStatus().then(s => live && setAi(s)); return () => { live = false } }, [])
 
@@ -62,6 +66,15 @@ export default function BuildMyPlan({ races, activityByDate, today, onClose, onU
     setDirty(true); setSaveState(null); setCopied(null)
   }
 
+  // CIQ-183: CadenceIQ builds it here, from the answers on screen (saved on the way).
+  function buildHere() {
+    const plan = buildPlan(answers)
+    if (!plan.ok) { setHereError(`Couldn't build the plan: ${plan.reason}`); return }
+    setHereError(null)
+    if (dirty) save()
+    onBuilt(plan)
+  }
+
   // CIQ-93: save the answers (the server sends only what's saved), then one call for the plan.
   async function build() {
     setBuilding('sending'); setBuildError(null)
@@ -87,17 +100,17 @@ export default function BuildMyPlan({ races, activityByDate, today, onClose, onU
     }
   }
 
-  const step = copied === 'ok' ? 3 : missing.length ? 1 : 2
+  const step = missing.length ? 1 : 2
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto" style={{ backgroundColor: 'var(--color-bg)' }} role="dialog" aria-label="Build my plan">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-8 flex flex-col gap-5">
         <div className="rounded-2xl px-5 sm:px-7 py-5 flex flex-wrap items-center justify-between gap-4" style={{ backgroundColor: 'var(--color-navy)', color: 'var(--color-white)' }}>
           <div className="min-w-0">
             <h1 className="text-[22px] font-semibold">Build my plan</h1>
-            <p className="text-[14px]" style={{ color: 'rgb(var(--rgb-white) / 0.72)' }}>Answer what a coach would ask. Any AI chat turns your answers into a plan you upload here.</p>
+            <p className="text-[14px]" style={{ color: 'rgb(var(--rgb-white) / 0.72)' }}>Answer what a coach would ask. CadenceIQ builds your plan from the answers, and you check it before anything is added.</p>
           </div>
           <div className="flex items-center gap-2 text-[13px]">
-            {['Answer', 'Copy', 'Upload'].map((s, i) => (
+            {['Answer', 'Build', 'Check'].map((s, i) => (
               <span key={s} className="rounded px-3 py-1.5" style={i + 1 === step ? { backgroundColor: 'var(--color-blue)', fontWeight: 700 } : { backgroundColor: 'rgb(var(--rgb-white) / 0.1)' }}>{i + 1} {s}</span>
             ))}
             <button onClick={close} aria-label="Close" className="ml-2 text-[24px] leading-none px-1" style={{ color: 'rgb(var(--rgb-white) / 0.8)' }}>×</button>
@@ -121,17 +134,23 @@ export default function BuildMyPlan({ races, activityByDate, today, onClose, onU
           </div>
 
           <aside className="card p-5 flex flex-col gap-3.5 lg:sticky lg:top-6">
-            <h2 className="font-semibold">Your plan prompt</h2>
+            <h2 className="font-semibold">Your plan</h2>
             {missing.length > 0 ? (
               <p className="text-[13px]" style={muted}>Still needed: {missing.join(', ')}. The rest helps the plan fit you; skip what you like.</p>
             ) : (
-              <p className="text-[13px]" style={muted}>Ready. It holds your answers, how to build the plan around them, and the file format CadenceIQ reads.</p>
+              <p className="text-[13px]" style={muted}>Ready. Blocks to your A race, sessions on your days and inside your hours, an FTP test when you need one.</p>
             )}
+            <button onClick={buildHere} disabled={missing.length > 0} className="btn-primary min-h-[44px] disabled:opacity-50">Build my plan</button>
+            <p className="text-[12px]" style={muted}>Built by CadenceIQ&apos;s own training rules, here in the app: no AI, and your answers go nowhere.</p>
+            {hereError && <p className="text-[12px]" style={{ color: 'var(--color-bad-text)' }}>{hereError}</p>}
+            <h3 className="font-semibold text-[14px] pt-3" style={{ borderTop: 'var(--border)' }}>Or write it with any AI chat</h3>
+            <p className="text-[12px]" style={muted}>The prompt holds your answers, how to build the plan around them, and the file format CadenceIQ reads.</p>
             <p className="text-[12px] rounded-lg px-3 py-2.5" style={{ backgroundColor: 'rgb(var(--rgb-blue) / 0.06)', color: 'var(--color-text)' }}>
               The prompt holds only what you typed above. It goes to whichever AI chat you paste it into, under that service&apos;s
               terms; CadenceIQ sends it nowhere. Leave out anything you&apos;d rather not share.
             </p>
-            <button onClick={copy} disabled={missing.length > 0} className="btn-primary min-h-[44px] disabled:opacity-50">Copy prompt</button>
+            <button onClick={copy} disabled={missing.length > 0} className="min-h-[44px] rounded-full text-[13px] font-semibold disabled:opacity-50"
+              style={{ color: 'var(--color-blue-text)', border: '1px solid rgb(var(--rgb-blue) / 0.5)' }}>Copy prompt</button>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px]">
               <button onClick={() => setShowPrompt(v => !v)} className="font-semibold" style={link}>{showPrompt ? 'Hide prompt' : 'Show prompt'}</button>
               <button onClick={save} disabled={!dirty || saveState === 'saving'} className="font-semibold disabled:opacity-50" style={link}>Save answers</button>
