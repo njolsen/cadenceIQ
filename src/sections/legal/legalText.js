@@ -3,7 +3,7 @@
 // POLICY_VERSION whenever what riders agree to changes: everyone is asked again on next load.
 // Each section is { heading, text: [paragraphs] } or { heading, list: [items] } (or both).
 
-export const POLICY_VERSION = '2026-12-17.6'
+export const POLICY_VERSION = '2026-12-17.7'
 export const POLICY_DATE = 'December 17, 2026'
 
 // Shown on the pages when set (VITE_CONTACT_EMAIL); otherwise riders use the Feedback button.
@@ -38,6 +38,7 @@ export const PRIVACY = [
       'Groups, if you start or join one: the groups you’re in, events you post (title, time, place, details, link) and whether you’re going.',
       'Your answers to Build my plan, if you save them: goals, fitness, the time you have, work and family, injuries and preferences.',
       'Your garage: bikes, parts, wear, bike fits, and any bike photos or fit reports you upload.',
+      'Your plan: which tier you\'re on (Free, Base or Peak), how you got it (a beta grant, given by us, or a paid plan) and when it starts and ends. When a plan ends you go back to Free and nothing you\'ve saved is deleted.',
       'Feedback you send, with a picture of the screen if you leave that ticked.',
       'The keys that let us read Strava, Garmin Connect, Whoop, Oura and Google Calendar for you (never your passwords for those apps), a fingerprint of your Apple Health key (the key itself is never kept), and the private links of calendars you add by link. These are stored encrypted, and a link is never shown again or included in your data download (its name and web address are).',
       'If you join the waitlist on the home page, without an account: your email address and when you joined. We use it only to email you when sign-up opens, and delete it when you ask.',
