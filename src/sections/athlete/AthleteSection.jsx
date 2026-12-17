@@ -6,7 +6,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useStrava } from '../../context/StravaContext'
 import { loadSeason, saveSeasonDates, saveSeasonPlan, startNextSeason, addRace, updateRace, removeRace } from '../../services/seasonApi'
 import { loadWorkouts, addWorkout, updateWorkout, removeWorkout } from '../../services/workoutsApi'
-import { createPlan, loadActivePlan, removePlan } from '../../services/plansApi'
+import { createPlan, loadActivePlan, removePlan, saveCtlTarget } from '../../services/plansApi'
 import PlanFileGuide from './calendar/PlanFileGuide'
 import CalendarHeader from './calendar/CalendarHeader'
 import PlanUpload from './calendar/upload/PlanUpload'
@@ -21,7 +21,7 @@ import ActivityDetailModal from './ActivityDetailModal'
 import WeeklyCalendar from './calendar/WeeklyCalendar'
 import OverviewTab from './overview/OverviewTab'
 import { BASELINE_DAYS } from './overview/readiness'
-import { addDays } from '../../lib/pmc'
+import { addDays, pmcSeries } from '../../lib/pmc'
 import CoachPanel from './coach/CoachPanel'
 import GettingStarted from './GettingStarted'
 import { useCalendars } from './useCalendars'
@@ -175,6 +175,8 @@ export default function AthleteSection() {
   const plan = useMemo(() => seasonPlan(seasonData), [seasonData])
   const rideLoads = useMemo(() => Object.entries(activityByDate).flatMap(([date, rides]) => rides.map(r => ({ date, est_tss: r.est_tss }))), [activityByDate])
   const usual = useMemo(() => usualWeek(rideLoads, todayDate), [rideLoads, todayDate])
+  // Today's fitness, for the target CTL and its path (CIQ-184); null until the rides are in.
+  const todayCtl = useMemo(() => (['ready', 'saved'].includes(ridesStatus) ? pmcSeries(rideLoads, todayDate).at(-1)?.ctl ?? null : null), [ridesStatus, rideLoads, todayDate])
   // Race-day form for each upcoming race (CIQ-37), from today's fitness and the planned load.
   // The plan around time off (CIQ-182): what every screen reads as planned (the calendar shows the
   // plan as written, with the changes marked).
@@ -236,6 +238,12 @@ export default function AthleteSection() {
     setTrainingPlan(null)
     return true
   })
+  // The plan's target CTL path (CIQ-184), set or cleared from the plan bar. → true when saved.
+  const handleSaveCtlTarget = path => saveData(async () => {
+    const ctlTarget = await saveCtlTarget(userId, trainingPlan.id, path)
+    setTrainingPlan(p => ({ ...p, ctlTarget }))
+    return true
+  })
   // Upload my plan (CIQ-87): the plan and its sessions are saved in one step, then shown on the
   // calendar. → an error message for the upload screen, or null.
   async function handleCreatePlan(plan, sessions) {
@@ -281,7 +289,7 @@ export default function AthleteSection() {
           onBuilt={draft => { setShowBuildPlan(false); setBuiltPlan(draft); setShowPlanUpload(true) }} />
       )}
       {showPlanUpload && (
-        <PlanUpload races={seasonData.races ?? []} workouts={workouts} today={todayDate} built={builtPlan} onSave={handleCreatePlan}
+        <PlanUpload races={seasonData.races ?? []} workouts={workouts} today={todayDate} built={builtPlan} ctl={todayCtl} onSave={handleCreatePlan}
           onClose={() => { setShowPlanUpload(false); setBuiltPlan(null) }} onOpenGuide={() => setShowPlanGuide(true)} onBuildPlan={openBuildPlan} />
       )}
       {showPlanGuide && <PlanFileGuide onClose={() => setShowPlanGuide(false)} onBuildPlan={openBuildPlan} />}
@@ -339,7 +347,7 @@ export default function AthleteSection() {
     return (
       <div className="max-w-6xl w-full mx-auto px-6 pt-4">
         {pageTop}
-        <AnalyticsSection key={analyticsTab} embedded initialTab={analyticsTab} timeOffPlan={timeOff.plan} />
+        <AnalyticsSection key={analyticsTab} embedded initialTab={analyticsTab} timeOffPlan={timeOff.plan} ctlTarget={trainingPlan?.ctlTarget ?? null} />
       </div>
     )
   }
@@ -357,6 +365,7 @@ export default function AthleteSection() {
           <CalendarHeader seasonData={seasonData} plan={plan} forecasts={forecasts} trainingPlan={trainingPlan}
             workouts={workouts} activityByDate={activityByDate} today={todayDate} usual={usual} onStartNextSeason={handleStartNextSeason}
             onOpenSeason={() => setShowSeasonDateModal('my_races')} onEditPlan={() => setShowSeasonDateModal('plan')}
+            ctl={todayCtl} onSaveCtlTarget={handleSaveCtlTarget}
             onRemovePlan={handleRemovePlan} onBuildPlan={openBuildPlan} onUploadPlan={() => setShowPlanUpload(true)}
             onPlanGuide={() => setShowPlanGuide(true)} />
         </div>

@@ -20,7 +20,7 @@ const TABS   = ['Load', 'Performance', 'Health', 'Journal']
 const HEALTH_DAYS = 365 // the longest range
 
 // initialTab: the tab to open on (the Overview's links open Journal, Health or Load).
-export default function AnalyticsSection({ embedded = false, initialTab = 'Load', timeOffPlan = null }) {
+export default function AnalyticsSection({ embedded = false, initialTab = 'Load', timeOffPlan = null, ctlTarget = null }) {
   const { profile } = useProfile()
   const { user } = useAuth()
   const userId = user?.id ?? null
@@ -110,7 +110,7 @@ export default function AnalyticsSection({ embedded = false, initialTab = 'Load'
           {ridesStatus !== 'ready' && activeTab !== 'Health' && (
             <div className="mb-4"><RidesStatus status={ridesStatus} onRetry={() => setReloadKey(k => k + 1)} /></div>
           )}
-          {activeTab === 'Load'        && <LoadTab        pmc={pmc ?? []} range={range} />}
+          {activeTab === 'Load'        && <LoadTab        pmc={pmc ?? []} range={range} ctlTarget={ctlTarget} />}
           {activeTab === 'Performance' && <PerformanceTab activities={activities} range={range} profile={profile} />}
           {activeTab === 'Health'      && <HealthTab      days={health} range={range} today={today} onRetry={() => setHealthKey(k => k + 1)} />}
           {activeTab === 'Journal'     && <ReadinessJournal userId={userId} activities={activities} today={today} timeOffPlan={timeOffPlan} />}

@@ -5,6 +5,8 @@ import { useProfile } from '../../../../context/ProfileContext'
 import { aiReadPlan, loadPlanAiStatus } from '../../../../services/planAiApi'
 import PlanCheck from './PlanCheck'
 import PlanAdd from './PlanAdd'
+import TargetCtlField from '../TargetCtlField'
+import { ctlPath, taperDays } from '../../../../lib/ctlPath'
 
 const muted = { color: 'var(--color-text-muted)' }
 const MAX_BYTES = 10 * 1024 * 1024
@@ -31,8 +33,9 @@ function Card({ n, title, active, children }) {
 // while the coach is on: only its text goes to the server, and only when the rider asks.
 // built: a plan from Build my plan's answers, opened at Check: built by CadenceIQ's rules
 // (source 'built', CIQ-183, with the answers' start date) or written by the coach (CIQ-93).
+// ctl: today's fitness, for a target CTL for the goal event (CIQ-184).
 // onSave(plan, sessions) resolves to an error message or null.
-export default function PlanUpload({ races, workouts, today, built, onSave, onClose, onOpenGuide, onBuildPlan }) {
+export default function PlanUpload({ races, workouts, today, built, ctl, onSave, onClose, onOpenGuide, onBuildPlan }) {
   const [file, setFile] = useState(built ? { name: built.source === 'built' ? 'Plan built by CadenceIQ' : 'Plan from the coach' } : null) // { name, buffer? }
   const [status, setStatus] = useState(built ? 'ready' : 'idle') // idle | reading | ready | error
   const [error, setError] = useState(null)
@@ -43,6 +46,7 @@ export default function PlanUpload({ races, workouts, today, built, onSave, onCl
   const upcoming = useMemo(() => races.filter(r => r.date >= today).sort((a, b) => a.date.localeCompare(b.date)), [races, today])
   const [goalRaceId, setGoalRaceId] = useState(() => upcoming.find(r => r.priority === 'A Race')?.id ?? '')
   const [keepExisting, setKeepExisting] = useState(true)
+  const [target, setTarget] = useState('') // the target CTL as typed (CIQ-184)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState(null)
   const [dragging, setDragging] = useState(false)
@@ -91,11 +95,15 @@ export default function PlanUpload({ races, workouts, today, built, onSave, onCl
   const placement = useMemo(() => (draft ? placePlan(draft, { startDate, today, workouts, races, keepExisting }) : null),
     [draft, startDate, today, workouts, races, keepExisting])
 
+  const goalRace = upcoming.find(r => r.id === goalRaceId) ?? null
+  const taper = placement && goalRace ? taperDays({ phases: draft.phases, planStart: placement.planStart, raceDate: goalRace.date }) : undefined
+
   async function add() {
     setSaving(true); setSaveError(null)
     const plan = {
       name: draft.name.slice(0, 120), startDate: placement.planStart, weeksCount: Math.min(104, placement.weeksCount),
       goalRaceId: goalRaceId || null, sourceFile: ['built', 'ai-built'].includes(draft.source) ? null : file.name.slice(0, 255), phases: draft.phases, weeks: draft.weeks,
+      ctlTarget: goalRace && target !== '' ? ctlPath({ ctl, today, target, raceDate: goalRace.date, taper }) : null,
     }
     const err = await onSave(plan, placement.toAdd)
     if (err) { setSaveError(err); setSaving(false) }
@@ -178,7 +186,10 @@ export default function PlanUpload({ races, workouts, today, built, onSave, onCl
 
           <Card n={3} title="Add to my calendar" active={Boolean(draft)}>
             {placement ? (
-              <PlanAdd placement={placement} keepExisting={keepExisting} onKeepExisting={setKeepExisting} onAdd={add} saving={saving} error={saveError} />
+              <>
+                <TargetCtlField value={target} onChange={setTarget} ctl={ctl} today={today} race={goalRace} taper={taper} />
+                <PlanAdd placement={placement} keepExisting={keepExisting} onKeepExisting={setKeepExisting} onAdd={add} saving={saving} error={saveError} />
+              </>
             ) : <p className="text-[13px]" style={muted}>Then the sessions go on your calendar from the start date, skipping days already passed.</p>}
           </Card>
         </div>
