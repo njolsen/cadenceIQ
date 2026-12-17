@@ -11,6 +11,7 @@ import { nextSeasonDue } from '../season/nextSeason'
 import PlanBar from './PlanBar'
 import PlanBox from './PlanBox'
 import { planProgress } from './planProgress'
+import { pathGap } from '../../../lib/ctlPath'
 
 const muted = { color: 'var(--color-text-muted)' }
 const link = { color: 'var(--color-blue-text)' }
@@ -23,7 +24,9 @@ const shortDate = iso => new Date(`${iso}T12:00:00`).toLocaleDateString(undefine
 // the choice is remembered on this browser.
 // From 4 weeks before the season ends it offers Set up next season (CIQ-144: NextSeasonModal;
 // usual = usualWeek() for the proposal, onStartNextSeason(next) → true when saved).
-export default function CalendarHeader({ seasonData, plan, forecasts, trainingPlan, workouts, activityByDate, today, usual,
+// ctl: today's fitness; with the plan's target CTL path (CIQ-184) the line says how far off it
+// today is, and the plan bar sets it (onSaveCtlTarget(path) → true when saved).
+export default function CalendarHeader({ seasonData, plan, forecasts, trainingPlan, workouts, activityByDate, today, usual, ctl, onSaveCtlTarget,
   onStartNextSeason, onOpenSeason, onEditPlan, onRemovePlan, onBuildPlan, onUploadPlan, onPlanGuide }) {
   const [open, setOpen] = useState(() => localStorage.getItem(OPEN_KEY) === '1')
   const toggle = () => setOpen(o => { localStorage.setItem(OPEN_KEY, o ? '0' : '1'); return !o })
@@ -41,6 +44,7 @@ export default function CalendarHeader({ seasonData, plan, forecasts, trainingPl
   const rides = useMemo(() => Object.values(activityByDate).flat(), [activityByDate])
   const progress = trainingPlan ? planProgress({ plan: trainingPlan, workouts, rides, day: today }) : null
   const race = nextRace(seasonData.races, today)
+  const gap = pathGap(trainingPlan?.ctlTarget, today, ctl)
   const season = seasonData.season
   const [nextOpen, setNextOpen] = useState(false)
   const offerNext = onStartNextSeason && nextSeasonDue(season, today, seasonData.races) ? () => setNextOpen(true) : null
@@ -56,7 +60,8 @@ export default function CalendarHeader({ seasonData, plan, forecasts, trainingPl
         </p>
       )}
       {trainingPlan && (
-        <PlanBar plan={trainingPlan} workouts={workouts} activityByDate={activityByDate} races={seasonData.races ?? []} today={today} onRemove={onRemovePlan} />
+        <PlanBar plan={trainingPlan} workouts={workouts} activityByDate={activityByDate} races={seasonData.races ?? []} today={today} onRemove={onRemovePlan}
+          ctl={ctl} onSaveCtlTarget={onSaveCtlTarget} />
       )}
     </div>
   )
@@ -79,6 +84,11 @@ export default function CalendarHeader({ seasonData, plan, forecasts, trainingPl
             <span style={muted} title={target?.source === 'plan' ? 'Training stress this week so far, against your plan\'s target' : 'Training stress this week so far, against the season plan\'s target'}>
               <span className="data-value font-semibold" style={{ color: 'var(--color-text)' }}>{doneTss}</span>
               {target && <> / <span className="data-value">{target.tss}</span></>} TSS this week{target?.source === 'plan' && ' (plan)'}
+            </span>
+          )}
+          {gap && (
+            <span style={muted} title={`Fitness (CTL) today against the path to your target of ${trainingPlan.ctlTarget.target}`}>
+              CTL <span className="data-value font-semibold" style={{ color: 'var(--color-text)' }}>{gap.ctl}</span> · {gap.text}
             </span>
           )}
           {race && (
