@@ -14,7 +14,8 @@ const UPLOAD_DIR = path.join(__dirname, '..', 'data', 'uploads')
 const cache = new Map() // file + FTP → activity
 
 function toActivity(ride, file) {
-  const label = ride.sport_type === 'virtual_ride' ? 'Indoor ride'
+  const label = ride.device ? `${ride.device} ride` // an indoor platform's file (CIQ-172)
+    : ride.sport_type === 'virtual_ride' ? 'Indoor ride'
     : ride.sport === 'cycling' ? 'Ride'
     : ride.sport.charAt(0).toUpperCase() + ride.sport.slice(1).replace(/_/g, ' ')
   return { ...ride, id: `upload_${path.basename(file, '.fit')}`, source: 'upload', name: `${label} · uploaded .fit` }

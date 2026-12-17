@@ -52,3 +52,21 @@ describe('connecting (CIQ-140)', () => {
     await expect(connectStrava('code', 'read')).rejects.toThrow(/activity access was not granted/)
   })
 })
+
+describe('indoor platforms through Strava (CIQ-172)', () => {
+  const { mapActivity } = require('./strava.cjs')
+  const rideLoad = () => ({ tss: 50, tssEstimated: true, intensityFactor: null })
+  const base = { id: 9, start_date: '2026-12-01T18:00:00Z', start_date_local: '2026-12-01T12:00:00Z', moving_time: 3600 }
+  const map = async a => mapActivity({ ...base, ...a }, 250, rideLoad, await import('../src/lib/indoorPlatforms.js'))
+
+  it('names the platform from the upload\'s file name or device', async () => {
+    expect((await map({ sport_type: 'VirtualRide', external_id: 'MyWhoosh_123.fit' })).device).toBe('MyWhoosh')
+    expect((await map({ sport_type: 'VirtualRide', device_name: 'ROUVY' })).device).toBe('Rouvy')
+  })
+
+  it('reads the title only on an indoor ride', async () => {
+    expect((await map({ sport_type: 'Ride', trainer: true, name: 'ROUVY - Alpe' })).device).toBe('Rouvy')
+    expect((await map({ sport_type: 'Ride', name: 'Rouvy coffee ride' })).device).toBeNull()
+    expect((await map({ sport_type: 'Ride', external_id: 'garmin_push_1' })).device).toBeNull()
+  })
+})

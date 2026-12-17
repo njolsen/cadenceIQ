@@ -4,7 +4,7 @@
 // activity shape the app uses. Shared by the Zwift folder scan and manual uploads.
 
 const FitParser = require('fit-file-parser').default
-const { fmtTime, metersToMiles, metersToFeet, loadEfforts } = require('./utils.cjs')
+const { fmtTime, metersToMiles, metersToFeet, loadEfforts, loadPlatforms } = require('./utils.cjs')
 
 const MIN_SECONDS = 300 // recordings under 5 minutes aren't counted as rides
 
@@ -73,7 +73,10 @@ async function rideFromFit(buf, { ftp, rideLoad }) {
     .filter(r => r.timestamp instanceof Date && r.power != null)
     .map(r => ({ t: r.timestamp.getTime() / 1000, w: r.power }))))
   const sport = String(s.sport || 'cycling').toLowerCase()
-  const virtual = String(s.sub_sport || '').toLowerCase().includes('virtual')
+  // The app that wrote the file (CIQ-172): Zwift, MyWhoosh or Rouvy make it an indoor platform's ride.
+  const { platformFromFit, platformName } = await loadPlatforms()
+  const platform = platformFromFit(data.file_ids?.[0]?.manufacturer)
+  const virtual = Boolean(platform) || String(s.sub_sport || '').toLowerCase().includes('virtual')
 
   return {
     sport: sport === 'cycling' || sport === 'e_biking' ? 'cycling' : sport,
@@ -94,6 +97,7 @@ async function rideFromFit(buf, { ftp, rideLoad }) {
     tss_estimated: load.tssEstimated,
     intensity_factor: load.intensityFactor,
     best_efforts: efforts,
+    device: platformName(platform),
   }
 }
 

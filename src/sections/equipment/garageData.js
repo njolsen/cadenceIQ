@@ -3,7 +3,7 @@
 // Distances here are miles, like the screen; services/garageApi.js stores metres.
 
 import { todayIso } from '../../lib/dates'
-import { bikeLinked } from '../../lib/rideBikes'
+import { bikeLinked, isIndoor } from '../../lib/rideBikes'
 
 export const GROUPSET_BRANDS = ['Shimano', 'SRAM', 'Campagnolo']
 export const GROUPSET_GROUPS = {
@@ -158,7 +158,7 @@ export function gearRides(rows) {
   const byGear = {}
   for (const r of rows) {
     if (!r.gear_external_id || !r.date) continue
-    const indoor = r.trainer === true || r.sport_type === 'virtual_ride'
+    const indoor = isIndoor(r)
     ;(byGear[r.gear_external_id] ??= []).push({ date: r.date, miles: (Number(r.distance_m) || 0) / M_PER_MI, indoor })
   }
   const summary = Object.entries(byGear).map(([id, rides]) => ({

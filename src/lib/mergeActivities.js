@@ -1,4 +1,4 @@
-// Pure, no imports: used by the browser (rides read from the database) and the API.
+// Pure: used by the browser (rides read from the database) and the API. Its one import is pure too.
 //
 // One ride recorded by several sources (Zwift + a Garmin head unit + a Whoop strap)
 // becomes one activity, so its training load is counted once everywhere.
@@ -10,13 +10,17 @@
 //
 // One source of truth per kind of data (CIQ-120), so sources never overlap:
 //   - outdoor rides: the device that recorded them (Garmin; Wahoo later), or a file the rider uploaded;
-//   - indoor rides: the indoor platform (Zwift; a Strava "virtual ride" is Zwift's ride through
-//     Strava until Zwift can be read directly), then whatever else recorded it;
+//   - indoor rides: the indoor platform (Zwift, MyWhoosh, Rouvy: lib/indoorPlatforms.js, CIQ-172),
+//     whichever copy names it (Zwift's folder or a .fit upload, then Garmin, then Strava); a Strava
+//     "virtual ride" that names no platform is taken as Zwift's ride through Strava; then whatever
+//     else recorded it;
 //   - health (calories, strain): the wearable (Whoop). A wearable never makes a ride of its own:
 //     a Whoop workout with no ride from a ride source is dropped, and one that matches a ride
 //     only lends it calories and strain;
 //   - Strava: history. A Strava-only outdoor ride counts only before the rider's first ride from
 //     an outdoor device (Garmin pushes have no history); after that the device is the record.
+
+import { platformOf } from './indoorPlatforms.js'
 
 const START_WINDOW_MS = 15 * 60 * 1000
 const MIN_OVERLAP     = 0.6   // share of the longer activity's duration
@@ -26,6 +30,8 @@ const OUTDOOR_DEVICES  = ['garmin']
 // Which copy of a ride is the record, by kind of ride.
 const OUTDOOR_ORDER = ['garmin', 'upload', 'zwift', 'strava']
 const INDOOR_ORDER  = ['zwift', 'strava', 'upload', 'garmin']
+// Among the copies that name the indoor platform (CIQ-172): Strava last, since it's only a carrier.
+const PLATFORM_ORDER = ['zwift', 'upload', 'garmin', 'strava']
 
 // Ride fields the record takes from another ride source when it has none of its own.
 const FILL_FIELDS = ['heart_rate', 'max_hr', 'distance_mi', 'elevation_ft', 'cadence', 'device',
@@ -35,7 +41,7 @@ const FILL_FIELDS = ['heart_rate', 'max_hr', 'distance_mi', 'elevation_ft', 'cad
 const HEALTH_FIELDS = ['calories', 'strain']
 
 export const isWearable = act => WEARABLES.includes(act.source)
-export const isIndoorRide = act => act.source === 'zwift' || act.sport_type === 'virtual_ride' || act.trainer === true
+export const isIndoorRide = act => act.source === 'zwift' || act.sport_type === 'virtual_ride' || act.trainer === true || platformOf(act) != null
 
 function interval(act) {
   if (!act.start_time) return null
@@ -59,14 +65,19 @@ function rank(order, act) {
   return i === -1 ? order.length : i
 }
 
+// Indoor: a copy that names its platform comes before any that doesn't.
+function indoorRank(act) {
+  return platformOf(act) ? rank(PLATFORM_ORDER, act) : PLATFORM_ORDER.length + 1 + rank(INDOOR_ORDER, act)
+}
+
 const isMissing = v => v == null || v === 0 || v === ''
 
 function combine(group) {
   const rides = group.filter(a => !isWearable(a))
   const wearables = group.filter(isWearable)
   if (!rides.length) return { ...group[0], sources: group.map(a => a.source) } // wearables only: dropped below
-  const order = rides.some(isIndoorRide) ? INDOOR_ORDER : OUTDOOR_ORDER
-  const [primary, ...others] = [...rides].sort((a, b) => rank(order, a) - rank(order, b))
+  const byRank = rides.some(isIndoorRide) ? indoorRank : act => rank(OUTDOOR_ORDER, act)
+  const [primary, ...others] = [...rides].sort((a, b) => byRank(a) - byRank(b))
   const merged = { ...primary }
   for (const field of FILL_FIELDS) {
     if (!isMissing(merged[field])) continue

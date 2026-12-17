@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BUCKETS, SOURCES, WEARABLES, byBucket, healthSource, connectedCount, connectionRows, STRAVA_FULL, STRAVA_INSTEAD, STRAVA_LIMIT_HINT, STRAVA_OPEN } from './connections'
+import { BUCKETS, SOURCES, WEARABLES, byBucket, healthSource, connectedCount, connectionRows, STRAVA_FULL, STRAVA_INSTEAD, STRAVA_LIMIT_HINT, STRAVA_OPEN, landingStatus } from './connections'
 
 const byKey = rows => Object.fromEntries(rows.map(r => [r.key, r]))
 const notConnected = { connected: false, configured: true }
@@ -56,6 +56,15 @@ describe('connectionRows', () => {
     expect(rows.whoop.canConnect).toBeFalsy()
     expect(rows.google.state).toBe('unreachable')
     expect(rows.zwift).toMatchObject({ state: 'via_strava', line: 'Comes through Strava' })
+  })
+
+  it('lists MyWhoosh and Rouvy as indoor platforms whose rides come through other sources (CIQ-172)', () => {
+    const rows = byKey(connectionRows({}))
+    expect(rows.mywhoosh).toMatchObject({ bucket: 'indoor', state: 'via', line: 'Comes through Strava or a .fit upload' })
+    expect(rows.rouvy).toMatchObject({ bucket: 'indoor', state: 'via' })
+    expect(rows.rouvy.line).toMatch(/Garmin Connect/)
+    expect(rows.rouvy.canConnect).toBeFalsy()
+    expect(landingStatus(rows.mywhoosh)).toBe('Comes through Strava or a .fit upload')
   })
 
   it('a connected source shows who, since when and its last sync', () => {

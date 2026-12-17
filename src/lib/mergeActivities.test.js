@@ -60,6 +60,23 @@ describe('mergeActivities', () => {
     expect(mergeActivities([old, after]).map(a => a.id)).toEqual(['strava_old', 'strava_new'])
   })
 
+  it('makes the copy that names its indoor platform the record (CIQ-172)', () => {
+    const whooshViaStrava = { ...st, sport_type: 'virtual_ride', device: 'MyWhoosh' }
+    const edge = { ...ga, trainer: true, device: 'Edge 840' }
+    const [r] = mergeActivities([edge, whooshViaStrava])
+    expect(r).toMatchObject({ id: 'strava_9', device: 'MyWhoosh', heart_rate: 145 })
+    // Rouvy through Garmin Connect and through Strava: the Garmin copy, Strava being only a carrier.
+    const rouvyGarmin = { ...ga, device: 'Rouvy' }
+    expect(mergeActivities([{ ...st, device: 'Rouvy' }, rouvyGarmin])[0].id).toBe('garmin_1')
+    // An uploaded MyWhoosh file beats the Strava copy.
+    const upload = { id: 'upload_1', source: 'upload', date: '2026-12-01', start_time: T('12:00'), moving_time_s: 3600, est_tss: 65, device: 'MyWhoosh' }
+    expect(mergeActivities([whooshViaStrava, upload])[0].id).toBe('upload_1')
+  })
+
+  it('counts a platform ride as indoor, so Strava\'s copy stays after the first Garmin ride (CIQ-172)', () => {
+    const rouvy = { id: 'strava_r', source: 'strava', date: '2026-12-05', start_time: '2026-12-05T18:00:00Z', moving_time_s: 3600, est_tss: 50, device: 'Rouvy' }
+    expect(mergeActivities([ga, rouvy]).map(a => a.id)).toEqual(['garmin_1', 'strava_r'])
+  })
 
   it('never merges same-source activities or ones without a start time', () => {
     const out = mergeActivities([zw, { ...ga, id: 'garmin_2', start_time: null }, { ...zw, id: 'zwift_c', start_time: T('12:01') }])

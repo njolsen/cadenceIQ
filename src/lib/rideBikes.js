@@ -1,4 +1,4 @@
-import { mergeActivities } from './mergeActivities.js'
+import { mergeActivities, isIndoorRide } from './mergeActivities.js'
 
 // Which bike each ride was on (CIQ-118), the one rule for component wear, service reminders
 // and Did that upgrade make me faster?. For one ride (every saved copy of it: a Garmin ride
@@ -12,7 +12,7 @@ import { mergeActivities } from './mergeActivities.js'
 
 const gearOf = r => r.gear_external_id ?? r.gear_id ?? null
 
-export const isIndoor = r => r.trainer === true || r.sport_type === 'virtual_ride' || r.source === 'zwift'
+export const isIndoor = isIndoorRide // also a ride from an indoor platform (CIQ-172)
 
 // A bike whose rides are counted (rather than estimated from its odometer).
 export const bikeLinked = b => Boolean(b?.stravaGearId || b?.defaultOutdoor || b?.defaultIndoor)

@@ -20,6 +20,12 @@ describe('Garmin attribution (CIQ-114)', () => {
     expect(sourcesLabel({ source: 'strava', sport_type: 'ride' })).toBe('Strava')
   })
 
+  it('names the indoor platform a ride came from, never as a Garmin model (CIQ-172)', () => {
+    expect(sourcesLabel({ source: 'strava', sport_type: 'virtual_ride', device: 'MyWhoosh' })).toBe('MyWhoosh (via Strava)')
+    expect(sourcesLabel({ source: 'upload', device: 'Rouvy' })).toBe('Uploaded .fit (Rouvy)')
+    expect(garminLabel({ source: 'garmin', device: 'Rouvy' })).toBe('Garmin')
+  })
+
   it('finds Garmin rides in a list or a day map', () => {
     expect(usesGarmin([{ source: 'zwift' }])).toBe(false)
     expect(usesGarmin({ '2026-12-01': [{ source: 'strava' }], '2026-12-02': [{ source: 'garmin' }] })).toBe(true)

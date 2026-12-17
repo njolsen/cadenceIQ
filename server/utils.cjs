@@ -45,4 +45,11 @@ function loadEfforts() {
   return effortsModule
 }
 
-module.exports = { fmtTime, metersToMiles, metersToFeet, loadTss, loadEfforts, debugLog, upstreamError }
+// Indoor platforms (CIQ-172): which app recorded a ride.
+let platformsModule
+function loadPlatforms() {
+  platformsModule ??= import('../src/lib/indoorPlatforms.js')
+  return platformsModule
+}
+
+module.exports = { fmtTime, metersToMiles, metersToFeet, loadTss, loadEfforts, loadPlatforms, debugLog, upstreamError }
