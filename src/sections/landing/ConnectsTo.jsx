@@ -8,7 +8,7 @@ const ROLES = {
   indoor: 'Indoor rides, from the platform you ride on.',
   wearable: 'Recovery, HRV, sleep and calories. Optional: no wearable, no penalty.',
   calendar: 'Your busy times, so riding fits your day.',
-  extra: 'What only Strava has: gear mileage and your history.',
+  extra: 'Ride files from any device, your history from an export, and what only Strava has.',
 }
 
 export default function ConnectsTo() {

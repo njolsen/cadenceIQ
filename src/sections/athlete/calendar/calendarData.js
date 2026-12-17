@@ -1,15 +1,14 @@
-import { toIsoDate } from '../../../lib/dates'
-export const TODAY = toIsoDate()
-
 export const MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December']
 
 export const DAY_NAMES   = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun']
 
-// Months shown in the calendar: 12 before and 12 after the current month.
+// Months shown in the calendar: 12 before and 12 after today's month (today: 'YYYY-MM-DD'; the
+// calendar recomputes them when the day moves on, CIQ-134).
 const MONTHS_BACK = 12
 const MONTHS_AHEAD = 12
 
-function monthsAround(center = new Date(), back = MONTHS_BACK, ahead = MONTHS_AHEAD) {
+export function monthsAround(today, back = MONTHS_BACK, ahead = MONTHS_AHEAD) {
+  const center = new Date(`${today}T12:00:00`)
   const result = []
   for (let offset = -back; offset <= ahead; offset++) {
     const d = new Date(center.getFullYear(), center.getMonth() + offset, 1)
@@ -18,8 +17,6 @@ function monthsAround(center = new Date(), back = MONTHS_BACK, ahead = MONTHS_AH
   }
   return result
 }
-
-export const MONTHS_RANGE = monthsAround()
 
 export const ITEM_TYPE_COLOR = { bike: 'var(--color-blue)', gym: 'var(--color-icon)', event: 'var(--color-pink)', plan: 'var(--color-faint)' }
 

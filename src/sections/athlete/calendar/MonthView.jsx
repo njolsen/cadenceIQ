@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { TODAY, MONTHS_RANGE, ITEM_TYPE_COLOR, durationSecs } from './calendarData'
+import { ITEM_TYPE_COLOR, durationSecs } from './calendarData'
 import SportIcon from './SportIcon'
 import { toIsoDate } from '../../../lib/dates'
 import { formatTss } from '../../../lib/tss'
@@ -14,8 +14,8 @@ import { STATUS_LABEL } from '../overview/planAdjust'
 const garminAct = day => (day.all ?? [day.primary]).find(fromGarmin)
 
 // MonthView renders only the scrollable grid content — nav/headers live in WeeklyCalendar
-export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDayAdd, onDaySelectItem, onRemoveItem, onCopyItem, onPasteToDay, getDaySummary, userWorkouts, copiedItem, scheduleBlocks = [], booked = {}, seasonWeeks = [], trainingPlan = null, timeOffNotes = {}, onActivitySelect }) {
-  const today = TODAY
+export default function MonthView({ todayDate, months, dividerRefs, todayRowRef, onDaySelect, onDayAdd, onDaySelectItem, onRemoveItem, onCopyItem, onPasteToDay, getDaySummary, userWorkouts, copiedItem, scheduleBlocks = [], booked = {}, seasonWeeks = [], trainingPlan = null, timeOffNotes = {}, onActivitySelect }) {
+  const today = todayDate
   const seasonWeek = Object.fromEntries(seasonWeeks.map(w => [w.start, w])) // CIQ-36: by Monday
   const [contextMenu, setContextMenu] = useState(null)
 
@@ -26,10 +26,10 @@ export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDay
     return () => document.removeEventListener('click', close)
   }, [contextMenu])
 
-  // Generate all complete Mon–Sun weeks covering the full MONTHS_RANGE
+  // Generate all complete Mon–Sun weeks covering the months shown (monthsAround(today))
   const allWeeks = (() => {
-    const first = MONTHS_RANGE[0]
-    const last  = MONTHS_RANGE[MONTHS_RANGE.length - 1]
+    const first = months[0]
+    const last  = months[months.length - 1]
     const start = new Date(first.year, first.month, 1)
     // rewind to the Monday of that week
     start.setDate(start.getDate() - ((start.getDay() + 6) % 7))

@@ -1,4 +1,3 @@
-import { TODAY } from './calendarData'
 import { toIsoDate } from '../../../lib/dates'
 import { scoreColor, scoreDay, internalHealth } from '../overview/readiness'
 import { todayOptions, coachCall, ROLE_LABEL } from '../overview/todayOptions'
@@ -17,8 +16,8 @@ const ZONE_COLOR = Object.fromEntries(ZONE_LEGEND.map(([color, name]) => [name, 
 // day (null until loaded); whoopLive: today's live Whoop values; seasonWeeks, trainingPlan and
 // recoveryHistory: what readiness weighs beyond the day (CIQ-123, readinessContext());
 // timeOff: today's calendarNotes() entry (CIQ-182): a day off, or the eased session.
-export default function TodayRecommendation({ today, whoopLive, activityByDate, userWorkouts, seasonData, seasonWeeks, trainingPlan, recoveryHistory, timeOff = null }) {
-  const d = new Date(TODAY + 'T12:00:00')
+export default function TodayRecommendation({ todayDate, today, whoopLive, activityByDate, userWorkouts, seasonData, seasonWeeks, trainingPlan, recoveryHistory, timeOff = null }) {
+  const d = new Date(todayDate + 'T12:00:00')
   d.setDate(d.getDate() - 1)
   const yesterdayStr = toIsoDate(d)
 
@@ -46,7 +45,7 @@ export default function TodayRecommendation({ today, whoopLive, activityByDate, 
   // choices as the Overview (readiness.js scoreDay, overview/todayOptions.js).
   const whoop = internalHealth(whoopLive)
   const rides = Object.values(activityByDate).flat()
-  const context = readinessContext({ day: TODAY, rides, trainingPlan, seasonWeeks, races: seasonData?.races ?? [], recoveries: recoveryHistory })
+  const context = readinessContext({ day: todayDate, rides, trainingPlan, seasonWeeks, races: seasonData?.races ?? [], recoveries: recoveryHistory })
   const { load } = context
   const scores = today ? scoreDay(today, whoop, false, context).scores : null
   let shown = null
@@ -55,11 +54,11 @@ export default function TodayRecommendation({ today, whoopLive, activityByDate, 
   } else if (timeOff?.status === 'off') {
     shown = { name: 'Time off: no training', minutes: 0, zones: [], why: 'Your plan is cleared for time off (see the Overview).', kind: 'rest' }
   } else if (scores) {
-    const bike = (userWorkouts[TODAY] ?? []).find(w => w.type === 'bike') ?? null // no pick, so no picked workout to skip
+    const bike = (userWorkouts[todayDate] ?? []).find(w => w.type === 'bike') ?? null // no pick, so no picked workout to skip
     const result = todayOptions({
       scores, load,
       planned: bike && (timeOff?.eased[bike.id] ?? bike),
-      race: nextRace(seasonData?.races, TODAY),
+      race: nextRace(seasonData?.races, todayDate),
       limit: choiceLimit(timeOff?.status),
     })
     shown = coachCall(result)
