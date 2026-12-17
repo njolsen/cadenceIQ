@@ -100,5 +100,9 @@ test.describe('signed in', () => {
   test('Account', async ({ page }) => {
     await page.goto('/account')
     await expect(page.getByText('Launch CadenceIQ').first()).toBeVisible()
+    // No entitlements row → Free (CIQ-157), never a made-up tier
+    const plan = page.getByRole('region', { name: 'Your plan' })
+    await expect(plan.getByText('Free', { exact: true })).toBeVisible()
+    await expect(plan.getByText(/free while it.s in beta/)).toBeVisible()
   })
 })

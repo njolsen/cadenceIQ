@@ -33,6 +33,7 @@ export const EXPORT_TABLES = [
   { table: 'parts', order: ['id'] },
   { table: 'feedback', order: ['id'] },
   { table: 'sync_runs', order: ['id'] },
+  { table: 'entitlements', order: ['id'] },
   { table: 'coach_usage', order: ['id'] },
   { table: 'coach_messages', order: ['id'] },
   { table: 'coach_memory', order: ['id'] },
