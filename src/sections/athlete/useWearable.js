@@ -6,7 +6,7 @@ import { syncWhoopDays, loadRecoveryDay } from '../../services/recoveryApi'
 // The wearable behind today's readiness (CIQ-168): Whoop's live values, or the day the
 // rider's Apple Health Shortcut sent this morning. Apple counts when it's the only wearable or
 // the rider picked it (profiles.health_source). whoopLive keeps its name: it's this morning's
-// health values (recovery is null for Apple until CIQ-169), null when there are none.
+// health values (Apple's recovery is worked out by CadenceIQ, CIQ-169, once it has 7 days), null when there are none.
 // → { whoopStatus, whoopLive, whoopLoadFailed, whoopError, setWhoopError, fetchWhoopRecovery }
 export function useWearable(userId, todayDate, preferred) {
   const [whoopStatus, setWhoopStatus] = useState({ connected: false, checked: false })

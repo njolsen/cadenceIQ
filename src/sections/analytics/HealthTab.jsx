@@ -13,6 +13,7 @@ import { AXIS_STYLE, GRID_PROPS, tickInterval } from './analyticsCharts'
 import { healthSummary, sourcesText } from '../../lib/healthDays'
 import { addDays } from '../../lib/pmc'
 import { OPEN_SETTINGS } from '../../lib/connections'
+import { ESTIMATED_BY } from '../../lib/recoveryEstimate'
 
 const muted = { color: 'var(--color-text-muted)' }
 const fmtD = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
@@ -41,7 +42,7 @@ export default function HealthTab({ days, range, today, onRetry }) {
       <div className="card p-8 text-center space-y-2">
         <p className="text-sm font-semibold">No health data saved yet</p>
         <p className="text-xs" style={muted}>
-          Optional: with a wearable (Whoop today; Apple Watch, Oura and Fitbit are coming) you'd see recovery, HRV, sleep and calories here. Everything else works without one.
+          Optional: with a wearable (Whoop or Apple Watch today; Oura and Fitbit are coming) you'd see recovery, HRV, sleep and calories here. Everything else works without one.
           A newly connected Whoop fills in its last 180 days.
         </p>
         <button onClick={() => window.dispatchEvent(new CustomEvent(OPEN_SETTINGS, { detail: 'connections' }))} className="btn-ghost">
@@ -59,7 +60,7 @@ export default function HealthTab({ days, range, today, onRetry }) {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <KpiTile label={s.latestRecovery ? `Recovery, ${fmtD(s.latestRecovery.date)}` : 'Recovery'} value={s.latestRecovery?.recovery ?? '—'} unit="%" />
+        <KpiTile label={s.latestRecovery ? `Recovery, ${fmtD(s.latestRecovery.date)}${s.latestRecovery.recoveryEstimated ? ' (estimated)' : ''}` : 'Recovery'} value={s.latestRecovery?.recovery ?? '—'} unit="%" />
         <KpiTile label={`Average HRV, last ${range.long}`}    value={s.avgHrv ?? '—'} unit="ms" />
         <KpiTile label={s.latestSleep ? `Sleep, ${fmtD(s.latestSleep.date)}` : 'Last sleep'} value={s.latestSleep?.sleep?.toFixed(1) ?? '—'} unit="h" />
         <KpiTile label={`Average strain, last ${range.long}`} value={s.avgStrain ?? '—'} unit="" />
@@ -69,6 +70,9 @@ export default function HealthTab({ days, range, today, onRetry }) {
       {/* Recovery + Strain */}
       <div className="card p-5">
         <p className="section-title mb-4">Recovery score & strain</p>
+        {s.days.some(d => d.recoveryEstimated) && (
+          <p className="text-[11px] -mt-3 mb-3" style={muted}>Recovery on days from a wearable without its own score is {ESTIMATED_BY}, from HRV, resting heart rate and sleep against your own last 30 days.</p>
+        )}
         {recChartData.length === 0 ? <EmptyChart /> : (
           <ResponsiveContainer width="100%" height={200}>
             <LineChart data={recChartData} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>

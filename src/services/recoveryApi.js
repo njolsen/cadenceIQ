@@ -2,6 +2,7 @@ import { supabase } from './supabase'
 import { toIsoDate } from '../lib/dates'
 import { apiFetch } from './apiFetch'
 import { healthDays } from '../lib/healthDays'
+import { withEstimates, BASELINE_DAYS } from '../lib/recoveryEstimate'
 
 // Wearable days (Whoop; Apple Watch since CIQ-168): recovery, HRV, resting HR, sleep, strain saved per day: `recovery_days`
 // (one row per user, date and source), or localStorage when the app runs local-only.
@@ -12,6 +13,9 @@ import { healthDays } from '../lib/healthDays'
 //   { date, source, recovery, hrv, rhr, sleep, sleepEfficiency, sleepPerformance, strain, calories,
 //     wakeTime: 'HH:MM' | null }
 // Analytics → Health reads every source with loadHealthDays() (CIQ-131).
+// A day without the wearable's own recovery score (Apple Watch) gets one worked out from its
+// HRV, resting HR and sleep against the 30 days before (lib/recoveryEstimate.js, CIQ-169):
+// recovery is then that, with recoveryEstimated: true. So every read here loads those 30 days too.
 
 const LOCAL_KEY    = 'ciq_recovery'
 const SOURCE       = 'whoop'
@@ -66,7 +70,12 @@ export async function loadRecoveryDay(userId, date, preferred = null) {
   const { data, error } = await supabase.from('recovery_days').select(COLUMNS)
     .in('source', WEARABLE_SOURCES).eq('date', date)
   if (error) throw new Error("Couldn't load saved recovery")
-  return healthDays(data.map(fromRow), preferred)[0] ?? null
+  const day = healthDays(data.map(fromRow), preferred)[0] ?? null
+  if (!day || day.recovery != null) return day
+  const { data: before, error: e2 } = await supabase.from('recovery_days').select(COLUMNS)
+    .eq('source', day.source).gte('date', shift(date, -BASELINE_DAYS)).lt('date', date)
+  if (e2) return day   // the score is a bonus: the day still counts without it
+  return withEstimates([...before.map(fromRow), day]).at(-1)
 }
 
 // Saved wearable days from start to end (inclusive) → { date: day }, one source per date.
@@ -75,9 +84,10 @@ export async function loadRecoveryDays(userId, start, end, preferred = null) {
     return Object.fromEntries(Object.entries(readLocal()).filter(([d]) => d >= start && d <= end).map(([d, r]) => [d, fromRow(r)]))
   }
   const { data, error } = await supabase.from('recovery_days').select(COLUMNS)
-    .in('source', WEARABLE_SOURCES).gte('date', start).lte('date', end)
+    .in('source', WEARABLE_SOURCES).gte('date', shift(start, -BASELINE_DAYS)).lte('date', end)
   if (error) throw new Error("Couldn't load saved recovery")
-  return Object.fromEntries(healthDays(data.map(fromRow), preferred).map(d => [d.date, d]))
+  const days = withEstimates(data.map(fromRow)).filter(d => d.date >= start)
+  return Object.fromEntries(healthDays(days, preferred).map(d => [d.date, d]))
 }
 
 // Every source's saved days from start to end (Analytics → Health, CIQ-131) → [day], oldest
@@ -87,10 +97,10 @@ export async function loadHealthDays(userId, start, end) {
   const rows = []
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supabase.from('recovery_days').select(COLUMNS)
-      .gte('date', start).lte('date', end).order('date').order('source').range(from, from + 999)
+      .gte('date', shift(start, -BASELINE_DAYS)).lte('date', end).order('date').order('source').range(from, from + 999)
     if (error) throw new Error("Couldn't load your saved health data")
     rows.push(...data)
-    if (data.length < 1000) return rows.map(fromRow)
+    if (data.length < 1000) return withEstimates(rows.map(fromRow)).filter(d => d.date >= start)
   }
 }
 

@@ -42,7 +42,9 @@ describe('trainingRec', () => {
 
 describe('internalHealth', () => {
   it('never fills in missing readings', () => {
-    expect(Object.values(internalHealth(null)).every(v => v === null)).toBe(true)
+    const { recoveryEstimated, ...readings } = internalHealth(null)   // a flag, not a reading
+    expect(Object.values(readings).every(v => v === null)).toBe(true)
+    expect(recoveryEstimated).toBe(false)
     expect(internalHealth({ recovery: 70 })).toMatchObject({ recovery: 70, hrv: null, sleep: null })
   })
 })
@@ -182,6 +184,21 @@ describe('scoreDay', () => {
     const { wake, scores } = scoreDay(day, internalHealth({ recovery: 70, wakeTime: '06:30' }), false, { usual: 69, load: { ctl: 50, atl: 45, yesterdayTss: 0 }, outlook: dayOutlook({ day: DAY }) })
     expect(wake).toBe('06:30')
     expect(scores.readiness).toBe(93) // 100 × 25% + 100 × 25% + 76 × 30% + 100 × 20%
+  })
+})
+
+describe('an estimated recovery (CIQ-169)', () => {
+  it('counts like any recovery, marked as worked out by CadenceIQ', () => {
+    const whoop = internalHealth({ recovery: 64, recoveryEstimated: true })
+    expect(whoop.recoveryEstimated).toBe(true)
+    const { scores } = scoreDay({ blocks: [] }, whoop, false, { usual: 60 })
+    const part = scores.parts.find(p => p.key === 'recovery')
+    expect(part).toMatchObject({ score: 79, estimated: true })
+    expect(partText(part)).toBe('Recovery 64 (worked out by CadenceIQ) vs your usual 60')
+    expect(readinessSnapshot(scores, 64).recoveryEstimated).toBe(true)
+    const own = scoreDay({ blocks: [] }, internalHealth({ recovery: 64 }), false, { usual: 60 }).scores
+    expect(own.parts.find(p => p.key === 'recovery').estimated).toBe(false)
+    expect(readinessSnapshot(own, 64).recoveryEstimated).toBeUndefined()
   })
 })
 
