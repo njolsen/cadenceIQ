@@ -12,7 +12,7 @@ import CalendarHeader from './calendar/CalendarHeader'
 import PlanUpload from './calendar/upload/PlanUpload'
 import BuildMyPlan from './calendar/build/BuildMyPlan'
 import { loadDay, saveDay } from '../../services/scheduleApi'
-import { loadRides } from '../../services/ridesApi'
+import { loadRides, RIDES_CHANGED } from '../../services/ridesApi'
 import { toIsoDate, todayIso } from '../../lib/dates'
 import { loadRecoveryDays } from '../../services/recoveryApi'
 import { useWearable } from './useWearable'
@@ -82,6 +82,12 @@ export default function AthleteSection() {
   useEffect(() => {
     if (stravaRemovedAt) refreshActivities()
   }, [stravaRemovedAt]) // eslint-disable-line react-hooks/exhaustive-deps
+  // A history import (CIQ-148) saved rides: read them again.
+  useEffect(() => {
+    const reload = () => refreshActivities()
+    window.addEventListener(RIDES_CHANGED, reload)
+    return () => window.removeEventListener(RIDES_CHANGED, reload)
+  }, [userId, profile.ftp]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function refreshActivities() {
     const today = new Date()

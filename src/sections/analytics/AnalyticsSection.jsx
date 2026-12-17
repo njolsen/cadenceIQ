@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useRef } from 'react'
 import { useProfile } from '../../context/ProfileContext'
 import RidesStatus from '../../components/RidesStatus'
 import GarminNotice from '../../components/GarminNotice'
-import { loadRides } from '../../services/ridesApi'
+import { loadRides, RIDES_CHANGED } from '../../services/ridesApi'
 import { loadHealthDays, wearableSyncDone } from '../../services/recoveryApi'
 import { healthDays } from '../../lib/healthDays'
 import { useAuth } from '../../context/AuthContext'
@@ -55,6 +55,13 @@ export default function AnalyticsSection({ embedded = false, initialTab = 'Load'
       .catch(() => { if (current) setRidesStatus('error') })
     return () => { current = false }
   }, [userId, profile.ftp, reloadKey]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A history import (CIQ-148) saved rides: read them again (fitness is recomputed and saved).
+  useEffect(() => {
+    const reload = () => setReloadKey(k => k + 1)
+    window.addEventListener(RIDES_CHANGED, reload)
+    return () => window.removeEventListener(RIDES_CHANGED, reload)
+  }, [])
 
   // Health from saved recovery days, any wearable (CIQ-131), after a Whoop sync that's running.
   useEffect(() => {
