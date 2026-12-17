@@ -25,6 +25,8 @@ import { addDays } from '../../lib/pmc'
 import CoachPanel from './coach/CoachPanel'
 import GettingStarted from './GettingStarted'
 import { useCalendars } from './useCalendars'
+import { useTimeOff } from './useTimeOff'
+import { calendarNotes } from './overview/planAdjust'
 import SeasonViewModal from './season/SeasonViewModal'
 import { seasonPlan, usualWeek } from './season/seasonPlan'
 import { raceForecasts } from './season/raceForecast'
@@ -174,8 +176,14 @@ export default function AthleteSection() {
   const rideLoads = useMemo(() => Object.entries(activityByDate).flatMap(([date, rides]) => rides.map(r => ({ date, est_tss: r.est_tss }))), [activityByDate])
   const usual = useMemo(() => usualWeek(rideLoads, todayDate), [rideLoads, todayDate])
   // Race-day form for each upcoming race (CIQ-37), from today's fitness and the planned load.
-  const forecasts = useMemo(() => raceForecasts({ races: seasonData.races, workouts, weeks: plan.weeks, rides: rideLoads, day: todayDate }),
-    [seasonData.races, workouts, plan, rideLoads, todayDate])
+  // The plan around time off (CIQ-182): what every screen reads as planned (the calendar shows the
+  // plan as written, with the changes marked).
+  const timeOff = useTimeOff({ userId, todayDate, today, saveToday: handleSaveToday, workouts, races: seasonData.races, trainingPlan })
+  const planned = timeOff.plan.workouts
+  const updateTimeOff = (ep, change) => saveData(() => timeOff.update(ep, change))
+  const timeOffNotes = useMemo(() => calendarNotes(timeOff.plan), [timeOff.plan])
+  const forecasts = useMemo(() => raceForecasts({ races: seasonData.races, workouts: planned, weeks: plan.weeks, rides: rideLoads, day: todayDate }),
+    [seasonData.races, planned, plan, rideLoads, todayDate])
   // The season plan (CIQ-36) is computed from the season and races, so it re-plans whenever
   // they change; only its settings and week edits are saved. → true when saved.
   const handleSaveSeasonPlan = plan => saveData(async () => {
@@ -331,7 +339,7 @@ export default function AthleteSection() {
     return (
       <div className="max-w-6xl w-full mx-auto px-6 pt-4">
         {pageTop}
-        <AnalyticsSection key={analyticsTab} embedded initialTab={analyticsTab} />
+        <AnalyticsSection key={analyticsTab} embedded initialTab={analyticsTab} timeOffPlan={timeOff.plan} />
       </div>
     )
   }
@@ -367,6 +375,7 @@ export default function AthleteSection() {
             onUpdateRace={handleUpdateRace}
             onRemoveRace={handleRemoveRace}
             workouts={workouts}
+            timeOffNotes={timeOffNotes}
             onAddWorkout={handleAddWorkout}
             onUpdateWorkout={handleUpdateWorkout}
             onRemoveWorkout={handleRemoveWorkout}
@@ -440,7 +449,8 @@ export default function AthleteSection() {
           onSaveToday={handleSaveToday}
           calendarSync={calendars.connected ? calendars : null}
           booked={calendars.booked}
-          workouts={workouts}
+          workouts={planned}
+          timeOff={{ ...timeOff, update: updateTimeOff }}
           activityByDate={activityByDate}
           races={seasonData.races ?? []}
           forecasts={forecasts}

@@ -79,13 +79,15 @@ const VERB = { rest: 'Take a rest day', easy: 'Keep it easy', endurance: 'Ride s
 // factors: adviceFactors() (strongest first); race: nextRace() + { forecast } (today only) | null;
 // saved: the readiness snapshot saved with a past day (its advice wins over a recompute).
 // tone is 'good' | 'medium' | 'bad' | 'neutral' (only what hurts gets a colour).
-export function todayStory({ scores, options = null, choice = null, planned = null, factors = [], race = null, saved = null }) {
+// off: a day off for time off (CIQ-182), whatever the advice says.
+export function todayStory({ scores, options = null, choice = null, planned = null, factors = [], race = null, saved = null, off = false }) {
   const best = scores.windows?.[0] ?? null
   const call = coachCall(options)
 
   // The call: the pick when there is one, else the advice.
   let headline
   if (choice) headline = choice.kind === 'rest' ? 'Rest day today, as you picked' : `Today: ${choice.label}, your pick`
+  else if (off) headline = 'Time off: no training today'
   else if (!call || call.kind === 'rest') {
     const rec = saved?.rec ?? scores.rec
     headline = rec.kind === 'rest' ? `${VERB.rest} today` : rec.label

@@ -65,6 +65,9 @@ const option = (role, extra = {}) => ({ role, name: 'Endurance ride', kind: 'end
 const options = (pick = {}, extra = {}) => ({ options: [option('easier'), option('pick', pick), option('push')], coach: { matches: 'pick', option: null, change: null }, form: -8, last7Tss: 300, usualWeek: 320, ...extra })
 
 describe('todayStory', () => {
+  it('says a day off is a day off, whatever the advice (CIQ-182)', () => {
+    expect(todayStory({ scores: scores(), options: null, off: true }).headline).toBe('Time off: no training today')
+  })
   it('gives the call with its start time, the reasons, form and the window', () => {
     const s = todayStory({
       scores: scores(), options: options(),

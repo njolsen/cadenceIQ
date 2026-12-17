@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from 'react'
-import { MONTH_NAMES, DAY_NAMES, MONTHS_RANGE } from './calendarData'
+import { MONTH_NAMES, DAY_NAMES, MONTHS_RANGE, TODAY } from './calendarData'
 import DayAddModal from './DayAddModal'
 import FitUpload from './FitUpload'
 import MonthView from './MonthView'
@@ -18,6 +18,7 @@ export default function WeeklyCalendar({
   onUpdateRace,
   onRemoveRace,
   workouts = {},
+  timeOffNotes = {},
   onAddWorkout,
   onUpdateWorkout,
   onRemoveWorkout,
@@ -175,6 +176,7 @@ export default function WeeklyCalendar({
             seasonWeeks={seasonWeeks}
             trainingPlan={trainingPlan}
             recoveryHistory={recoveryHistory}
+            timeOff={timeOffNotes[TODAY] ?? null}
           />
         </div>
 
@@ -232,6 +234,7 @@ export default function WeeklyCalendar({
           booked={booked}
           seasonWeeks={seasonWeeks}
           trainingPlan={trainingPlan}
+          timeOffNotes={timeOffNotes}
           onActivitySelect={onActivitySelect}
         />
       </div>

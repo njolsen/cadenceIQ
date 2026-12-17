@@ -196,3 +196,18 @@ describe('loadContext', () => {
     expect(loadContext(rides, DAY).yesterdayTss).toBe(55)
   })
 })
+
+describe('todayOptions while easing back after time off (CIQ-182)', () => {
+  const limit = { max: 1, why: 'Easing back after time off: an easy spin is as far as today goes.' }
+  it('keeps the pick and push yourself within the limit', () => {
+    const { pick, push } = byRole(todayOptions({ scores: scores(2.5, 80), limit }))
+    expect(pick.kind).toBe('easy')
+    expect(push).toMatchObject({ blocked: true, capped: limit.why })
+  })
+  it('an eased plan session stays the plan; nothing harder is offered', () => {
+    const eased = { id: 'e', type: 'bike', name: 'Endurance ride', blocks: [{ id: 'x', type: 'recovery', durationMin: 70, ftpPct: 70 }] }
+    const { plan: p, push } = byRole(todayOptions({ scores: scores(2.5, 80), planned: eased, limit: { max: 2, why: 'steady' } }))
+    expect(p).toMatchObject({ name: 'Endurance ride', planned: true })
+    expect(push).toMatchObject({ blocked: true, capped: 'steady' })
+  })
+})
