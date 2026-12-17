@@ -87,7 +87,9 @@ export function adviceFactors({ scores, whoop = {}, baseline = null, limit = 3 }
   if (o?.race && o.race.days <= 14) add(70, `${o.label}: an ${o.race.priority[0]} race in ${o.race.days} ${o.race.days === 1 ? 'day' : 'days'}`, 'neutral')
   else if (o && o.phase !== 'none') add(30, `${o.label} phase`, 'neutral')
   const CAP = { illness: 'Sick', injury: 'A major injury', recovery: 'A red recovery', noData: 'Only your day to go on (no rides yet, no wearable)' }
-  if (scores.cap) add(95, `${CAP[scores.cap.key]}: readiness capped at ${scores.cap.max}`, 'bad', oura && scores.cap.key === 'recovery')
+  const SEVERE_CAP = { illness: 'Very sick', injury: 'An injury you can\'t train with' }
+  const capText = cap => (cap.level === 'severe' && SEVERE_CAP[cap.key]) || CAP[cap.key]
+  if (scores.cap) add(95, `${capText(scores.cap)}: readiness capped at ${scores.cap.max}`, 'bad', oura && scores.cap.key === 'recovery')
 
   return out.sort((a, b) => b.weight - a.weight).slice(0, limit).map(({ text, tone: t, ride }) => (ride ? { text, tone: t, ride } : { text, tone: t }))
 }

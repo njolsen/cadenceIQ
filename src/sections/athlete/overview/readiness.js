@@ -55,7 +55,9 @@ export function readinessLabel(score) {
 //             average), 0–100 (a typical 60 until 7 readings are saved).
 //   Life      100 − calendar − stress − injury − illness.
 // Readiness = Σ (weight × score) ÷ Σ weight, over the parts that are known (WEIGHTS), then
-// capped: sick 30, major injury 40, red recovery 60, and 75 with no rides or wearable at all.
+// capped: sick 30, very sick 15, major injury 40, an injury you can't train with 15, red recovery 60,
+// and 75 with no rides or wearable at all. The most severe stress, illness or injury also asks a few
+// questions and estimates the time off (timeOff.js, CIQ-181).
 // The future (CIQ-123) sets the form line: the phase from the training plan or season plan,
 // made stricter by an A race within 7 / 14 days or a B race within 3 (dayOutlook()).
 // Every number below is a named constant, and ReadinessFormula.jsx shows the same formula.
@@ -83,19 +85,19 @@ export const CALENDAR_FREE_HOURS = 4
 export const CALENDAR_POINTS_PER_HOUR = 5
 export const CALENDAR_MAX = 40
 export const STRESS_PENALTY  = { none: 0, mild: 20, moderate: 45, severe: 70 }
-export const INJURY_PENALTY  = { none: 0, minor: 40, major: 90 }
-export const ILLNESS_PENALTY = { none: 0, mild: 50, sick: 100 }
-// The most the score can be: sick (below the neck / fever), a major injury, a red recovery,
-// or nothing but the day itself to go on.
-export const READINESS_CAP = { illness: { sick: 30 }, injury: { major: 40 }, recovery: 60, noData: 75 }
+export const INJURY_PENALTY  = { none: 0, minor: 40, major: 90, severe: 100 }
+export const ILLNESS_PENALTY = { none: 0, mild: 50, sick: 100, severe: 100 }
+// The most the score can be: sick (below the neck) or very sick (fever, flu), a major injury or one
+// you can't train with, a red recovery, or nothing but the day itself to go on.
+export const READINESS_CAP = { illness: { sick: 30, severe: 15 }, injury: { major: 40, severe: 15 }, recovery: 60, noData: 75 }
 
 // Future. A race this close makes the phase at least this strict (days → phase).
 export const RACE_SOON = { 'A Race': [[7, 'race'], [14, 'taper']], 'B Race': [[3, 'taper']] }
 export const PHASE_LABEL = { base: 'Base', build: 'Build', peak: 'Peak', taper: 'Taper', race: 'Race week', recovery: 'Recovery', transition: 'Transition', none: 'No plan' }
 
 export const STRESS_OPTIONS  = [{ value: 'none', label: 'None' }, { value: 'mild', label: 'Mild' }, { value: 'moderate', label: 'Moderate' }, { value: 'severe', label: 'Severe' }]
-export const INJURY_OPTIONS  = [{ value: 'none', label: 'None' }, { value: 'minor', label: 'Minor' }, { value: 'major', label: 'Major' }]
-export const ILLNESS_OPTIONS = [{ value: 'none', label: 'None' }, { value: 'mild', label: 'Head cold' }, { value: 'sick', label: 'Sick' }]
+export const INJURY_OPTIONS  = [{ value: 'none', label: 'None' }, { value: 'minor', label: 'Minor' }, { value: 'major', label: 'Major' }, { value: 'severe', label: 'Can\'t train' }]
+export const ILLNESS_OPTIONS = [{ value: 'none', label: 'None' }, { value: 'mild', label: 'Head cold' }, { value: 'sick', label: 'Sick' }, { value: 'severe', label: 'Very sick' }]
 
 // An uploaded plan's phase name → a phase (plans name them freely).
 const PLAN_PHASE_WORDS = [[/race/i, 'race'], [/taper/i, 'taper'], [/peak|sharpen/i, 'peak'], [/build|threshold|vo2|specific/i, 'build'], [/base|foundation|endurance|prep/i, 'base'], [/recover|rest|transition|off/i, 'recovery']]
@@ -168,8 +170,8 @@ export function pastParts(load, outlook) {
 const LIFE_TEXT = {
   calendar: v => `Full calendar, ${v} h booked`,
   stress: v => `${v[0].toUpperCase()}${v.slice(1)} stress`,
-  injury: v => `${v[0].toUpperCase()}${v.slice(1)} injury`,
-  illness: v => (v === 'sick' ? 'Feeling sick' : 'Head cold'),
+  injury: v => (v === 'severe' ? 'Injured, can\'t train' : `${v[0].toUpperCase()}${v.slice(1)} injury`),
+  illness: v => ({ sick: 'Feeling sick', severe: 'Very sick' }[v] ?? 'Head cold'),
 }
 export const lifeText = item => LIFE_TEXT[item.key](item.value)
 
@@ -256,7 +258,7 @@ export function dayScores({ wake, bed, blocks = [], stress = 'none', injury = 'n
   if (cap) readiness = cap[1]
   return {
     windows, availHours, freeHours, bookedHours, partial: recovery == null, history, parts, outlook: out,
-    cap: cap ? { key: cap[0], max: cap[1] } : null,
+    cap: cap ? { key: cap[0], max: cap[1], ...(cap[0] === 'illness' ? { level: illness } : cap[0] === 'injury' ? { level: injury } : {}) } : null,
     externalScore: life.score, readiness, adviceReadiness: readiness,
     rec: trainingRec(availHours, readiness),
   }
