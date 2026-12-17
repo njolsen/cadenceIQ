@@ -5,7 +5,7 @@
 // Needs a free Strava API app (strava.com/settings/api): STRAVA_CLIENT_ID / _SECRET in .env.
 
 const path   = require('path')
-const { fmtTime, metersToMiles, metersToFeet, loadTss, debugLog, upstreamError } = require('./utils.cjs')
+const { fmtTime, metersToMiles, metersToFeet, loadTss, loadPlatforms, debugLog, upstreamError } = require('./utils.cjs')
 const { freshAccessToken } = require('./tokenStore.cjs')
 const { riderStates } = require('./riderState.cjs')
 const { getAdmin } = require('./supabaseAdmin.cjs')
@@ -242,9 +242,12 @@ const CYCLING_TYPES = new Set(['Ride', 'VirtualRide', 'MountainBikeRide', 'Grave
 // A Strava summary activity → the API's activity shape, plus what the database keeps
 // (external_id, elapsed_time_s, gear_id). Strava's own power estimate (device_watts
 // false) is not a measurement, so those rides get a duration estimate like any ride
-// without a power meter.
-function mapActivity(a, ftp, rideLoad) {
+// without a power meter. An indoor platform that synced the ride to Strava (CIQ-172) is named
+// by the upload's file name or device; on an indoor ride, by its title too ('MyWhoosh - …').
+function mapActivity(a, ftp, rideLoad, platforms) {
   const type     = a.sport_type || a.type || 'Workout'
+  const indoor   = type === 'VirtualRide' || Boolean(a.trainer)
+  const platform = platforms.platformFromText(a.device_name, a.external_id, indoor ? a.name : null)
   const cycling  = CYCLING_TYPES.has(type)
   const measured = Boolean(a.device_watts)
   const avgPower = measured ? Math.round(a.average_watts || 0) : 0
@@ -279,6 +282,7 @@ function mapActivity(a, ftp, rideLoad) {
     intensity_factor: load.intensityFactor,
     gear_id:          a.gear_id || null,
     trainer:          Boolean(a.trainer),
+    device:           platforms.platformName(platform),
   }
 }
 
@@ -298,10 +302,11 @@ async function getStravaActivities(start, end, ftp) {
   const hit = activityCache.get(key)
   if (hit && Date.now() - hit.ts < CACHE_TTL) return { activities: hit.activities, connected: true }
   const { rideLoad } = await loadTss()
+  const platforms = await loadPlatforms()
   const after  = start ? epochOf(start) - 86400 : undefined
   const before = end ? epochOf(end) + 2 * 86400 : undefined
   const activities = (await fetchActivities(after, before))
-    .map(a => mapActivity(a, ftp, rideLoad))
+    .map(a => mapActivity(a, ftp, rideLoad, platforms))
     .filter(a => (!start || a.date >= start) && (!end || a.date <= end))
   activityCache.clear()
   activityCache.set(key, { ts: Date.now(), activities })
@@ -313,7 +318,8 @@ async function getStravaHistory(since, ftp) {
   if (!(await getSession())) throw new Error('Not connected to Strava')
   await ensureAccountId()
   const { rideLoad } = await loadTss()
-  return (await fetchActivities(epochOf(since) - 86400)).map(a => mapActivity(a, ftp, rideLoad))
+  const platforms = await loadPlatforms()
+  return (await fetchActivities(epochOf(since) - 86400)).map(a => mapActivity(a, ftp, rideLoad, platforms))
 }
 
 module.exports = {
