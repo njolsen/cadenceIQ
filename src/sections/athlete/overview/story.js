@@ -14,7 +14,7 @@ import { forecastLine } from '../season/raceForecast'
 const LEVEL = { rest: 0, easy: 1, endurance: 2, hard: 3, long: 3 }
 const durationText = s => minutesText(Math.round(s / 60))
 // 'Only 6.2 h…' → 'only 6.2 h…', but 'HRV …' stays.
-export const lowerFirst = s => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s)
+export const lowerFirst = s => (/^[A-Z]([a-z]| [a-z])/.test(s) ? s[0].toLowerCase() + s.slice(1) : s) // 'A minor injury' too
 export const signed = v => (v > 0 ? `+${v}` : `${v}`)
 
 // ', as advised' / ', harder than your pick (Rest day)' …, from recap's yesterday.

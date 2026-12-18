@@ -211,3 +211,54 @@ describe('todayOptions while easing back after time off (CIQ-182)', () => {
     expect(push).toMatchObject({ blocked: true, capped: 'steady' })
   })
 })
+
+describe('what the body allows today (CIQ-188)', () => {
+  // The owner's day: a 59 recovery, a minor injury from a weekend crash, a 4-hour ride planned, a long free window.
+  const long4h = { id: 'w4', type: 'bike', name: 'Long ride', blocks: [
+    { id: 'a', type: 'warmup', durationMin: 10, ftpPct: 55 },
+    { id: 'b', type: 'recovery', durationMin: 220, ftpPct: 70 },
+    { id: 'c', type: 'cooldown', durationMin: 10, ftpPct: 50 },
+  ] }
+  const hurt = (readiness, body, hours = 6) => ({ ...scores(hours, readiness), body })
+
+  it('a 59 recovery and a minor injury: nothing over 90 min of easy or endurance riding is offered', () => {
+    const r = todayOptions({ scores: hurt(60, { injury: 'minor', illness: 'none', recovery: 59 }), planned: long4h })
+    const { easier, plan: p, push } = byRole(r)
+    expect(p.note).toMatch(/More than today allows/)
+    expect(p.note).toMatch(/minor injury and a 59 recovery: up to 90 min of easy or endurance riding/)
+    expect(push).toMatchObject({ blocked: true })
+    expect(push.capped).toMatch(/90 min/)
+    expect(easier.minutes).toBeLessThanOrEqual(90)
+    const coach = coachCall(r)
+    expect(coach.role).toBe('coach')
+    expect(coach.minutes).toBeLessThanOrEqual(90)
+    expect(['easy', 'endurance']).toContain(coach.kind)
+  })
+
+  it('a minor injury alone: endurance at most, 2 h; intervals become endurance', () => {
+    const r = todayOptions({ scores: hurt(70, { injury: 'minor', recovery: null }), planned: plan(5, 8) })
+    expect(byRole(r).push.blocked).toBe(true)
+    expect(coachCall(r)).toMatchObject({ role: 'coach', kind: 'endurance' })
+    expect(coachCall(r).minutes).toBeLessThanOrEqual(120)
+  })
+
+  it('a yellow recovery alone trims a long plan to 150 min but keeps it the plan', () => {
+    const r = todayOptions({ scores: hurt(65, { recovery: 55 }), planned: long4h })
+    const coach = coachCall(r)
+    expect(coach.name).toMatch(/shortened/)
+    expect(coach.minutes).toBeLessThanOrEqual(150)
+  })
+
+  it('a red recovery: an easy spin at most; a can\'t-train injury: rest', () => {
+    const red = byRole(todayOptions({ scores: hurt(60, { recovery: 25 }) }))
+    expect(red.pick.step).toBeLessThanOrEqual(1)
+    const off = byRole(todayOptions({ scores: hurt(15, { injury: 'severe' }) }))
+    expect(off.pick.step).toBe(0)
+  })
+
+  it('a green recovery and nothing logged changes nothing', () => {
+    const a = todayOptions({ scores: scores(2.5, 80), planned: plan(5, 8) })
+    const b = todayOptions({ scores: { ...scores(2.5, 80), body: { injury: 'none', illness: 'none', recovery: 80 } }, planned: plan(5, 8) })
+    expect(b.options.map(o => [o.name, o.minutes])).toEqual(a.options.map(o => [o.name, o.minutes]))
+  })
+})

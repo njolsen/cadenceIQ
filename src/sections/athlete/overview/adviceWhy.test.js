@@ -32,7 +32,7 @@ describe('adviceFactors', () => {
   it('readiness, the body and what moved the score, strongest first', () => {
     const d = day(2, { stress: 'severe' })
     const f = adviceFactors({ scores: scoresFor(d, 40), whoop: { recovery: 40, sleep: 5.5, rhr: 58 }, baseline: { hrv: null, rhr: 52, sleep: null }, limit: 5 })
-    expect(f.map(x => x.text)).toEqual(['Readiness 45', 'Only 5.5 h of sleep', 'Severe stress: life −70', 'Resting HR up 6 bpm on your average', 'Recovery 40 vs a typical 60: 55/100'])
+    expect(f.map(x => x.text)).toEqual(['Readiness 45', 'Only 5.5 h of sleep', 'A 40 recovery: up to 150 min', 'Severe stress: life −70', 'Resting HR up 6 bpm on your average'])
   })
   it('names a race close by and what it was judged as', () => {
     const outlook = dayOutlook({ day: DAY, races: [{ name: 'Crit', priority: 'A Race', date: '2026-12-14' }] })

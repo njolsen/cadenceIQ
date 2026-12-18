@@ -1,7 +1,7 @@
 // Why today's advice is what it is (CIQ-21): the inputs that drove it, strongest first, and
 // what would change it. Pure; TodayOptions.jsx shows both under the options.
 
-import { trainingRec, partText, lifeText, ORDINARY_DAY, SCORE_GOOD, SCORE_MEDIUM } from './readiness'
+import { trainingRec, partText, lifeText, ORDINARY_DAY, SCORE_GOOD, SCORE_MEDIUM, bodyLimit } from './readiness'
 import { minutesText } from './todayPlan'
 import { addDays } from '../../../lib/pmc'
 
@@ -42,6 +42,10 @@ export function adviceFactors({ scores, whoop = {}, baseline = null, limit = 3 }
   const noAi = p => p.group === 'past' || (oura && p.key === 'recovery')
 
   add(80, `Readiness ${r}`, tone(r), parts.some(noAi))
+
+  // What the body allows today (CIQ-188): it shapes every choice, so it comes right after the score.
+  const body = bodyLimit(scores.body)
+  if (body) add(78, body.why.replace(/\.$/, ''), 'bad', oura && scores.body?.recovery != null)
 
   // The window: limiting when more time would have meant a bigger day.
   const avail = scores.availHours ?? 0
