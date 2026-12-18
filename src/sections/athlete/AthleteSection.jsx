@@ -24,6 +24,7 @@ import WeeklyCalendar from './calendar/WeeklyCalendar'
 import OverviewTab from './overview/OverviewTab'
 import { BASELINE_DAYS } from './overview/readiness'
 import { addDays, pmcSeries } from '../../lib/pmc'
+import { GO_OVERVIEW } from '../../lib/nav'
 import CoachPanel from './coach/CoachPanel'
 import GettingStarted from './GettingStarted'
 import { useCalendars } from './useCalendars'
@@ -42,6 +43,12 @@ export default function AthleteSection() {
   const [activeTab, setActiveTab]       = useState('Overview')
   const [analyticsTab, setAnalyticsTab] = useState('Load')     // the Analytics tab to open on
   const [coachOpen, setCoachOpen]       = useState(false)      // the coach chat (CIQ-72)
+  const [homeTick, setHomeTick]         = useState(0)          // the nav logo was clicked here (CIQ-187)
+  useEffect(() => {
+    const home = () => { setActiveTab('Overview'); setAnalyticsTab('Load'); setHomeTick(n => n + 1) }
+    window.addEventListener(GO_OVERVIEW, home)
+    return () => window.removeEventListener(GO_OVERVIEW, home)
+  }, [])
   const [seasonData, setSeasonData]     = useState({ season: null, races: [] }) // season: { id, start, end } | null
   const [dataError, setDataError]   = useState(null)
   const [showSeasonDateModal, setShowSeasonDateModal] = useState(false) // false | the tab to open on
@@ -460,6 +467,7 @@ export default function AthleteSection() {
       )}
       {activeTab === 'Overview' && (
         <OverviewTab
+          homeTick={homeTick}
           todayDate={todayDate}
           today={today}
           todayStatus={todayStatus}

@@ -48,6 +48,25 @@ test.describe('signed in', () => {
     await expect(page.getByLabel("How today's readiness is built")).toBeVisible()
   })
 
+  // CIQ-187: the logo is home, from another page, another tab or an earlier day.
+  test('the logo goes to the Overview', async ({ page }) => {
+    const logo = page.getByRole('link', { name: 'CadenceIQ, go to your Overview' })
+    await page.goto('/equipment')
+    await logo.click()
+    await expect(page).toHaveURL(/\/athlete$/)
+    await expect(page.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true')
+
+    await page.getByRole('tab', { name: 'Analytics', exact: true }).click()
+    await logo.click()
+    await expect(page.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true')
+
+    await page.getByRole('button', { name: 'Previous day' }).first().click()
+    await expect(page.getByRole('button', { name: 'Next day' }).first()).toBeEnabled()
+    await logo.focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('button', { name: 'Next day' }).first()).toBeDisabled()
+  })
+
   // CIQ-134: left open over midnight, the Overview moves on to the new day.
   test('today rolls over at midnight', async ({ page }) => {
     const now = new Date()
