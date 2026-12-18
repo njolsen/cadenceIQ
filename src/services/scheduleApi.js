@@ -30,7 +30,7 @@ function fromRow(r) {
     bed: hhmm(r.bed_time),
     blocks: Array.isArray(r.blocks) ? r.blocks : [],
     stress: r.modifiers?.stress ?? 'none',
-    injury: r.modifiers?.injury ?? 'none',
+    injury: r.modifiers?.injury === 'major' ? 'severe' : r.modifiers?.injury ?? 'none', // one top level since CIQ-189
     illness: r.modifiers?.illness ?? 'none',
     timeOff: r.modifiers?.timeOff ?? null,
     loggedAt: r.logged_at ?? null,

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { SEVERE, questionsFor, answersPatch, timeOffEnd, NOT_MEDICAL } from './timeOff'
 
 const soft = a => `rgb(var(--rgb-white) / ${a})`
-const TITLE = { illness: 'Very sick', injury: 'Injured, can\'t train', stress: 'Severe stress' }
+const TITLE = { illness: 'Very sick', injury: 'Major injury, can\'t train', stress: 'Severe stress' }
 const shortDay = iso => new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
 
 // A few quick questions for the most severe stress, illness or injury (CIQ-181), on the navy

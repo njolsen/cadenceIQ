@@ -197,8 +197,9 @@ const LOOKUPS = {
       ])
       if (error || oura.error) throw new Error('Could not read the journal')
       const ouraDays = new Set(oura.data.map(d => d.date))
+      // Injury has one top level since CIQ-189: a day saved as 'major' reads as 'severe' (can't train).
       return { start, end, days: data.filter(d => d.readiness).map(d => ({
-        date: d.date, stress: d.modifiers?.stress ?? 'none', injury: d.modifiers?.injury ?? 'none', illness: d.modifiers?.illness ?? 'none', readiness: readinessForCoach(d.readiness, ouraDays.has(d.date)), picked: d.choice ? { option: d.choice.option, kind: d.choice.kind, label: d.choice.label, minutes: d.choice.minutes, tss: d.choice.tss } : null,
+        date: d.date, stress: d.modifiers?.stress ?? 'none', injury: d.modifiers?.injury === 'major' ? 'severe' : d.modifiers?.injury ?? 'none', illness: d.modifiers?.illness ?? 'none', readiness: readinessForCoach(d.readiness, ouraDays.has(d.date)), picked: d.choice ? { option: d.choice.option, kind: d.choice.kind, label: d.choice.label, minutes: d.choice.minutes, tss: d.choice.tss } : null,
       })) }
     },
   },

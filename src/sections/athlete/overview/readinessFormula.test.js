@@ -28,7 +28,7 @@ describe('formulaRows', () => {
     expect(f.total).toMatch(/^Readiness = Life 0 × 100% \(the parts counted, weights rescaled from Fresh 25%, Form 25%, Recovery 30%, Life 20%\)$/)
   })
   it('names a cap', () => {
-    expect(formulaRows(dayScores({ ...free, recovery: 95, injury: 'major' })).cap).toBe('Capped at 40: a major injury')
+    expect(formulaRows(dayScores({ ...free, recovery: 95, injury: 'major' })).cap).toBe("Capped at 15: a major injury (can't train)")
     expect(formulaRows(dayScores({ ...free, recovery: 95, illness: 'severe' })).cap).toBe('Capped at 15: very sick')
   })
   it('writes out a recovery worked out by CadenceIQ (CIQ-169)', () => {

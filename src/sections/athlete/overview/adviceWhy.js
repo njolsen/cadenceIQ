@@ -45,7 +45,8 @@ export function adviceFactors({ scores, whoop = {}, baseline = null, limit = 3 }
 
   // What the body allows today (CIQ-188): it shapes every choice, so it comes right after the score.
   const body = bodyLimit(scores.body)
-  if (body) add(78, body.why.replace(/\.$/, ''), 'bad', oura && scores.body?.recovery != null)
+  // No training at all already reads in the cap's line, so it isn't said twice.
+  if (body && (body.max > 0 || !scores.cap)) add(78, body.why.replace(/\.$/, ''), 'bad', oura && scores.body?.recovery != null)
 
   // The window: limiting when more time would have meant a bigger day.
   const avail = scores.availHours ?? 0
@@ -90,8 +91,8 @@ export function adviceFactors({ scores, whoop = {}, baseline = null, limit = 3 }
   const o = scores.outlook
   if (o?.race && o.race.days <= 14) add(70, `${o.label}: an ${o.race.priority[0]} race in ${o.race.days} ${o.race.days === 1 ? 'day' : 'days'}`, 'neutral')
   else if (o && o.phase !== 'none') add(30, `${o.label} phase`, 'neutral')
-  const CAP = { illness: 'Sick', injury: 'A major injury', recovery: 'A red recovery', noData: 'Only your day to go on (no rides yet, no wearable)' }
-  const SEVERE_CAP = { illness: 'Very sick', injury: 'An injury you can\'t train with' }
+  const CAP = { illness: 'Sick', injury: 'A minor injury', recovery: 'A red recovery', noData: 'Only your day to go on (no rides yet, no wearable)' }
+  const SEVERE_CAP = { illness: 'Very sick', injury: 'A major injury (can\'t train)' }
   const capText = cap => (cap.level === 'severe' && SEVERE_CAP[cap.key]) || CAP[cap.key]
   if (scores.cap) add(95, `${capText(scores.cap)}: readiness capped at ${scores.cap.max}`, 'bad', oura && scores.cap.key === 'recovery')
 

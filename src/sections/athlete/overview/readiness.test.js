@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { scoreColor, readinessLabel, trainingRec, internalHealth, dayScores, scoreDay, readinessSnapshot, dayOutlook, usualRecovery, pastParts, partText, calendarPoints, freshScore, formScore, recoveryScore, NO_RECOVERY_NOTE, FORM_LINE, SCORE_GOOD, SCORE_MEDIUM, bodyLimit } from './readiness'
+import { scoreColor, readinessLabel, trainingRec, internalHealth, dayScores, scoreDay, readinessSnapshot, dayOutlook, usualRecovery, pastParts, partText, calendarPoints, freshScore, formScore, recoveryScore, NO_RECOVERY_NOTE, FORM_LINE, SCORE_GOOD, SCORE_MEDIUM, bodyLimit, injuryLevel, INJURY_OPTIONS } from './readiness'
 
 const DAY = '2026-12-13'
 
@@ -168,7 +168,8 @@ describe('dayScores', () => {
   })
   it('caps the score when sick, badly injured or on a red recovery', () => {
     expect(dayScores({ ...free, recovery: 95, illness: 'sick' })).toMatchObject({ readiness: 30, cap: { key: 'illness', max: 30 } })
-    expect(dayScores({ ...free, recovery: 95, injury: 'major' })).toMatchObject({ readiness: 40, cap: { key: 'injury', max: 40 } })
+    // A day saved with the old 'major' reads as Major (can't train) since CIQ-189.
+    expect(dayScores({ ...free, recovery: 95, injury: 'major' })).toMatchObject({ readiness: 15, cap: { key: 'injury', max: 15, level: 'severe' } })
     expect(dayScores({ ...free, recovery: 30, load: { ctl: 50, atl: 45, yesterdayTss: 0 }, outlook: build })).toMatchObject({ readiness: 60, cap: { key: 'recovery', max: 60 } })
     expect(dayScores({ ...free, recovery: 95, illness: 'mild' })).toMatchObject({ readiness: 80, cap: null })
   })
@@ -252,5 +253,15 @@ describe('a logged injury caps readiness (CIQ-188)', () => {
     expect(s.readiness).toBeLessThanOrEqual(60)
     expect(s.cap).toMatchObject({ key: 'injury', level: 'minor' })
     expect(s.body).toEqual({ injury: 'minor', illness: 'none', recovery: 90 })
+  })
+})
+
+describe('one injury level for can\'t train (CIQ-189)', () => {
+  it('offers None / Minor / Major (can\'t train), and the old major reads as it', () => {
+    expect(INJURY_OPTIONS.map(o => o.label)).toEqual(['None', 'Minor', "Major (can't train)"])
+    expect(injuryLevel('major')).toBe('severe')
+    expect(injuryLevel('minor')).toBe('minor')
+    expect(injuryLevel(undefined)).toBe('none')
+    expect(bodyLimit({ injury: 'major' })).toMatchObject({ max: 0, why: 'A major injury: no training today.' })
   })
 })
