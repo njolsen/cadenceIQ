@@ -49,9 +49,12 @@ Whoever controls these accounts controls CadenceIQ. The owner keeps the status c
 
 - **Passwords:** unique per account, generated and stored in a password manager, with each
   account's 2FA backup codes.
-- **Admins in the app** are rows in `app_admins`, added only in Supabase's SQL editor.
+- **Admins in the app** are rows in `app_admins`, added only in Supabase's SQL editor. Their cards (testers, sign-up, sync health, Garmin push
+  addresses, AI spend, feedback) sit in Settings → Admin, which is drawn only for them (CIQ-190);
+  the admin routes answer anyone else 403 and RLS hides the rows, so hiding the section is
+  tidiness, not the protection.
 - **Access review, every quarter:** who is in the Vercel team, Supabase org and GitHub repo;
-  who is in `app_admins`; which testers are active (Settings → Beta testers).
+  who is in `app_admins`; which testers are active (Settings → Admin → Beta testers).
 
 ## 3. Secrets inventory
 
@@ -191,7 +194,7 @@ a rider seeing another rider's data; an account in section 2 accessed by someone
 lost or deleted by mistake; an outside service reporting a breach that involves our data.
 
 1. **Contain (first hour).** Rotate the exposed secret (section 3). Ban a misbehaving account
-   (Settings → Beta testers → Remove). Set sign-up to Waitlist. Turn the coach off. If a deploy
+   (Settings → Admin → Beta testers → Remove). Set sign-up to Waitlist. Turn the coach off. If a deploy
    caused it, roll back in Vercel (Deployments → Promote the previous one).
 2. **Assess.** What data, whose, since when, and is it still exposed. Keep notes with times.
 3. **Notify.** Riders whose personal or health data was exposed: by email within 72 hours of
@@ -250,7 +253,7 @@ values and no deployment addresses.
 
 - **Every PR:** no secrets or personal data in the diff, logs or screenshots; new data follows
   section 4's rules; CI green.
-- **Monthly:** Settings → Beta testers → Nightly sync healthy; feedback inbox read; GitHub
+- **Monthly:** Settings → Admin → Beta testers → Nightly sync healthy; feedback inbox read; GitHub
   security alerts (once CIQ-107 is on) handled.
 - **Quarterly:** access review (section 2); allow-lists still minimal (Supabase Redirect URLs,
   OAuth redirect URIs, Turnstile hostnames); dependency updates.

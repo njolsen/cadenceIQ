@@ -47,7 +47,7 @@ and other files are never sent.
    Strava row in Connections.
 3. **Rides deleted in Strava.** Done in CIQ-97: Strava's webhooks (activity deleted, athlete
    deauthorized) remove the ride, or all the rider's Strava rides and tokens, within minutes,
-   once the owner turns on Strava live updates (Settings → Beta testers). Each event is
+   once the owner turns on Strava live updates (Settings → Admin → Beta testers). Each event is
    checked with Strava first, since Strava doesn't sign them. The nightly job stays the
    backstop for a revoked rider.
 4. **Feedback screenshots.** The Feedback button sends a picture of the screen to the

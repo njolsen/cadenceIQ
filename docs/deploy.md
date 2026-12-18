@@ -48,7 +48,7 @@ Supabase key with that prefix is the publishable one.
 | `OAUTH_STATE_SECRET` | 32+ random characters (`openssl rand -hex 32`) | API: signs the OAuth state |
 | `TOKEN_ENCRYPTION_KEY` | 64 hex characters (`openssl rand -hex 32`), **the same** in `.env` and the GitHub Actions secret | API + nightly job: encrypts OAuth tokens in the database (see below) |
 | `VITE_CONTACT_EMAIL` | `privacy@<your-domain>` (CIQ-104): the address shown on /privacy and /terms for questions and data requests (without it they point to the Feedback button) | frontend |
-| `MAX_TESTERS` | optional, default `10` | API: the rider limit before the sign-up switch is first saved (CIQ-28; after that, Settings → Beta testers) |
+| `MAX_TESTERS` | optional, default `10` | API: the rider limit before the sign-up switch is first saved (CIQ-28; after that, Settings → Admin → Beta testers) |
 | `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile widget's **secret key** (see "Sign-up from the landing page") | API only: checks the robot test; without it sign-up stays closed |
 | `VITE_TURNSTILE_SITE_KEY` | the same widget's **site key** | browser (build time): shows the robot test |
 | `ANTHROPIC_API_KEY` | leave unset until the owner approves AI spending (CIQ-75; see "The AI coach") | API only, **Sensitive**: the coach's key to Claude. Never a `VITE_` variable |
@@ -58,7 +58,7 @@ Supabase key with that prefix is the publishable one.
 | `REVIEW_MODEL` | optional, default `claude-sonnet-5-5` (medium effort) | API: the weekly review (CIQ-74, CIQ-151) |
 | `PLAN_MODEL` | optional, default `claude-sonnet-5-5` (medium effort) | API: reading plan files and building plans (CIQ-88 / CIQ-93) |
 
-Each AI job has its own model (CIQ-151, `JOBS` in `server/coachLimits.cjs`, which also sets each job's effort); a model the server has no price for keeps that job off. `COACH_MODEL` is gone. Settings → Beta testers → AI spend this month shows each job's calls, cost and how much of its prompt came from the cache.
+Each AI job has its own model (CIQ-151, `JOBS` in `server/coachLimits.cjs`, which also sets each job's effort); a model the server has no price for keeps that job off. `COACH_MODEL` is gone. Settings → Admin → Beta testers → AI spend this month shows each job's calls, cost and how much of its prompt came from the cache.
 
 `<your-domain>` is the app's own address (ours: `cadenceiqcycling.com`, see "Custom domain"
 below); before a domain exists it's the project's `.vercel.app` address. Set them for
@@ -71,7 +71,7 @@ variable needs a redeploy (it's baked into the build).
   `https://<your-domain>/auth/whoop/callback` (keep the localhost one for local work).
 - **Strava** (strava.com/settings/api): set **Authorization Callback Domain** to
   `<your-domain>`. Strava always allows `localhost` too, so local work keeps working.
-  Then, signed in on the hosted site as the owner, **Settings → Beta testers → Strava live
+  Then, signed in on the hosted site as the owner, **Settings → Admin → Beta testers → Strava live
   updates → Turn on** (CIQ-97): it makes the Strava app's one webhook subscription, pointed at
   `https://<your-domain>/api/strava/webhook`, so a ride deleted in Strava or access removed
   there leaves CadenceIQ within minutes. No new secret: the verify token is derived from
@@ -200,7 +200,7 @@ only, no history). Garmin's developer documents are confidential: keep them out 
    `.env` (redirect defaults to `http://localhost:3001/auth/garmin/callback`). Never in chat, the
    repo or a `VITE_` variable. Redeploy.
 2. **Redirect URI** in the app's settings: the same `GARMIN_REDIRECT_URI`.
-3. **Endpoint configuration** (apis.garmin.com/tools/endpoints): Settings → Beta testers →
+3. **Endpoint configuration** (apis.garmin.com/tools/endpoints): Settings → Admin → Beta testers →
    Garmin push addresses → Show addresses. Enter each address for its data type (Activities,
    Activity details, Deregistrations, User permissions change), set to **push**; leave the rest
    off. A new domain gets Garmin's security review (24–48 h) before pushes arrive.
@@ -282,7 +282,7 @@ Don't change or remove the key afterwards. If it's lost, delete the `integration
 
 Supabase's own public sign-up stays off (Supabase → Authentication → Sign In / Up): riders get
 in by invite, or by signing up on the landing page while the owner switches that on (next
-section). Both count against one limit, set in Settings → Beta testers.
+section). Both count against one limit, set in Settings → Admin → Beta testers.
 
 1. **Make yourself the admin, once.** Supabase → SQL editor:
    `insert into public.app_admins (user_id) select id from auth.users where email = '<your email>';`
@@ -323,7 +323,7 @@ Screenshots are in Storage → `feedback`, one folder per rider. Only admins see
   its results. A single failed night shows only as a warning in the run: providers have bad
   nights, and the next run picks up from the last good one. The log says which provider and how
   many connections (`::error::strava: 1 connection failing 3 runs in a row`), never who.
-- **Who.** Settings → Beta testers → **Nightly sync**: when it last ran and each rider whose
+- **Who.** Settings → Admin → Beta testers → **Nightly sync**: when it last ran and each rider whose
   sync keeps failing, with the last error. That rider also sees a red note on the app's row in
   Settings → Connections telling them to reconnect (an expired or revoked token is the usual cause).
 - **Not running at all.** GitHub turns scheduled workflows off after 60 days without a push to

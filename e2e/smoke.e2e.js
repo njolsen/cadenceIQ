@@ -97,6 +97,30 @@ test.describe('signed in', () => {
     await expect(page.getByText('Your data').first()).toBeVisible()
   })
 
+  // CIQ-190: a rider (ME is not in app_admins) sees no owner card once the check has answered.
+  test('Settings: no admin cards for a rider', async ({ page }) => {
+    const checked = page.waitForResponse(r => r.url().includes('/rest/v1/app_admins'))
+    await page.goto('/athlete?settings=connections')
+    await checked
+    await expect(page.getByText('Your data').first()).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Admin' })).toHaveCount(0)
+    await expect(page.getByText('Beta testers')).toHaveCount(0)
+    await expect(page.getByText('Garmin push')).toHaveCount(0)
+  })
+
+  // …and the owner gets them, together, in the Admin section.
+  test('Settings: the Admin section for the owner', async ({ page }) => {
+    await page.route(`${SUPABASE}/rest/v1/app_admins**`, route => {
+      const one = (route.request().headers().accept ?? '').includes('pgrst.object')
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(one ? { user_id: ME } : [{ user_id: ME }]) })
+    })
+    await page.goto('/athlete?settings=connections')
+    const admin = page.getByRole('region', { name: 'Admin' })
+    await expect(admin).toBeVisible()
+    await admin.getByText('Admin', { exact: true }).click()
+    await expect(admin.getByText('Beta testers').first()).toBeVisible()
+  })
+
   test('Account', async ({ page }) => {
     await page.goto('/account')
     await expect(page.getByText('Launch CadenceIQ').first()).toBeVisible()

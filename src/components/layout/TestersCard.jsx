@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useAuth } from '../../context/AuthContext'
 import SignupSettings from './SignupSettings'
 import SyncHealth from './SyncHealth'
 import AiSpend from './AiSpend'
@@ -8,7 +7,7 @@ import StravaLiveUpdates from './StravaLiveUpdates'
 import GarminPushUrls from './GarminPushUrls'
 import TesterTier from './TesterTier'
 import ViewAsPicker from './ViewAsPicker'
-import { isAdmin, loadTesters, inviteTester, removeTester, restoreTester } from '../../services/testersApi'
+import { loadTesters, inviteTester, removeTester, restoreTester } from '../../services/testersApi'
 
 const pill = {
   blue: { backgroundColor: 'rgb(var(--rgb-blue) / 0.10)', color: 'var(--color-blue-text)', border: '0.5px solid rgb(var(--rgb-blue) / 0.25)' },
@@ -31,10 +30,8 @@ function statusLine(t) {
 
 // Settings card for the owner (CIQ-28): the sign-up switch (CIQ-95), the nightly sync's health
 // (CIQ-33), the owner's View as (CIQ-159), the beta's testers with their tier and involvement (CIQ-159),
-// invite by email or link, remove / restore. Shown only to admins (app_admins); everyone else never sees it.
+// invite by email or link, remove / restore. Rendered only inside the Admin section (CIQ-190).
 export default function TestersCard() {
-  const { user } = useAuth()
-  const [admin, setAdmin] = useState(false)
   const [state, setState] = useState({ status: 'loading', testers: [], max: 10, error: null })
   const [email, setEmail] = useState('')
   const [busy, setBusy] = useState(null) // 'send' | 'link' | tester id
@@ -42,14 +39,10 @@ export default function TestersCard() {
   const [link, setLink] = useState(null)
   const [confirm, setConfirm] = useState(null) // tester id waiting for "Remove?"
 
-  useEffect(() => { isAdmin(user?.id).then(setAdmin).catch(() => setAdmin(false)) }, [user?.id])
-
   const reload = useCallback(() => loadTesters()
     .then(r => setState({ status: 'ready', testers: r.testers, max: r.max, error: null }))
     .catch(err => setState(s => ({ ...s, status: 'error', error: err.message }))), [])
-  useEffect(() => { if (admin) reload() }, [admin, reload])
-
-  if (!admin) return null
+  useEffect(() => { reload() }, [reload])
 
   async function invite(send) {
     setBusy(send ? 'send' : 'link'); setNote(null); setLink(null)
