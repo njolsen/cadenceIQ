@@ -434,9 +434,25 @@ never the question or answer). A question that fails half-way still counts what 
 3. In `app_settings` set `coach_monthly_limit_usd` (for example 5), `coach_daily_cap`, then
    `coach_enabled = true`.
 4. Before riders use it: update the privacy policy (Anthropic becomes a service that receives
-   riders' training and health data) and bump `POLICY_VERSION`, so everyone agrees again.
+   riders' training and health data, and on Mondays it writes each rider's weekly review
+   overnight without being asked, CIQ-154) and bump `POLICY_VERSION`, so everyone agrees again.
+5. For the overnight reviews: GitHub → Settings → Secrets and variables → Actions → add
+   `ANTHROPIC_API_KEY` (the same key, or a second one with its own spend limit). Without it the
+   nightly job skips them and riders still have Write this week's review.
 
 To switch it off, set `coach_enabled = false` (immediate) or remove the key.
+
+**Weekly reviews overnight (CIQ-154)** use the same switch and limits from the nightly job
+(`server/reviewBatch.cjs`, called by `server/jobs/sync.cjs`): on Mondays (UTC) it sends one Batch
+API request per rider for the week that just ended (riders within their limits, with rides the
+coach may read, and no review yet), at half the price of asking by day; the next night's run
+saves the results to `coach_reviews` and records each in `coach_usage` with `batch = true`
+(those rows don't count against the rider's daily cap). Whoop is left out of these facts (WHOOP's
+terms allow its data only to answer the rider's own question). Batches are listed in
+`coach_batches` (id, week, when collected) and each rider's request in `coach_batch_items`
+(pending / done / failed): while one is pending the rider's Journal says it's being written and
+`POST /api/coach/review` answers 409; a failed one gives the button back. The monthly limit is
+checked per rider before sending; a batch's cost lands when it's collected.
 
 **Plans (CIQ-88, CIQ-93)** use the same switch, caps and log (`server/planAi.cjs`, `/api/plan-ai`):
 Upload my plan offers **Let AI read it** for a file not in the plan format (the browser sends the

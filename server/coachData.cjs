@@ -17,6 +17,8 @@
 // to answer that rider's own question is use, not training, so get_recovery and the journal
 // include them. Never use Whoop data (anyone's) to test, evaluate or tune the coach (prompts,
 // model choice, quality checks: CIQ-152), and Anthropic's API doesn't train on what we send.
+// A review written overnight (CIQ-154) isn't the rider's own question, so it passes
+// ctx.noAiHealth = ['whoop'] and the lookups leave Whoop out the way they leave Oura out.
 //
 // Oura (CIQ-170): Oura's API agreement bars using its data for AI, so recovery days with
 // source = 'oura' are left out of get_recovery (in the query and in code), and a journal day
@@ -76,12 +78,16 @@ async function profile(db, userId) {
   return data ?? {}
 }
 
-async function ridesBetween(db, userId, start, end, columns = RIDE_COLUMNS) {
-  return withoutStrava(await readAll(() => db.from('activities').select(columns)
+// noAiHealth: health sources this request may not read (the overnight review's ['whoop'],
+// CIQ-154): their workouts are dropped and the strain they lent a ride is blanked.
+async function ridesBetween(db, userId, start, end, columns = RIDE_COLUMNS, noAiHealth = []) {
+  const rows = withoutStrava(await readAll(() => db.from('activities').select(columns)
     .eq('user_id', userId).neq('source', 'strava').neq('source', 'garmin').gte('date', start).lte('date', end).order('start_time')))
+  if (!noAiHealth.length) return rows
+  return rows.filter(r => !noAiHealth.includes(r.source)).map(r => (noAiHealth.includes('whoop') ? { ...r, strain: null } : r))
 }
 
-// Each lookup: (ctx, input) → a JSON-able result. ctx = { db, userId, today }.
+// Each lookup: (ctx, input) → a JSON-able result. ctx = { db, userId, today, noAiHealth? }.
 // A saved readiness snapshot without what came from rides, which may be Strava's or Garmin's:
 // since CIQ-124 the parts are scores with weights, and the past ones (fresh, form) are left
 // out and the rest re-averaged; CIQ-123 snapshots had signed points and CIQ-122 ones a
@@ -130,10 +136,10 @@ const LOOKUPS = {
   get_rides: {
     description: 'Completed rides between two dates (inclusive, at most a year), oldest first, scored at the current FTP: duration, distance, climbing, heart rate, power, TSS and intensity factor. Only rides recorded by Zwift, Whoop or a .fit upload; rides from Strava or Garmin Connect are not available.',
     input_schema: dateSchema(),
-    run: async ({ db, userId, today }, input) => {
+    run: async ({ db, userId, today, noAiHealth = [] }, input) => {
       const { start, end } = dateRange(input, today)
       const [{ rowToActivity }, p] = await Promise.all([import('../src/lib/activityRows.js'), profile(db, userId)])
-      const rows = await ridesBetween(db, userId, start, end)
+      const rows = await ridesBetween(db, userId, start, end, RIDE_COLUMNS, noAiHealth)
       return { start, end, rides: rows.map(r => {
         const a = rowToActivity({ ...r, external_id: '' }, p.ftp ?? null)
         return {
@@ -150,11 +156,11 @@ const LOOKUPS = {
   get_fitness: {
     description: 'Daily fitness (CTL, 42-day), fatigue (ATL, 7-day) and form (TSB = CTL - ATL) between two dates, from the same rides get_rides returns (so it leaves out rides that came only through Strava and can read lower than the app).',
     input_schema: dateSchema(),
-    run: async ({ db, userId, today }, input) => {
+    run: async ({ db, userId, today, noAiHealth = [] }, input) => {
       const { start, end } = dateRange(input, today)
       const [{ ACTIVITY_COLUMNS }, { pmcFromRows, historyStart }, p] = await Promise.all([
         import('../src/lib/activityRows.js'), import('../src/lib/pmc.js'), profile(db, userId)])
-      const rows = await ridesBetween(db, userId, historyStart(end), end, ACTIVITY_COLUMNS)
+      const rows = await ridesBetween(db, userId, historyStart(end), end, ACTIVITY_COLUMNS, noAiHealth)
       const series = pmcFromRows(rows, p.ftp ?? null, end).filter(d => d.date >= start)
       return { start, end, ftp: p.ftp ?? null, days: series.map(({ date, tss, ctl, atl, tsb }) => ({ date, tss, ctl, atl, tsb })) }
     },
@@ -163,13 +169,14 @@ const LOOKUPS = {
   get_recovery: {
     description: 'Morning recovery per day between two dates: recovery score (0-100), HRV (ms), resting heart rate, hours slept, sleep performance and the day strain, from Whoop.',
     input_schema: dateSchema(),
-    run: async ({ db, userId, today }, input) => {
+    run: async ({ db, userId, today, noAiHealth = [] }, input) => {
       const { start, end } = dateRange(input, today)
+      const skip = [...NO_AI_HEALTH, ...noAiHealth]
       const { data, error } = await db.from('recovery_days')
         .select('date, source, recovery_score, hrv_ms, resting_hr, sleep_hours, sleep_performance, strain')
         .eq('user_id', userId).neq('source', 'oura').gte('date', start).lte('date', end).order('date')
       if (error) throw new Error('Could not read recovery')
-      return { start, end, days: data.filter(d => !NO_AI_HEALTH.includes(d.source)).map(d => ({
+      return { start, end, days: data.filter(d => !skip.includes(d.source)).map(d => ({
         date: d.date, source: d.source, recovery_score: d.recovery_score, hrv_ms: d.hrv_ms, resting_hr: d.resting_hr,
         sleep_hours: d.sleep_hours != null ? Number(d.sleep_hours) : null, sleep_performance: d.sleep_performance,
         strain: d.strain != null ? Number(d.strain) : null,
@@ -180,13 +187,13 @@ const LOOKUPS = {
   get_readiness_journal: {
     description: "The rider's scored days between two dates: the readiness the app showed, leaving out everything worked out from rides (score 0-100 from this morning's parts only (each 0-100: recovery = 75 + today's wearable recovery minus the rider's usual; life = 100 minus calendar, stress, injury and illness, with what was taken off), the wearable recovery; the training phase it was judged in; longest free window in hours; the advice when no ride counted), the stress, injury and illness they reported, and the option they picked (easier / plan / pick / push / coach) with its workout name, minutes and planned TSS.",
     input_schema: dateSchema(),
-    run: async ({ db, userId, today }, input) => {
+    run: async ({ db, userId, today, noAiHealth = [] }, input) => {
       const { start, end } = dateRange(input, today)
       const [{ data, error }, oura] = await Promise.all([
         db.from('schedule_days').select('date, modifiers, readiness, choice')
           .eq('user_id', userId).gte('date', start).lte('date', end).order('date'),
         db.from('recovery_days').select('date')
-          .eq('user_id', userId).in('source', NO_AI_HEALTH).gte('date', start).lte('date', end),
+          .eq('user_id', userId).in('source', [...NO_AI_HEALTH, ...noAiHealth]).gte('date', start).lte('date', end),
       ])
       if (error || oura.error) throw new Error('Could not read the journal')
       const ouraDays = new Set(oura.data.map(d => d.date))

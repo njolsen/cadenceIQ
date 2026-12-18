@@ -69,7 +69,7 @@ revoke the old one.
 | `OURA_CLIENT_SECRET` | the Oura API app (CIQ-170) | **not set** until the owner registers the app: then Vercel (prod only, Sensitive), Actions, local `.env` | Oura developer portal → the app; riders' tokens keep working |
 | `GOOGLE_CLIENT_SECRET` | Google OAuth client | local `.env` only so far (CIQ-109) | Google Cloud → Credentials |
 | `TURNSTILE_SECRET_KEY` | checks the sign-up robot test | Vercel (prod) | Cloudflare → Turnstile → rotate |
-| `ANTHROPIC_API_KEY` | the coach's key to Claude | **not set** until CIQ-75 | Anthropic Console; Sensitive in Vercel |
+| `ANTHROPIC_API_KEY` | the coach's key to Claude | **not set** until CIQ-75 | Anthropic Console; Sensitive in Vercel; also an Actions secret for the overnight reviews (CIQ-154) |
 | Supabase DB password | direct Postgres access | password manager only | Supabase → Database settings |
 
 Public by design (safe in the browser, still not committed): `VITE_SUPABASE_URL`,
@@ -100,7 +100,9 @@ year for the keys above that can be swapped without riders noticing.
 | `groups`, `group_members`, `group_events`, `group_event_rsvps` | Social (CIQ-55): groups, who's in them, group events, going / maybe. **Shared with the group's members**: RLS lets members read the group, its members, events and answers; other members' names (first name + last initial), photos and shared races come only through `group_roster()` / `group_shared_races()` (security definer, members only, `supabase/tests/rls_groups.sql`). Rides, results and health data are never shared | Personal (shared within a group) |
 | `bikes`, `components`, `bike_fits`, `parts`, `bike_builds` | the garage, fits | Personal |
 | `coach_messages`, `coach_memory`, `coach_feedback`, `coach_reviews` | coach chat, memories, thumbs, reviews | Personal (may contain Health) |
-| `coach_usage` | job, model, hand-over reason, tokens (cache reads / writes apart) and cost per AI request, no text | Operational |
+| `coach_usage` | job, model, hand-over reason, batch flag, tokens (cache reads / writes apart) and cost per AI request, no text | Operational |
+| `coach_batches` | an overnight review batch: Anthropic's batch id, the week, when collected (CIQ-154); service key only, no rider id | Operational |
+| `coach_batch_items` | which rider each overnight request is for (`r-<n>`, never the rider id, goes to Anthropic), the week, pending / done / failed; the rider reads their own, exported | Operational |
 | `feedback` | testers' notes, page, browser, screenshot path, the sender's tier (CIQ-159) | Personal |
 | `calendar_feeds` | calendars added by ICS link (CIQ-81): name, host, `url_enc` = the link, encrypted; riders read only name / host / date (column grants), only the server writes or reads the link | Personal; `url_enc`: Credential (not in the export) |
 | `integration_tokens` | Whoop / Strava / Google / Garmin / Oura tokens; `account_id` = Strava athlete id / Garmin user id; for `provider = 'apple'` (CIQ-168) `account_id` = the SHA-256 of the rider's Apple Health key (the key itself is shown once and never stored; unique; a new key or Disconnect replaces / deletes the row) | Credential |
@@ -148,7 +150,7 @@ class; added to `EXPORT_TABLES` / the bucket lists in `services/exportApi.js` an
 | Garmin | Garmin Connect, a source the rider connects (CIQ-39) | pushes the rider's activities to us; we call it only for the user id, permissions and deregistration; Garmin data is never sold, shared, sent to AI or used to train AI (our Garmin app's terms) | US |
 | Google Fonts | the app's fonts, loaded by the browser | the browser's address on page load | global |
 | OpenStreetMap (Overpass, Nominatim) | Find shops near me in My Garage, called by the browser | the rider's location, only when they click it; not saved by us | EU |
-| Anthropic | the AI coach, only when switched on (CIQ-75) | the rider's question + lookups (their own Whoop days included, answers only), never Strava, Garmin or Oura data, names or calendar titles; Anthropic doesn't train on API data | US |
+| Anthropic | the AI coach, only when switched on (CIQ-75) | the rider's question + lookups (their own Whoop days included, answers only), never Strava, Garmin or Oura data, names or calendar titles; overnight reviews (CIQ-154) go as a batch, without Whoop, and Anthropic keeps batch results 29 days; Anthropic doesn't train on API data | US |
 
 A new service is added here, to the privacy policy's "Who can see it" and to the Garmin
 application's processor list (CIQ-27) before it receives any rider data.
@@ -206,6 +208,8 @@ values and no deployment addresses.
 
 | Date | System | Change | Why | By |
 |---|---|---|---|---|
+| 2026-12-18 | Supabase | `coach_batches` + `coach_batch_items` tables (RLS on; batches service key only, items readable by their rider), `coach_usage.batch` column | Weekly reviews written overnight through the Batch API at half price (CIQ-154); requests named `r-<n>`, never a rider id; Whoop left out of the facts | Claude |
+| 2026-12-18 | GitHub Actions | `ANTHROPIC_API_KEY` secret (optional, not set) and `REVIEW_MODEL` variable read by the nightly workflow | The overnight reviews (CIQ-154); unset = skipped | Claude |
 | 2026-12-18 | Supabase | `coach_usage.handover` column (asked / long / plan / race, checked; null otherwise) | Chat questions start on the small model; the owner sees how often they're handed over (CIQ-153); a reason code only, never the question | Claude |
 | 2026-12-17 | Supabase | `coach_usage.job` column (chat / story / review / plan_read / plan_build, checked), earlier rows filled from their lookups | Spend by AI job in Settings (CIQ-151); counts only, no text | Claude |
 | 2026-12-17 | Supabase schema | migration `20261217320000_rate_limits.sql`: table `private.rate_counts` (RLS on, no policies, no grants), function `public.rate_hit(bucket, window)` (security definer, `search_path` empty, execute revoked from `public` / `anon` / `authenticated`, granted to `service_role` only; checked: anon and authenticated can't execute it), and a trigger capping waitlist inserts at 30 a minute across everyone (the waitlist takes rows straight from the browser, so the API's limits don't cover it). Advisors: only the intended 'RLS enabled, no policy' note on the new table. Privacy policy says requests are counted under a scrambled code for up to a day, `POLICY_VERSION` 2026-12-17.9 | CIQ-135 | Claude |
