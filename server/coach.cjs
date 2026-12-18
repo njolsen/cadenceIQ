@@ -18,6 +18,12 @@
 // every asked question is written to coach_usage with its tokens and cost, which the daily
 // cap and the monthly limit are checked against before the next one.
 //
+// Small model first (CIQ-153): each question starts on CHAT_FIRST_MODEL (Haiku 5.5) with one
+// more tool, hand_over. The question goes to CHAT_MODEL, started afresh, when the small model
+// calls it, when it asks for a lookup longer than LONG_LOOKUP_DAYS, or straight away when the
+// question itself names a plan change, a race strategy or a long stretch (handoverRule()). The
+// rider sees one answer; which model wrote it, and why it was handed over, is only in coach_usage.
+//
 // Never log questions, answers or lookup results: they hold the rider's health data.
 // The saved conversation holds only what the rider typed and Claude's answers, which come
 // from the lookups below (never Strava's data).
@@ -39,6 +45,38 @@ Start each conversation by reading get_memories (what the rider asked you to rem
 Rides that reached CadenceIQ only through Strava are not available to you, so ride totals and fitness can read lower than the app shows; say so when it matters.
 Be brief and practical: a short answer first, then the reasons. Training load is TSS; fitness is CTL, fatigue ATL, form TSB. Use the rider's units (profile.units) for distance and weight.
 You are not a doctor: for pain, illness or injury, tell them to see one.`
+
+const LONG_LOOKUP_DAYS = 42 // a lookup longer than this goes to the bigger model
+
+const HAND_OVER = {
+  name: 'hand_over',
+  description: 'Pass the question to the senior coach instead of answering it yourself. Use it when the question needs data from more than six weeks, a change to the training plan, a race strategy, or more careful reasoning than a short answer. The senior coach starts afresh, so don\'t answer first.',
+  input_schema: { type: 'object', properties: { why: { type: 'string', enum: ['long', 'plan', 'race', 'hard'] } }, required: ['why'], additionalProperties: false },
+}
+
+const FIRST_NOTE = `\nYou answer everyday questions. Call hand_over instead of answering when a question needs data from more than six weeks, a change to the rider's training plan, a race strategy, or careful reasoning.`
+
+// Questions that go straight to the bigger model: → 'plan' | 'race' | 'long' | null. Read
+// only here, never logged or stored.
+const PLAN_CHANGE = /\b(change|adjust|rework|redo|rebuild|restructure|rearrange|reschedule|move|swap|shift)\b[^.?!]{0,40}\b(plan|block|schedule|week|weeks|workouts?|sessions?)\b/i
+const RACE_STRATEGY = /\b(race (strategy|plan|tactics)|strategy|tactics?|pacing plan|pace the race|how (should|do) i race)\b/i
+const LONG_SPAN = /\b(this|last|past|whole) (season|year)\b|\b(months?|year over year)\b|\bsince (january|february|march|april|may|june|july|august|september|october|november|december)\b/i
+function handoverRule(question) {
+  const q = String(question)
+  if (PLAN_CHANGE.test(q)) return 'plan'
+  if (RACE_STRATEGY.test(q)) return 'race'
+  if (LONG_SPAN.test(q)) return 'long'
+  const weeks = q.match(/\b(\d+)\s*weeks?\b/i)
+  if (weeks && Number(weeks[1]) * 7 > LONG_LOOKUP_DAYS) return 'long'
+  return null
+}
+
+// Days a lookup's date range covers (lookups without dates: 0).
+function lookupDays(input = {}) {
+  if (!input.start) return 0
+  const end = input.end ? Date.parse(input.end) : Date.now()
+  return Math.round((end - Date.parse(input.start)) / 86400000) + 1
+}
 
 const REASON_TEXT = {
   off: COACH_OFF,
@@ -74,7 +112,9 @@ function historyTurns(rows = []) {
 // conversation on each turn, so the loop's follow-up requests read the earlier turns back too.
 // Effort: JOBS.chat (low: the lookups do the reading, answers are short).
 // history: historyTurns() of the conversation so far.
-async function askClaude({ client, model, question, ctx, history = [], usage = {}, lookups = [] }) {
+// first: the small model's pass (CIQ-153): hand_over is offered, and it stops with
+// { handover } instead of answering when it calls it or asks for a long lookup.
+async function askClaude({ client, model, question, ctx, history = [], usage = {}, lookups = [], first = false }) {
   const messages = [...history, { role: 'user', content: `Today is ${ctx.today}.\n\n${question}` }]
   const seen = []
   for (let turn = 0; turn < MAX_TURNS; turn++) {
@@ -82,10 +122,10 @@ async function askClaude({ client, model, question, ctx, history = [], usage = {
       model,
       max_tokens: MAX_TOKENS,
       thinking: { type: 'adaptive' },
-      output_config: { effort: JOBS.chat.effort },
+      output_config: { effort: (first ? JOBS.chat_first : JOBS.chat).effort },
       cache_control: { type: 'ephemeral' },
-      system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
-      tools: COACH_TOOLS,
+      system: [{ type: 'text', text: first ? SYSTEM + FIRST_NOTE : SYSTEM, cache_control: { type: 'ephemeral' } }],
+      tools: first ? [...COACH_TOOLS, HAND_OVER] : COACH_TOOLS,
       messages,
     })
     addUsage(usage, res.usage)
@@ -94,6 +134,11 @@ async function askClaude({ client, model, question, ctx, history = [], usage = {
     if (res.stop_reason === 'max_tokens') return { answer: text || "The coach's answer was too long. Try a narrower question.", lookups, seen, stopped: 'max_tokens' }
     if (res.stop_reason !== 'tool_use') return { answer: text, lookups, seen, stopped: 'end_turn' }
 
+    if (first) {
+      const asked = res.content.filter(b => b.type === 'tool_use')
+      if (asked.some(b => b.name === HAND_OVER.name)) return { handover: 'asked' }
+      if (asked.some(b => lookupDays(b.input) > LONG_LOOKUP_DAYS)) return { handover: 'long' }
+    }
     messages.push({ role: 'assistant', content: res.content })
     const results = []
     for (const block of res.content.filter(b => b.type === 'tool_use')) {
@@ -108,17 +153,39 @@ async function askClaude({ client, model, question, ctx, history = [], usage = {
   return { answer: 'The coach needed too many lookups for that one. Try a narrower question.', lookups, seen, stopped: 'turns' }
 }
 
+// A question, small model first: → the answer as askClaude() gives it, plus { model, handover }
+// (the model that wrote it; why it was handed over, or null). parts gets { model, usage } for
+// each model that worked on it (the bigger model's with its handover), before each call, so a
+// failure still counts what it spent and why.
+// With the same model for both, there's one pass.
+async function answerQuestion({ client, model, firstModel, question, ctx, history, parts, lookups }) {
+  let handover = firstModel === model ? null : handoverRule(question)
+  if (firstModel !== model && !handover) {
+    const usage = {}
+    parts.push({ model: firstModel, usage })
+    const result = await askClaude({ client, model: firstModel, question, ctx, history, usage, lookups, first: true })
+    if (!result.handover) return { ...result, model: firstModel, handover: null }
+    handover = result.handover
+  }
+  const usage = {}
+  parts.push({ model, usage, handover })
+  const result = await askClaude({ client, model, question, ctx, history, usage, lookups })
+  return { ...result, model, handover }
+}
+
 // getDb: the service-key client; apiKey: ANTHROPIC_API_KEY; makeClient(apiKey) for tests.
+// model: CHAT_MODEL; firstModel: CHAT_FIRST_MODEL (CIQ-153).
 function coachRouter({
   getDb = getAdmin,
   apiKey = process.env.ANTHROPIC_API_KEY,
   model = jobModel('chat'),
+  firstModel = jobModel('chat_first'),
   makeClient = key => { const Anthropic = require('@anthropic-ai/sdk'); return new Anthropic({ apiKey: key }) },
 } = {}) {
   const router = express.Router()
   let client = null
 
-  const gate = req => coachGate({ db: getDb(), apiKey, model, userId: req.userId })
+  const gate = req => coachGate({ db: getDb(), apiKey, model, models: [firstModel], userId: req.userId })
 
   router.get('/status', async (req, res) => {
     try {
@@ -146,7 +213,7 @@ function coachRouter({
 
     const db = getDb()
     client ??= makeClient(apiKey)
-    const usage = {}
+    const parts = []
     const lookups = []
     let result = null
     try {
@@ -154,13 +221,15 @@ function coachRouter({
         .eq('user_id', req.userId).order('id', { ascending: false }).limit(HISTORY)
       if (error) throw new Error('Could not read the conversation')
       const history = historyTurns([...earlier].reverse())
-      result = await askClaude({ client, model, question, ctx: { db, userId: req.userId, today: today() }, history, usage, lookups })
+      result = await answerQuestion({ client, model, firstModel, question, ctx: { db, userId: req.userId, today: today() }, history, parts, lookups })
     } catch (err) {
       console.error('Coach failed:', err.status ?? '', err.name)
     }
     // Every asked question counts towards the daily cap, and its tokens towards the month's spend.
     try {
-      await recordUsage(db, { userId: req.userId, job: 'chat', model, usage, lookups })
+      // One row per question, both models' tokens and cost added up; model = the one that answered.
+      const last = parts.at(-1) ?? { model }
+      await recordUsage(db, { userId: req.userId, job: 'chat', model: last.model, parts, handover: last.handover ?? null, lookups })
     } catch (err) {
       console.error('Coach usage not saved:', err.message)
     }
@@ -179,4 +248,4 @@ function coachRouter({
   return router
 }
 
-module.exports = { coachRouter, askClaude, historyTurns, SYSTEM }
+module.exports = { coachRouter, askClaude, answerQuestion, handoverRule, historyTurns, SYSTEM, HAND_OVER, LONG_LOOKUP_DAYS }

@@ -29,14 +29,30 @@ export function cacheShare({ inputTokens = 0, cacheReadTokens = 0, cacheWriteTok
   return all ? Math.round(cacheReadTokens / all * 100) : null
 }
 
+// The chat's model(s): 'Haiku 5.5 → Sonnet 5.5' while it starts small (CIQ-153).
+function chatModels(models) {
+  const first = models.chat_first?.model, chat = models.chat?.model
+  if (!chat) return '—'
+  return first && first !== chat ? `${modelName(first)} → ${modelName(chat)}` : modelName(chat)
+}
+
 // { enabled, models, byJob } → [{ job, label, model, effort, calls, cost, cache }]
 export function spendRows({ models = {}, byJob = {} } = {}) {
   return Object.keys(JOB_LABELS).map(job => {
     const m = models[MODEL_JOB[job] ?? job] ?? {}
     const t = byJob[job] ?? {}
     return {
-      job, label: JOB_LABELS[job], model: m.model ? modelName(m.model) : '—', effort: m.effort ?? '—',
+      job, label: JOB_LABELS[job], model: job === 'chat' ? chatModels(models) : m.model ? modelName(m.model) : '—', effort: m.effort ?? '—',
       calls: t.calls ?? 0, cost: dollars(t.costUsd), cache: cacheShare(t),
     }
   })
+}
+
+// The chat's hand-overs this month (CIQ-153): 'Handed over 3 of 12 questions (25%) · $0.03 a
+// question', or null before any question.
+export function handoverLine(byJob = {}) {
+  const t = byJob.chat
+  if (!t?.calls) return null
+  const share = Math.round((t.handedOver ?? 0) / t.calls * 100)
+  return `Handed over ${t.handedOver ?? 0} of ${t.calls} question${t.calls === 1 ? '' : 's'} (${share}%) · ${dollars(t.costUsd / t.calls)} a question`
 }

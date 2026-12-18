@@ -53,7 +53,8 @@ Supabase key with that prefix is the publishable one.
 | `VITE_TURNSTILE_SITE_KEY` | the same widget's **site key** | browser (build time): shows the robot test |
 | `ANTHROPIC_API_KEY` | leave unset until the owner approves AI spending (CIQ-75; see "The AI coach") | API only, **Sensitive**: the coach's key to Claude. Never a `VITE_` variable |
 | `STORY_MODEL` | optional, default `claude-haiku-5-5` (low effort) | API: the Overview's wording (CIQ-71, CIQ-151) |
-| `CHAT_MODEL` | optional, default `claude-sonnet-5-5` (low effort) | API: the coach chat (CIQ-72, CIQ-151) |
+| `CHAT_MODEL` | optional, default `claude-sonnet-5-5` (low effort) | API: the coach chat's bigger model, for questions handed over (CIQ-72, CIQ-151, CIQ-153) |
+| `CHAT_FIRST_MODEL` | optional, default `claude-haiku-5-5` (low effort) | API: where every chat question starts (CIQ-153); it hands over to `CHAT_MODEL` for long stretches of data, plan changes, race strategy or when it asks to. The same as `CHAT_MODEL` = one model |
 | `REVIEW_MODEL` | optional, default `claude-sonnet-5-5` (medium effort) | API: the weekly review (CIQ-74, CIQ-151) |
 | `PLAN_MODEL` | optional, default `claude-sonnet-5-5` (medium effort) | API: reading plan files and building plans (CIQ-88 / CIQ-93) |
 

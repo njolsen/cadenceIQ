@@ -186,7 +186,7 @@ function adminRouter({
     try {
       const settings = await loadCoachSettings(req.db)
       const { data, error } = await req.db.from('coach_usage')
-        .select('job, cost_usd, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens')
+        .select('job, handover, cost_usd, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens')
         .gte('created_at', periodStarts().month)
       if (error) throw new Error(`Couldn't read coach usage (${error.message})`)
       const spentUsd = Math.round(data.reduce((s, r) => s + Number(r.cost_usd), 0) * 100) / 100
