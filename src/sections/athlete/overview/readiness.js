@@ -55,7 +55,7 @@ export function readinessLabel(score) {
 //             average), 0–100 (a typical 60 until 7 readings are saved).
 //   Life      100 − calendar − stress − injury − illness.
 // Readiness = Σ (weight × score) ÷ Σ weight, over the parts that are known (WEIGHTS), then
-// capped: sick 30, very sick 15, major injury 40, an injury you can't train with 15, red recovery 60,
+// capped: sick 30, very sick 15, minor injury 60 (CIQ-188), major injury 40, an injury you can't train with 15, red recovery 60,
 // and 75 with no rides or wearable at all. The most severe stress, illness or injury also asks a few
 // questions and estimates the time off (timeOff.js, CIQ-181).
 // The future (CIQ-123) sets the form line: the phase from the training plan or season plan,
@@ -88,8 +88,20 @@ export const STRESS_PENALTY  = { none: 0, mild: 20, moderate: 45, severe: 70 }
 export const INJURY_PENALTY  = { none: 0, minor: 40, major: 90, severe: 100 }
 export const ILLNESS_PENALTY = { none: 0, mild: 50, sick: 100, severe: 100 }
 // The most the score can be: sick (below the neck) or very sick (fever, flu), a major injury or one
-// you can't train with, a red recovery, or nothing but the day itself to go on.
-export const READINESS_CAP = { illness: { sick: 30, severe: 15 }, injury: { major: 40, severe: 15 }, recovery: 60, noData: 75 }
+// you can't train with, any injury at all (CIQ-188: never 'Good to train' while hurt), a red recovery,
+// or nothing but the day itself to go on.
+export const READINESS_CAP = { illness: { sick: 30, severe: 15 }, injury: { minor: 60, major: 40, severe: 15 }, recovery: 60, noData: 75 }
+
+// What the body allows today (CIQ-188), on top of the score: an injury, an illness or the
+// wearable's own recovery limits today's choices to a step (0 rest, 1 easy spin, 2 endurance)
+// and a length in minutes. Two or more together are stricter: the shortest length × COMBINED_SHARE.
+export const BODY_LIMIT = {
+  injury:  { minor: { max: 2, minutes: 120 }, major: { max: 1, minutes: 45 }, severe: { max: 0 } },
+  illness: { mild: { max: 1, minutes: 60 }, sick: { max: 0 }, severe: { max: 0 } },
+  recovery: { red: { max: 1, minutes: 60 }, yellow: { max: 4, minutes: 150 } }, // red < SCORE_MEDIUM, yellow < SCORE_GOOD
+}
+export const COMBINED_SHARE = 0.75
+export const BODY_MIN_MINUTES = 30
 
 // Future. A race this close makes the phase at least this strict (days → phase).
 export const RACE_SOON = { 'A Race': [[7, 'race'], [14, 'taper']], 'B Race': [[3, 'taper']] }
@@ -261,7 +273,36 @@ export function dayScores({ wake, bed, blocks = [], stress = 'none', injury = 'n
     cap: cap ? { key: cap[0], max: cap[1], ...(cap[0] === 'illness' ? { level: illness } : cap[0] === 'injury' ? { level: injury } : {}) } : null,
     externalScore: life.score, readiness, adviceReadiness: readiness,
     rec: trainingRec(availHours, readiness),
+    body: { injury, illness, recovery },
   }
+}
+
+const STEP_WORDS = [null, 'easy riding', 'easy or endurance riding']
+const INJURY_WORDS = { minor: 'A minor injury', major: 'A major injury', severe: "An injury you can't train with" }
+const ILLNESS_WORDS = { mild: 'A head cold', sick: 'Feeling sick', severe: 'Very sick' }
+
+// body: dayScores().body → { max step, minutes | null, why, reasons } | null when nothing limits the day.
+export function bodyLimit(body) {
+  if (!body) return null
+  const { injury = 'none', illness = 'none', recovery = null } = body
+  const found = []
+  if (BODY_LIMIT.injury[injury]) found.push({ ...BODY_LIMIT.injury[injury], words: INJURY_WORDS[injury] })
+  if (BODY_LIMIT.illness[illness]) found.push({ ...BODY_LIMIT.illness[illness], words: ILLNESS_WORDS[illness] })
+  if (recovery != null && recovery < SCORE_GOOD) {
+    const band = recovery < SCORE_MEDIUM ? 'red' : 'yellow'
+    found.push({ ...BODY_LIMIT.recovery[band], words: `a ${Math.round(recovery)} recovery` })
+  }
+  if (!found.length) return null
+  const max = Math.min(...found.map(f => f.max))
+  const lengths = found.map(f => f.minutes).filter(m => m != null)
+  let minutes = lengths.length ? Math.min(...lengths) : null
+  if (minutes != null && found.length > 1) minutes = Math.max(BODY_MIN_MINUTES, Math.floor(minutes * COMBINED_SHARE / 15) * 15)
+  if (max === 0) minutes = null
+  const words = found.map(f => f.words)
+  const cause = words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : words[0]
+  const said = cause[0].toUpperCase() + cause.slice(1)
+  const allows = max === 0 ? 'no training today' : max >= 3 ? `up to ${minutes} min` : `up to ${minutes} min of ${STEP_WORDS[max]}`
+  return { max, minutes, why: `${said}: ${allows}.`, reasons: words }
 }
 
 // A saved day + Whoop (internalHealth) + { usual, load, outlook } → { wake, bed, scores },

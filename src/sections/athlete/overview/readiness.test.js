@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { scoreColor, readinessLabel, trainingRec, internalHealth, dayScores, scoreDay, readinessSnapshot, dayOutlook, usualRecovery, pastParts, partText, calendarPoints, freshScore, formScore, recoveryScore, NO_RECOVERY_NOTE, FORM_LINE, SCORE_GOOD, SCORE_MEDIUM } from './readiness'
+import { scoreColor, readinessLabel, trainingRec, internalHealth, dayScores, scoreDay, readinessSnapshot, dayOutlook, usualRecovery, pastParts, partText, calendarPoints, freshScore, formScore, recoveryScore, NO_RECOVERY_NOTE, FORM_LINE, SCORE_GOOD, SCORE_MEDIUM, bodyLimit } from './readiness'
 
 const DAY = '2026-12-13'
 
@@ -230,5 +230,27 @@ describe('readinessSnapshot', () => {
       ],
       life: [], phase: 'race', cap: null, availHours: 16, rec: { kind: 'endurance', label: 'Endurance · 2–3h' },
     })
+  })
+})
+
+describe('bodyLimit (CIQ-188)', () => {
+  it('nothing logged and a green recovery: no limit', () => {
+    expect(bodyLimit({ injury: 'none', illness: 'none', recovery: 80 })).toBeNull()
+    expect(bodyLimit(null)).toBeNull()
+  })
+  it('each alone, then combined stricter', () => {
+    expect(bodyLimit({ injury: 'minor' })).toMatchObject({ max: 2, minutes: 120 })
+    expect(bodyLimit({ recovery: 59 })).toMatchObject({ max: 4, minutes: 150 })
+    expect(bodyLimit({ injury: 'minor', recovery: 59 })).toMatchObject({ max: 2, minutes: 90, why: 'A minor injury and a 59 recovery: up to 90 min of easy or endurance riding.' })
+    expect(bodyLimit({ illness: 'sick', recovery: 59 })).toMatchObject({ max: 0, minutes: null, why: 'Feeling sick and a 59 recovery: no training today.' })
+  })
+})
+
+describe('a logged injury caps readiness (CIQ-188)', () => {
+  it('a minor injury keeps the score at 60 or below, whatever else', () => {
+    const s = dayScores({ wake: '06:00', bed: '22:00', injury: 'minor', recovery: 90, usual: 50 })
+    expect(s.readiness).toBeLessThanOrEqual(60)
+    expect(s.cap).toMatchObject({ key: 'injury', level: 'minor' })
+    expect(s.body).toEqual({ injury: 'minor', illness: 'none', recovery: 90 })
   })
 })
