@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef, useMemo } from 'react'
+import { useState, useEffect, useEffectEvent, useRef, useMemo } from 'react'
+import { useLoad } from '../../hooks/useLoad'
 import RaceCategoryBadges from '../../components/RaceCategoryBadges'
 import RidesStatus from '../../components/RidesStatus'
 import { useProfile } from '../../context/ProfileContext'
@@ -49,10 +50,8 @@ export default function AthleteSection() {
   const [ridesFtp, setRidesFtp]         = useState(null)      // the FTP the loaded rides were scored with
   const ridesRequest = useRef(0)
   const todayDate                       = useToday() // moves on at midnight (CIQ-134)
-  const [today, setToday]               = useState(null)    // today's schedule day; null until loaded
-  const [todayStatus, setTodayStatus]   = useState('loading') // 'loading' | 'ready' | 'error'
-  const [todayReload, setTodayReload]   = useState(0)
   const todayRef  = useRef(null)
+  const todayLoads = useRef(0)
   const daySaves  = useRef(Promise.resolve())
   const [workouts, setWorkouts]         = useState({}) // planned bike / gym / plan items by date
   const [trainingPlan, setTrainingPlan] = useState(undefined) // the active training plan (CIQ-85) | null (none) | undefined (loading)
@@ -112,7 +111,6 @@ export default function AthleteSection() {
 
   // Season and races are saved first, then shown; a failed save shows a banner and changes nothing.
   useEffect(() => {
-    setDataError(null)
     let current = true
     loadSeason(userId)
       .then(data => { if (current) { setSeasonData(data); setSeasonLoaded(true) } })
@@ -121,7 +119,7 @@ export default function AthleteSection() {
       .then(data => { if (current) { setWorkouts(data.workouts); setLegacyEvents(data.legacyEvents) } })
       .catch(err => { if (current) setDataError(err.message) })
     loadActivePlan(userId)
-      .then(plan => { if (current) setTrainingPlan(plan) })
+      .then(plan => { if (current) { setTrainingPlan(plan); openPlanStart(plan) } })
       .catch(err => { if (current) setDataError(err.message) })
     return () => { current = false }
   }, [userId])
@@ -138,16 +136,18 @@ export default function AthleteSection() {
     return () => { current = false }
   }, [userId, todayDate, profile.healthSource])
 
-  // Today's schedule, bedtime and modifiers.
-  useEffect(() => {
-    let current = true
-    setTodayStatus('loading')
-    todayRef.current = null // nothing saves until the day is loaded (a new day at midnight, CIQ-134)
-    loadDay(userId, todayDate)
-      .then(day => { if (current) { todayRef.current = day; setToday(day); setTodayStatus('ready') } })
-      .catch(() => { if (current) setTodayStatus('error') })
-    return () => { current = false }
-  }, [userId, todayDate, todayReload])
+  // Today's schedule, bedtime and modifiers. Nothing saves until the day is loaded (a new day
+  // at midnight, CIQ-134); the day before stays on screen meanwhile.
+  const todayLoad = useLoad(`${userId}|${todayDate}`, () => {
+    const load = ++todayLoads.current
+    todayRef.current = null
+    return loadDay(userId, todayDate).then(day => {
+      if (load === todayLoads.current) todayRef.current = day
+      return day
+    })
+  }, { keep: true })
+  const today = todayLoad.value ?? null // today's schedule day; null until loaded
+  const todayStatus = todayLoad.status === 'idle' ? 'loading' : todayLoad.status // 'loading' | 'ready' | 'error'
 
   // Saves run one after another, each on top of the last saved day, so quick edits can't
   // overwrite each other. A failed save shows the banner and leaves the day as it was.
@@ -159,7 +159,7 @@ export default function AthleteSection() {
       if (!p) return
       const saved = await saveDay(userId, { ...todayRef.current, ...p })
       todayRef.current = saved
-      setToday(saved)
+      todayLoad.set(saved)
     }))
     return daySaves.current
   }
@@ -167,11 +167,12 @@ export default function AthleteSection() {
   const calendars = useCalendars({ userId, todayDate, today, todayReady: todayStatus === 'ready', saveToday: handleSaveToday, timezone: profile?.timezone })
 
   // Races from the old workouts file join the race list once, unless already there.
+  const legacyAdded = useRef(false)
   useEffect(() => {
-    if (!seasonLoaded || !legacyEvents.length) return
+    if (!seasonLoaded || !legacyEvents.length || legacyAdded.current) return
+    legacyAdded.current = true
     const have = new Set(seasonData.races.map(r => `${r.date}|${r.name.trim().toLowerCase()}`))
     for (const e of legacyEvents) if (!have.has(`${e.date}|${e.name.trim().toLowerCase()}`)) handleAddRace(e)
-    setLegacyEvents([])
   }, [seasonLoaded, legacyEvents]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function saveData(action) {
@@ -279,18 +280,16 @@ export default function AthleteSection() {
 
   // The flow the rider picked at first sign-in (CIQ-102: Build my plan / Upload my plan), opened
   // once the plan has loaded and there isn't one, then cleared so it doesn't open again.
-  const planStart = profile.onboarding?.planStart ?? null
-  const planStartHandled = useRef(false)
-  useEffect(() => {
-    if (!planStart || trainingPlan === undefined || planStartHandled.current) return
-    planStartHandled.current = true
-    if (trainingPlan === null) {
+  const openPlanStart = useEffectEvent(plan => {
+    const planStart = profile.onboarding?.planStart ?? null
+    if (!planStart) return
+    if (plan === null) {
       setActiveTab('Training & Racing Calendar')
       if (planStart === 'build') setShowBuildPlan(true)
       else setShowPlanUpload(true)
     }
     updateProfile({ onboarding: { ...profile.onboarding, planStart: null } }).catch(() => {})
-  }, [planStart, trainingPlan, profile.onboarding, updateProfile])
+  })
   const planOverlays = (
     <>
       {showBuildPlan && (
@@ -465,7 +464,7 @@ export default function AthleteSection() {
           todayDate={todayDate}
           today={today}
           todayStatus={todayStatus}
-          onRetryToday={() => setTodayReload(n => n + 1)}
+          onRetryToday={todayLoad.reload}
           onSaveToday={handleSaveToday}
           calendarSync={calendars.connected ? calendars : null}
           booked={calendars.booked}

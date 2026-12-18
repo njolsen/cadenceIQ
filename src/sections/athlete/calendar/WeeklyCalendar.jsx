@@ -33,7 +33,7 @@ export default function WeeklyCalendar({
   const [copiedItem, setCopiedItem] = useState(null) // item copied for paste to another day
   const months = useMemo(() => monthsAround(todayDate), [todayDate])
   const monthsRef = useRef(months)
-  monthsRef.current = months
+  useEffect(() => { monthsRef.current = months }, [months])
 
   // Everything shown on a day: planned workouts plus the races on that date (as 'event' items).
   const races = useMemo(() => seasonData?.races ?? [], [seasonData])

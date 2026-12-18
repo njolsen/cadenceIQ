@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useLoad } from '../../hooks/useLoad'
 import { useProfile } from '../../context/ProfileContext'
 import { loadSegments } from '../../services/stravaApi'
 import { effortBadges, segmentLine, segmentTime, segmentUrl, segmentsSummary } from '../../lib/strava'
@@ -40,20 +40,10 @@ function Effort({ effort, crown, units }) {
 
 export default function StravaSegments({ stravaId }) {
   const { profile } = useProfile()
-  const [state, setState] = useState({ loading: true })
-
-  const load = useCallback(() => {
-    let live = true
-    setState({ loading: true })
-    loadSegments(stravaId)
-      .then(data => live && setState({ data }))
-      .catch(e => live && setState({ error: e.message }))
-    return () => { live = false }
-  }, [stravaId])
-
-  useEffect(load, [load])
-
-  const { loading, data, error } = state
+  const segments = useLoad(stravaId, () => loadSegments(stravaId))
+  const loading = segments.status === 'loading'
+  const data = segments.status === 'ready' ? segments.value : undefined
+  const error = segments.error
   // Nothing to say: not a saved Strava ride, Strava disconnected, or gone at Strava.
   if (data && !['ok', 'old', 'limited'].includes(data.status)) return null
 
@@ -69,7 +59,7 @@ export default function StravaSegments({ stravaId }) {
       {error && (
         <p className="text-xs py-2" style={{ color: 'var(--color-text-muted)' }}>
           Couldn’t load Strava segments.{' '}
-          <button type="button" onClick={load} className="font-semibold text-blue-text hover:underline">Retry</button>
+          <button type="button" onClick={segments.reload} className="font-semibold text-blue-text hover:underline">Retry</button>
         </p>
       )}
       {data?.status === 'old' && (

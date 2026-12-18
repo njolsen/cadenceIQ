@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useLoad } from './useLoad'
 import { BIKEREG_REGIONS, searchBikeReg } from '../services/bikeregApi'
 
 /**
@@ -6,20 +6,7 @@ import { BIKEREG_REGIONS, searchBikeReg } from '../services/bikeregApi'
  * Re-fetches when either changes; stale responses are ignored.
  */
 export function useBikeRegEvents(enabled, region) {
-  const [events, setEvents] = useState([])
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState(null)
-
-  useEffect(() => {
-    if (!enabled) return
-    let cancelled = false
-    setLoading(true)
-    setError(null)
-    searchBikeReg(region === 'All' ? BIKEREG_REGIONS : [region])
-      .then(evts => { if (!cancelled) { setEvents(evts); setLoading(false) } })
-      .catch(e => { if (!cancelled) { setError(String(e)); setLoading(false) } })
-    return () => { cancelled = true }
-  }, [enabled, region])
-
-  return { events, loading, error }
+  // The last region's events stay up while another loads, as before.
+  const loaded = useLoad(enabled ? region : null, () => searchBikeReg(region === 'All' ? BIKEREG_REGIONS : [region]), { keep: true })
+  return { events: loaded.value ?? [], loading: loaded.status === 'loading', error: loaded.status === 'error' ? loaded.error : null }
 }

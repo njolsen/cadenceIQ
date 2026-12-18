@@ -42,7 +42,6 @@ export default function EquipmentSection() {
 
   useEffect(() => {
     let current = true
-    setStatus('loading')
     loadGarage(userId)
       .then(data => { if (current) { setGarage(data); setStatus('ready') } })
       .catch(() => { if (current) setStatus('error') })
@@ -176,7 +175,7 @@ export default function EquipmentSection() {
         <div className="card px-5 py-8 text-center text-sm" style={{ color: 'var(--color-text-muted)' }}>
           {status === 'error' ? (
             <>Couldn't load your garage.{' '}
-              <button onClick={() => setReload(n => n + 1)} className="font-semibold underline" style={{ color: 'var(--color-blue-text)' }}>Retry</button>
+              <button onClick={() => { setStatus('loading'); setReload(n => n + 1) }} className="font-semibold underline" style={{ color: 'var(--color-blue-text)' }}>Retry</button>
             </>
           ) : 'Loading your garage…'}
         </div>

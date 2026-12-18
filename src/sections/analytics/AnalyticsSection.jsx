@@ -9,6 +9,7 @@ import { useAuth } from '../../context/AuthContext'
 import { todayIso } from '../../lib/dates'
 import { pmcSeries, extendTo, historyStart, addDays } from '../../lib/pmc'
 import { loadDailyMetrics, saveDailyMetrics } from '../../services/dailyMetricsApi'
+import { useLoad } from '../../hooks/useLoad'
 import ReadinessJournal from './ReadinessJournal'
 import LoadTab from './LoadTab'
 import PerformanceTab from './PerformanceTab'
@@ -26,10 +27,7 @@ export default function AnalyticsSection({ embedded = false, initialTab = 'Load'
   const userId = user?.id ?? null
   const [activeTab, setActiveTab]     = useState(initialTab)
   const [range, setRange]             = useState(RANGES[1]) // default 12W
-  const [activities, setActivities]   = useState([])
-  const [health, setHealth]           = useState(undefined) // saved recovery days (CIQ-131): undefined = loading, null = failed
   const [healthKey, setHealthKey]     = useState(0)
-  const [ridesStatus, setRidesStatus] = useState('loading') // 'loading' | 'ready' | 'saved' | 'error'
   const [reloadKey, setReloadKey]     = useState(0)
   const [storedPmc, setStoredPmc]     = useState(undefined) // daily_metrics: undefined = loading, null = none / local-only
   const savedFor = useRef(null)
@@ -44,17 +42,11 @@ export default function AnalyticsSection({ embedded = false, initialTab = 'Load'
     return () => { current = false }
   }, [userId])
 
-  useEffect(() => {
-    const end   = today
-    const start = historyStart(end)
-
-    let current = true
-    setRidesStatus('loading')
-    loadRides(userId, start, end, profile.ftp)
-      .then(data => { if (current) { setActivities(Object.values(data.byDate).flat()); setRidesStatus(data.status) } })
-      .catch(() => { if (current) setRidesStatus('error') })
-    return () => { current = false }
-  }, [userId, profile.ftp, reloadKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Rides keep showing while they load again (a new FTP or an import).
+  const rides = useLoad(`${userId}|${profile.ftp}|${reloadKey}`,
+    () => loadRides(userId, historyStart(today), today, profile.ftp), { keep: true })
+  const activities  = useMemo(() => (rides.value ? Object.values(rides.value.byDate).flat() : []), [rides.value])
+  const ridesStatus = rides.status === 'ready' ? rides.value.status : rides.status === 'error' ? 'error' : 'loading' // 'loading' | 'ready' | 'saved' | 'error'
 
   // A history import (CIQ-148) saved rides: read them again (fitness is recomputed and saved).
   useEffect(() => {
@@ -64,15 +56,11 @@ export default function AnalyticsSection({ embedded = false, initialTab = 'Load'
   }, [])
 
   // Health from saved recovery days, any wearable (CIQ-131), after a Whoop sync that's running.
-  useEffect(() => {
-    let current = true
-    setHealth(undefined)
-    wearableSyncDone(userId)
+  const healthLoad = useLoad(`${userId}|${today}|${healthKey}|${profile.healthSource}`,
+    () => wearableSyncDone(userId)
       .then(() => loadHealthDays(userId, addDays(today, -HEALTH_DAYS), today))
-      .then(days => { if (current) setHealth(healthDays(days, profile.healthSource)) })
-      .catch(() => { if (current) setHealth(null) })
-    return () => { current = false }
-  }, [userId, today, healthKey, profile.healthSource])
+      .then(days => healthDays(days, profile.healthSource)))
+  const health = { ready: healthLoad.value, error: null }[healthLoad.status] // undefined = loading, null = failed
 
   const ridesIn = ridesStatus === 'ready' || ridesStatus === 'saved'
   const computedPmc = useMemo(() => (ridesIn ? pmcSeries(activities, today) : null), [ridesIn, activities, today])

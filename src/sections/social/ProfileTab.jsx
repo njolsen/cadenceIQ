@@ -19,25 +19,25 @@ export default function ProfileTab({ userId }) {
   const [races, setRaces] = useState({ list: [], status: 'loading' })
   const [rides, setRides] = useState({ list: [], status: 'loading' })
 
-  const loadRaces = useCallback(() => {
-    setRaces(r => ({ ...r, status: 'loading' }))
+  const fetchRaces = useCallback(() => {
     loadSeason(userId)
       .then(data => setRaces({ list: data.races ?? [], status: 'ready' }))
       .catch(() => setRaces({ list: [], status: 'error' }))
   }, [userId])
 
-  const loadAllRides = useCallback(() => {
+  const fetchRides = useCallback(() => {
     const end = new Date()
     const start = new Date(end)
     start.setFullYear(end.getFullYear() - 2)
-    setRides(r => ({ ...r, status: 'loading' }))
     loadRides(userId, toIsoDate(start), toIsoDate(end), profile.ftp)
       .then(data => setRides({ list: Object.values(data.byDate ?? {}).flat(), status: data.status }))
       .catch(() => setRides({ list: [], status: 'error' }))
   }, [userId, profile.ftp])
 
-  useEffect(() => { loadRaces() }, [loadRaces])
-  useEffect(() => { loadAllRides() }, [loadAllRides])
+  useEffect(() => { fetchRaces() }, [fetchRaces])
+  useEffect(() => { fetchRides() }, [fetchRides])
+  const retryRaces = () => { setRaces(r => ({ ...r, status: 'loading' })); fetchRaces() }
+  const retryRides = () => { setRides(r => ({ ...r, status: 'loading' })); fetchRides() }
 
   async function saveResult(id, result) {
     const saved = await updateRace(userId, id, { result })
@@ -79,8 +79,8 @@ export default function ProfileTab({ userId }) {
       </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-        <ProfileRaces races={races.list} status={races.status} today={todayIso()} onRetry={loadRaces} onSaveResult={saveResult} />
-        <RideRecords rides={rides.list} status={rides.status} units={profile.units} onRetry={loadAllRides} />
+        <ProfileRaces races={races.list} status={races.status} today={todayIso()} onRetry={retryRaces} onSaveResult={saveResult} />
+        <RideRecords rides={rides.list} status={rides.status} units={profile.units} onRetry={retryRides} />
       </div>
     </div>
   )

@@ -1,4 +1,5 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useMemo } from 'react'
+import { useLoad } from '../../../hooks/useLoad'
 import { useAuth } from '../../../context/AuthContext'
 import { loadDay } from '../../../services/scheduleApi'
 import { loadRecoveryDay } from '../../../services/recoveryApi'
@@ -32,22 +33,12 @@ export default function OverviewTab({ todayDate, today, todayStatus, onRetryToda
     setShownToday(todayDate)
     if (viewDate === shownToday) setViewDate(todayDate)
   }
-  const [past, setPast] = useState({ status: 'idle', day: null, recovery: null }) // the past day being viewed
-  const [pastReload, setPastReload] = useState(0)
   const isToday = viewDate === todayDate
-
-  useEffect(() => {
-    if (isToday) return
-    let current = true
-    setPast({ status: 'loading', day: null, recovery: null })
-    // Saved Whoop recovery is optional: without it the day shows external load only.
+  // The past day being viewed. Saved Whoop recovery is optional: without it the day shows external load only.
+  const pastLoad = useLoad(isToday ? null : `${userId}|${viewDate}`, () =>
     Promise.all([loadDay(userId, viewDate), loadRecoveryDay(userId, viewDate).catch(() => null)])
-      .then(([day, recovery]) => {
-        if (current) setPast({ status: 'ready', day, recovery: recovery && { ...recovery, recoveryDate: recovery.date } })
-      })
-      .catch(() => { if (current) setPast({ status: 'error', day: null, recovery: null }) })
-    return () => { current = false }
-  }, [userId, viewDate, isToday, pastReload])
+      .then(([day, recovery]) => ({ day, recovery: recovery && { ...recovery, recoveryDate: recovery.date } })))
+  const past = { status: pastLoad.status, day: null, recovery: null, ...pastLoad.value }
 
   // Today's HRV / resting HR / sleep against the rider's last 7 saved days (CIQ-21).
   // Optional: without it the reasons fall back to Whoop's own trend.
@@ -55,7 +46,7 @@ export default function OverviewTab({ todayDate, today, todayStatus, onRetryToda
 
   const status = isToday ? todayStatus : past.status
   const day = isToday ? today : past.day
-  const retry = isToday ? onRetryToday : () => setPastReload(n => n + 1)
+  const retry = isToday ? onRetryToday : pastLoad.reload
   // The day's non-training commitments (travel, vacation…) from the calendar.
   const planEvents = (workouts[viewDate] ?? []).filter(w => w.type === 'plan')
 

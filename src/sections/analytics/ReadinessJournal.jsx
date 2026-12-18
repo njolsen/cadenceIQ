@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo } from 'react'
+import { useLoad } from '../../hooks/useLoad'
 import { loadDays } from '../../services/scheduleApi'
 import { loadRecoveryDays } from '../../services/recoveryApi'
 import { addDays } from '../../lib/pmc'
@@ -32,22 +33,15 @@ function Stat({ label, children, sub }) {
 // timeOffPlan: the plan as adjusted for time off (CIQ-182), shown against the plan as written.
 export default function ReadinessJournal({ userId, activities, today, timeOffPlan = null }) {
   const start = addDays(today, -(JOURNAL_DAYS - 1))
-  const [data, setData] = useState({ status: 'loading', days: [], recoveries: {} })
-  const [reload, setReload] = useState(0)
-
-  useEffect(() => {
-    let current = true
-    setData(d => ({ ...d, status: 'loading' }))
-    // Whoop days are optional (not connected → readiness from external load only).
+  // Whoop days are optional (not connected → readiness from external load only).
+  const loaded = useLoad(`${userId}|${start}|${today}`, () =>
     Promise.all([loadDays(userId, start, today), loadRecoveryDays(userId, start, addDays(today, 1)).catch(() => ({}))])
-      .then(([days, recoveries]) => { if (current) setData({ status: 'ready', days, recoveries }) })
-      .catch(() => { if (current) setData(d => ({ ...d, status: 'error' })) })
-    return () => { current = false }
-  }, [userId, start, today, reload])
+      .then(([days, recoveries]) => ({ days, recoveries })), { keep: true })
+  const data = { status: loaded.status, days: [], recoveries: {}, ...loaded.value }
 
   const rows = useMemo(
     () => buildJournal({ days: data.days, recoveries: data.recoveries, rides: activities, start, end: today, timeOffPlan }),
-    [data, activities, start, today, timeOffPlan])
+    [data.days, data.recoveries, activities, start, today, timeOffPlan])
   const stats = useMemo(() => journalStats(rows, today), [rows, today])
 
   if (data.status !== 'ready') {
@@ -55,7 +49,7 @@ export default function ReadinessJournal({ userId, activities, today, timeOffPla
       <div className="card px-5 py-8 text-center text-sm" style={{ color: 'var(--color-text-muted)' }}>
         {data.status === 'error' ? (
           <>Couldn&apos;t load your journal.{' '}
-            <button onClick={() => setReload(n => n + 1)} className="font-semibold underline" style={{ color: 'var(--color-blue-text)' }}>Retry</button>
+            <button onClick={loaded.reload} className="font-semibold underline" style={{ color: 'var(--color-blue-text)' }}>Retry</button>
           </>
         ) : 'Loading your journal…'}
       </div>
