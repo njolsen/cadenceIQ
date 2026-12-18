@@ -55,7 +55,7 @@ export function readinessLabel(score) {
 //             average), 0–100 (a typical 60 until 7 readings are saved).
 //   Life      100 − calendar − stress − injury − illness.
 // Readiness = Σ (weight × score) ÷ Σ weight, over the parts that are known (WEIGHTS), then
-// capped: sick 30, very sick 15, minor injury 60 (CIQ-188), major injury 40, an injury you can't train with 15, red recovery 60,
+// capped: sick 30, very sick 15, minor injury 60 (CIQ-188), a major injury (can't train, CIQ-189) 15, red recovery 60,
 // and 75 with no rides or wearable at all. The most severe stress, illness or injury also asks a few
 // questions and estimates the time off (timeOff.js, CIQ-181).
 // The future (CIQ-123) sets the form line: the phase from the training plan or season plan,
@@ -85,18 +85,21 @@ export const CALENDAR_FREE_HOURS = 4
 export const CALENDAR_POINTS_PER_HOUR = 5
 export const CALENDAR_MAX = 40
 export const STRESS_PENALTY  = { none: 0, mild: 20, moderate: 45, severe: 70 }
-export const INJURY_PENALTY  = { none: 0, minor: 40, major: 90, severe: 100 }
+// Injury has one top level since CIQ-189: Major (can't train), saved as 'severe'; days saved with
+// the old 'major' read as it (injuryLevel()).
+export const INJURY_PENALTY  = { none: 0, minor: 40, severe: 100 }
+export const injuryLevel = v => (v === 'major' ? 'severe' : v ?? 'none')
 export const ILLNESS_PENALTY = { none: 0, mild: 50, sick: 100, severe: 100 }
-// The most the score can be: sick (below the neck) or very sick (fever, flu), a major injury or one
-// you can't train with, any injury at all (CIQ-188: never 'Good to train' while hurt), a red recovery,
+// The most the score can be: sick (below the neck) or very sick (fever, flu), a major injury (can't
+// train), any injury at all (CIQ-188: never 'Good to train' while hurt), a red recovery,
 // or nothing but the day itself to go on.
-export const READINESS_CAP = { illness: { sick: 30, severe: 15 }, injury: { minor: 60, major: 40, severe: 15 }, recovery: 60, noData: 75 }
+export const READINESS_CAP = { illness: { sick: 30, severe: 15 }, injury: { minor: 60, severe: 15 }, recovery: 60, noData: 75 }
 
 // What the body allows today (CIQ-188), on top of the score: an injury, an illness or the
 // wearable's own recovery limits today's choices to a step (0 rest, 1 easy spin, 2 endurance)
 // and a length in minutes. Two or more together are stricter: the shortest length × COMBINED_SHARE.
 export const BODY_LIMIT = {
-  injury:  { minor: { max: 2, minutes: 120 }, major: { max: 1, minutes: 45 }, severe: { max: 0 } },
+  injury:  { minor: { max: 2, minutes: 120 }, severe: { max: 0 } },
   illness: { mild: { max: 1, minutes: 60 }, sick: { max: 0 }, severe: { max: 0 } },
   recovery: { red: { max: 1, minutes: 60 }, yellow: { max: 4, minutes: 150 } }, // red < SCORE_MEDIUM, yellow < SCORE_GOOD
 }
@@ -108,7 +111,7 @@ export const RACE_SOON = { 'A Race': [[7, 'race'], [14, 'taper']], 'B Race': [[3
 export const PHASE_LABEL = { base: 'Base', build: 'Build', peak: 'Peak', taper: 'Taper', race: 'Race week', recovery: 'Recovery', transition: 'Transition', none: 'No plan' }
 
 export const STRESS_OPTIONS  = [{ value: 'none', label: 'None' }, { value: 'mild', label: 'Mild' }, { value: 'moderate', label: 'Moderate' }, { value: 'severe', label: 'Severe' }]
-export const INJURY_OPTIONS  = [{ value: 'none', label: 'None' }, { value: 'minor', label: 'Minor' }, { value: 'major', label: 'Major' }, { value: 'severe', label: 'Can\'t train' }]
+export const INJURY_OPTIONS  = [{ value: 'none', label: 'None' }, { value: 'minor', label: 'Minor' }, { value: 'severe', label: 'Major (can\'t train)' }]
 export const ILLNESS_OPTIONS = [{ value: 'none', label: 'None' }, { value: 'mild', label: 'Head cold' }, { value: 'sick', label: 'Sick' }, { value: 'severe', label: 'Very sick' }]
 
 // An uploaded plan's phase name → a phase (plans name them freely).
@@ -182,7 +185,7 @@ export function pastParts(load, outlook) {
 const LIFE_TEXT = {
   calendar: v => `Full calendar, ${v} h booked`,
   stress: v => `${v[0].toUpperCase()}${v.slice(1)} stress`,
-  injury: v => (v === 'severe' ? 'Injured, can\'t train' : `${v[0].toUpperCase()}${v.slice(1)} injury`),
+  injury: v => (injuryLevel(v) === 'severe' ? 'Major injury, can\'t train' : `${v[0].toUpperCase()}${v.slice(1)} injury`),
   illness: v => ({ sick: 'Feeling sick', severe: 'Very sick' }[v] ?? 'Head cold'),
 }
 export const lifeText = item => LIFE_TEXT[item.key](item.value)
@@ -235,7 +238,8 @@ function recForReadiness(availHours, readiness) {
 //     riding to judge), parts: [{ group: 'past' | 'present', key, score, weight (its share of
 //     the known parts), points (score × share), value, … }], outlook, cap: { key, max } | null,
 //     externalScore (the life score), readiness, adviceReadiness, rec }
-export function dayScores({ wake, bed, blocks = [], stress = 'none', injury = 'none', illness = 'none', recovery = null, recoveryEstimated = false, usual = null, load = null, outlook = null }) {
+export function dayScores({ wake, bed, blocks = [], stress = 'none', injury: injuryIn = 'none', illness = 'none', recovery = null, recoveryEstimated = false, usual = null, load = null, outlook = null }) {
+  const injury = injuryLevel(injuryIn)
   const windows = gapsFromBlocks(wake, bed, blocks)
   const availHours = windows[0]?.duration ?? 0
   const freeHours = windows.reduce((s, w) => s + w.duration, 0)
@@ -278,13 +282,14 @@ export function dayScores({ wake, bed, blocks = [], stress = 'none', injury = 'n
 }
 
 const STEP_WORDS = [null, 'easy riding', 'easy or endurance riding']
-const INJURY_WORDS = { minor: 'A minor injury', major: 'A major injury', severe: "An injury you can't train with" }
+const INJURY_WORDS = { minor: 'A minor injury', severe: 'A major injury' }
 const ILLNESS_WORDS = { mild: 'A head cold', sick: 'Feeling sick', severe: 'Very sick' }
 
 // body: dayScores().body → { max step, minutes | null, why, reasons } | null when nothing limits the day.
 export function bodyLimit(body) {
   if (!body) return null
-  const { injury = 'none', illness = 'none', recovery = null } = body
+  const { injury: injuryIn = 'none', illness = 'none', recovery = null } = body
+  const injury = injuryLevel(injuryIn)
   const found = []
   if (BODY_LIMIT.injury[injury]) found.push({ ...BODY_LIMIT.injury[injury], words: INJURY_WORDS[injury] })
   if (BODY_LIMIT.illness[illness]) found.push({ ...BODY_LIMIT.illness[illness], words: ILLNESS_WORDS[illness] })
