@@ -100,8 +100,11 @@ export default function TopNav() {
   const { profile } = useProfile()
   const { user, signOut } = useAuth()
   const [dropOpen, setDropOpen] = useState(false)
-  const [panel, setPanel]       = useState(null) // 'profile' | 'settings' | null
-  const [section, setSection]   = useState(null) // the Settings section to open at
+  // Sent here from another page (the account page's Manage connections): ?settings=<section>
+  // opens Settings there; the effect below tidies the address.
+  const [fromUrl] = useState(() => new URLSearchParams(window.location.search).has(SETTINGS_PARAM))
+  const [panel, setPanel]       = useState(fromUrl ? 'settings' : null) // 'profile' | 'settings' | null
+  const [section, setSection]   = useState(() => (fromUrl ? new URLSearchParams(window.location.search).get(SETTINGS_PARAM) || null : null)) // the Settings section to open at
   const dropRef = useRef(null)
 
   useEffect(() => {
@@ -117,11 +120,8 @@ export default function TopNav() {
     const openSettings = e => { setSection(e.detail ?? null); setPanel('settings') }
     window.addEventListener(OPEN_PROFILE, open)
     window.addEventListener(OPEN_SETTINGS, openSettings)
-    // Sent here from another page (the account page's Manage connections): open, then tidy the address.
     const params = new URLSearchParams(window.location.search)
     if (params.has(SETTINGS_PARAM)) {
-      setSection(params.get(SETTINGS_PARAM) || null)
-      setPanel('settings')
       params.delete(SETTINGS_PARAM)
       const rest = params.toString()
       window.history.replaceState(window.history.state, '', `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash}`)

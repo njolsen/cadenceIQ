@@ -31,7 +31,8 @@ export default function ComponentRow({ comp, bike, ageBased, open, onToggle, onU
   const wear = componentWear(comp, bike)
   const status = ageBased ? deriveAgeStatus(purchasedOn) : deriveStatus(wear.miles, comp.limit)
   const s = STATUS[status]
-  const ageYears = ageBased && purchasedOn ? (Date.now() - new Date(purchasedOn)) / (365.25 * 86400000) : null
+  const [now] = useState(() => Date.now()) // the age as of when the row was opened
+  const ageYears = ageBased && purchasedOn ? (now - new Date(purchasedOn)) / (365.25 * 86400000) : null
   const pct = ageBased
     ? (ageYears != null ? Math.min(Math.round(ageYears / 7 * 100), 100) : 0)
     : pctOf(wear.miles, comp.limit)

@@ -12,9 +12,8 @@ export default function GroupDetail({ userId, group, onChanged, onGone }) {
   const [error, setError] = useState(null)
 
   const reload = useCallback(() => {
-    setError(null)
     return loadGroup(group.id, eventsSince())
-      .then(setData)
+      .then(d => { setError(null); setData(d) })
       .catch(err => setError(err.message))
   }, [group.id])
 
@@ -30,7 +29,7 @@ export default function GroupDetail({ userId, group, onChanged, onGone }) {
       {error && (
         <div className="card px-5 py-4 text-sm flex items-center gap-3">
           <span style={{ color: 'var(--color-bad-text)' }}>{error}</span>
-          <button className="btn-ghost text-xs" onClick={reload}>Retry</button>
+          <button className="btn-ghost text-xs" onClick={() => { setError(null); reload() }}>Retry</button>
         </div>
       )}
       {!data && !error && <p className="text-sm" style={{ color: 'var(--color-text-muted)' }}>Loading the group…</p>}

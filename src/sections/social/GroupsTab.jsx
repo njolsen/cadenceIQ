@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Users } from 'lucide-react'
 import GroupStart from './GroupStart'
 import GroupDetail from './GroupDetail'
@@ -8,12 +8,10 @@ export default function GroupsTab({ userId, groups, joinCode }) {
   const [openId, setOpenId] = useState(null)
   const { list, status, error, reload } = groups
 
-  // Open the first group once they've loaded, or the one just created / joined.
-  useEffect(() => {
-    if (status === 'ready' && list.length && !list.some(g => g.id === openId)) setOpenId(list[0].id)
-  }, [status, list, openId])
+  // The picked group while it's in the list (the one just created / joined), else the first.
+  const opened = list.find(g => g.id === openId) ?? (status === 'ready' ? list[0] ?? null : null)
+  const shownId = opened?.id ?? null
 
-  const opened = list.find(g => g.id === openId) ?? null
   const afterChange = gid => reload().then(() => setOpenId(gid))
 
   if (status === 'loading') return <p className="text-sm" style={{ color: 'var(--color-text-muted)' }}>Loading your groups…</p>
@@ -39,8 +37,8 @@ export default function GroupsTab({ userId, groups, joinCode }) {
                     className="w-full text-left px-4 py-2.5 text-sm flex items-center gap-2"
                     style={{
                       borderTop: 'var(--border)',
-                      backgroundColor: g.id === openId ? 'rgb(var(--rgb-blue) / 0.08)' : 'transparent',
-                      color: g.id === openId ? 'var(--color-blue-text)' : 'var(--color-text)',
+                      backgroundColor: g.id === shownId ? 'rgb(var(--rgb-blue) / 0.08)' : 'transparent',
+                      color: g.id === shownId ? 'var(--color-blue-text)' : 'var(--color-text)',
                     }}>
                     <Users size={14} strokeWidth={1.75} style={{ color: 'var(--color-icon)' }} />
                     <span className="truncate flex-1">{g.name}</span>

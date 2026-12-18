@@ -18,8 +18,10 @@ export function StravaProvider({ children }) {
   const { profile } = useProfile()
   const ftp = profile?.ftp ?? null
 
+  // A failed Strava login comes back as ?strava_error=… (read once; the effect tidies the address).
+  const [oauthError] = useState(() => new URLSearchParams(window.location.search).get('strava_error'))
   const [status, setStatus] = useState(undefined)
-  const [sync, setSync] = useState({ state: 'idle', message: null, saved: null, summary: null })
+  const [sync, setSync] = useState(() => ({ state: oauthError ? 'error' : 'idle', message: oauthError, saved: null, summary: null }))
   const running = useRef(null)
 
   const runSync = useCallback(() => {
@@ -39,15 +41,12 @@ export function StravaProvider({ children }) {
     started.current = true
 
     const params = new URLSearchParams(window.location.search)
-    const oauthError = params.get('strava_error')
-    if (oauthError || params.get('strava')) {
+    if (params.get('strava_error') || params.get('strava')) {
       params.delete('strava_error')
       params.delete('strava')
       const rest = params.toString()
       window.history.replaceState({}, '', window.location.pathname + (rest ? `?${rest}` : ''))
     }
-    if (oauthError) setSync(s => ({ ...s, state: 'error', message: oauthError }))
-
     // A sync reports the saved count itself; otherwise just read it.
     const readSummary = () => {
       if (userId) stravaImportSummary(userId).then(summary => setSync(s => ({ ...s, summary }))).catch(() => {})
@@ -59,7 +58,7 @@ export function StravaProvider({ children }) {
         else readSummary()
       })
       .catch(() => { setStatus(null); readSummary() })
-  }, [userId, runSync])
+  }, [userId, runSync, oauthError])
 
   function connect() {
     return connectStrava().catch(err => setSync(s => ({ ...s, state: 'error', message: err.message })))

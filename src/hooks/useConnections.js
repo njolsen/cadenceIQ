@@ -14,6 +14,8 @@ import { connectionRows } from '../lib/connections'
 // Every source's status for the Connections list (CIQ-94), with connect / disconnect.
 // Strava's comes from StravaContext (which also runs its import); the others are checked here.
 // A connect leaves the app for the provider's login; errors come back as `errors[key]`.
+const OAUTH_ERRORS = ['whoop', 'google', 'garmin', 'oura']
+
 export function useConnections() {
   const { user } = useAuth()
   const strava = useStrava()
@@ -27,7 +29,12 @@ export function useConnections() {
   const [oura, setOura] = useState(undefined)
   const [appleKey, setAppleKey] = useState(null) // a new Apple Health key, shown once (CIQ-168)
   const [lastRuns, setLastRuns] = useState({})
-  const [errors, setErrors] = useState({})
+  // A login that failed or was declined comes back as ?<provider>_error=…: show it on its row.
+  // (Strava's is picked up by StravaContext and shown through its sync.)
+  const [errors, setErrors] = useState(() => {
+    const params = new URLSearchParams(window.location.search)
+    return Object.fromEntries(OAUTH_ERRORS.filter(key => params.get(`${key}_error`)).map(key => [key, params.get(`${key}_error`)]))
+  })
 
   useEffect(() => {
     getWhoopStatus().then(setWhoop).catch(() => setWhoop(null))
@@ -45,22 +52,15 @@ export function useConnections() {
 
   useEffect(() => { loadLastSyncs(user?.id ?? null).then(setLastRuns) }, [user?.id])
 
-  // A login that failed or was declined comes back as ?<provider>_error=…: show it on its row
-  // (and take it out of the address, so the Athlete page doesn't show it again).
-  // (Strava's is picked up by StravaContext and shown through its sync.)
+  // Then take them out of the address, so the Athlete page doesn't show them again.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
-    const found = {}
+    const found = OAUTH_ERRORS.filter(key => params.has(`${key}_error`))
     const back = params.has('garmin') || params.has('oura')
     params.delete('garmin') // ?garmin=connected / ?oura=connected: the status above already shows it
     params.delete('oura')
-    for (const key of ['whoop', 'google', 'garmin', 'oura']) {
-      if (!params.get(`${key}_error`)) continue
-      found[key] = params.get(`${key}_error`)
-      params.delete(`${key}_error`)
-    }
-    if (!Object.keys(found).length && !back) return
-    setErrors(e => ({ ...e, ...found }))
+    for (const key of found) params.delete(`${key}_error`)
+    if (!found.length && !back) return
     const rest = params.toString()
     window.history.replaceState({}, '', window.location.pathname + (rest ? `?${rest}` : ''))
   }, [])

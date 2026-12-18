@@ -11,12 +11,12 @@ export default function EventsTab({ userId, groups }) {
   const [error, setError] = useState(null)
   const groupIds = groups.list.map(g => g.id).join(',')
 
+  // The error clears when a load works; Retry clears it at once.
   const reload = useCallback(() => {
     const ids = groupIds ? groupIds.split(',') : []
-    setError(null)
-    if (!ids.length) { setData({ events: [], rosters: {} }); return Promise.resolve() }
-    return Promise.all([loadEvents({ since: eventsSince() }), loadRosters(ids)])
-      .then(([events, rosters]) => setData({ events, rosters }))
+    const load = ids.length ? Promise.all([loadEvents({ since: eventsSince() }), loadRosters(ids)]) : Promise.resolve([[], {}])
+    return load
+      .then(([events, rosters]) => { setError(null); setData({ events, rosters }) })
       .catch(err => setError(err.message))
   }, [groupIds])
 
@@ -26,7 +26,7 @@ export default function EventsTab({ userId, groups }) {
     return (
       <div className="card px-5 py-4 text-sm flex items-center gap-3">
         <span style={{ color: 'var(--color-bad-text)' }}>{error ?? groups.error}</span>
-        <button className="btn-ghost text-xs" onClick={() => (error ? reload() : groups.reload())}>Retry</button>
+        <button className="btn-ghost text-xs" onClick={() => (error ? (setError(null), reload()) : groups.reload())}>Retry</button>
       </div>
     )
   }

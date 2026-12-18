@@ -21,7 +21,6 @@ export default function PartsAndBuilds() {
 
   useEffect(() => {
     let current = true
-    setStatus('loading')
     loadParts(userId)
       .then(d => { if (current) { setData(d); setStatus('ready') } })
       .catch(() => { if (current) setStatus('error') })
@@ -77,7 +76,7 @@ export default function PartsAndBuilds() {
         <div className="card px-5 py-6 text-center text-sm" style={{ color: 'var(--color-text-muted)' }}>
           {status === 'error' ? (
             <>Couldn&apos;t load your parts and builds.{' '}
-              <button onClick={() => setReload(n => n + 1)} className="font-semibold underline" style={{ color: 'var(--color-blue-text)' }}>Retry</button>
+              <button onClick={() => { setStatus('loading'); setReload(n => n + 1) }} className="font-semibold underline" style={{ color: 'var(--color-blue-text)' }}>Retry</button>
             </>
           ) : 'Loading parts and builds…'}
         </div>

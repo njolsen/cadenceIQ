@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useState, useEffect, useCallback, useMemo, useEffectEvent } from 'react'
 import { getGoogleStatus, fetchDayEvents, GOOGLE_DISCONNECTED } from '../../services/googleCalendarApi'
 import { loadFeeds, fetchFeedEvents, CALENDAR_FEEDS_CHANGED } from '../../services/calendarFeedsApi'
 import { loadDays, saveDay, emptyDay } from '../../services/scheduleApi'
@@ -22,7 +22,8 @@ export function useCalendars({ userId, todayDate, today, todayReady, saveToday, 
   const [known, setKnown] = useState(false)
   const [sync, setSync] = useState({ state: 'idle', failed: [], syncedAt: null })
   const [days, setDays] = useState({}) // saved days around this week: { date: day }
-  const [connectError, setConnectError] = useState(null)
+  // A failed Google login comes back as ?google_error=… (read once; the effect tidies the address).
+  const [connectError, setConnectError] = useState(() => new URLSearchParams(window.location.search).get('google_error'))
 
   const dates = useMemo(() => datesFrom(todayDate, SYNC_DAYS), [todayDate])
   const windowStart = weekStart(todayDate)
@@ -32,7 +33,6 @@ export function useCalendars({ userId, todayDate, today, todayReady, saveToday, 
     const params = new URLSearchParams(window.location.search)
     const err = params.get('google_error')
     if (err || params.get('google') === 'connected') window.history.replaceState({}, '', window.location.pathname)
-    if (err) setConnectError(err)
     const loadAll = () => Promise.all([
       getGoogleStatus().then(s => setGoogle(Boolean(s.connected))).catch(() => setGoogle(false)),
       loadFeeds().then(setFeeds).catch(() => setFeeds([])),
@@ -91,10 +91,15 @@ export function useCalendars({ userId, todayDate, today, todayReady, saveToday, 
   }, [google, feeds, todayDate, timezone, saveToday, loadWindow, dates, userId])
 
   const connected = google || feeds.length > 0
-  // Once today and every calendar are known, and again whenever the calendars change.
+  // Once today and every calendar are known, and again whenever the calendars change (an
+  // effect event: the latest refresh, without re-running on its other inputs).
+  const syncCalendars = useEffectEvent(() => { if (connected) refresh() })
   useEffect(() => {
-    if (known && todayReady && connected) refresh()
-  }, [known, todayReady, google, feeds]) // eslint-disable-line react-hooks/exhaustive-deps
+    // The sync talks to the calendars and saves days; its 'syncing' line starts with it, so the
+    // rule's advice (derive it during render) doesn't fit an outside job like this one.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (known && todayReady) syncCalendars()
+  }, [known, todayReady, google, feeds])
 
   const booked = useMemo(() => {
     const all = { ...days, ...(today ? { [todayDate]: today } : {}) }

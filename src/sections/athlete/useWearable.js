@@ -13,7 +13,11 @@ import { syncWhoopDays, syncOuraDays, loadRecoveryDay } from '../../services/rec
 export function useWearable(userId, todayDate, preferred) {
   const [whoopStatus, setWhoopStatus] = useState({ connected: false, checked: false })
   const [whoopLive, setWhoopLive] = useState(null)
-  const [whoopError, setWhoopError] = useState(null)
+  // A failed Whoop login comes back as ?whoop_error=… (read once; the effect tidies the address).
+  const [whoopError, setWhoopError] = useState(() => {
+    const err = new URLSearchParams(window.location.search).get('whoop_error')
+    return err ? decodeURIComponent(err) : null
+  })
   const [whoopLoadFailed, setWhoopLoadFailed] = useState(false)
 
   function fetchWhoopRecovery() {
@@ -27,10 +31,7 @@ export function useWearable(userId, todayDate, preferred) {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     const oauthError = params.get('whoop_error')
-    if (oauthError) {
-      setWhoopError(decodeURIComponent(oauthError))
-      window.history.replaceState({}, '', window.location.pathname)
-    } else if (params.get('whoop') === 'connected' || params.get('oura') === 'connected') {
+    if (oauthError || params.get('whoop') === 'connected' || params.get('oura') === 'connected') {
       window.history.replaceState({}, '', window.location.pathname)
     }
     let current = true

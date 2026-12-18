@@ -16,15 +16,14 @@ export default [
       parserOptions: { ecmaFeatures: { jsx: true } },
       globals: { ...globals.browser, __APP_VERSION__: 'readonly' }, // vite.config.js define
     },
-    settings: { react: { version: '18.2' } },
+    settings: { react: { version: '19.0' } },
     plugins: { react, 'react-hooks': reactHooks, 'react-refresh': reactRefresh },
     rules: {
       ...react.configs.recommended.rules,
       ...react.configs['jsx-runtime'].rules,
-      // The two hook rules we've always had. Plugin 7's React Compiler rules (set-state-in-effect,
-      // refs, purity, ...) flag 29 places that work today; adopting them is CIQ-145.
-      'react-hooks/rules-of-hooks': 'error',
-      'react-hooks/exhaustive-deps': 'warn',
+      // eslint-plugin-react-hooks 7's recommended rules, the React Compiler's included
+      // (set-state-in-effect, refs, purity, ...; CIQ-145).
+      ...reactHooks.configs['recommended-latest'].rules,
       // No PropTypes in this codebase; components document props via destructuring.
       'react/prop-types': 'off',
       // Apostrophes in JSX text render fine; escaping them only hurts readability.

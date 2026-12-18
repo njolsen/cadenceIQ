@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAuth } from '../../../context/AuthContext'
 import { askCoach, clearMessages, loadCoachStatus, loadMessages } from '../../../services/coachApi'
 
@@ -14,8 +14,7 @@ export function useCoachChat(open) {
   const [pending, setPending] = useState(null)        // the question being answered
   const [error, setError] = useState(null)
 
-  const load = useCallback(async () => {
-    setLoadState('loading')
+  const fetchChat = useCallback(async () => {
     const [s, m] = await Promise.all([loadCoachStatus(), loadMessages(userId).then(x => ({ ok: x }), () => ({ failed: true }))])
     setStatus(s)
     if (m.failed) return setLoadState('error')
@@ -23,7 +22,14 @@ export function useCoachChat(open) {
     setLoadState('ready')
   }, [userId])
 
-  useEffect(() => { if (open && loadState === 'idle') load() }, [open, loadState, load])
+  // Loaded once, the first time the panel opens ('idle' reads as loading until then).
+  const started = useRef(false)
+  useEffect(() => {
+    if (!open || started.current) return
+    started.current = true
+    fetchChat()
+  }, [open, fetchChat])
+  const retry = () => { setLoadState('loading'); fetchChat() }
 
   // → true once answered (the box can be emptied), false on failure.
   async function ask(question) {
@@ -58,5 +64,5 @@ export function useCoachChat(open) {
     }
   }
 
-  return { status, messages, loadState, pending, error, ask, clear, retry: load }
+  return { status, messages, loadState, pending, error, ask, clear, retry }
 }
