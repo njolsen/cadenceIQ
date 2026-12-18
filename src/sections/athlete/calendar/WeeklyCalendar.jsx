@@ -24,7 +24,6 @@ export default function WeeklyCalendar({
   onAddWorkout,
   onUpdateWorkout,
   onRemoveWorkout,
-  scheduleBlocks = [],
   booked = {},
   onActivitySelect,
   onActivitiesChanged,
@@ -238,7 +237,6 @@ export default function WeeklyCalendar({
           copiedItem={copiedItem}
           getDaySummary={getDaySummary}
           userWorkouts={items}
-          scheduleBlocks={scheduleBlocks}
           booked={booked}
           seasonWeeks={seasonWeeks}
           trainingPlan={trainingPlan}

@@ -398,7 +398,6 @@ export default function AthleteSection() {
             onAddWorkout={handleAddWorkout}
             onUpdateWorkout={handleUpdateWorkout}
             onRemoveWorkout={handleRemoveWorkout}
-            scheduleBlocks={today?.blocks ?? []}
             booked={calendars.booked}
             onActivitySelect={day => setActivityModal(day)}
             onActivitiesChanged={refreshActivities}

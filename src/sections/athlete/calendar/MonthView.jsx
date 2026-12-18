@@ -3,7 +3,6 @@ import { ITEM_TYPE_COLOR, durationSecs } from './calendarData'
 import SportIcon from './SportIcon'
 import { toIsoDate } from '../../../lib/dates'
 import { formatTss } from '../../../lib/tss'
-import { tint } from '../../../lib/colors'
 import { PHASE_COLORS } from '../season/seasonPlan'
 import SeasonWeekTag from './SeasonWeekTag'
 import { weekTarget } from '../season/weekTarget'
@@ -14,7 +13,7 @@ import { STATUS_LABEL } from '../overview/planAdjust'
 const garminAct = day => (day.all ?? [day.primary]).find(fromGarmin)
 
 // MonthView renders only the scrollable grid content — nav/headers live in WeeklyCalendar
-export default function MonthView({ todayDate, months, dividerRefs, todayRowRef, onDaySelect, onDayAdd, onDaySelectItem, onRemoveItem, onCopyItem, onPasteToDay, getDaySummary, userWorkouts, copiedItem, scheduleBlocks = [], booked = {}, seasonWeeks = [], trainingPlan = null, timeOffNotes = {}, onActivitySelect }) {
+export default function MonthView({ todayDate, months, dividerRefs, todayRowRef, onDaySelect, onDayAdd, onDaySelectItem, onRemoveItem, onCopyItem, onPasteToDay, getDaySummary, userWorkouts, copiedItem, booked = {}, seasonWeeks = [], trainingPlan = null, timeOffNotes = {}, onActivitySelect }) {
   const today = todayDate
   const seasonWeek = Object.fromEntries(seasonWeeks.map(w => [w.start, w])) // CIQ-36: by Monday
   const [contextMenu, setContextMenu] = useState(null)
@@ -144,21 +143,6 @@ export default function MonthView({ todayDate, months, dividerRefs, todayRowRef,
                                   <span className="data-value text-[10px] font-semibold" style={{ color: 'var(--color-good-text)' }}
                                     title={actDay.tssEstimated ? 'Estimated from duration (no power data)' : undefined}>{formatTss(actDay.totalTSS, actDay.tssEstimated)}<span className="hidden sm:inline"> TSS</span></span>
                                 </div>
-                              </div>
-                            )}
-
-                            {/* Today's schedule blocks (work/family/etc from Overview) */}
-                            {isToday && scheduleBlocks.length > 0 && (
-                              <div className="flex flex-wrap gap-1 mb-1">
-                                {scheduleBlocks.map(blk => {
-                                  const blkColor = { work: 'var(--color-blue)', family: 'var(--color-faint)', school: 'var(--color-blue)', social: 'var(--color-faint)', commitment: 'var(--color-faint)' }[blk.type] ?? 'var(--color-text-muted)'
-                                  return (
-                                    <span key={blk.id} className="text-[9px] font-medium px-1.5 py-0.5 rounded"
-                                      style={{ backgroundColor: tint(blkColor, 14), color: 'var(--color-text)' }}>
-                                      {blk.label || blk.type}
-                                    </span>
-                                  )
-                                })}
                               </div>
                             )}
 
