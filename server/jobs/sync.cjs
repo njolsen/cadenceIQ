@@ -14,7 +14,8 @@
 // Connections row.
 //
 //   node server/jobs/sync.cjs
-// Needs SUPABASE_URL, SUPABASE_SECRET_KEY and the Whoop / Oura / Strava client id + secret.
+// Needs SUPABASE_URL, SUPABASE_SECRET_KEY and the Whoop / Oura / Strava client id + secret;
+// ANTHROPIC_API_KEY (optional) for the weekly reviews written overnight (CIQ-154).
 //
 // The repo is public and so are Actions logs: log providers and outcomes only, never
 // user ids, names, counts of personal data, tokens or upstream bodies.
@@ -25,6 +26,7 @@ const whoop  = require('../whoop.cjs')
 const oura   = require('../oura.cjs')
 const { getAdmin } = require('../supabaseAdmin.cjs')
 const { asRider } = require('../riderState.cjs')
+const { runReviewBatches } = require('../reviewBatch.cjs')
 
 const HISTORY_DAYS = 21                      // sync_runs read back for the failure streaks
 const OVERLAP_DAYS = 3                       // re-fetch a few days: late uploads, edits, today's strain
@@ -159,6 +161,20 @@ async function failingConnections(db, connections, now = Date.now()) {
   return byProvider
 }
 
+// Weekly reviews overnight (CIQ-154): collect finished batches, and on Mondays send the next.
+// Off without ANTHROPIC_API_KEY or with the coach switched off; logs outcomes only.
+async function reviewBatches(db, run = runReviewBatches) {
+  try {
+    const r = await run({ db })
+    if (r.off) return 0
+    console.log(`reviews: ok${r.collected ? ', collected' : ''}${r.submitted ? ', sent' : ''}${r.waiting ? ', waiting' : ''}`)
+    return 0
+  } catch (err) {
+    console.error(`reviews: failed: ${String(err.message).slice(0, 200)}`)
+    return 1
+  }
+}
+
 async function main() {
   const db = getAdmin()
   if (!db) throw new Error('SUPABASE_URL and SUPABASE_SECRET_KEY are required')
@@ -188,6 +204,7 @@ async function main() {
   // After the syncs, so today's new rides count. The job runs mid-morning in the Americas
   // (12:23 UTC), when the UTC date is the riders' local date.
   failures += await refreshAllMetrics(db, isoDay(Date.now()))
+  failures += await reviewBatches(db)
 
   const failing = await failingConnections(db, connections)
   for (const [provider, f] of Object.entries(failing)) {
@@ -202,4 +219,4 @@ if (require.main === module) {
     .catch(err => { console.error(`Sync failed: ${err.message}`); process.exitCode = 1 })
 }
 
-module.exports = { main, sinceFor, refreshMetrics, failingConnections, forgetStrava }
+module.exports = { main, sinceFor, refreshMetrics, failingConnections, forgetStrava, reviewBatches }

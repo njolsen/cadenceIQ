@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { addDays } from '../../lib/pmc'
 import { formatTss } from '../../lib/tss'
-import { loadCoachStatus, loadReviews, requestReview } from '../../services/coachApi'
+import { loadCoachStatus, loadReviews, loadPendingReviews, requestReview } from '../../services/coachApi'
 import { scoreColor } from '../athlete/overview/readiness'
 import { weekStart } from '../athlete/overview/recap'
 import CoachThumbs from '../athlete/coach/CoachThumbs'
@@ -63,13 +63,15 @@ function CoachReview({ review }) {
 }
 
 // The week's review (CIQ-74) at the top of the Journal: the numbers always; while the coach is
-// on, its written review of a finished week, written once on request and saved.
+// on, its written review of a finished week, written once on request and saved, or written
+// overnight on Mondays (CIQ-154; pending until the next nightly run collects it).
 // rows: the journal's rows (buildJournal); activities: every loaded ride; earliest: the
 // journal's first day.
 export default function WeeklyReview({ userId, rows, activities, today, earliest }) {
   const [week, setWeek] = useState(() => defaultWeek(today))
   const [coach, setCoach] = useState({ on: false, checked: false })
   const [reviews, setReviews] = useState({})
+  const [pending, setPending] = useState(() => new Set())
   const [writing, setWriting] = useState(false)
   const [error, setError] = useState(null)
 
@@ -77,6 +79,7 @@ export default function WeeklyReview({ userId, rows, activities, today, earliest
     let live = true
     loadCoachStatus().then(s => { if (live) setCoach({ on: s.on, checked: true }) })
     loadReviews(userId).then(r => { if (live) setReviews(r) }).catch(() => {})
+    loadPendingReviews(userId).then(p => { if (live) setPending(p) }).catch(() => {})
     return () => { live = false }
   }, [userId])
 
@@ -94,7 +97,8 @@ export default function WeeklyReview({ userId, rows, activities, today, earliest
       const r = await requestReview(week)
       setReviews(all => ({ ...all, [r.week]: r }))
     } catch (err) {
-      setError(err.message)
+      if (err.pending) setPending(p => new Set([...p, week]))
+      else setError(err.message)
       if (err.off) setCoach(c => ({ ...c, on: false }))
     } finally {
       setWriting(false)
@@ -144,12 +148,13 @@ export default function WeeklyReview({ userId, rows, activities, today, earliest
             : !w.finished ? <span>The coach can review this week once it&apos;s over.</span>
             : !coach.on ? <span>A written review from the coach comes when the coach is on. These are the week&apos;s numbers.</span>
             : !canReview(week, today) ? <span>The coach reviews only the last {REVIEW_WEEKS} weeks.</span>
+            : pending.has(week) ? <span>Your review is being written overnight. It&apos;ll be here after the next daily sync.</span>
             : (
               <>
                 <button type="button" onClick={write} disabled={writing} className="btn-primary text-[12px] px-3 py-1.5 disabled:opacity-60">
                   {writing ? 'Writing…' : "Write this week's review"}
                 </button>
-                <span>Once per week. The coach reads your logged days, Whoop recovery and rides that didn&apos;t come through Strava.</span>
+                <span>Once per week, or written for you overnight on Mondays. The coach reads your logged days, rides that didn&apos;t come through Strava or Garmin Connect, and Whoop recovery when you ask.</span>
               </>
             )}
           {error && <span className="w-full" role="alert" style={{ color: 'var(--color-bad-text)' }}>{error}</span>}

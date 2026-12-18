@@ -60,6 +60,7 @@ export async function askCoach(question) {
   if (!res.ok || typeof json.answer !== 'string') {
     const err = new Error(json.error || "The coach couldn't answer just now. Try again in a minute.")
     err.off = Boolean(json.off)
+    err.pending = Boolean(json.pending)
     throw err
   }
   return { answer: json.answer, seen: Array.isArray(json.seen) ? json.seen : [], stopped: json.stopped ?? null, ids: json.ids ?? null }
@@ -78,8 +79,19 @@ export async function loadReviews(userId) {
   return Object.fromEntries(data.map(r => [r.week_start, fromReview(r)]))
 }
 
+// Weeks whose review is being written overnight (CIQ-154): coach_batch_items through RLS, the
+// rider's own rows → Set of Mondays still pending. A failed one isn't listed, so the button
+// comes back.
+export async function loadPendingReviews(userId) {
+  if (!supabase || !userId) return new Set()
+  const { data, error } = await supabase.from('coach_batch_items').select('week_start')
+    .eq('status', 'pending').order('week_start', { ascending: false }).limit(20)
+  if (error) throw new Error("Couldn't load the coach's reviews")
+  return new Set(data.map(r => r.week_start))
+}
+
 // A finished week's Monday → its review. Throws with the server's reason (err.off when the
-// coach is off or at a limit).
+// coach is off or at a limit, err.pending while it's being written overnight).
 export async function requestReview(week) {
   let res
   try {
@@ -91,6 +103,7 @@ export async function requestReview(week) {
   if (!res.ok || !json.review?.summary) {
     const err = new Error(json.error || "The coach couldn't write this review just now. Try again later.")
     err.off = Boolean(json.off)
+    err.pending = Boolean(json.pending)
     throw err
   }
   return fromReview(json.review)

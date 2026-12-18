@@ -46,12 +46,15 @@ const PRICES = {
 
 const DEFAULTS = { enabled: false, dailyCap: 20, monthlyLimitUsd: 0 }
 
-// Cost of one response's usage, in US$ (to 6 decimals).
-function costUsd(model, usage = {}) {
+// The Batch API's discount on every token, cache reads and writes included (CIQ-154).
+const BATCH_SHARE = 0.5
+
+// Cost of one response's usage, in US$ (to 6 decimals). batch: sent through the Batch API.
+function costUsd(model, usage = {}, { batch = false } = {}) {
   const p = PRICES[model]
   if (!p) throw new Error(`No price for model ${model}`)
   const dollars = ((usage.input_tokens ?? 0) * p.input + (usage.output_tokens ?? 0) * p.output +
-    (usage.cache_read_input_tokens ?? 0) * p.cacheRead + (usage.cache_creation_input_tokens ?? 0) * p.cacheWrite) / 1e6
+    (usage.cache_read_input_tokens ?? 0) * p.cacheRead + (usage.cache_creation_input_tokens ?? 0) * p.cacheWrite) / 1e6 * (batch ? BATCH_SHARE : 1)
   return Math.round(dollars * 1e6) / 1e6
 }
 
@@ -86,11 +89,12 @@ async function coachGate({ db, apiKey, model, models = [], userId, now = new Dat
   if (![model, ...models].every(m => PRICES[m])) return { on: false, reason: 'model', settings }
   const { day, month } = periodStarts(now)
   const [today, thisMonth] = await Promise.all([
-    db.from('coach_usage').select('id', { count: 'exact', head: true }).eq('user_id', userId).gte('created_at', day),
+    // Overnight reviews (batch rows) aren't the rider's questions, so they don't count today.
+    db.from('coach_usage').select('batch').eq('user_id', userId).gte('created_at', day),
     db.from('coach_usage').select('cost_usd').gte('created_at', month),
   ])
   if (today.error || thisMonth.error) throw new Error(`Couldn't read coach usage (${(today.error || thisMonth.error).message})`)
-  if ((today.count ?? 0) >= settings.dailyCap) return { on: false, reason: 'daily', settings }
+  if ((today.data ?? []).filter(r => r.batch !== true).length >= settings.dailyCap) return { on: false, reason: 'daily', settings }
   const spent = (thisMonth.data ?? []).reduce((s, r) => s + Number(r.cost_usd), 0)
   if (spent >= settings.monthlyLimitUsd) return { on: false, reason: 'monthly', settings }
   return { on: true, reason: null, model, settings }
@@ -101,12 +105,13 @@ async function coachGate({ db, apiKey, model, models = [], userId, now = new Dat
 // the owner can see the cache working (Settings → Beta testers → AI spend by job).
 // parts: [{ model, usage }] when more than one model worked on it (CIQ-153): tokens and cost
 // are added up, and `model` is the one that wrote the answer. handover: one of HANDOVER_REASONS.
-async function recordUsage(db, { userId, job, model, usage = {}, parts, handover = null, lookups }) {
+// batch: an overnight review through the Batch API (CIQ-154), at its price.
+async function recordUsage(db, { userId, job, model, usage = {}, parts, handover = null, lookups, batch = false }) {
   if (!USAGE_JOBS.includes(job)) throw new Error(`Unknown AI job ${job}`)
   if (handover !== null && !HANDOVER_REASONS.includes(handover)) throw new Error(`Unknown hand-over ${handover}`)
   const all = parts ?? [{ model, usage }]
   const sum = k => all.reduce((s, p) => s + (p.usage?.[k] ?? 0), 0)
-  const cost = Math.round(all.reduce((s, p) => s + costUsd(p.model, p.usage ?? {}), 0) * 1e6) / 1e6
+  const cost = Math.round(all.reduce((s, p) => s + costUsd(p.model, p.usage ?? {}, { batch }), 0) * 1e6) / 1e6
   const { error } = await db.from('coach_usage').insert({
     user_id: userId,
     job,
@@ -118,6 +123,7 @@ async function recordUsage(db, { userId, job, model, usage = {}, parts, handover
     cache_write_tokens: sum('cache_creation_input_tokens'),
     cost_usd: cost,
     lookups,
+    batch,
   })
   if (error) throw new Error(`Couldn't record coach usage (${error.message})`)
 }
@@ -141,4 +147,4 @@ function spendByJob(rows = []) {
   return out
 }
 
-module.exports = { COACH_OFF, JOBS, USAGE_JOBS, HANDOVER_REASONS, jobModel, spendByJob, PRICES, costUsd, loadCoachSettings, saveCoachSettings, periodStarts, coachGate, recordUsage }
+module.exports = { COACH_OFF, JOBS, USAGE_JOBS, HANDOVER_REASONS, jobModel, spendByJob, PRICES, BATCH_SHARE, costUsd, loadCoachSettings, saveCoachSettings, periodStarts, coachGate, recordUsage }

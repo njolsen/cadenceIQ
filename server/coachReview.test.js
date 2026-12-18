@@ -179,6 +179,17 @@ describe("the coach's weekly review (CIQ-74)", () => {
     expect(tables.coach_usage).toHaveLength(2)
   })
 
+  it('waits for a review being written overnight instead of paying twice (CIQ-154)', async () => {
+    tables.coach_batch_items = [{ id: 1, batch_id: 'b1', custom_id: 'r-1', user_id: ME, week_start: WEEK, status: 'pending' }]
+    const res = await ask()
+    expect(res.status).toBe(409)
+    expect(await res.json()).toMatchObject({ pending: true, error: 'Your review is being written overnight' })
+    expect(client.requests).toHaveLength(0)
+    tables.coach_batch_items[0].status = 'failed' // the overnight one failed: the rider can ask
+    expect((await ask()).status).toBe(200)
+    expect(client.requests).toHaveLength(1)
+  })
+
   it('keeps the first review when two are written at once', async () => {
     client = fakeClient([reply(JSON.stringify(REVIEW)), reply(JSON.stringify({ ...REVIEW, summary: 'Second' }))])
     await restart()

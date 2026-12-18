@@ -39,6 +39,7 @@ export const EXPORT_TABLES = [
   { table: 'coach_memory', order: ['id'] },
   { table: 'coach_feedback', order: ['id'] },
   { table: 'coach_reviews', order: ['id'] },
+  { table: 'coach_batch_items', order: ['id'] },
   // The link itself is a secret only the server reads (CIQ-81): its name and host are exported.
   { table: 'calendar_feeds', columns: 'id, user_id, name, host, created_at', order: ['id'] },
   // Social (CIQ-55): groups the rider owns, their memberships, events they posted, their answers.
