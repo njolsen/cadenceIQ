@@ -44,7 +44,7 @@ export function tierLine(t) {
 }
 
 // Beta testers (CIQ-159): every tester gets Base as a beta grant until the beta ends; the owner
-// can raise a closely involved tester to Peak, or drop one to Free, in Settings → Beta testers.
+// can raise a closely involved tester to Peak, or drop one to Free, in Settings → Admin → Beta testers.
 // What testers keep after the beta is the owner's call (docs/tiers.md).
 export const BETA = { tier: 'base', endsOn: '2027-08-31' }
 

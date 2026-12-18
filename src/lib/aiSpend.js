@@ -1,4 +1,4 @@
-// AI spend by job (CIQ-151): the rows of Settings → Beta testers → AI spend this month, from
+// AI spend by job (CIQ-151): the rows of Settings → Admin → Beta testers → AI spend this month, from
 // GET /api/admin/coach. Pure, so it's tested without the card.
 
 export const JOB_LABELS = {

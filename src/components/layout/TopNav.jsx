@@ -4,8 +4,7 @@ import { useProfile } from '../../context/ProfileContext'
 import Avatar from '../Avatar'
 import Logo from '../Logo'
 import ProfileModal, { OPEN_PROFILE } from './ProfileModal'
-import TestersCard from './TestersCard'
-import FeedbackInbox from './FeedbackInbox'
+import AdminSection from './AdminSection'
 import YourDataCard from './YourDataCard'
 import InstallCard from './InstallCard'
 import CoachMemoryCard from './CoachMemoryCard'
@@ -55,9 +54,6 @@ function SettingsModal({ section, onClose }) {
         </div>
 
         <div className="px-5 py-5 space-y-4 overflow-y-auto">
-          <TestersCard />
-          <FeedbackInbox />
-
           {/* Every app CadenceIQ connects to, in one place (CIQ-94) */}
           <section ref={connectionsRef} aria-label="Connections" className="space-y-2.5 scroll-mt-4">
             <div>
@@ -72,6 +68,8 @@ function SettingsModal({ section, onClose }) {
           <YourDataCard />
 
           <InstallCard />
+
+          <AdminSection />
 
           <LegalLinks />
         </div>

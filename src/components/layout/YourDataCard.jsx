@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import { exportMyData } from '../../services/exportApi'
 import { deleteAccount } from '../../services/accountApi'
-import { isAdmin } from '../../services/testersApi'
+import { useAdmin } from '../../hooks/useAdmin'
 
 const CONFIRM_WORD = 'DELETE'
 
@@ -11,11 +11,9 @@ const CONFIRM_WORD = 'DELETE'
 export default function YourDataCard() {
   const { user, signOut } = useAuth()
   const userId = user?.id ?? null
-  const [admin, setAdmin] = useState(false)
+  const admin = useAdmin()
   const [exp, setExp] = useState({ status: 'idle', progress: null, result: null, error: null })
   const [del, setDel] = useState({ open: false, typed: '', status: 'idle', error: null })
-
-  useEffect(() => { isAdmin(userId).then(setAdmin).catch(() => setAdmin(false)) }, [userId])
 
   if (!userId) return null
 
