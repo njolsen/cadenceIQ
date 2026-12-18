@@ -18,11 +18,18 @@ const COACH_OFF = 'Coach is off'
 const JOBS = {
   story:  { env: 'STORY_MODEL',  model: 'claude-haiku-5-5',  effort: 'low' },
   chat:   { env: 'CHAT_MODEL',   model: 'claude-sonnet-5-5', effort: 'low' },
+  // CIQ-153: every chat question starts here and is handed over to CHAT_MODEL when it needs it.
+  chat_first: { env: 'CHAT_FIRST_MODEL', model: 'claude-haiku-5-5', effort: 'low' },
   review: { env: 'REVIEW_MODEL', model: 'claude-sonnet-5-5', effort: 'medium' },
   plan:   { env: 'PLAN_MODEL',   model: 'claude-sonnet-5-5', effort: 'medium' },
 }
-// What coach_usage.job can hold (a plan is recorded by what it did).
+// What coach_usage.job can hold (a plan is recorded by what it did; chat_first's calls are
+// part of the chat question they started).
 const USAGE_JOBS = ['chat', 'story', 'review', 'plan_read', 'plan_build']
+// Why a chat question went to the bigger model (coach_usage.handover; null = the small one answered):
+//   asked: the small model called hand_over; long: a lookup over LONG_LOOKUP_DAYS, or the
+//   question names a long stretch; plan: a change to the plan; race: a race strategy.
+const HANDOVER_REASONS = ['asked', 'long', 'plan', 'race']
 
 // A job's model: its setting, else the default.
 function jobModel(job, env = process.env) {
@@ -71,11 +78,12 @@ function periodStarts(now = new Date()) {
 
 // Whether the coach may be called: { on, reason, model, settings }. reason: off | model |
 // daily | monthly. Reads no usage while the coach is off.
-async function coachGate({ db, apiKey, model, userId, now = new Date() }) {
+// models: any other models the job may use (the chat's first model); each needs a price.
+async function coachGate({ db, apiKey, model, models = [], userId, now = new Date() }) {
   if (!apiKey || !db) return { on: false, reason: 'off' }
   const settings = await loadCoachSettings(db)
   if (!settings.enabled) return { on: false, reason: 'off', settings }
-  if (!PRICES[model]) return { on: false, reason: 'model', settings }
+  if (![model, ...models].every(m => PRICES[m])) return { on: false, reason: 'model', settings }
   const { day, month } = periodStarts(now)
   const [today, thisMonth] = await Promise.all([
     db.from('coach_usage').select('id', { count: 'exact', head: true }).eq('user_id', userId).gte('created_at', day),
@@ -88,32 +96,41 @@ async function coachGate({ db, apiKey, model, userId, now = new Date() }) {
   return { on: true, reason: null, model, settings }
 }
 
-// One row per call. job: one of USAGE_JOBS. Cache reads and writes are kept apart so the
-// owner can see the cache working (Settings → Beta testers → AI spend by job).
-async function recordUsage(db, { userId, job, model, usage, lookups }) {
+// One row per request (a chat question is one row however many model calls it took, so the
+// daily cap counts questions). job: one of USAGE_JOBS. Cache reads and writes are kept apart so
+// the owner can see the cache working (Settings → Beta testers → AI spend by job).
+// parts: [{ model, usage }] when more than one model worked on it (CIQ-153): tokens and cost
+// are added up, and `model` is the one that wrote the answer. handover: one of HANDOVER_REASONS.
+async function recordUsage(db, { userId, job, model, usage = {}, parts, handover = null, lookups }) {
   if (!USAGE_JOBS.includes(job)) throw new Error(`Unknown AI job ${job}`)
+  if (handover !== null && !HANDOVER_REASONS.includes(handover)) throw new Error(`Unknown hand-over ${handover}`)
+  const all = parts ?? [{ model, usage }]
+  const sum = k => all.reduce((s, p) => s + (p.usage?.[k] ?? 0), 0)
+  const cost = Math.round(all.reduce((s, p) => s + costUsd(p.model, p.usage ?? {}), 0) * 1e6) / 1e6
   const { error } = await db.from('coach_usage').insert({
     user_id: userId,
     job,
     model,
-    input_tokens: usage.input_tokens ?? 0,
-    output_tokens: usage.output_tokens ?? 0,
-    cache_read_tokens: usage.cache_read_input_tokens ?? 0,
-    cache_write_tokens: usage.cache_creation_input_tokens ?? 0,
-    cost_usd: costUsd(model, usage),
+    handover,
+    input_tokens: sum('input_tokens'),
+    output_tokens: sum('output_tokens'),
+    cache_read_tokens: sum('cache_read_input_tokens'),
+    cache_write_tokens: sum('cache_creation_input_tokens'),
+    cost_usd: cost,
     lookups,
   })
   if (error) throw new Error(`Couldn't record coach usage (${error.message})`)
 }
 
-// This month's rows → spend per job: { job: { calls, costUsd, inputTokens, outputTokens,
+// This month's rows → spend per job: { job: { calls, handedOver, costUsd, inputTokens, outputTokens,
 // cacheReadTokens, cacheWriteTokens } }, every job present (zeros when unused).
 function spendByJob(rows = []) {
-  const out = Object.fromEntries(USAGE_JOBS.map(j => [j, { calls: 0, costUsd: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 }]))
+  const out = Object.fromEntries(USAGE_JOBS.map(j => [j, { calls: 0, handedOver: 0, costUsd: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 }]))
   for (const r of rows) {
     const t = out[r.job]
     if (!t) continue
     t.calls += 1
+    if (r.handover) t.handedOver += 1
     t.costUsd += Number(r.cost_usd) || 0
     t.inputTokens += r.input_tokens ?? 0
     t.outputTokens += r.output_tokens ?? 0
@@ -124,4 +141,4 @@ function spendByJob(rows = []) {
   return out
 }
 
-module.exports = { COACH_OFF, JOBS, USAGE_JOBS, jobModel, spendByJob, PRICES, costUsd, loadCoachSettings, saveCoachSettings, periodStarts, coachGate, recordUsage }
+module.exports = { COACH_OFF, JOBS, USAGE_JOBS, HANDOVER_REASONS, jobModel, spendByJob, PRICES, costUsd, loadCoachSettings, saveCoachSettings, periodStarts, coachGate, recordUsage }

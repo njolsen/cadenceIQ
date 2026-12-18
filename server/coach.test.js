@@ -5,6 +5,7 @@ const require = createRequire(import.meta.url)
 const express = require('express')
 const { coachRouter, historyTurns } = require('./coach.cjs')
 const { costUsd, periodStarts, JOBS, jobModel, spendByJob, recordUsage } = require('./coachLimits.cjs')
+const { handoverRule, LONG_LOOKUP_DAYS } = require('./coach.cjs')
 const { runLookup, COACH_TOOLS, dateRange, lookupLabel } = require('./coachData.cjs')
 
 const ME = 'rider-1'
@@ -108,11 +109,13 @@ const toolUse = (name, input = {}) => ({ stop_reason: 'tool_use', usage: usage(1
 const answer = text => ({ stop_reason: 'end_turn', usage: usage(2000, 300), content: [{ type: 'text', text }] })
 
 let server, base, db, client, made, apiKey, userId
-async function start() {
+// firstModel: the same as the chat model = one pass, as before CIQ-153; the hand-over tests
+// start the router with Haiku first.
+async function start(firstModel = 'claude-opus-5-5') {
   const app = express()
   app.use(express.json())
   app.use((req, _res, next) => { req.userId = userId; next() })
-  app.use('/api/coach', coachRouter({ getDb: () => db, apiKey, model: 'claude-opus-5-5', makeClient: () => { made++; return client } }))
+  app.use('/api/coach', coachRouter({ getDb: () => db, apiKey, model: 'claude-opus-5-5', firstModel, makeClient: () => { made++; return client } }))
   await new Promise(r => { server = app.listen(0, r) })
   base = `http://127.0.0.1:${server.address().port}/api/coach`
 }
@@ -203,7 +206,7 @@ describe('spending guards', () => {
 
   it('has a model and an effort for each job (CIQ-151)', () => {
     expect(Object.fromEntries(Object.keys(JOBS).map(j => [j, [jobModel(j, {}), JOBS[j].effort]]))).toEqual({
-      story: ['claude-haiku-5-5', 'low'], chat: ['claude-sonnet-5-5', 'low'], review: ['claude-sonnet-5-5', 'medium'], plan: ['claude-sonnet-5-5', 'medium'],
+      story: ['claude-haiku-5-5', 'low'], chat: ['claude-sonnet-5-5', 'low'], chat_first: ['claude-haiku-5-5', 'low'], review: ['claude-sonnet-5-5', 'medium'], plan: ['claude-sonnet-5-5', 'medium'],
     })
     expect(jobModel('story', { STORY_MODEL: 'claude-sonnet-5-5' })).toBe('claude-sonnet-5-5')
     expect(jobModel('chat', { COACH_MODEL: 'claude-opus-5-5' })).toBe('claude-sonnet-5-5') // the old one setting is gone
@@ -226,7 +229,7 @@ describe('spending guards', () => {
       { job: 'odd', cost_usd: '9' },
     ])
     expect(Object.keys(by)).toEqual(['chat', 'story', 'review', 'plan_read', 'plan_build'])
-    expect(by.chat).toEqual({ calls: 2, costUsd: 0.03, inputTokens: 300, outputTokens: 30, cacheReadTokens: 1500, cacheWriteTokens: 1500 })
+    expect(by.chat).toEqual({ calls: 2, handedOver: 0, costUsd: 0.03, inputTokens: 300, outputTokens: 30, cacheReadTokens: 1500, cacheWriteTokens: 1500 })
     expect(by.story.costUsd).toBe(0.0005)
     expect(by.review.calls).toBe(0)
   })
@@ -410,5 +413,80 @@ describe('the lookups', () => {
     expect((await runLookup(ctx(), 'nope', {})).isError).toBe(true)
     expect(() => dateRange({ start: '2024-01-01', end: '2026-01-01' }, '2026-01-01')).toThrow(/366/)
     expect(dateRange({}, '2026-12-11')).toEqual({ start: '2026-11-14', end: '2026-12-11' })
+  })
+})
+
+describe('small model first (CIQ-153)', () => {
+  const HAIKU = 'claude-haiku-5-5'
+  const OPUS = 'claude-opus-5-5'
+  const handOver = why => ({ stop_reason: 'tool_use', usage: usage(800, 50), content: [{ type: 'tool_use', id: 't-h', name: 'hand_over', input: { why } }] })
+  beforeEach(async () => { server.close(); await start(HAIKU) })
+
+  it('answers an everyday question on the small model, with hand_over offered', async () => {
+    client = fakeClient([answer('Easy spin today.')])
+    expect(await (await ask('How was my recovery this week?')).json()).toMatchObject({ answer: 'Easy spin today.', stopped: 'end_turn' })
+    expect(client.requests).toHaveLength(1)
+    const [req] = client.requests
+    expect(req.model).toBe(HAIKU)
+    expect(req.output_config).toEqual({ effort: 'low' })
+    expect(req.tools.map(t => t.name)).toEqual([...COACH_TOOLS.map(t => t.name), 'hand_over'])
+    expect(req.system[0].text).toContain('hand_over')
+    expect(fixture.tables.coach_usage).toHaveLength(1)
+    expect(fixture.tables.coach_usage[0]).toMatchObject({ job: 'chat', model: HAIKU, handover: null, cost_usd: costUsd(HAIKU, usage(2000, 300)) })
+  })
+
+  it('hands over when the small model asks, starts afresh, and counts one question with both costs', async () => {
+    client = fakeClient([handOver('hard'), answer('Here is the careful answer.')])
+    const body = await (await ask('Why does my power fade late in rides?')).json()
+    expect(body).toMatchObject({ answer: 'Here is the careful answer.', stopped: 'end_turn' })
+    expect(body).not.toHaveProperty('model') // the rider sees one conversation
+    const [first, second] = client.requests
+    expect(first.model).toBe(HAIKU)
+    expect(second.model).toBe(OPUS)
+    expect(second.tools.map(t => t.name)).not.toContain('hand_over')
+    expect(second.messages).toHaveLength(1) // afresh: nothing from the small model's pass
+    expect(fixture.tables.coach_usage).toHaveLength(1) // the daily cap counts questions
+    expect(fixture.tables.coach_usage[0]).toMatchObject({
+      job: 'chat', model: OPUS, handover: 'asked', input_tokens: 2800, output_tokens: 350,
+      cost_usd: Math.round((costUsd(HAIKU, usage(800, 50)) + costUsd(OPUS, usage(2000, 300))) * 1e6) / 1e6,
+    })
+    expect(fixture.tables.coach_messages.filter(m => m.role === 'coach')).toHaveLength(1)
+  })
+
+  it('hands over before running a lookup longer than six weeks', async () => {
+    client = fakeClient([toolUse('get_rides', { start: fixture.d(90), end: fixture.today }), answer('Over three months…')])
+    await ask('How has my riding gone?')
+    expect(client.requests.map(r => r.model)).toEqual([HAIKU, OPUS])
+    expect(fixture.tables.coach_usage[0]).toMatchObject({ model: OPUS, handover: 'long' })
+  })
+
+  it('sends plan changes, race strategy and long stretches straight to the bigger model', async () => {
+    client = fakeClient([answer('Move it to Thursday.')])
+    await ask('Can I move my threshold session this week?')
+    expect(client.requests.map(r => r.model)).toEqual([OPUS])
+    expect(fixture.tables.coach_usage[0]).toMatchObject({ model: OPUS, handover: 'plan' })
+  })
+
+  it('still counts both models when the bigger one fails', async () => {
+    client = fakeClient([handOver('race'), Object.assign(new Error('overloaded'), { status: 529 })])
+    expect((await ask('Anything?')).status).toBe(502)
+    expect(fixture.tables.coach_usage[0]).toMatchObject({ model: OPUS, handover: 'asked', input_tokens: 800 })
+  })
+
+  it('stays off when the first model has no price', async () => {
+    server.close(); await start('claude-unknown')
+    client = fakeClient([])
+    expect(await (await fetch(`${base}/status`)).json()).toMatchObject({ on: false, reason: 'model' })
+  })
+
+  it('knows which questions need the bigger model', () => {
+    expect(handoverRule('Should I ride today?')).toBeNull()
+    expect(handoverRule('How did the last 2 weeks go?')).toBeNull()
+    expect(handoverRule('Compare the last 8 weeks')).toBe('long')
+    expect(handoverRule('How has this season gone?')).toBe('long')
+    expect(handoverRule('Can you rework my plan around a trip?')).toBe('plan')
+    expect(handoverRule("What's my race strategy for Saturday?")).toBe('race')
+    expect(handoverRule('Pacing plan for the crit?')).toBe('race')
+    expect(LONG_LOOKUP_DAYS).toBe(42)
   })
 })
