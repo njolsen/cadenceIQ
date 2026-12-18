@@ -4,7 +4,7 @@ import { createRequire } from 'module'
 const require = createRequire(import.meta.url)
 const express = require('express')
 const { coachRouter, historyTurns } = require('./coach.cjs')
-const { costUsd, periodStarts } = require('./coachLimits.cjs')
+const { costUsd, periodStarts, JOBS, jobModel, spendByJob, recordUsage } = require('./coachLimits.cjs')
 const { runLookup, COACH_TOOLS, dateRange, lookupLabel } = require('./coachData.cjs')
 
 const ME = 'rider-1'
@@ -201,6 +201,36 @@ describe('spending guards', () => {
     expect(() => costUsd('claude-unknown', usage(1, 1))).toThrow()
   })
 
+  it('has a model and an effort for each job (CIQ-151)', () => {
+    expect(Object.fromEntries(Object.keys(JOBS).map(j => [j, [jobModel(j, {}), JOBS[j].effort]]))).toEqual({
+      story: ['claude-haiku-5-5', 'low'], chat: ['claude-sonnet-5-5', 'low'], review: ['claude-sonnet-5-5', 'medium'], plan: ['claude-sonnet-5-5', 'medium'],
+    })
+    expect(jobModel('story', { STORY_MODEL: 'claude-sonnet-5-5' })).toBe('claude-sonnet-5-5')
+    expect(jobModel('chat', { COACH_MODEL: 'claude-opus-5-5' })).toBe('claude-sonnet-5-5') // the old one setting is gone
+    for (const j of Object.keys(JOBS)) expect(costUsd(jobModel(j, {}), usage(1, 1))).toBeGreaterThan(0) // every default has a price
+  })
+
+  it('records the job and refuses one it does not know', async () => {
+    const rows = []
+    const db = { from: () => ({ insert: async r => { rows.push(r); return { error: null } } }) }
+    await recordUsage(db, { userId: ME, job: 'story', model: 'claude-haiku-5-5', usage: { input_tokens: 10, cache_read_input_tokens: 600 }, lookups: ['story'] })
+    expect(rows[0]).toMatchObject({ job: 'story', cache_read_tokens: 600 })
+    await expect(recordUsage(db, { userId: ME, job: 'nope', model: 'claude-haiku-5-5', usage: {}, lookups: [] })).rejects.toThrow(/Unknown AI job/)
+  })
+
+  it('adds up this month by job, cache reads apart', () => {
+    const by = spendByJob([
+      { job: 'chat', cost_usd: '0.01', input_tokens: 100, output_tokens: 10, cache_read_tokens: 1500, cache_write_tokens: 0 },
+      { job: 'chat', cost_usd: '0.02', input_tokens: 200, output_tokens: 20, cache_read_tokens: 0, cache_write_tokens: 1500 },
+      { job: 'story', cost_usd: '0.0005', input_tokens: 300, output_tokens: 50, cache_read_tokens: 0, cache_write_tokens: 0 },
+      { job: 'odd', cost_usd: '9' },
+    ])
+    expect(Object.keys(by)).toEqual(['chat', 'story', 'review', 'plan_read', 'plan_build'])
+    expect(by.chat).toEqual({ calls: 2, costUsd: 0.03, inputTokens: 300, outputTokens: 30, cacheReadTokens: 1500, cacheWriteTokens: 1500 })
+    expect(by.story.costUsd).toBe(0.0005)
+    expect(by.review.calls).toBe(0)
+  })
+
   it('periods start at UTC midnight and the 1st of the month', () => {
     expect(periodStarts(new Date('2026-12-11T15:30:00Z'))).toEqual({ day: '2026-12-11T00:00:00.000Z', month: '2026-12-01T00:00:00.000Z' })
   })
@@ -215,7 +245,9 @@ describe('asking the coach', () => {
     const [first, second] = client.requests
     expect(first.model).toBe('claude-opus-5-5')
     expect(first.thinking).toEqual({ type: 'adaptive' })
+    expect(first.output_config).toEqual({ effort: 'low' })
     expect(first.system.at(-1).cache_control).toEqual({ type: 'ephemeral' })
+    expect(first.cache_control).toEqual({ type: 'ephemeral' }) // the loop's tail is cached too
     expect(first.tools.map(t => t.name)).toEqual(COACH_TOOLS.map(t => t.name))
     expect(first.messages[0].content).toContain('Should I ride hard today?')
     expect(second.messages[1]).toEqual({ role: 'assistant', content: toolUse('get_rides').content.map(b => ({ ...b, input: { start: fixture.d(7), end: fixture.today } })) })
@@ -225,7 +257,7 @@ describe('asking the coach', () => {
 
     expect(fixture.tables.coach_usage).toHaveLength(1)
     expect(fixture.tables.coach_usage[0]).toMatchObject({
-      user_id: ME, model: 'claude-opus-5-5', input_tokens: 3000, output_tokens: 400, lookups: ['get_rides'], cost_usd: costUsd('claude-opus-5-5', usage(3000, 400)),
+      user_id: ME, job: 'chat', model: 'claude-opus-5-5', input_tokens: 3000, output_tokens: 400, lookups: ['get_rides'], cost_usd: costUsd('claude-opus-5-5', usage(3000, 400)),
     })
   })
 

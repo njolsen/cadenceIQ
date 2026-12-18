@@ -7,7 +7,27 @@
 // Every call is written to coach_usage with its tokens and cost, which is what the checks read.
 
 const COACH_OFF = 'Coach is off'
-const DEFAULT_MODEL = 'claude-opus-5-5'
+
+// The right model for each AI job (CIQ-151): each has its own setting, a default, and an effort
+// chosen on purpose. Short wording on a cheap fast model; chat on Sonnet at low effort (the tool
+// loop does the reading, the answer is short); reviews and plans need more thought, so medium.
+//   story:  the Overview's 'So today' and Coach's take (coachStory.cjs)
+//   chat:   the coach chat's tool loop (coach.cjs)
+//   review: the weekly review (coachReview.cjs)
+//   plan:   reading a plan file / building a plan (planAi.cjs); its rows are plan_read / plan_build
+const JOBS = {
+  story:  { env: 'STORY_MODEL',  model: 'claude-haiku-5-5',  effort: 'low' },
+  chat:   { env: 'CHAT_MODEL',   model: 'claude-sonnet-5-5', effort: 'low' },
+  review: { env: 'REVIEW_MODEL', model: 'claude-sonnet-5-5', effort: 'medium' },
+  plan:   { env: 'PLAN_MODEL',   model: 'claude-sonnet-5-5', effort: 'medium' },
+}
+// What coach_usage.job can hold (a plan is recorded by what it did).
+const USAGE_JOBS = ['chat', 'story', 'review', 'plan_read', 'plan_build']
+
+// A job's model: its setting, else the default.
+function jobModel(job, env = process.env) {
+  return env[JOBS[job].env] || JOBS[job].model
+}
 
 // US$ per million tokens: input, output, cache reads, 5-minute cache writes. A model missing
 // here is refused, so the spend can always be counted.
@@ -51,7 +71,7 @@ function periodStarts(now = new Date()) {
 
 // Whether the coach may be called: { on, reason, model, settings }. reason: off | model |
 // daily | monthly. Reads no usage while the coach is off.
-async function coachGate({ db, apiKey, model = DEFAULT_MODEL, userId, now = new Date() }) {
+async function coachGate({ db, apiKey, model, userId, now = new Date() }) {
   if (!apiKey || !db) return { on: false, reason: 'off' }
   const settings = await loadCoachSettings(db)
   if (!settings.enabled) return { on: false, reason: 'off', settings }
@@ -68,9 +88,13 @@ async function coachGate({ db, apiKey, model = DEFAULT_MODEL, userId, now = new 
   return { on: true, reason: null, model, settings }
 }
 
-async function recordUsage(db, { userId, model, usage, lookups }) {
+// One row per call. job: one of USAGE_JOBS. Cache reads and writes are kept apart so the
+// owner can see the cache working (Settings → Beta testers → AI spend by job).
+async function recordUsage(db, { userId, job, model, usage, lookups }) {
+  if (!USAGE_JOBS.includes(job)) throw new Error(`Unknown AI job ${job}`)
   const { error } = await db.from('coach_usage').insert({
     user_id: userId,
+    job,
     model,
     input_tokens: usage.input_tokens ?? 0,
     output_tokens: usage.output_tokens ?? 0,
@@ -82,4 +106,22 @@ async function recordUsage(db, { userId, model, usage, lookups }) {
   if (error) throw new Error(`Couldn't record coach usage (${error.message})`)
 }
 
-module.exports = { COACH_OFF, DEFAULT_MODEL, PRICES, costUsd, loadCoachSettings, saveCoachSettings, periodStarts, coachGate, recordUsage }
+// This month's rows → spend per job: { job: { calls, costUsd, inputTokens, outputTokens,
+// cacheReadTokens, cacheWriteTokens } }, every job present (zeros when unused).
+function spendByJob(rows = []) {
+  const out = Object.fromEntries(USAGE_JOBS.map(j => [j, { calls: 0, costUsd: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 }]))
+  for (const r of rows) {
+    const t = out[r.job]
+    if (!t) continue
+    t.calls += 1
+    t.costUsd += Number(r.cost_usd) || 0
+    t.inputTokens += r.input_tokens ?? 0
+    t.outputTokens += r.output_tokens ?? 0
+    t.cacheReadTokens += r.cache_read_tokens ?? 0
+    t.cacheWriteTokens += r.cache_write_tokens ?? 0
+  }
+  for (const t of Object.values(out)) t.costUsd = Math.round(t.costUsd * 1e4) / 1e4
+  return out
+}
+
+module.exports = { COACH_OFF, JOBS, USAGE_JOBS, jobModel, spendByJob, PRICES, costUsd, loadCoachSettings, saveCoachSettings, periodStarts, coachGate, recordUsage }

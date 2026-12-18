@@ -18,11 +18,10 @@
 
 const express = require('express')
 const { getAdmin } = require('./supabaseAdmin.cjs')
-const { coachGate, recordUsage } = require('./coachLimits.cjs')
+const { JOBS, jobModel, coachGate, recordUsage } = require('./coachLimits.cjs')
 
 const MAX_TEXT = 100000 // characters of plan file text (~25k tokens)
 const MAX_TOKENS = 32000
-const DEFAULT_PLAN_MODEL = 'claude-sonnet-5-5'
 
 const OFF = { read: 'AI reading is off', build: 'Coming when the coach is on' }
 const LIMIT_TEXT = {
@@ -56,6 +55,8 @@ async function writePlan({ client, model, system, content, usage }) {
     model,
     max_tokens: MAX_TOKENS,
     thinking: { type: 'adaptive' },
+    output_config: { effort: JOBS.plan.effort },
+    // One call per plan, so no cache marker: a cache write costs more and nothing reads it back.
     system,
     messages: [{ role: 'user', content }],
   }).finalMessage()
@@ -71,7 +72,7 @@ async function writePlan({ client, model, system, content, usage }) {
 function planAiRouter({
   getDb = getAdmin,
   apiKey = process.env.ANTHROPIC_API_KEY,
-  model = process.env.PLAN_MODEL || DEFAULT_PLAN_MODEL,
+  model = jobModel('plan'),
   makeClient = key => { const Anthropic = require('@anthropic-ai/sdk'); return new Anthropic({ apiKey: key }) },
 } = {}) {
   const router = express.Router()
@@ -123,7 +124,7 @@ function planAiRouter({
       result = { status: 502, error: "The AI couldn't write the plan just now. Try again in a minute" }
     }
     try {
-      await recordUsage(db, { userId: req.userId, model, usage, lookups: [`${kind}_plan`] })
+      await recordUsage(db, { userId: req.userId, job: `plan_${kind}`, model, usage, lookups: [`${kind}_plan`] })
     } catch (err) {
       console.error('Plan AI usage not saved:', err.message)
     }

@@ -14,7 +14,7 @@
 
 const express = require('express')
 const { getAdmin } = require('./supabaseAdmin.cjs')
-const { COACH_OFF, DEFAULT_MODEL, coachGate, recordUsage } = require('./coachLimits.cjs')
+const { COACH_OFF, JOBS, jobModel, coachGate, recordUsage } = require('./coachLimits.cjs')
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 const MAX_TOKENS = 4000
@@ -67,7 +67,7 @@ function nearToday(date, now = new Date()) {
 function storyRouter({
   getDb = getAdmin,
   apiKey = process.env.ANTHROPIC_API_KEY,
-  model = process.env.COACH_MODEL || DEFAULT_MODEL,
+  model = jobModel('story'),
   makeClient = key => { const Anthropic = require('@anthropic-ai/sdk'); return new Anthropic({ apiKey: key }) },
 } = {}) {
   const router = express.Router()
@@ -102,6 +102,8 @@ function storyRouter({
     try {
       const reply = await client.messages.create({
         model, max_tokens: MAX_TOKENS, thinking: { type: 'adaptive' },
+        output_config: { effort: JOBS.story.effort },
+        // One call per story, so no cache marker: a cache write costs more and nothing reads it back.
         system: SYSTEM,
         messages: [{ role: 'user', content: JSON.stringify(facts) }],
       })
@@ -111,7 +113,7 @@ function storyRouter({
       console.error('Coach story failed:', err.status ?? '', err.name)
     }
     try {
-      await recordUsage(db, { userId: req.userId, model, usage, lookups: ['story'] })
+      await recordUsage(db, { userId: req.userId, job: 'story', model, usage, lookups: ['story'] })
     } catch (err) {
       console.error('Coach story usage not saved:', err.message)
     }

@@ -1,0 +1,60 @@
+import { useEffect, useState } from 'react'
+import { loadCoachSpend } from '../../services/testersApi'
+import { spendRows, dollars } from '../../lib/aiSpend'
+
+const muted = { color: 'var(--color-text-muted)' }
+const bad = { color: 'var(--color-bad-text)' }
+
+// The owner's view of AI spend (CIQ-151), in the Beta testers card: this month's calls and cost
+// for each AI job, the model and effort each runs on, and how much of the prompt came from the
+// cache. Reads only coach_usage's counts; no questions, answers or rider data.
+export default function AiSpend() {
+  const [state, setState] = useState({ status: 'loading', data: null, error: null })
+
+  useEffect(() => {
+    let current = true
+    loadCoachSpend()
+      .then(data => { if (current) setState({ status: 'ready', data, error: null }) })
+      .catch(err => { if (current) setState({ status: 'error', data: null, error: err.message }) })
+    return () => { current = false }
+  }, [])
+
+  const d = state.data
+  return (
+    <div className="mt-3 pt-3" style={{ borderTop: 'var(--border)' }} aria-label="AI spend this month">
+      <p className="text-[12px] font-semibold">AI spend this month</p>
+      {state.status === 'loading' && <p className="text-[11px] mt-0.5" style={muted}>Loading…</p>}
+      {state.status === 'error' && <p className="text-[11px] mt-0.5" style={bad}>{state.error}</p>}
+      {d && (
+        <>
+          <p className="text-[11px] mt-0.5" style={muted}>
+            {d.enabled ? 'Coach on' : 'Coach off'} · <span className="data-value">{dollars(d.spentUsd)}</span> of{' '}
+            <span className="data-value">{dollars(d.monthlyLimitUsd)}</span> limit
+          </p>
+          <table className="w-full mt-1.5 text-[11px]">
+            <thead>
+              <tr style={muted}>
+                <th className="text-left font-normal">Job</th>
+                <th className="text-left font-normal">Model</th>
+                <th className="text-right font-normal">Calls</th>
+                <th className="text-right font-normal">Cost</th>
+                <th className="text-right font-normal">Cached</th>
+              </tr>
+            </thead>
+            <tbody>
+              {spendRows(d).map(r => (
+                <tr key={r.job}>
+                  <td>{r.label}</td>
+                  <td style={muted}>{r.model} · {r.effort}</td>
+                  <td className="text-right data-value">{r.calls}</td>
+                  <td className="text-right data-value">{r.cost}</td>
+                  <td className="text-right data-value">{r.cache === null ? '—' : `${r.cache}%`}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+    </div>
+  )
+}

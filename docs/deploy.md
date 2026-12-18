@@ -52,8 +52,12 @@ Supabase key with that prefix is the publishable one.
 | `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile widget's **secret key** (see "Sign-up from the landing page") | API only: checks the robot test; without it sign-up stays closed |
 | `VITE_TURNSTILE_SITE_KEY` | the same widget's **site key** | browser (build time): shows the robot test |
 | `ANTHROPIC_API_KEY` | leave unset until the owner approves AI spending (CIQ-75; see "The AI coach") | API only, **Sensitive**: the coach's key to Claude. Never a `VITE_` variable |
-| `COACH_MODEL` | optional, default `claude-opus-5-5` (also `claude-sonnet-5-5`, `claude-haiku-5-5`) | API: the coach's model; one the server has no price for keeps the coach off |
-| `PLAN_MODEL` | optional, default `claude-sonnet-5-5` | API: the model that reads plan files and builds plans (CIQ-88 / CIQ-93) |
+| `STORY_MODEL` | optional, default `claude-haiku-5-5` (low effort) | API: the Overview's wording (CIQ-71, CIQ-151) |
+| `CHAT_MODEL` | optional, default `claude-sonnet-5-5` (low effort) | API: the coach chat (CIQ-72, CIQ-151) |
+| `REVIEW_MODEL` | optional, default `claude-sonnet-5-5` (medium effort) | API: the weekly review (CIQ-74, CIQ-151) |
+| `PLAN_MODEL` | optional, default `claude-sonnet-5-5` (medium effort) | API: reading plan files and building plans (CIQ-88 / CIQ-93) |
+
+Each AI job has its own model (CIQ-151, `JOBS` in `server/coachLimits.cjs`, which also sets each job's effort); a model the server has no price for keeps that job off. `COACH_MODEL` is gone. Settings → Beta testers → AI spend this month shows each job's calls, cost and how much of its prompt came from the cache.
 
 `<your-domain>` is the app's own address (ours: `cadenceiqcycling.com`, see "Custom domain"
 below); before a domain exists it's the project's `.vercel.app` address. Set them for
@@ -462,7 +466,7 @@ limit; roughly 3–5 cents a review on Opus 5.5. The privacy update at switch-on
 saved reviews.
 
 **The Overview's wording (CIQ-71)** uses the same switch, caps and log (`server/coachStory.cjs`,
-`POST /api/coach/story`, `COACH_MODEL`): once today is logged, Claude rewrites 'So today' and the
+`POST /api/coach/story`, `STORY_MODEL`): once today is logged, Claude rewrites 'So today' and the
 Coach's take from the facts the rules already show that don't come from rides (today's call, the
 body's reasons, the planned session, the free window, a race within 2 weeks, the coach's
 sentence). Lines built from rides (form, yesterday's ride, the week's TSS) keep the rules wording,

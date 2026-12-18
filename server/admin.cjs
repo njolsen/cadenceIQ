@@ -13,7 +13,7 @@
 const express = require('express')
 const { getAdmin, forgetUser } = require('./supabaseAdmin.cjs')
 const { grantBeta, MODES, allUsers, isRemoved, adminIds, activeRiders, loadSignupSettings, saveSignupSettings } = require('./riders.cjs')
-const { DEFAULT_MODEL, loadCoachSettings, saveCoachSettings, periodStarts } = require('./coachLimits.cjs')
+const { JOBS, jobModel, spendByJob, loadCoachSettings, saveCoachSettings, periodStarts } = require('./coachLimits.cjs')
 const stravaWebhook = require('./stravaWebhook.cjs')
 const garminPush = require('./garminPush.cjs')
 const garmin = require('./garmin.cjs')
@@ -82,7 +82,7 @@ async function tiersAndInvolvement(db, ids) {
 // Turnstile secret that sign-up needs (without it, capped / open still take waitlist emails only).
 function adminRouter({
   frontendOrigin, getDb = getAdmin, captcha = Boolean(process.env.TURNSTILE_SECRET_KEY),
-  coachKey = process.env.ANTHROPIC_API_KEY, coachModel = process.env.COACH_MODEL || DEFAULT_MODEL,
+  coachKey = process.env.ANTHROPIC_API_KEY, env = process.env,
 }) {
   const router = express.Router()
 
@@ -179,15 +179,19 @@ function adminRouter({
   })
 
   // The AI coach's switch and spending guards (CIQ-70): { enabled, dailyCap, monthlyLimitUsd,
-  // keySet, model, spentUsd } (spentUsd = this month so far). Off and $0 until the owner
-  // changes them (CIQ-75).
+  // keySet, models, spentUsd, byJob } (spentUsd = this month so far; models = each job's model
+  // and effort, CIQ-151; byJob = this month's calls, cost and tokens per job, cache reads apart).
+  // Off and $0 until the owner changes them (CIQ-75).
   router.get('/coach', async (req, res) => {
     try {
       const settings = await loadCoachSettings(req.db)
-      const { data, error } = await req.db.from('coach_usage').select('cost_usd').gte('created_at', periodStarts().month)
+      const { data, error } = await req.db.from('coach_usage')
+        .select('job, cost_usd, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens')
+        .gte('created_at', periodStarts().month)
       if (error) throw new Error(`Couldn't read coach usage (${error.message})`)
       const spentUsd = Math.round(data.reduce((s, r) => s + Number(r.cost_usd), 0) * 100) / 100
-      res.json({ ...settings, keySet: Boolean(coachKey), model: coachModel, spentUsd })
+      const models = Object.fromEntries(Object.entries(JOBS).map(([job, j]) => [job, { model: jobModel(job, env), effort: j.effort }]))
+      res.json({ ...settings, keySet: Boolean(coachKey), models, spentUsd, byJob: spendByJob(data) })
     } catch (err) {
       fail(res, 502, err.message)
     }
