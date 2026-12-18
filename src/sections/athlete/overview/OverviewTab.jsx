@@ -22,7 +22,7 @@ const shiftDate = (iso, days) => {
 }
 
 // Today is editable; earlier days are shown as they were saved and can't be changed.
-export default function OverviewTab({ todayDate, today, todayStatus, onRetryToday, onSaveToday, calendarSync, booked, workouts, activityByDate, races, forecasts, trainingPlan, seasonWeeks, recoveryHistory, onOpenCalendar, onOpenAnalytics, onAddWorkout, onRemoveWorkout, timeOff = null, ridesStatus, onRetryRides, whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop }) {
+export default function OverviewTab({ homeTick = 0, todayDate, today, todayStatus, onRetryToday, onSaveToday, calendarSync, booked, workouts, activityByDate, races, forecasts, trainingPlan, seasonWeeks, recoveryHistory, onOpenCalendar, onOpenAnalytics, onAddWorkout, onRemoveWorkout, timeOff = null, ridesStatus, onRetryRides, whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop }) {
   const { user } = useAuth()
   const userId = user?.id ?? null
   const [viewDate, setViewDate] = useState(todayDate)
@@ -32,6 +32,12 @@ export default function OverviewTab({ todayDate, today, todayStatus, onRetryToda
   if (shownToday !== todayDate) {
     setShownToday(todayDate)
     if (viewDate === shownToday) setViewDate(todayDate)
+  }
+  // The nav logo (CIQ-187) brings an earlier day back to today.
+  const [seenHome, setSeenHome] = useState(homeTick)
+  if (seenHome !== homeTick) {
+    setSeenHome(homeTick)
+    setViewDate(todayDate)
   }
   const isToday = viewDate === todayDate
   // The past day being viewed. Saved Whoop recovery is optional: without it the day shows external load only.

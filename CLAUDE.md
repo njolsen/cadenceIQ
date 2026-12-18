@@ -113,7 +113,7 @@ src/
     RidesStatus.jsx           'Loading rides…' / 'Showing saved rides' / 'Couldn't load rides' + Retry, used by the calendar and Analytics
     auth/AuthGate.jsx         sign-in wall; auth/SignInScreen.jsx (email link form)
     layout/AppShell.jsx       TopNav + <Outlet>
-    layout/TopNav.jsx         nav (Athlete / Social / My Garage), avatar menu (Profile, Settings, Account, Sign out), settings modal (Connections, the coach's memory, Your data, Install; then the owner's Admin section, CIQ-190); opens ProfileModal and Settings (OPEN_SETTINGS, or ?settings=<section>)
+    layout/TopNav.jsx         the logo (a link home to the Overview, CIQ-187: `lib/nav.js`), nav (Athlete / Social / My Garage), avatar menu (Profile, Settings, Account, Sign out), settings modal (Connections, the coach's memory, Your data, Install; then the owner's Admin section, CIQ-190); opens ProfileModal and Settings (OPEN_SETTINGS, or ?settings=<section>)
     connections/ConnectionsList.jsx, ConnectionRow.jsx, SourceIcon.jsx, HealthSourceChoice.jsx  every app to connect by bucket, with status, Connect / Disconnect, and which wearable counts for health (CIQ-94, CIQ-166; Settings and the first-sign-in step)
     connections/HistoryImport.jsx  Bring in your ride history under the Ride files row: the export .zip or ride files, range, progress, Stop, the summary (CIQ-148)
     connections/AppleSetup.jsx  Apple Watch's Shortcut setup under its row: steps, address, key (once), fields (CIQ-168)
@@ -152,6 +152,7 @@ src/
   hooks/useConnections.js     every source's status + connect / disconnect for the Connections list (CIQ-94)
   lib/                        pure helpers, no React
     dates.js                  toIsoDate(d), todayIso() — local 'YYYY-MM-DD'
+    nav.js                    the logo's way home (CIQ-187): HOME_PATH, HOME_LABEL, GO_OVERVIEW / goOverview() (the Athlete page goes back to the Overview tab and today)
     images.js                 scaledSize(), shrinkPhoto(): photos shrunk to a JPEG in the browser before upload (bike photos)
     raceCategories.js         DISCIPLINES, cleanCategories(), categoryBadges(), cleanLicense()
     units.js                  weight in lb / kg and garage distances in mi / km for the profile's units (CIQ-132: distanceToDisplay(), formatDistance(), distanceFromDisplay(), distanceInText()), browserTimezone(), timezoneOptions()

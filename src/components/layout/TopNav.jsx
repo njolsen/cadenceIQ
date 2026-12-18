@@ -13,6 +13,7 @@ import ConnectionsList from '../connections/ConnectionsList'
 import CalendarLinks from '../connections/CalendarLinks'
 import { useConnections } from '../../hooks/useConnections'
 import { OPEN_SETTINGS, SETTINGS_PARAM } from '../../lib/connections'
+import { HOME_PATH, HOME_LABEL, goOverview } from '../../lib/nav'
 
 const NAV_ITEMS = [
   { to: '/athlete',   label: 'Athlete' },
@@ -127,6 +128,13 @@ export default function TopNav() {
     return () => { window.removeEventListener(OPEN_PROFILE, open); window.removeEventListener(OPEN_SETTINGS, openSettings) }
   }, [])
 
+  // Already on the Athlete page: back to the Overview tab and today, at the top.
+  function goHome() {
+    setDropOpen(false)
+    goOverview()
+    document.querySelector('main')?.scrollTo({ top: 0 })
+  }
+
   function openPanel(name) {
     setSection(null)
     setPanel(name)
@@ -138,9 +146,13 @@ export default function TopNav() {
       className="h-14 px-3 sm:px-6 gap-2 flex items-center justify-between shrink-0"
       style={{ backgroundColor: 'var(--color-navy)', borderBottom: '0.5px solid rgb(var(--rgb-white) / 0.08)' }}
     >
-      {/* Logo: the mark alone on a phone */}
-      <Logo onDark markOnly height={28} className="sm:hidden" />
-      <Logo onDark height={24} className="hidden sm:block" />
+      {/* Logo: home to the Overview from anywhere (CIQ-187); the mark alone on a phone */}
+      <Link to={HOME_PATH} aria-label={HOME_LABEL} title="Your Overview" onClick={goHome}
+        className="shrink-0 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+        style={{ outlineColor: 'var(--color-blue)' }}>
+        <Logo onDark markOnly height={28} className="sm:hidden" />
+        <Logo onDark height={24} className="hidden sm:block" />
+      </Link>
 
       {/* Primary nav */}
       <nav className="flex items-stretch self-stretch gap-1 sm:gap-4">
