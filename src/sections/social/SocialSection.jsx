@@ -4,14 +4,16 @@ import { useAuth } from '../../context/AuthContext'
 import { socialAvailable } from '../../services/socialApi'
 import GroupsTab from './GroupsTab'
 import EventsTab from './EventsTab'
+import FeedTab from './FeedTab'
 import ProfileTab from './ProfileTab'
 import useGroups from './useGroups'
 import { joinCodeFromSearch } from './groups'
 
-// Social (CIQ-55): groups, their events and shared race plans, and the rider's own profile.
-// Riders see each other only inside a group, and only first name, last initial, photo, events,
-// answers and races they chose to share. Rides and health data are never shown to anyone else.
-const TABS = ['Groups', 'Events', 'My profile']
+// Social (CIQ-55): the feed of the rider's groups (CIQ-194), groups, their events and shared race
+// plans, and the rider's own profile. Riders see each other only inside a group, and only first
+// name, last initial, photo, events, answers, races they chose to share and, if they turned it on
+// for that group, their finished rides' time, distance and climbing. Health data is never shown.
+const TABS = ['Feed', 'Groups', 'Events', 'My profile']
 
 export default function SocialSection() {
   const { user } = useAuth()
@@ -20,7 +22,7 @@ export default function SocialSection() {
   const navigate = useNavigate()
   // An invite link (…/social?join=<code>) opens Groups with the code filled in, then leaves the address.
   const [joinCode] = useState(() => joinCodeFromSearch(location.search))
-  const [tab, setTab] = useState('Groups')
+  const [tab, setTab] = useState(joinCode ? 'Groups' : 'Feed')
   const groups = useGroups(userId)
 
   useEffect(() => {
@@ -41,6 +43,7 @@ export default function SocialSection() {
 
         {tab === 'My profile' ? <ProfileTab userId={userId} />
           : !socialAvailable(userId) ? <SignedOut />
+          : tab === 'Feed' ? <FeedTab userId={userId} groups={groups} onOpenGroups={() => setTab('Groups')} />
           : tab === 'Groups' ? <GroupsTab userId={userId} groups={groups} joinCode={joinCode} />
           : <EventsTab userId={userId} groups={groups} />}
       </div>

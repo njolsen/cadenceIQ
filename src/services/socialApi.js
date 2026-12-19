@@ -26,17 +26,17 @@ const RPC_MESSAGES = {
 }
 const rpcError = (error, fallback) => fail(RPC_MESSAGES[error?.message] ?? fallback, error)
 
-// → [{ id, name, description, inviteCode, ownerId, mine: { role, shareRaces } }], newest first
+// → [{ id, name, description, inviteCode, ownerId, mine: { role, shareRaces, shareRides } }], newest first
 export async function loadMyGroups(userId) {
   const [groups, members] = await Promise.all([
     supabase.from('groups').select(GROUP_COLUMNS).order('created_at', { ascending: false }),
-    supabase.from('group_members').select('group_id, role, share_races').eq('user_id', userId),
+    supabase.from('group_members').select('group_id, role, share_races, share_rides').eq('user_id', userId),
   ])
   if (groups.error || members.error) throw fail('Couldn’t load your groups', groups.error ?? members.error)
-  const mine = new Map(members.data.map(m => [m.group_id, { role: m.role, shareRaces: m.share_races }]))
+  const mine = new Map(members.data.map(m => [m.group_id, { role: m.role, shareRaces: m.share_races, shareRides: m.share_rides }]))
   return groups.data.map(g => ({
     id: g.id, name: g.name, description: g.description ?? '', inviteCode: g.invite_code,
-    ownerId: g.user_id, createdAt: g.created_at, mine: mine.get(g.id) ?? { role: 'member', shareRaces: false },
+    ownerId: g.user_id, createdAt: g.created_at, mine: mine.get(g.id) ?? { role: 'member', shareRaces: false, shareRides: false },
   }))
 }
 
@@ -80,9 +80,41 @@ export async function setShareRaces(groupId, userId, share) {
   if (error) throw fail('Couldn’t save the setting', error)
 }
 
+// Share my finished rides with this group (CIQ-194): from now on, never earlier rides.
+export async function setShareRides(groupId, userId, share) {
+  const { error } = await supabase.from('group_members').update({ share_rides: share })
+    .eq('group_id', groupId).eq('user_id', userId)
+  if (error) throw fail('Couldn’t save the setting', error)
+}
+
+// The feed (CIQ-194): the last 30 days in every group the rider is in, through group_feed()
+// (members only; rides only from riders who share them, never Strava's), with the reactions
+// on those items (RLS: reactions in the rider's groups). → { rows, reactions }
+export async function loadFeed() {
+  const { data, error } = await supabase.rpc('group_feed')
+  if (error) throw fail('Couldn’t load the feed', error)
+  const rows = data ?? []
+  const keys = [...new Set(rows.map(r => r.item_key))]
+  if (!keys.length) return { rows, reactions: [] }
+  const { data: reactions, error: rErr } = await supabase.from('group_feed_reactions')
+    .select('group_id, item_key, user_id, kind').in('item_key', keys).limit(2000)
+  if (rErr) throw fail('Couldn’t load reactions', rErr)
+  return { rows, reactions: reactions ?? [] }
+}
+
+// on: add the rider's reaction, else take it back.
+export async function setReaction({ groupId, itemKey, kind, userId, on }) {
+  const { error } = on
+    ? await supabase.from('group_feed_reactions').upsert({ group_id: groupId, item_key: itemKey, kind, user_id: userId },
+      { onConflict: 'group_id,item_key,user_id,kind', ignoreDuplicates: true })
+    : await supabase.from('group_feed_reactions').delete()
+      .eq('group_id', groupId).eq('item_key', itemKey).eq('kind', kind).eq('user_id', userId)
+  if (error) throw fail('Couldn’t save your reaction', error)
+}
+
 const memberFromRow = m => ({
   userId: m.user_id, firstName: m.first_name ?? '', lastInitial: m.last_initial ?? '',
-  avatarUrl: m.avatar_url ?? null, role: m.role, shareRaces: m.share_races, joinedAt: m.joined_at,
+  avatarUrl: m.avatar_url ?? null, role: m.role, shareRaces: m.share_races, shareRides: Boolean(m.share_rides), joinedAt: m.joined_at,
 })
 
 const raceFromRow = r => ({
