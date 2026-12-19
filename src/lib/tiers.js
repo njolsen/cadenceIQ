@@ -1,7 +1,9 @@
-// The three tiers (CIQ-156): Free, Base, Peak. Which features each includes, its prices and AI
-// allowances come with CIQ-156 (FEATURES, here); this file already decides which tier a rider
-// is on (CIQ-157). Pure: the browser reads the rider's grants through RLS
-// (services/tierApi.js) and the server will read them with the service key (CIQ-158).
+// The three tiers (CIQ-156): Free, Base, Peak. What each includes (FEATURES), costs (PRICES) and
+// may ask of the AI (the limits on the AI features) is written here once, and nowhere else: the
+// gate (CIQ-158), the AI allowances (CIQ-160), the comparison (CIQ-161) and docs/tiers.md follow
+// it. This file also decides which tier a rider is on (CIQ-157). Pure: the browser reads the
+// rider's grants through RLS (services/tierApi.js) and the server will read them with the service
+// key (CIQ-158).
 
 export const TIERS = [
   { key: 'free', name: 'Free', rank: 0 },
@@ -66,3 +68,69 @@ export function viewedTier(t, viewAs) {
   if (!tier) return t
   return { tier: tier.key, name: tier.name, source: null, endsAt: null, preview: true }
 }
+
+// ── What each tier includes (CIQ-156, the owner's decisions of 2026-12-14 and 2026-12-19) ──
+
+// US dollars. The year is shown first: about 8 and a half months' price.
+export const PRICES = {
+  free: null,
+  base: { month: 12, year: 99 },
+  peak: { month: 22, year: 199 },
+}
+
+// Every rider-facing feature, in the order the comparison shows them. `tier` = the lowest tier
+// that has it; `limit` (when there is one) = how much each tier gets: a number, 0 = none,
+// null = no limit; `per` says what the number counts; `coming` = not built yet (CIQ-161 marks it);
+// `stories` = where it was built. A new feature is placed here when its story is done (CIQ-165).
+export const FEATURES = [
+  // Free: train on your own. Nothing here calls AI except the 3 questions.
+  { key: 'readiness', name: 'Readiness score, with the formula written out', tier: 'free', stories: ['CIQ-122', 'CIQ-124'] },
+  { key: 'todayChoices', name: "Today's choices and the coach's take, in CadenceIQ's own words", tier: 'free', stories: ['CIQ-83'] },
+  { key: 'calendar', name: 'Training calendar and workout builder', tier: 'free', stories: ['CIQ-9'] },
+  { key: 'workoutExport', name: 'Ride your workouts in Zwift or on a Garmin', tier: 'free', stories: ['CIQ-24', 'CIQ-25'] },
+  { key: 'connections', name: 'Every connection: Garmin, Zwift, Whoop, Apple Watch, Oura, calendars, ride files and your history', tier: 'free', stories: ['CIQ-94', 'CIQ-148', 'CIQ-168', 'CIQ-170'] },
+  { key: 'analytics', name: 'Analytics: load, performance, health and the journal', tier: 'free', limit: { free: 90, base: null, peak: null }, per: 'days of history', stories: ['CIQ-15', 'CIQ-19'] },
+  { key: 'season', name: 'Season, races and the season plan', tier: 'free', stories: ['CIQ-8', 'CIQ-36'] },
+  { key: 'planUpload', name: 'Upload your own plan', tier: 'free', stories: ['CIQ-87'] },
+  { key: 'planBuilder', name: 'Build my plan: CadenceIQ builds it from your answers', tier: 'free', stories: ['CIQ-183'] },
+  { key: 'planPrompt', name: 'Build my plan: a ready-made prompt for your own AI chat', tier: 'free', stories: ['CIQ-92'] },
+  { key: 'timeOff', name: 'Time off: sick or injured, the plan works around it', tier: 'free', stories: ['CIQ-181', 'CIQ-182'] },
+  { key: 'garage', name: 'My Garage: bikes, parts, wear and fits', tier: 'free', limit: { free: 2, base: null, peak: null }, per: 'bikes', stories: ['CIQ-11', 'CIQ-54'] },
+  { key: 'social', name: 'Social: groups, events and the group feed', tier: 'free', stories: ['CIQ-55', 'CIQ-194'] },
+  { key: 'coachChat', name: 'Ask the AI coach', tier: 'free', ai: true, limit: { free: 3, base: 100, peak: 150 }, per: 'questions a month', stories: ['CIQ-72'] },
+  // Base: your coach every morning.
+  { key: 'aiStory', name: "The morning's call worded by the AI coach", tier: 'base', ai: true, stories: ['CIQ-71'] },
+  { key: 'weeklyReview', name: 'A written review of every week', tier: 'base', ai: true, stories: ['CIQ-74', 'CIQ-154'] },
+  { key: 'aiPlans', name: 'AI reads any plan file, or builds your plan', tier: 'base', ai: true, limit: { free: 0, base: 2, peak: null }, per: 'plans a season', stories: ['CIQ-88', 'CIQ-93'] },
+  { key: 'coachMemory', name: 'What the coach remembers about you', tier: 'base', stories: ['CIQ-73'] },
+  { key: 'raceForecast', name: 'Race-day form forecast', tier: 'base', stories: ['CIQ-37'] },
+  { key: 'targetCtl', name: 'Target fitness for your goal race, and the path to it', tier: 'base', stories: ['CIQ-184'] },
+  { key: 'upgradeTest', name: 'Did that upgrade make me faster? A guided test', tier: 'base', stories: ['CIQ-195'] },
+  // Peak: coached for race season.
+  { key: 'strongerModels', name: 'Stronger AI models for the coach and your plans', tier: 'peak', ai: true, stories: ['CIQ-160'], coming: true },
+  { key: 'adaptPlan', name: 'The coach adapts your plan as the weeks go', tier: 'peak', ai: true, stories: ['CIQ-163'], coming: true },
+  { key: 'raceStrategy', name: 'Race-day strategy', tier: 'peak', ai: true, stories: ['CIQ-164'], coming: true },
+  { key: 'earlyAccess', name: 'Early access to new features', tier: 'peak', stories: [] },
+]
+const FEATURE = Object.fromEntries(FEATURES.map(f => [f.key, f]))
+
+// Does `tier` have the feature at all? A feature whose limit is 0 for the tier counts as not
+// included. An unknown feature is never included.
+export function includes(tier, key) {
+  const f = FEATURE[key]
+  if (!f || !atLeast(tier, f.tier)) return false
+  return limitFor(tier, key) !== 0
+}
+
+// How much of a feature `tier` gets: a number, 0, or null (no limit). A feature without limits
+// → null when included, 0 when not.
+export function limitFor(tier, key) {
+  const f = FEATURE[key]
+  if (!f) return 0
+  if (!f.limit) return atLeast(tier, f.tier) ? null : 0
+  const t = TIER[tier] ? tier : 'free'
+  return f.limit[t]
+}
+
+// The lowest tier that has a feature (for 'Included in Base'), or null.
+export const tierFor = key => (FEATURE[key] ? TIER[FEATURE[key].tier] : null)

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { currentTier, inForce, atLeast, tierLine, TIERS, BETA, grantEnd, grantEndsOn, viewedTier } from './tiers'
+import { readFileSync } from 'node:fs'
+import { currentTier, inForce, atLeast, tierLine, TIERS, BETA, grantEnd, grantEndsOn, viewedTier, FEATURES, PRICES, includes, limitFor, tierFor } from './tiers'
 
 const NOW = Date.parse('2026-12-17T12:00:00Z')
 const row = (tier, source, starts_at, ends_at = null) => ({ tier, source, starts_at, ends_at })
@@ -56,5 +57,63 @@ describe('beta grants and the owner\'s View as (CIQ-159)', () => {
     expect(viewedTier(real, null)).toBe(real)
     expect(viewedTier(real, 'nonsense')).toBe(real)
     expect(viewedTier(real, 'peak')).toEqual({ tier: 'peak', name: 'Peak', source: null, endsAt: null, preview: true })
+  })
+})
+
+describe('what each tier includes (CIQ-156)', () => {
+  const tiers = TIERS.map(t => t.key)
+  const rank = v => (v === null ? Infinity : v)
+
+  it('gives every feature a known tier, a unique key and a name', () => {
+    expect(new Set(FEATURES.map(f => f.key)).size).toBe(FEATURES.length)
+    for (const f of FEATURES) {
+      expect(tiers).toContain(f.tier)
+      expect(f.name.length).toBeGreaterThan(5)
+    }
+  })
+
+  it('only grows limits from Free to Peak, and matches the tier a feature starts at', () => {
+    for (const f of FEATURES.filter(f => f.limit)) {
+      expect(Object.keys(f.limit).sort()).toEqual([...tiers].sort())
+      expect(f.per).toBeTruthy()
+      for (let i = 1; i < tiers.length; i++) expect(rank(f.limit[tiers[i]])).toBeGreaterThanOrEqual(rank(f.limit[tiers[i - 1]]))
+      const first = tiers.find(t => f.limit[t] !== 0)
+      expect(first).toBe(f.tier)
+    }
+  })
+
+  it('keeps Free free of AI beyond the 3 questions a month', () => {
+    const freeAi = FEATURES.filter(f => f.ai && includes('free', f.key))
+    expect(freeAi.map(f => f.key)).toEqual(['coachChat'])
+    expect(limitFor('free', 'coachChat')).toBe(3)
+  })
+
+  it('follows the owner\'s decisions of 2026-12-19', () => {
+    expect(PRICES).toEqual({ free: null, base: { month: 12, year: 99 }, peak: { month: 22, year: 199 } })
+    expect([limitFor('base', 'coachChat'), limitFor('peak', 'coachChat')]).toEqual([100, 150])
+    for (const k of ['planBuilder', 'timeOff', 'social', 'connections']) expect(tierFor(k).key).toBe('free')
+    for (const k of ['targetCtl', 'upgradeTest']) expect(tierFor(k).key).toBe('base')
+  })
+
+  it('is written up in docs/tiers.md', () => {
+    const doc = readFileSync(new URL('../../docs/tiers.md', import.meta.url), 'utf8')
+    for (const f of FEATURES) expect(doc).toContain(`| ${f.name}`)
+    expect(doc).toContain('$12 a month or $99 a year')
+    expect(doc).toContain('$22 a month or $199 a year')
+  })
+
+  it('answers includes / limitFor for each tier', () => {
+    expect(includes('free', 'upgradeTest')).toBe(false)
+    expect(includes('base', 'upgradeTest')).toBe(true)
+    expect(includes('peak', 'upgradeTest')).toBe(true)
+    expect(includes('free', 'aiPlans')).toBe(false)
+    expect(limitFor('base', 'aiPlans')).toBe(2)
+    expect(limitFor('peak', 'aiPlans')).toBe(null)
+    expect(limitFor('free', 'garage')).toBe(2)
+    expect(limitFor('base', 'garage')).toBe(null)
+    expect(limitFor('base', 'readiness')).toBe(null)
+    expect(includes('base', 'nonsense')).toBe(false)
+    expect(limitFor(undefined, 'coachChat')).toBe(3)
+    expect(tierFor('nonsense')).toBe(null)
   })
 })

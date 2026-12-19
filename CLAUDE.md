@@ -185,7 +185,7 @@ src/
     raceResults.js            race results (CIQ-55): cleanResult(), parseRaceTime(), resultText(), splitRaces()
     rideRecords.js            whole-ride bests for My profile (CIQ-55): rideRecords(), wattsPerKg()
     aiSpend.js                AI spend by job (CIQ-151): JOB_LABELS, spendRows(), cacheShare(), dollars(), modelName()
-    tiers.js                  plan tiers (CIQ-157): TIERS, SOURCES, inForce(), currentTier() (the best grant in force, else Free), atLeast(), tierLine(); beta testers (CIQ-159): BETA (Base until 2027-08-31), grantEnd(), the owner's View as (viewedTier(), VIEW_AS_KEY)
+    tiers.js                  plan tiers (CIQ-157): what each includes and costs (CIQ-156): FEATURES (tier, limits, coming), PRICES, includes(), limitFor(), tierFor(); TIERS, SOURCES, inForce(), currentTier() (the best grant in force, else Free), atLeast(), tierLine(); beta testers (CIQ-159): BETA (Base until 2027-08-31), grantEnd(), the owner's View as (viewedTier(), VIEW_AS_KEY)
     ctlPath.js                target CTL for a goal race and the path to it (CIQ-184): CTL_PATH, suggestTarget(), ctlPath(), pathOn(), rampCheck(), pathGap(), pathPoints(), taperDays(), cleanPath()
     trackFiles.js             .gpx / .tcx ride files (CIQ-148): readTrack(), trackKind(), trackSport(), normalizedPower(), localDate(); also used by server/uploads.cjs
     exportArchive.js          ride history from an export file (CIQ-148): IMPORT, rideFileKind(), stravaActivities(), preSkip(), judgeRide(), importSummary(), sinceDate()
@@ -410,6 +410,7 @@ supabase/tests/rls_groups.sql    what group members can and can't see of each ot
 | Which apps can be connected, the Connections list, the first-sign-in step | `lib/connections.js`, `hooks/useConnections.js`, `components/connections/`, `profile/ConnectApps.jsx` |
 | Beta testers: invite, remove, who's admin | `server/admin.cjs`, `services/testersApi.js`, `layout/TestersCard.jsx`, `app_admins` |
 | The landing page and waitlist | `sections/landing/`, `services/waitlistApi.js`, `waitlist` table |
+| What Free / Base / Peak include and cost (features, limits, prices) | `FEATURES` / `PRICES` in `lib/tiers.js`, then the table in `docs/tiers.md` (a test keeps them in step) |
 | A rider's tier (who has Free / Base / Peak, grants, end dates, testers' grants, View as) | `docs/tiers.md`, `lib/tiers.js` (`BETA`), `services/tierApi.js`, `hooks/useTier.js`, `grantBeta()` in `server/riders.cjs`, `/testers/:id/tier` in `server/admin.cjs`, `layout/TesterTier.jsx`, `entitlements` table, Your plan in `account/AccountPage.jsx` |
 | The account home (plan, apps, data, launch) | `sections/account/AccountPage.jsx`, `Home` in `App.jsx`, `lib/authLink.js` |
 | Sign-up: the switch, limit, captcha, emails | `server/signup.cjs`, `server/riders.cjs`, `layout/SignupSettings.jsx`, `sections/landing/SignupForm.jsx`, `app_settings` |

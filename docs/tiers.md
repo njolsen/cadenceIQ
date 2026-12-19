@@ -1,8 +1,53 @@
 # Plans and tiers
 
-CadenceIQ has three tiers: **Free**, **Base** and **Peak**. What each includes and costs is
-CIQ-156 (Free agreed 2026-12-14: no AI beyond 3 questions a month); this page records how a
-rider gets a tier and the owner's decisions about it.
+CadenceIQ has three tiers: **Free**, **Base** and **Peak**. This page records what each includes
+and costs (CIQ-156), how a rider gets a tier, and the owner's decisions about it.
+
+## What each tier includes (CIQ-156)
+
+The list lives once in code: `FEATURES` and `PRICES` in `src/lib/tiers.js` (`includes()`,
+`limitFor()`, `tierFor()`). This table is written from it; `tiers.test.js` checks that every
+feature here is named in it, that limits only grow from Free to Peak, and that nothing in Free
+calls AI beyond the 3 questions. A new rider-facing feature is placed in a tier when its story is
+done (CIQ-165) and added to both.
+
+- **Free: train on your own.** Everything that runs without AI, so a Free rider costs only hosting.
+- **Base: your coach every morning.** $12 a month or $99 a year.
+- **Peak: coached for race season.** $22 a month or $199 a year.
+
+| Feature | Free | Base | Peak |
+|---|---|---|---|
+| Readiness score, with the formula written out | Yes | Yes | Yes |
+| Today's choices and the coach's take, in CadenceIQ's own words | Yes | Yes | Yes |
+| Training calendar and workout builder | Yes | Yes | Yes |
+| Ride your workouts in Zwift or on a Garmin | Yes | Yes | Yes |
+| Every connection: Garmin, Zwift, Whoop, Apple Watch, Oura, calendars, ride files and your history | Yes | Yes | Yes |
+| Analytics: load, performance, health and the journal · days of history | 90 | Unlimited | Unlimited |
+| Season, races and the season plan | Yes | Yes | Yes |
+| Upload your own plan | Yes | Yes | Yes |
+| Build my plan: CadenceIQ builds it from your answers | Yes | Yes | Yes |
+| Build my plan: a ready-made prompt for your own AI chat | Yes | Yes | Yes |
+| Time off: sick or injured, the plan works around it | Yes | Yes | Yes |
+| My Garage: bikes, parts, wear and fits · bikes | 2 | Unlimited | Unlimited |
+| Social: groups, events and the group feed | Yes | Yes | Yes |
+| Ask the AI coach · questions a month | 3 | 100 | 150 |
+| The morning's call worded by the AI coach | — | Yes | Yes |
+| A written review of every week | — | Yes | Yes |
+| AI reads any plan file, or builds your plan · plans a season | — | 2 | Unlimited |
+| What the coach remembers about you | — | Yes | Yes |
+| Race-day form forecast | — | Yes | Yes |
+| Target fitness for your goal race, and the path to it | — | Yes | Yes |
+| Did that upgrade make me faster? A guided test | — | Yes | Yes |
+| Stronger AI models for the coach and your plans (coming) | — | — | Yes |
+| The coach adapts your plan as the weeks go (coming) | — | — | Yes |
+| Race-day strategy (coming) | — | — | Yes |
+| Early access to new features | — | — | Yes |
+
+AI allowances are checked against cost: a rider who uses the whole allowance should cost under
+20% of the price in AI (Base about $2.40 a month, Peak about $4.40). Chat starts on the small
+model and hands over to the bigger one when needed (CIQ-153); Peak's stronger models and the
+per-tier checks come with CIQ-160. Nothing is enforced yet: the gate is CIQ-158 and the comparison
+riders see is CIQ-161. Billing is CIQ-42.
 
 ## How a rider's tier is decided (CIQ-157)
 
@@ -32,5 +77,9 @@ rider gets a tier and the owner's decisions about it.
 
 | Date | Decision |
 |---|---|
+| 2026-12-14 | Three tiers, more AI the higher the tier; Free with no AI beyond 3 coach questions a month (Free riders upload their own plan or copy the prompt; AI doesn't build it for them) |
 | 2026-12-14 | Beta testers use the middle and upper tiers to get the most testing in: Base free, Peak for the most involved |
-| open | **What testers get after the beta** (e.g. a free year of Base). Until decided, beta grants end on August 31, 2027 and testers drop to Free |
+| 2026-12-19 | Prices: Base $12 a month / $99 a year, Peak $22 / $199 |
+| 2026-12-19 | Coach chat: 100 questions a month on Base, 150 on Peak (stronger model, small model first) |
+| 2026-12-19 | Features built since 2026-12-14: Build my plan by CadenceIQ's rules, time off, the group feed, Apple Watch and Oura in Free; target CTL and the upgrade test in Base |
+| 2026-12-19 | **After the beta, testers get a free year of Base** (to August 31, 2028). Built in CIQ-197; until then beta grants end on August 31, 2027 |
