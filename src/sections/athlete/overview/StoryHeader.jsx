@@ -83,7 +83,7 @@ export default function StoryHeader({ day, scores, whoopState, readOnly, headlin
       <div className="px-5 sm:px-7 pt-4 pb-5 flex flex-col gap-5" style={{ backgroundColor: 'var(--color-navy)', color: 'var(--color-white)' }}>
         <DayNav {...nav} dark />
 
-        <div className="flex items-center gap-4 sm:gap-5">
+        <div className="flex items-center gap-4 sm:gap-5" data-tour="ring">
           <div className="sm:hidden"><Ring readiness={scores.readiness} estimated={scores.cap?.key === 'noData'} size={72} /></div>
           <div className="hidden sm:block"><Ring readiness={scores.readiness} estimated={scores.cap?.key === 'noData'} size={104} /></div>
           <div className="min-w-0 flex flex-col gap-1.5">

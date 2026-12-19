@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import { Link, NavLink } from 'react-router-dom'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { useProfile } from '../../context/ProfileContext'
 import Avatar from '../Avatar'
 import Logo from '../Logo'
@@ -14,6 +14,7 @@ import CalendarLinks from '../connections/CalendarLinks'
 import { useConnections } from '../../hooks/useConnections'
 import { OPEN_SETTINGS, SETTINGS_PARAM } from '../../lib/connections'
 import { HOME_PATH, HOME_LABEL, goOverview } from '../../lib/nav'
+import { startTour } from '../../lib/tour'
 
 const NAV_ITEMS = [
   { to: '/athlete',   label: 'Athlete' },
@@ -98,6 +99,7 @@ function LegalLinks() {
 export default function TopNav() {
   const { profile } = useProfile()
   const { user, signOut } = useAuth()
+  const navigate = useNavigate()
   const [dropOpen, setDropOpen] = useState(false)
   // Sent here from another page (the account page's Manage connections): ?settings=<section>
   // opens Settings there; the effect below tidies the address.
@@ -129,6 +131,14 @@ export default function TopNav() {
   }, [])
 
   // Already on the Athlete page: back to the Overview tab and today, at the top.
+  // Take the tour (CIQ-191): back to today's Overview, then the tour runs over it.
+  function takeTour() {
+    setDropOpen(false)
+    navigate(HOME_PATH)
+    goOverview()
+    startTour()
+  }
+
   function goHome() {
     setDropOpen(false)
     goOverview()
@@ -175,6 +185,7 @@ export default function TopNav() {
       <div ref={dropRef} className="relative flex items-center shrink-0">
         <button
           onClick={() => setDropOpen(o => !o)}
+          aria-label="Your menu" aria-expanded={dropOpen}
           className="rounded-full transition-all"
           style={{ outline: dropOpen ? '2px solid rgb(var(--rgb-white) / 0.50)' : '2px solid rgb(var(--rgb-white) / 0.22)', outlineOffset: 2 }}
         >
@@ -206,6 +217,11 @@ export default function TopNav() {
                 {item.label}
               </button>
             ))}
+            <button onClick={takeTour}
+              className="w-full text-left px-4 py-2.5 text-sm font-medium transition-colors hover:bg-black/[0.04]"
+              style={{ color: 'var(--color-text)' }}>
+              Take the tour
+            </button>
             {user && (
               <div style={{ borderTop: 'var(--border)' }} className="mt-1 pt-1">
                 <p className="px-4 pt-1.5 text-[11px] truncate" style={{ color: 'var(--color-text-muted)' }}>{user.email}</p>

@@ -53,7 +53,7 @@ export default function WeekStrip({ strip, booked = {}, onOpenCalendar }) {
   const { days, planned, doneTss, target, nextWeek, race } = strip
   const link = { color: 'var(--color-blue-text)' }
   return (
-    <div className="card px-5 sm:px-7 py-4 flex flex-col gap-3">
+    <div className="card px-5 sm:px-7 py-4 flex flex-col gap-3" data-tour="week">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <div className="flex items-baseline gap-3">
           <p className="section-title">{planned ? 'Where this leaves the plan' : 'This week'}</p>

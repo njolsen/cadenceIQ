@@ -35,6 +35,8 @@ import { seasonPlan, usualWeek } from './season/seasonPlan'
 import { raceForecasts } from './season/raceForecast'
 
 const TABS = ['Overview', 'Training & Racing Calendar', 'Analytics']
+// The tabs the first-sign-in tour points at (CIQ-191, lib/tour.js).
+const TOUR_TARGET = { 'Training & Racing Calendar': 'tab-calendar', Analytics: 'tab-analytics' }
 
 export default function AthleteSection() {
   const { profile, updateProfile } = useProfile()
@@ -314,7 +316,7 @@ export default function AthleteSection() {
 
   const coachButton = (
     <>
-      <button onClick={() => setCoachOpen(true)} className="shrink-0 rounded px-3 sm:px-3.5 py-1.5 text-sm font-semibold" aria-label="Ask the coach"
+      <button onClick={() => setCoachOpen(true)} data-tour="coach" className="shrink-0 rounded px-3 sm:px-3.5 py-1.5 text-sm font-semibold" aria-label="Ask the coach"
         style={{ border: '1px solid rgb(var(--rgb-blue) / 0.4)', color: 'var(--color-blue-text)', backgroundColor: 'var(--color-surface)' }}><span className="sm:hidden">Coach</span><span className="hidden sm:inline">Ask the coach</span></button>
       <CoachPanel open={coachOpen} onClose={() => setCoachOpen(false)}
         onGo={key => (key === 'overview' ? setActiveTab('Overview') : key === 'calendar' ? setActiveTab('Training & Racing Calendar') : (setAnalyticsTab(key), setActiveTab('Analytics')))} />
@@ -328,6 +330,7 @@ export default function AthleteSection() {
           key={tab}
           role="tab"
           aria-selected={activeTab === tab}
+          data-tour={TOUR_TARGET[tab]}
           onClick={() => { setActiveTab(tab); setAnalyticsTab('Load') }}
           className={`tab-pill whitespace-nowrap -mb-px ${activeTab === tab ? 'active' : ''}`}
         >

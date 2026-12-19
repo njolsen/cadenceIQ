@@ -25,6 +25,7 @@ export default function ConnectApps({ onDone }) {
         style={{ backgroundColor: 'var(--color-surface)', boxShadow: '0 12px 40px rgb(var(--rgb-black) / 0.35)' }}>
         <Logo height={30} />
         <div>
+          <p className="label">Step 1 of 3 · then your plan and a short tour</p>
           <h1 className="font-semibold text-base">Connect your apps</h1>
           <p className="text-sm mt-0.5" style={{ color: 'var(--color-text-muted)' }}>
             Your rides, recovery and calendar flow in on their own, so the Overview starts from your real data.
