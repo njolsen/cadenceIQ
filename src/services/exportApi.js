@@ -30,6 +30,7 @@ export const EXPORT_TABLES = [
   { table: 'components', order: ['id'] },
   { table: 'bike_fits', order: ['id'] },
   { table: 'bike_builds', order: ['id'] },
+  { table: 'upgrade_tests', order: ['id'] },  // CIQ-195
   { table: 'parts', order: ['id'] },
   { table: 'feedback', order: ['id'] },
   { table: 'sync_runs', order: ['id'] },
