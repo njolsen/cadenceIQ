@@ -3,6 +3,7 @@ import TopNav from './TopNav'
 import FtpBanner from './FtpBanner'
 import RateLimitNotice from './RateLimitNotice'
 import FeedbackButton from '../FeedbackButton'
+import TourGate from '../tour/TourGate'
 
 export default function AppShell() {
   return (
@@ -15,6 +16,7 @@ export default function AppShell() {
         <Outlet />
       </main>
       <FeedbackButton />
+      <TourGate />
     </div>
   )
 }

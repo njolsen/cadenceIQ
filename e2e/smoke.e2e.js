@@ -55,6 +55,21 @@ test.describe('signed in', () => {
   })
 
   // CIQ-187: the logo is home, from another page, another tab or an earlier day.
+  // CIQ-191: the tour replays from the avatar menu over today's Overview; Esc ends it.
+  test('Take the tour', async ({ page }) => {
+    await page.goto('/equipment')
+    await page.getByRole('button', { name: 'Your menu' }).click()
+    await page.getByRole('button', { name: 'Take the tour' }).click()
+    const tour = page.getByRole('dialog', { name: 'Your readiness' })
+    await expect(tour).toBeVisible({ timeout: 15000 })
+    await expect(page).toHaveURL(/\/athlete$/)
+    await expect(tour.getByText(/Tour · 1 of \d/)).toBeVisible()
+    await tour.getByRole('button', { name: 'Next' }).click()
+    await expect(page.getByRole('dialog', { name: "Today's choices" })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  })
+
   test('the logo goes to the Overview', async ({ page }) => {
     const logo = page.getByRole('link', { name: 'CadenceIQ, go to your Overview' })
     await page.goto('/equipment')

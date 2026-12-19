@@ -21,7 +21,7 @@ const COLUMNS = 'first_name, last_name, location, ftp, weight_kg, zones, avatar_
 export const EMPTY_PROFILE = {
   firstName: '', lastName: '', location: '', ftp: null, weight: null, zones: null, avatarUrl: null,
   units: 'imperial', timezone: 'UTC', setupDoneAt: null, setupDone: false,
-  raceCategories: {}, usacLicense: null, onboarding: { skipped: [], hiddenAt: null, appsSeenAt: null, planSeenAt: null, planStart: null },
+  raceCategories: {}, usacLicense: null, onboarding: { skipped: [], hiddenAt: null, appsSeenAt: null, planSeenAt: null, planStart: null, tourSeenAt: null, stravaWaitlistAt: null },
   consentVersion: null, consentAt: null, coachIntake: null, healthSource: null,
 }
 
@@ -41,9 +41,12 @@ function cleanOnboarding(o) {
   const skipped = Array.isArray(o?.skipped) ? [...new Set(o.skipped.filter(k => typeof k === 'string'))] : []
   const when = v => (typeof v === 'string' ? v : null)
   // planSeenAt: the first-sign-in plan step was answered (CIQ-102); planStart: the flow it asked
-  // for ('build' | 'upload'), opened once by the Athlete page and then cleared.
+  // for ('build' | 'upload'), opened once by the Athlete page and then cleared. tourSeenAt: the
+  // first-sign-in tour was finished or skipped (CIQ-191). stravaWaitlistAt: Tell me when it opens
+  // (CIQ-140).
   return {
     skipped, hiddenAt: when(o?.hiddenAt), appsSeenAt: when(o?.appsSeenAt), planSeenAt: when(o?.planSeenAt),
+    tourSeenAt: when(o?.tourSeenAt), stravaWaitlistAt: when(o?.stravaWaitlistAt),
     planStart: PLAN_STARTS.includes(o?.planStart) ? o.planStart : null,
   }
 }

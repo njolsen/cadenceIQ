@@ -122,7 +122,7 @@ export default function TodayOptions({ timeline, result, saved, choice, readOnly
       {/* The last 7 days against the usual week is the coach's reason now (CIQ-193), said once. */}
       <p className="section-title mb-3">Today</p>
       {timeline}
-      <div className="grid sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x" style={{ borderTop: 'var(--border)', borderColor: 'var(--color-border)' }}>
+      <div data-tour="choices" className="grid sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x" style={{ borderTop: 'var(--border)', borderColor: 'var(--color-border)' }}>
         {options.map(o => {
           const picked = isPicked(choice, o)
           return (
