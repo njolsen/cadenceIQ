@@ -10,6 +10,7 @@ import AccountPage from './sections/account/AccountPage'
 import { cameFromEmailLink } from './lib/authLink'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { ProfileProvider } from './context/ProfileContext'
+import { TierProvider } from './context/TierContext'
 import { StravaProvider } from './context/StravaContext'
 import ConnectAppsGate from './components/profile/ConnectAppsGate'
 import PlanSetupGate from './components/profile/PlanSetupGate'
@@ -51,6 +52,7 @@ function SignedInApp() {
   return (
     <AuthGate>
       <ProfileProvider>
+        <TierProvider>
         <StravaProvider>
           <ConnectAppsGate>
             <PlanSetupGate>
@@ -66,6 +68,7 @@ function SignedInApp() {
             </PlanSetupGate>
           </ConnectAppsGate>
         </StravaProvider>
+        </TierProvider>
       </ProfileProvider>
     </AuthGate>
   )

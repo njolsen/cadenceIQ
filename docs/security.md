@@ -253,6 +253,7 @@ values and no deployment addresses.
 | 2026-12-12 | Vercel domains, Cloudflare DNS | cadenceiqcycling.com added (www → apex 308); A + CNAME records, DNS only | CIQ-68 | Claude, owner |
 | 2026-12-12 | Cloudflare Registrar | bought cadenceiqcycling.com (auto-renew on) | CIQ-68 | owner |
 | 2026-12-19 | Supabase schema + data | `entitlements.source` may be `thanks`: the thank-you year of Base after the beta (owner's decision 2026-12-19), migration `20261219300000_thank_you_year.sql`; the 2 testers with a beta grant got it (Base, 2027-08-31 23:59:59 → 2028-08-31 23:59:59 UTC); new testers get both grants at invite / sign-up, only while the beta is on. Same table, policies and grants; RLS OK (35 tables), advisors unchanged. Privacy policy names it, `POLICY_VERSION` 2026-12-19.3 | CIQ-197 | Claude |
+| 2026-12-19 | API access control | The AI routes (coach ask / story / review, plan AI read / build) and the overnight reviews check the rider's plan on the server (`server/tierGate.cjs`, service-key read of `entitlements` + `app_admins`; fails closed with 503); no new data stored, no new service | CIQ-158 | Claude |
 
 ## 9. Routine
 

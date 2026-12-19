@@ -22,6 +22,7 @@ const { getAdmin } = require('./supabaseAdmin.cjs')
 const { jobModel, coachGate, recordUsage, loadCoachSettings } = require('./coachLimits.cjs')
 const { weekFacts, reviewParams, reviewFromMessage, reviewableWeek, addDays } = require('./coachReview.cjs')
 const { allUsers, isRemoved } = require('./riders.cjs')
+const { riderHas } = require('./tierGate.cjs')
 
 const BATCH_KIND = 'review'
 const NO_AI_HEALTH_OVERNIGHT = ['whoop']
@@ -60,6 +61,7 @@ async function submitWeeklyReviews({ db = getAdmin(), client, apiKey = process.e
     // far; a batch's cost lands when it's collected, at half the price of asking by day).
     const g = await coachGate({ db, apiKey, model, userId, now })
     if (!g.on) continue
+    if (!(await riderHas(db, userId, 'weeklyReview'))) continue // written reviews are part of Base (CIQ-158)
     const facts = await weekFacts({ db, userId, today, noAiHealth: NO_AI_HEALTH_OVERNIGHT }, week)
     if (!facts?.rides.length) continue // a week with no ride the coach may read gets no review
     requests.push({ userId, custom_id: `r-${requests.length + 1}`, params: reviewParams(model, facts) })

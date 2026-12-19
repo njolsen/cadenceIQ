@@ -30,7 +30,7 @@ export default [
       'react/no-unescaped-entities': 'off',
       'react-refresh/only-export-components': [
         'warn',
-        { allowConstantExport: true, allowExportNames: ['useProfile', 'useAuth', 'useStrava'] },
+        { allowConstantExport: true, allowExportNames: ['useProfile', 'useAuth', 'useStrava', 'useTier', 'useFeature'] },
       ],
     },
   },

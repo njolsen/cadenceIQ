@@ -78,3 +78,10 @@ export function sessionScript(me) {
     user: { id: me, email: 'rider@test.invalid', aud: 'authenticated', role: 'authenticated' },
   }))
 }
+
+// A plan for the signed-in rider (CIQ-158): their entitlements rows, as `grantRoute(tier)` for
+// page.route(`${SUPABASE}/rest/v1/entitlements**`, …). 'free' = no grant.
+export function grantRoute(tier) {
+  const rows = tier === 'free' ? [] : [{ tier, source: 'owner', starts_at: '2026-01-01T00:00:00Z', ends_at: null }]
+  return route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(rows) })
+}

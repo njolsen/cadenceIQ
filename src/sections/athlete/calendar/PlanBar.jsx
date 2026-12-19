@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react'
 import { planProgress } from './planProgress'
 import { ctlPath, pathGap, taperDays } from '../../../lib/ctlPath'
 import TargetCtlField from './TargetCtlField'
+import Locked from '../../../components/Locked'
+import { useFeature } from '../../../hooks/useTier'
 
 const muted = { color: 'var(--color-text-muted)' }
 const shortDate = iso => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
@@ -16,6 +18,7 @@ export default function PlanBar({ plan, workouts, activityByDate, races, today, 
   const [busy, setBusy] = useState(false)
   const [editing, setEditing] = useState(null) // the target as typed while editing | null
   const [savingTarget, setSavingTarget] = useState(false)
+  const ctlGate = useFeature('targetCtl')
   const rides = useMemo(() => Object.values(activityByDate).flat(), [activityByDate])
   const p = planProgress({ plan, workouts, rides, day: today })
   const goal = races.find(r => r.id === plan.goalRaceId) ?? null
@@ -85,10 +88,11 @@ export default function PlanBar({ plan, workouts, activityByDate, races, today, 
               {plan.ctlTarget ? (
                 <>Target CTL <span className="data-value font-semibold" style={{ color: 'var(--color-text)' }}>{plan.ctlTarget.target}</span> by {shortDate(plan.ctlTarget.peakDate)}
                   {gap && <> · today <span className="data-value">{gap.ctl}</span>, path <span className="data-value">{gap.path}</span>: <span className="font-semibold" style={{ color: 'var(--color-text)' }}>{gap.text}</span></>}
-                  {raceAhead && <> · <button onClick={() => setEditing(String(plan.ctlTarget.target))} className="font-semibold" style={{ color: 'var(--color-blue-text)' }}>Change</button></>}
+                  {raceAhead && ctlGate.can && <> · <button onClick={() => setEditing(String(plan.ctlTarget.target))} className="font-semibold" style={{ color: 'var(--color-blue-text)' }}>Change</button></>}
                 </>
               ) : (
-                <button onClick={() => setEditing('')} className="font-semibold" style={{ color: 'var(--color-blue-text)' }}>Set a target CTL for {raceAhead.name}</button>
+                !ctlGate.ready ? null : !ctlGate.can ? <Locked compact feature="targetCtl" note={`Set a target CTL for ${raceAhead.name}`} />
+                  : <button onClick={() => setEditing('')} className="font-semibold" style={{ color: 'var(--color-blue-text)' }}>Set a target CTL for {raceAhead.name}</button>
               )}
             </span>
           ) : (

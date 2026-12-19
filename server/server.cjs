@@ -33,6 +33,7 @@ const { coachRouter }                                                           
 const { storyRouter }                                                               = require('./coachStory.cjs')
 const { reviewRouter }                                                              = require('./coachReview.cjs')
 const { planAiRouter }                                                              = require('./planAi.cjs')
+const { requireFeature }                                                            = require('./tierGate.cjs')
 const { rateLimit }                                                                 = require('./rateLimit.cjs')
 const { debugLog }                                                                  = require('./utils.cjs')
 
@@ -97,6 +98,11 @@ app.use('/api', rateLimit('rider'))
 // calls a provider on demand, and BikeReg.
 const POST_ONLY = mw => (req, res, next) => (req.method === 'POST' ? mw(req, res, next) : next())
 app.use(['/api/coach/ask', '/api/coach/story', '/api/coach/review', '/api/plan-ai/read', '/api/plan-ai/build'], POST_ONLY(rateLimit('ai')))
+// What the rider's tier includes (CIQ-158, lib/tiers.js FEATURES): enforced here, before the AI runs.
+app.use('/api/coach/ask', POST_ONLY(requireFeature('coachChat')))
+app.use('/api/coach/story', POST_ONLY(requireFeature('aiStory')))
+app.use('/api/coach/review', POST_ONLY(requireFeature('weeklyReview')))
+app.use(['/api/plan-ai/read', '/api/plan-ai/build'], POST_ONLY(requireFeature('aiPlans')))
 app.post('/api/activities/upload', rateLimit('upload'))
 app.post(['/api/strava/connect', '/api/garmin/connect', '/api/oura/connect', '/api/google/connect', '/api/whoop/connect',
   '/api/oura/sync', '/api/apple/key', '/api/admin/invite'], rateLimit('connect'))

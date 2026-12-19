@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { currentTier, inForce, atLeast, tierLine, TIERS, BETA, grantEnd, grantEndsOn, viewedTier, betaGrants, betaOn, upcomingGrant, upcomingLine, SOURCES, FEATURES, PRICES, includes, limitFor, tierFor } from './tiers'
+import { currentTier, inForce, atLeast, tierLine, TIERS, BETA, grantEnd, grantEndsOn, viewedTier, betaGrants, betaOn, upcomingGrant, upcomingLine, SOURCES, FEATURES, PRICES, includes, limitFor, tierFor, featureOf, ADMIN_TIER, unlockTier } from './tiers'
 
 const NOW = Date.parse('2026-12-17T12:00:00Z')
 const row = (tier, source, starts_at, ends_at = null) => ({ tier, source, starts_at, ends_at })
@@ -150,5 +150,27 @@ describe('the thank-you year after the beta (CIQ-197)', () => {
     expect(upcomingGrant([], NOW)).toBe(null)
     expect(upcomingLine(null)).toBe(null)
     expect(SOURCES.thanks).toBe('Thank-you year for beta testers')
+  })
+})
+
+describe('the gate (CIQ-158)', () => {
+  it('gives every feature a lock can name a preview for: a blurb on everything past Free and on Free limits', () => {
+    for (const f of FEATURES.filter(f => f.tier !== 'free' || f.limit)) expect(f.blurb, f.key).toMatch(/\.$/)
+  })
+  it('counts an admin as Peak, like the server', () => {
+    expect(ADMIN_TIER.tier).toBe('peak')
+    expect(FEATURES.every(f => includes(ADMIN_TIER.tier, f.key))).toBe(true)
+  })
+  it('points a lock at the tier that has the feature, or that gives more of a Free one', () => {
+    expect(unlockTier('weeklyReview').key).toBe('base')
+    expect(unlockTier('earlyAccess').key).toBe('peak')
+    expect(unlockTier('garage').key).toBe('base')
+    expect(unlockTier('coachChat').key).toBe('base')
+    expect(unlockTier('readiness')).toBeNull()
+    expect(unlockTier('nope')).toBeNull()
+  })
+  it('finds a feature by key, and nothing for an unknown one', () => {
+    expect(featureOf('garage').limit.free).toBe(2)
+    expect(featureOf('nope')).toBeUndefined()
   })
 })

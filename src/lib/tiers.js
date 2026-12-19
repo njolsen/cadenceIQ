@@ -121,28 +121,28 @@ export const FEATURES = [
   { key: 'calendar', name: 'Training calendar and workout builder', tier: 'free', stories: ['CIQ-9'] },
   { key: 'workoutExport', name: 'Ride your workouts in Zwift or on a Garmin', tier: 'free', stories: ['CIQ-24', 'CIQ-25'] },
   { key: 'connections', name: 'Every connection: Garmin, Zwift, Whoop, Apple Watch, Oura, calendars, ride files and your history', tier: 'free', stories: ['CIQ-94', 'CIQ-148', 'CIQ-168', 'CIQ-170'] },
-  { key: 'analytics', name: 'Analytics: load, performance, health and the journal', tier: 'free', limit: { free: 90, base: null, peak: null }, per: 'days of history', stories: ['CIQ-15', 'CIQ-19'] },
+  { key: 'analytics', name: 'Analytics: load, performance, health and the journal', blurb: 'Your whole ride history in the charts, not only the last 90 days.', tier: 'free', limit: { free: 90, base: null, peak: null }, per: 'days of history', stories: ['CIQ-15', 'CIQ-19'] },
   { key: 'season', name: 'Season, races and the season plan', tier: 'free', stories: ['CIQ-8', 'CIQ-36'] },
   { key: 'planUpload', name: 'Upload your own plan', tier: 'free', stories: ['CIQ-87'] },
   { key: 'planBuilder', name: 'Build my plan: CadenceIQ builds it from your answers', tier: 'free', stories: ['CIQ-183'] },
   { key: 'planPrompt', name: 'Build my plan: a ready-made prompt for your own AI chat', tier: 'free', stories: ['CIQ-92'] },
   { key: 'timeOff', name: 'Time off: sick or injured, the plan works around it', tier: 'free', stories: ['CIQ-181', 'CIQ-182'] },
-  { key: 'garage', name: 'My Garage: bikes, parts, wear and fits', tier: 'free', limit: { free: 2, base: null, peak: null }, per: 'bikes', stories: ['CIQ-11', 'CIQ-54'] },
+  { key: 'garage', name: 'My Garage: bikes, parts, wear and fits', blurb: 'Every bike in your garage, with its parts, wear and fits.', tier: 'free', limit: { free: 2, base: null, peak: null }, per: 'bikes', stories: ['CIQ-11', 'CIQ-54'] },
   { key: 'social', name: 'Social: groups, events and the group feed', tier: 'free', stories: ['CIQ-55', 'CIQ-194'] },
-  { key: 'coachChat', name: 'Ask the AI coach', tier: 'free', ai: true, limit: { free: 3, base: 100, peak: 150 }, per: 'questions a month', stories: ['CIQ-72'] },
+  { key: 'coachChat', name: 'Ask the AI coach', blurb: 'Ask the coach about your training, from your own numbers.', tier: 'free', ai: true, limit: { free: 3, base: 100, peak: 150 }, per: 'questions a month', stories: ['CIQ-72'] },
   // Base: your coach every morning.
-  { key: 'aiStory', name: "The morning's call worded by the AI coach", tier: 'base', ai: true, stories: ['CIQ-71'] },
-  { key: 'weeklyReview', name: 'A written review of every week', tier: 'base', ai: true, stories: ['CIQ-74', 'CIQ-154'] },
-  { key: 'aiPlans', name: 'AI reads any plan file, or builds your plan', tier: 'base', ai: true, limit: { free: 0, base: 2, peak: null }, per: 'plans a season', stories: ['CIQ-88', 'CIQ-93'] },
-  { key: 'coachMemory', name: 'What the coach remembers about you', tier: 'base', stories: ['CIQ-73'] },
-  { key: 'raceForecast', name: 'Race-day form forecast', tier: 'base', stories: ['CIQ-37'] },
-  { key: 'targetCtl', name: 'Target fitness for your goal race, and the path to it', tier: 'base', stories: ['CIQ-184'] },
-  { key: 'upgradeTest', name: 'Did that upgrade make me faster? A guided test', tier: 'base', stories: ['CIQ-195'] },
+  { key: 'aiStory', name: "The morning's call worded by the AI coach", blurb: 'The AI coach writes your morning in a short paragraph, from the same numbers the score uses.', tier: 'base', ai: true, stories: ['CIQ-71'] },
+  { key: 'weeklyReview', name: 'A written review of every week', blurb: 'Every finished week, the coach writes what went well, what to watch and what next week needs.', tier: 'base', ai: true, stories: ['CIQ-74', 'CIQ-154'] },
+  { key: 'aiPlans', name: 'AI reads any plan file, or builds your plan', blurb: 'Send any plan file to the AI to put it in the CadenceIQ format, or have it build a plan from your answers.', tier: 'base', ai: true, limit: { free: 0, base: 2, peak: null }, per: 'plans a season', stories: ['CIQ-88', 'CIQ-93'] },
+  { key: 'coachMemory', name: 'What the coach remembers about you', blurb: "Tell the coach what to keep in mind: an old injury, the days you can't ride, how you like to train.", tier: 'base', stories: ['CIQ-73'] },
+  { key: 'raceForecast', name: 'Race-day form forecast', blurb: 'Your projected form on each race morning, from the plan ahead, and what to change to arrive fresh.', tier: 'base', stories: ['CIQ-37'] },
+  { key: 'targetCtl', name: 'Target fitness for your goal race, and the path to it', blurb: 'Set the fitness you want on race day and see the path there, week by week, and how steep it is.', tier: 'base', stories: ['CIQ-184'] },
+  { key: 'upgradeTest', name: 'Did that upgrade make me faster? A guided test', blurb: 'A guided test on your own course that says whether a new part really made you faster.', tier: 'base', stories: ['CIQ-195'] },
   // Peak: coached for race season.
-  { key: 'strongerModels', name: 'Stronger AI models for the coach and your plans', tier: 'peak', ai: true, stories: ['CIQ-160'], coming: true },
-  { key: 'adaptPlan', name: 'The coach adapts your plan as the weeks go', tier: 'peak', ai: true, stories: ['CIQ-163'], coming: true },
-  { key: 'raceStrategy', name: 'Race-day strategy', tier: 'peak', ai: true, stories: ['CIQ-164'], coming: true },
-  { key: 'earlyAccess', name: 'Early access to new features', tier: 'peak', stories: [] },
+  { key: 'strongerModels', name: 'Stronger AI models for the coach and your plans', blurb: "The coach and your plans on Anthropic's stronger models.", tier: 'peak', ai: true, stories: ['CIQ-160'], coming: true },
+  { key: 'adaptPlan', name: 'The coach adapts your plan as the weeks go', blurb: "The coach moves and resizes your sessions as the weeks go, from how you're riding.", tier: 'peak', ai: true, stories: ['CIQ-163'], coming: true },
+  { key: 'raceStrategy', name: 'Race-day strategy', blurb: 'A plan for race day: pacing, fuelling and where to spend your matches.', tier: 'peak', ai: true, stories: ['CIQ-164'], coming: true },
+  { key: 'earlyAccess', name: 'Early access to new features', blurb: 'New features before everyone else.', tier: 'peak', stories: [] },
 ]
 const FEATURE = Object.fromEntries(FEATURES.map(f => [f.key, f]))
 
@@ -163,6 +163,24 @@ export function limitFor(tier, key) {
   const t = TIER[tier] ? tier : 'free'
   return f.limit[t]
 }
+
+// The lowest tier a lock points to (CIQ-158): the tier that has the feature, or for a Free
+// feature with a limit, the first tier that gives more of it ('More in Base').
+export function unlockTier(key) {
+  const f = FEATURE[key]
+  if (!f) return null
+  if (f.tier !== 'free') return TIER[f.tier]
+  if (!f.limit) return null // every plan has all of it
+  const more = TIERS.find(t => t.rank > 0 && (f.limit[t.key] == null || f.limit[t.key] > (f.limit.free ?? 0)))
+  return more ?? null
+}
+
+// The feature's definition, or undefined.
+export const featureOf = key => FEATURE[key]
+
+// What the gate counts an admin as (CIQ-158): Peak, given by CadenceIQ; the server does the same
+// (server/tierGate.cjs). View as previews a lower tier on top of it.
+export const ADMIN_TIER = { tier: 'peak', name: 'Peak', source: 'owner', endsAt: null }
 
 // The lowest tier that has a feature (for 'Included in Base'), or null.
 export const tierFor = key => (FEATURE[key] ? TIER[FEATURE[key].tier] : null)

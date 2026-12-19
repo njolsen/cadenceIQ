@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import Locked from '../../components/Locked'
 import { useProfile } from '../../context/ProfileContext'
 import { distanceUnit, distanceToDisplay, distanceFromDisplay, formatDistance } from '../../lib/units'
 import { todayIso } from '../../lib/dates'
@@ -27,7 +28,7 @@ function BlurInput({ value, onSave, type = 'text', className, style, placeholder
 // One bike or piece of equipment: header with wear summary, details, groupset/wheelset,
 // components and (bikes only) photo and fits. Every edit is saved through the on… props;
 // photo = { url, available, onAttach, onRemove } (CIQ-65).
-export default function BikeCard({ bike, components, fits, weightKg, photo, open, onToggle, onUpdateBike, onDefault, onRetire, onAddComponent, onUpdateComponent, onRetireComponent, onSaveFit, fitReports, gear }) {
+export default function BikeCard({ bike, components, fits, weightKg, photo, open, onToggle, onUpdateBike, onDefault, onRetire, onAddComponent, onUpdateComponent, onRetireComponent, onSaveFit, fitReports, gear, readOnly = false }) {
   const { profile: { units } } = useProfile()
   const unit = distanceUnit(units)
   const [openComp, setOpenComp] = useState(null)
@@ -93,7 +94,12 @@ export default function BikeCard({ bike, components, fits, weightKg, photo, open
         </svg>
       </div>
 
-      {open && <>
+      {open && <fieldset disabled={readOnly} className="contents">
+        {readOnly && (
+          <div className="px-5 py-3" style={rowStyle}>
+            <Locked feature="garage" note="Free keeps 2 bikes to edit. This one stays here with its history, read-only; retire a bike or move to Base to edit it." />
+          </div>
+        )}
         {/* ── Details: name, odometer, purchase date ── */}
         <div className="px-5 py-3 grid grid-cols-2 sm:grid-cols-3 gap-4 items-end" style={rowStyle}>
           <label className="block col-span-2 sm:col-span-1">
@@ -192,7 +198,7 @@ export default function BikeCard({ bike, components, fits, weightKg, photo, open
         )}
 
         {isBike && <BikeFitPanel fits={fits} weightKg={weightKg} onSave={onSaveFit} reports={fitReports} />}
-      </>}
+      </fieldset>}
     </div>
   )
 }

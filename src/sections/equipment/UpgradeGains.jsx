@@ -6,6 +6,8 @@ import { loadTests, removeTest, saveTest } from '../../services/upgradeTestsApi'
 import UpgradeTestSetup from './UpgradeTestSetup'
 import UpgradeTestRuns from './UpgradeTestRuns'
 import UpgradeTestResult from './UpgradeTestResult'
+import Locked from '../../components/Locked'
+import { useFeature } from '../../hooks/useTier'
 import { equipmentChanges } from './upgradeGains'
 import { PACING, COURSE_KINDS, runCandidates, testResult } from './upgradeTest'
 
@@ -21,6 +23,9 @@ export default function UpgradeGains({ garage, units, userId }) {
   const [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
+  // Base (CIQ-158): a new test or changes need it; a test already set up stays to read and remove.
+  const gate = useFeature('upgradeTest')
+  const canEdit = gate.ready && gate.can
   const tests = useLoad(`upgrade-tests:${userId ?? 'local'}`, () => loadTests(userId))
 
   const change = changes.find(c => c.id === pickedId) ?? changes.find(c => c.linked) ?? changes[0] ?? null
@@ -81,16 +86,16 @@ export default function UpgradeGains({ garage, units, userId }) {
             <p className="text-sm mt-3" style={muted}>Count {change.bikeName}&apos;s rides first (Rides on this bike, in the bike&apos;s card), so its runs can be found.</p>
           )}
           {tests.status === 'ready' && change.linked && (editing || !test) && (
-            !test && !editing ? <WhyTest onStart={() => setEditing(true)} /> : (
+            !test && !editing ? <WhyTest onStart={() => setEditing(true)} ready={gate.ready} locked={gate.ready && !gate.can} /> : (
               <UpgradeTestSetup course={test?.course} busy={busy} onSave={course => save({ course })}
                 onCancel={() => setEditing(false)} />
             )
           )}
           {tests.status === 'ready' && change.linked && test && !editing && (
             <div className="mt-4 space-y-4">
-              <CourseLine course={test.course} onEdit={() => setEditing(true)} onRemove={remove} busy={busy} />
+              <CourseLine course={test.course} onEdit={canEdit ? () => setEditing(true) : null} onRemove={remove} busy={busy} />
               <UpgradeTestResult result={result} units={units} />
-              <UpgradeTestRuns candidates={candidates} runs={test.runs} units={units} busy={busy}
+              <UpgradeTestRuns candidates={candidates} runs={test.runs} units={units} busy={busy || !canEdit}
                 onChange={runs => save({ runs })} />
             </div>
           )}
@@ -101,7 +106,7 @@ export default function UpgradeGains({ garage, units, userId }) {
   )
 }
 
-function WhyTest({ onStart }) {
+function WhyTest({ onStart, ready, locked }) {
   return (
     <div className="mt-4 rounded-lg px-4 py-3 text-sm space-y-2" style={{ border: 'var(--border)' }}>
       <p>
@@ -109,9 +114,11 @@ function WhyTest({ onStart }) {
         change your speed far more than a new part does, so CadenceIQ doesn&apos;t guess from them.
       </p>
       <p style={muted}>A fair test takes a few rides: one course, ridden the same way 2–3 times before the change and 2–3 times after.</p>
-      <button className="btn-primary text-xs inline-flex items-center gap-1.5" onClick={onStart}>
-        <FlaskConical size={14} strokeWidth={1.75} /> Set up a test
-      </button>
+      {!ready ? null : locked ? <Locked feature="upgradeTest" /> : (
+        <button className="btn-primary text-xs inline-flex items-center gap-1.5" onClick={onStart}>
+          <FlaskConical size={14} strokeWidth={1.75} /> Set up a test
+        </button>
+      )}
     </div>
   )
 }
@@ -123,7 +130,7 @@ function CourseLine({ course, onEdit, onRemove, busy }) {
   return (
     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
       <span><span className="font-medium">{course.name || 'Your test course'}</span> <span style={muted}>· {kind} · {pace}{target}</span></span>
-      <button className="text-xs underline" style={{ color: 'var(--color-blue-text)' }} onClick={onEdit} disabled={busy}>Edit</button>
+      {onEdit && <button className="text-xs underline" style={{ color: 'var(--color-blue-text)' }} onClick={onEdit} disabled={busy}>Edit</button>}
       <button className="text-xs underline" style={muted} onClick={onRemove} disabled={busy}>Remove test</button>
     </div>
   )

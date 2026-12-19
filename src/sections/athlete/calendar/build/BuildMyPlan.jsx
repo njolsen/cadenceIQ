@@ -7,6 +7,8 @@ import { parseDelimited } from '../upload/planFiles'
 import { readPlan } from '../upload/planRead'
 import { buildPlan } from './planBuilder'
 import IntakeField from './IntakeField'
+import Locked from '../../../../components/Locked'
+import { useFeature } from '../../../../hooks/useTier'
 
 const muted = { color: 'var(--color-text-muted)' }
 const link = { color: 'var(--color-blue-text)' }
@@ -29,6 +31,7 @@ export default function BuildMyPlan({ races, activityByDate, today, onClose, onU
   const [showPrompt, setShowPrompt] = useState(false)
   const [ai, setAi] = useState({ on: false, message: null })
   const [building, setBuilding] = useState(null) // null | 'confirm' | 'sending'
+  const aiGate = useFeature('aiPlans')
   const [buildError, setBuildError] = useState(null)
   const [hereError, setHereError] = useState(null)
 
@@ -178,6 +181,8 @@ export default function BuildMyPlan({ races, activityByDate, today, onClose, onU
                   <button disabled className="min-h-[44px] rounded-full text-[13px] font-semibold opacity-50" style={{ border: 'var(--border)', color: 'var(--color-text-muted)' }}>Build it for me</button>
                   <p className="text-[12px]" style={muted}>{ai.message ?? 'Coming when the coach is on'}. Copy prompt works now.</p>
                 </>
+              ) : !aiGate.ready ? null : !aiGate.can ? (
+                <Locked feature="aiPlans" note="The coach writes the plan from your answers. Build my plan and Copy prompt work on every plan." />
               ) : building ? (
                 <div className="rounded-lg px-3 py-2.5 flex flex-col gap-2 text-[12px]" style={{ backgroundColor: 'rgb(var(--rgb-blue) / 0.06)' }}>
                   <p style={{ color: 'var(--color-text)' }}>

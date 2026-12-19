@@ -5,6 +5,8 @@ import { useProfile } from '../../../../context/ProfileContext'
 import { aiReadPlan, loadPlanAiStatus } from '../../../../services/planAiApi'
 import PlanCheck from './PlanCheck'
 import PlanAdd from './PlanAdd'
+import Locked from '../../../../components/Locked'
+import { useFeature } from '../../../../hooks/useTier'
 import TargetCtlField from '../TargetCtlField'
 import { ctlPath, taperDays } from '../../../../lib/ctlPath'
 
@@ -41,6 +43,7 @@ export default function PlanUpload({ races, workouts, today, built, ctl, onSave,
   const [error, setError] = useState(null)
   const [draft, setDraft] = useState(built ?? null)
   const [ai, setAi] = useState({ on: false, message: null })
+  const aiGate = useFeature('aiPlans')
   const nextMonday = useMemo(() => { const m = mondayOf(today); return m === today ? today : addDays(m, 7) }, [today])
   const [startDate, setStartDate] = useState(built?.startDate ?? nextMonday)
   const upcoming = useMemo(() => races.filter(r => r.date >= today).sort((a, b) => a.date.localeCompare(b.date)), [races, today])
@@ -149,7 +152,9 @@ export default function PlanUpload({ races, workouts, today, built, ctl, onSave,
               <div className="rounded-lg px-3 py-2.5 text-[13px]" style={{ border: '1px solid var(--color-medium)', backgroundColor: 'rgb(var(--rgb-medium) / 0.08)' }}>
                 <p style={{ color: 'var(--color-text)' }}>{error.text}</p>
                 {error.format && <p className="mt-1" style={muted}>Nothing was added. An AI chat can put your plan into the right format in a minute: <button onClick={onOpenGuide} className="font-semibold" style={{ color: 'var(--color-blue-text)' }}>How to make a plan file</button></p>}
-                {error.format && file?.buffer && !error.tried && (ai.on ? (
+                {error.format && file?.buffer && !error.tried && (ai.on && aiGate.ready && !aiGate.can ? (
+                  <div className="mt-2.5"><Locked compact feature="aiPlans" note="Let AI read it into the format" /></div>
+                ) : ai.on && !aiGate.ready ? null : ai.on ? (
                   <div className="mt-2.5 pt-2.5 flex flex-col gap-1.5" style={{ borderTop: 'var(--border)' }}>
                     <button onClick={readWithAi} className="btn-primary min-h-[40px] self-start">Let AI read it</button>
                     <p className="text-[12px]" style={muted}>Sends this file&apos;s text to Anthropic&apos;s Claude to put it in the format. You check every session before anything is added.</p>

@@ -5,6 +5,8 @@ import { loadCoachStatus, loadReviews, loadPendingReviews, requestReview } from 
 import { scoreColor } from '../athlete/overview/readiness'
 import { weekStart } from '../athlete/overview/recap'
 import CoachThumbs from '../athlete/coach/CoachThumbs'
+import Locked from '../../components/Locked'
+import { useFeature } from '../../hooks/useTier'
 import { weekReview, defaultWeek, canReview, weekLabel, REVIEW_WEEKS } from './weeklyReview'
 import { KIND_LABEL, ADHERENCE_STYLE as ADHERENCE } from './journal'
 
@@ -73,6 +75,7 @@ export default function WeeklyReview({ userId, rows, activities, today, earliest
   const [reviews, setReviews] = useState({})
   const [pending, setPending] = useState(() => new Set())
   const [writing, setWriting] = useState(false)
+  const gate = useFeature('weeklyReview')
   const [error, setError] = useState(null)
 
   useEffect(() => {
@@ -147,6 +150,8 @@ export default function WeeklyReview({ userId, rows, activities, today, earliest
           {!coach.checked ? null
             : !w.finished ? <span>The coach can review this week once it&apos;s over.</span>
             : !coach.on ? <span>A written review from the coach comes when the coach is on. These are the week&apos;s numbers.</span>
+            : !gate.ready ? null
+            : !gate.can ? <Locked compact feature="weeklyReview" note="A written review of every finished week" />
             : !canReview(week, today) ? <span>The coach reviews only the last {REVIEW_WEEKS} weeks.</span>
             : pending.has(week) ? <span>Your review is being written overnight. It&apos;ll be here after the next daily sync.</span>
             : (

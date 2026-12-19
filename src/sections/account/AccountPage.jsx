@@ -18,9 +18,9 @@ const STATE_STYLE = {
   via: { label: 'Through other apps', color: 'var(--color-text-muted)', bg: 'var(--color-bg)' },
 }
 
-function Section({ title, children, action }) {
+function Section({ id, title, children, action }) {
   return (
-    <section className="rounded-2xl p-5" style={{ backgroundColor: 'var(--color-surface)', border: 'var(--border)' }} aria-label={title}>
+    <section id={id} className="rounded-2xl p-5 scroll-mt-4" style={{ backgroundColor: 'var(--color-surface)', border: 'var(--border)' }} aria-label={title}>
       <div className="flex items-center justify-between gap-3 mb-3">
         <h2 className="m-0 text-[18px]">{title}</h2>
         {action}
@@ -104,7 +104,7 @@ export default function AccountPage() {
       </div>
 
       <main className="max-w-[880px] mx-auto px-5 py-8 grid gap-5">
-        <Section title="Your plan"><PlanBody tier={tier} /></Section>
+        <Section id="plans" title="Your plan"><PlanBody tier={tier} /></Section>
 
         <Section title="Connected apps"
           action={<Link to={`/athlete?${SETTINGS_PARAM}=connections`} className="text-[15px] font-semibold whitespace-nowrap">Manage connections</Link>}>

@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { useFeature } from '../../../hooks/useTier'
 import { PHASE_COLORS, planWeek, nextARace } from './seasonPlan'
 
 const muted = { color: 'var(--color-text-muted)' }
@@ -11,6 +12,7 @@ const shortDate = iso => new Date(`${iso}T12:00:00`).toLocaleDateString(undefine
 // replaces the season's); onEdit opens the season's Plan tab, onOpenRaces its race list;
 // onNextSeason, set from 4 weeks before the season ends, offers Set up next season (CIQ-144).
 export default function SeasonPlanStrip({ plan, target = null, forecasts = {}, activityByDate, today, onEdit, onOpenRaces, onNextSeason }) {
+  const forecastOn = useFeature('raceForecast').can // Base (CIQ-158); the Overview's race line stays on every plan
   const week = planWeek(plan, today)
   const doneTss = useMemo(() => {
     if (!week) return 0
@@ -37,7 +39,7 @@ export default function SeasonPlanStrip({ plan, target = null, forecasts = {}, a
   }
 
   const next = nextARace(plan, today)
-  const form = next ? forecasts[next.id] : null
+  const form = next && forecastOn ? forecasts[next.id] : null
   return (
     <div className="mt-2.5 pt-2.5" style={{ borderTop: 'var(--border)' }}>
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-[12px] mb-2">

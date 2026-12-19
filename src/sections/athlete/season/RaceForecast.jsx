@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { forecastText } from './raceForecast'
+import Locked from '../../../components/Locked'
+import { useFeature } from '../../../hooks/useTier'
 
 const TONE = {
   good: { color: 'var(--color-good-text)', rgb: '--rgb-good' },
@@ -12,8 +14,10 @@ const TONE = {
 // which opens the why and what to change. forecast: one of raceForecasts(), or undefined.
 export default function RaceForecast({ forecast }) {
   const [open, setOpen] = useState(false)
+  const gate = useFeature('raceForecast')
   const text = forecastText(forecast)
-  if (!text) return null
+  if (!text || !gate.ready) return null
+  if (!gate.can) return <div className="mb-2.5"><Locked compact feature="raceForecast" note="Projected form on race morning" /></div>
   const tone = TONE[forecast.status]
   return (
     <div className="mb-2.5">
