@@ -13,7 +13,8 @@ export const TIERS = [
 const TIER = Object.fromEntries(TIERS.map(t => [t.key, t]))
 
 // Where a grant came from: a beta grant (CIQ-159), the owner, or billing (CIQ-42).
-export const SOURCES = { beta: 'Beta grant', owner: 'Given by CadenceIQ', billing: 'Paid plan' }
+// `thanks` = the year of Base after the beta (CIQ-197).
+export const SOURCES = { beta: 'Beta grant', thanks: 'Thank-you year for beta testers', owner: 'Given by CadenceIQ', billing: 'Paid plan' }
 
 const time = v => (v == null ? null : new Date(v).getTime())
 
@@ -47,12 +48,43 @@ export function tierLine(t) {
 
 // Beta testers (CIQ-159): every tester gets Base as a beta grant until the beta ends; the owner
 // can raise a closely involved tester to Peak, or drop one to Free, in Settings → Admin → Beta testers.
-// What testers keep after the beta is the owner's call (docs/tiers.md).
-export const BETA = { tier: 'base', endsOn: '2027-08-31' }
+// After the beta, every tester gets a thank-you year of Base (the owner's decision of 2026-12-19,
+// CIQ-197): a second grant, source `thanks`, from the moment the beta ends.
+export const BETA = { tier: 'base', endsOn: '2027-08-31', thanks: { tier: 'base', endsOn: '2028-08-31' } }
 
 // A grant's last day ('YYYY-MM-DD') → ends_at: the end of that day in UTC, so the date reads the
 // same in every US timezone.
 export const grantEnd = endsOn => `${endsOn}T23:59:59Z`
+
+// Is the beta still on at `now` (ms)? Grants are only given during it.
+export const betaOn = (now = Date.now()) => now < Date.parse(grantEnd(BETA.endsOn))
+
+// A tester's two grants (CIQ-159, CIQ-197): Base until the beta ends, then the thank-you year,
+// starting the second the beta grant ends so there's no gap. → entitlements rows.
+export function betaGrants(userId) {
+  const betaEnd = grantEnd(BETA.endsOn)
+  return [
+    { user_id: userId, tier: BETA.tier, source: 'beta', ends_at: betaEnd },
+    { user_id: userId, tier: BETA.thanks.tier, source: 'thanks', starts_at: betaEnd, ends_at: grantEnd(BETA.thanks.endsOn) },
+  ]
+}
+
+// The next grant that starts after `now` (the thank-you year during the beta), or null.
+// → { tier, name, source, startsAt, endsAt }
+export function upcomingGrant(rows, now = Date.now()) {
+  const next = (rows ?? []).filter(r => TIER[r.tier] && r.tier !== 'free' && time(r.starts_at) > now && (time(r.ends_at) ?? Infinity) > time(r.starts_at))
+    .sort((a, b) => time(a.starts_at) - time(b.starts_at))[0]
+  if (!next) return null
+  return { tier: next.tier, name: TIER[next.tier].name, source: next.source, startsAt: next.starts_at, endsAt: next.ends_at ?? null }
+}
+
+// 'Then Base: thank-you year for beta testers, until August 31, 2028' (the account home).
+export function upcomingLine(next) {
+  if (!next) return null
+  const what = SOURCES[next.source] ? `: ${SOURCES[next.source].charAt(0).toLowerCase()}${SOURCES[next.source].slice(1)}` : ''
+  const until = next.endsAt ? `, until ${new Date(next.endsAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })}` : ''
+  return `Then ${next.name}${what}${until}`
+}
 // ends_at → its 'YYYY-MM-DD' (for the owner's date field).
 export const grantEndsOn = endsAt => (endsAt ? String(endsAt).slice(0, 10) : null)
 

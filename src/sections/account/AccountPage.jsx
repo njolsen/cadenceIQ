@@ -7,7 +7,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useProfile } from '../../context/ProfileContext'
 import { useConnections } from '../../hooks/useConnections'
 import { SETTINGS_PARAM } from '../../lib/connections'
-import { tierLine } from '../../lib/tiers'
+import { tierLine, upcomingLine } from '../../lib/tiers'
 import { setViewAs } from '../../services/tierApi'
 import { useTier } from '../../hooks/useTier'
 import '../landing/landing.css'
@@ -44,6 +44,7 @@ function PlanBody({ tier }) {
   }
   const t = tier.tier
   const line = tierLine(t)
+  const next = upcomingLine(t.next)
   if (t.preview) {
     return (
       <p className="m-0 text-[15px]" style={muted}>
@@ -60,6 +61,7 @@ function PlanBody({ tier }) {
         {t.tier === 'free' && <span className="text-[12px] font-semibold px-2 py-0.5 rounded" style={{ color: 'var(--color-good-text)', backgroundColor: 'rgb(var(--rgb-good) / 0.10)' }}>Beta</span>}
         {line && <span className="text-[14px]" style={muted}>{line}</span>}
       </div>
+      {next && <p className="mt-1 mb-0 text-[14px]" style={muted}>{next}.</p>}
       <p className="mt-2 mb-0 text-[15px]" style={muted}>
         {t.tier === 'free'
           ? <>CadenceIQ is free while it&apos;s in beta. Nothing is billed and no card is on file. When paid plans start, your plan, trial and billing will show here, with a way to manage them.</>

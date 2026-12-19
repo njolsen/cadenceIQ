@@ -5,7 +5,8 @@ import { setTesterTier } from '../../services/testersApi'
 const field = { border: 'var(--border)', backgroundColor: 'var(--color-white)' }
 
 // One tester's tier in the owner's Testers card (CIQ-159): Free / Base / Peak and the grant's last
-// day (Base until the beta ends by default). Saves the beta grant; Free removes it.
+// day (Base until the beta ends by default). Saves the beta grant; Free removes it. The thank-you
+// year after the beta (CIQ-197) is shown, not edited here.
 export default function TesterTier({ tester, onSaved }) {
   const [tier, setTier] = useState(tester.grant?.tier ?? 'free')
   const [endsOn, setEndsOn] = useState(tester.grant?.endsOn ?? BETA.endsOn)
@@ -44,6 +45,11 @@ export default function TesterTier({ tester, onSaved }) {
           style={{ backgroundColor: 'rgb(var(--rgb-blue) / 0.10)', color: 'var(--color-blue-text)', border: '0.5px solid rgb(var(--rgb-blue) / 0.25)' }}>
           {busy ? 'Saving…' : 'Save'}
         </button>
+      )}
+      {tester.thanks && (
+        <span className="text-[10px]" style={{ color: 'var(--color-text-muted)' }}>
+          then a thank-you year of Base to <span className="data-value">{tester.thanks.endsOn}</span>
+        </span>
       )}
       {error && <span className="text-[10px]" style={{ color: 'var(--color-bad-text)' }}>{error}</span>}
     </div>

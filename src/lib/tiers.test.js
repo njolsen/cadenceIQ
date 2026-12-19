@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { currentTier, inForce, atLeast, tierLine, TIERS, BETA, grantEnd, grantEndsOn, viewedTier, FEATURES, PRICES, includes, limitFor, tierFor } from './tiers'
+import { currentTier, inForce, atLeast, tierLine, TIERS, BETA, grantEnd, grantEndsOn, viewedTier, betaGrants, betaOn, upcomingGrant, upcomingLine, SOURCES, FEATURES, PRICES, includes, limitFor, tierFor } from './tiers'
 
 const NOW = Date.parse('2026-12-17T12:00:00Z')
 const row = (tier, source, starts_at, ends_at = null) => ({ tier, source, starts_at, ends_at })
@@ -115,5 +115,40 @@ describe('what each tier includes (CIQ-156)', () => {
     expect(includes('base', 'nonsense')).toBe(false)
     expect(limitFor(undefined, 'coachChat')).toBe(3)
     expect(tierFor('nonsense')).toBe(null)
+  })
+})
+
+describe('the thank-you year after the beta (CIQ-197)', () => {
+  const [beta, thanks] = betaGrants('u1')
+
+  it('gives every tester Base until the beta ends, then a year of Base with no gap', () => {
+    expect(beta).toEqual({ user_id: 'u1', tier: 'base', source: 'beta', ends_at: '2027-08-31T23:59:59Z' })
+    expect(thanks).toEqual({ user_id: 'u1', tier: 'base', source: 'thanks', starts_at: '2027-08-31T23:59:59Z', ends_at: '2028-08-31T23:59:59Z' })
+    const rows = [{ ...beta, starts_at: '2026-12-19T00:00:00Z' }, thanks]
+    expect(currentTier(rows, Date.parse('2027-08-31T23:59:58Z'))).toMatchObject({ tier: 'base', source: 'beta' })
+    expect(currentTier(rows, Date.parse('2027-08-31T23:59:59Z'))).toMatchObject({ tier: 'base', source: 'thanks', endsAt: '2028-08-31T23:59:59Z' })
+    expect(currentTier(rows, Date.parse('2028-09-01T00:00:00Z')).tier).toBe('free')
+  })
+
+  it('keeps a Peak tester on Peak until the beta grant ends, then Base', () => {
+    const rows = [{ ...beta, tier: 'peak', starts_at: '2026-12-19T00:00:00Z' }, thanks]
+    expect(currentTier(rows, Date.parse('2027-06-01T00:00:00Z')).tier).toBe('peak')
+    expect(currentTier(rows, Date.parse('2027-09-02T00:00:00Z'))).toMatchObject({ tier: 'base', source: 'thanks' })
+  })
+
+  it('grants only while the beta is on', () => {
+    expect(betaOn(Date.parse('2027-08-31T12:00:00Z'))).toBe(true)
+    expect(betaOn(Date.parse('2027-09-01T00:00:00Z'))).toBe(false)
+  })
+
+  it('names the year still to come on the account home', () => {
+    const rows = [{ ...beta, starts_at: '2026-12-01T00:00:00Z' }, thanks]
+    const next = upcomingGrant(rows, NOW)
+    expect(next).toEqual({ tier: 'base', name: 'Base', source: 'thanks', startsAt: thanks.starts_at, endsAt: thanks.ends_at })
+    expect(upcomingLine(next)).toBe('Then Base: thank-you year for beta testers, until August 31, 2028')
+    expect(upcomingGrant(rows, Date.parse('2027-09-02T00:00:00Z'))).toBe(null)
+    expect(upcomingGrant([], NOW)).toBe(null)
+    expect(upcomingLine(null)).toBe(null)
+    expect(SOURCES.thanks).toBe('Thank-you year for beta testers')
   })
 })
