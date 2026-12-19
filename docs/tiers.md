@@ -64,6 +64,13 @@ riders see is CIQ-161. Billing is CIQ-42.
 - Every tester gets **Base** as a beta grant when they're invited or sign up during the beta,
   ending when the beta ends: **August 31, 2027** (`BETA` in `src/lib/tiers.js`; the beta runs
   Apr–Aug 2027). Testers who existed on 2026-12-17 were given the same grant by migration.
+- **After the beta (CIQ-197):** every tester also holds a second grant, source `thanks`: Base from
+  the second the beta grant ends to **August 31, 2028** (`BETA.thanks`, `betaGrants()`). A Peak
+  tester stays on Peak until their beta grant ends, then has Base for the year (the highest grant
+  in force wins). It's given with the beta grant at invite or sign-up, only while the beta is on;
+  testers who existed on 2026-12-19 got it by migration. Dropping a tester to Free in the Testers
+  card removes only the beta grant, so the thank-you year stays. The account home says
+  "Then Base: thank-you year for beta testers, until August 31, 2028".
 - The owner raises closely involved testers to **Peak** (or drops one to Free) in Settings → Beta
   testers, with the grant's last day. The card shows, for the last 30 days, the days each tester
   opened the Overview and the feedback they sent: counts only, never their training data.
@@ -82,4 +89,4 @@ riders see is CIQ-161. Billing is CIQ-42.
 | 2026-12-19 | Prices: Base $12 a month / $99 a year, Peak $22 / $199 |
 | 2026-12-19 | Coach chat: 100 questions a month on Base, 150 on Peak (stronger model, small model first) |
 | 2026-12-19 | Features built since 2026-12-14: Build my plan by CadenceIQ's rules, time off, the group feed, Apple Watch and Oura in Free; target CTL and the upgrade test in Base |
-| 2026-12-19 | **After the beta, testers get a free year of Base** (to August 31, 2028). Built in CIQ-197; until then beta grants end on August 31, 2027 |
+| 2026-12-19 | **After the beta, testers get a free year of Base** (to August 31, 2028), built in CIQ-197 |

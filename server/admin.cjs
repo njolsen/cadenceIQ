@@ -69,9 +69,11 @@ async function tiersAndInvolvement(db, ids) {
   return new Map(ids.map(id => {
     const mine = grants.data.filter(g => g.user_id === id)
     const beta = mine.find(g => g.source === 'beta')
+    const thanks = mine.find(g => g.source === 'thanks')
     return [id, {
       tier: currentTier(mine),
       grant: beta ? { tier: beta.tier, endsOn: grantEndsOn(beta.ends_at) } : null,
+      thanks: thanks ? { tier: thanks.tier, endsOn: grantEndsOn(thanks.ends_at) } : null,
       activeDays: days.data.filter(r => r.user_id === id).length, // one row per rider per date
       feedback: notes.data.filter(r => r.user_id === id).length,
     }]
@@ -280,7 +282,7 @@ function adminRouter({
   }
   // A tester's tier (CIQ-159): { tier: 'free' | 'base' | 'peak', endsOn: 'YYYY-MM-DD' }. Sets
   // their beta grant; Free removes it (the grant only: nothing of theirs is deleted). Other
-  // grants (paid, given by CadenceIQ) aren't touched here.
+  // grants (the thank-you year after the beta, paid, given by CadenceIQ) aren't touched here.
   router.post('/testers/:id/tier', async (req, res) => {
     const id = req.params.id
     const tier = req.body?.tier

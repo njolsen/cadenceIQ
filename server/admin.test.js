@@ -32,7 +32,7 @@ function fakeDb(users, extra = {}) {
       select: () => builder,
       eq: (col, v) => { q.filters.push([col, [v]]); return builder },
       lte: () => builder,
-      upsert: (row, opts) => { calls.push(`upsert ${name} ${row.user_id} ${row.tier} ${row.ends_at}${opts?.ignoreDuplicates ? ' keep' : ''}`); return Promise.resolve({ error: null }) },
+      upsert: (rows, opts) => { for (const row of [].concat(rows)) calls.push(`upsert ${name} ${row.user_id} ${row.tier}${row.source === 'thanks' ? ' thanks ' + row.starts_at : ''} ${row.ends_at}${opts?.ignoreDuplicates ? ' keep' : ''}`); return Promise.resolve({ error: null }) },
       in: (col, v) => { q.filters.push([col, v]); return builder },
       not: () => builder,
       gte: () => builder,
@@ -112,7 +112,9 @@ describe('admin routes (CIQ-28)', () => {
     expect(await (await post('/invite', { email: 'd@example.com', send: false })).json()).toEqual({ link: 'https://example.test/verify?token=x' })
     expect(db.calls).toEqual([
       'invite new@example.com https://app.test/athlete', 'upsert entitlements new-new@example.com base 2027-08-31T23:59:59Z keep',
+      'upsert entitlements new-new@example.com base thanks 2027-08-31T23:59:59Z 2028-08-31T23:59:59Z keep',
       'link invite d@example.com', 'upsert entitlements new-d@example.com base 2027-08-31T23:59:59Z keep',
+      'upsert entitlements new-d@example.com base thanks 2027-08-31T23:59:59Z 2028-08-31T23:59:59Z keep',
     ])
   })
 
@@ -251,5 +253,25 @@ describe('Strava capacity (CIQ-140)', () => {
       asUser = 't1'
       expect((await post('/testers/t1/tier', { tier: 'peak', endsOn: '2027-06-30' })).status).toBe(403)
     })
+  })
+})
+
+describe('beta grants (CIQ-159, CIQ-197)', () => {
+  const { grantBeta } = require('./riders.cjs')
+  const fakeDb = () => {
+    const calls = []
+    return { calls, from: name => ({ upsert: (rows, opts) => { calls.push([name, [].concat(rows).map(r => r.source).join('+'), opts.ignoreDuplicates]); return Promise.resolve({ error: null }) } }) }
+  }
+
+  it('gives a new tester the beta grant and the thank-you year in one call, never overwriting', async () => {
+    const db = fakeDb()
+    await grantBeta(db, 'u1', Date.parse('2027-05-01T00:00:00Z'))
+    expect(db.calls).toEqual([['entitlements', 'beta+thanks', true]])
+  })
+
+  it('gives nothing once the beta is over', async () => {
+    const db = fakeDb()
+    await grantBeta(db, 'u1', Date.parse('2027-09-01T00:00:00Z'))
+    expect(db.calls).toEqual([])
   })
 })
