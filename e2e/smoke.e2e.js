@@ -101,6 +101,14 @@ test.describe('signed in', () => {
     await page.getByRole('tab', { name: 'Analytics', exact: true }).click()
     await expect(page.getByText('Performance management chart')).toBeVisible()
     await expect(page.locator('.recharts-wrapper').first()).toBeVisible()
+    // CIQ-192: the Journal is a grid of the last 90 days, the day table behind a toggle.
+    await page.getByRole('tab', { name: 'Journal' }).click()
+    const grid = page.getByRole('grid')
+    await expect(grid).toBeVisible()
+    await expect(grid.getByRole('gridcell')).toHaveCount(90)
+    await expect(page.getByRole('table')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Show every day' }).click()
+    await expect(page.getByRole('button', { name: 'Hide every day' })).toBeVisible()
   })
 
   test('My Garage', async ({ page }) => {
