@@ -133,7 +133,10 @@ test.describe('signed in', () => {
 
   test('Social', async ({ page }) => {
     await page.goto('/social')
-    await expect(page.getByRole('tab', { name: 'Groups' })).toBeVisible()
+    await expect(page.getByRole('tab', { name: 'Feed' })).toHaveAttribute('aria-selected', 'true')
+    // No groups in the mock (CIQ-194): the feed's empty state points to Groups.
+    await page.getByRole('button', { name: 'Start or join a group' }).click()
+    await expect(page.getByRole('tab', { name: 'Groups' })).toHaveAttribute('aria-selected', 'true')
   })
 
   test('Settings', async ({ page }) => {
