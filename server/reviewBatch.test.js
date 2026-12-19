@@ -95,6 +95,8 @@ beforeEach(() => {
       { user_id: OTHER, date: day(2), source: 'whoop', recovery_score: 40, hrv_ms: 60, resting_hr: 55 },
     ],
     schedule_days: [{ user_id: ME, date: day(2), modifiers: {}, readiness: { score: 72, recovery: 70, parts: [{ group: 'now', key: 'recovery', score: 70, weight: 0.3 }] } }],
+    entitlements: [ME, OTHER, GONE].map(user_id => ({ user_id, tier: 'base', source: 'beta', starts_at: '2026-01-01T00:00:00Z', ends_at: null })),
+    app_admins: [],
     races: [], coach_memory: [], coach_feedback: [], coach_usage: [], coach_reviews: [], coach_batches: [], coach_batch_items: [],
   }
   db = fakeDb(tables, users)
@@ -119,6 +121,13 @@ describe('weekly reviews overnight (CIQ-154)', () => {
     let made = 0
     expect(await runReviewBatches({ db, apiKey: undefined, makeClient: () => { made++; return client } })).toEqual({ off: true })
     expect(made).toBe(0)
+  })
+
+  it('leaves out riders whose plan has no written reviews (CIQ-158)', async () => {
+    tables.entitlements = tables.entitlements.filter(r => r.user_id !== ME)
+    expect(await submit()).toMatchObject({ submitted: 0, reason: 'none' })
+    tables.app_admins = [{ user_id: ME }] // the owner counts as Peak
+    expect(await submit()).toMatchObject({ submitted: 1 })
   })
 
   it('sends one request per rider with a week of rides the coach may read, never a rider id or Whoop', async () => {
@@ -171,7 +180,10 @@ describe('weekly reviews overnight (CIQ-154)', () => {
 
   it("marks errored, expired and unreadable results failed, so the rider's button comes back", async () => {
     users.push({ id: 'rider-4' }, { id: 'rider-5' })
-    for (const id of ['rider-4', 'rider-5']) tables.activities.push(ride(id, 'zwift', day(2), 210))
+    for (const id of ['rider-4', 'rider-5']) {
+      tables.activities.push(ride(id, 'zwift', day(2), 210))
+      tables.entitlements.push({ user_id: id, tier: 'base', source: 'beta', starts_at: '2026-01-01T00:00:00Z', ends_at: null })
+    }
     await submit()
     expect(tables.coach_batch_items.map(i => i.custom_id)).toEqual(['r-1', 'r-2', 'r-3'])
     client.status = 'ended'

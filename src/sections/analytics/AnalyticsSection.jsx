@@ -15,6 +15,7 @@ import LoadTab from './LoadTab'
 import PerformanceTab from './PerformanceTab'
 import HealthTab from './HealthTab'
 import RangeSelector from './RangeSelector'
+import { useFeature } from '../../hooks/useTier'
 import { RANGES } from './analyticsCharts'
 
 const TABS   = ['Load', 'Performance', 'Health', 'Journal']
@@ -26,7 +27,12 @@ export default function AnalyticsSection({ embedded = false, initialTab = 'Load'
   const { user } = useAuth()
   const userId = user?.id ?? null
   const [activeTab, setActiveTab]     = useState(initialTab)
-  const [range, setRange]             = useState(RANGES[1]) // default 12W
+  const [picked, setRange]            = useState(RANGES[1]) // default 12W
+  // Free shows the last 90 days (CIQ-158): longer ranges are locked, and a range picked on a
+  // higher tier falls back to 12W. The rides themselves are all kept.
+  const historyGate = useFeature('analytics')
+  const maxDays = historyGate.ready ? historyGate.limit : null
+  const range = maxDays != null && picked.days > maxDays ? RANGES[1] : picked
   const [healthKey, setHealthKey]     = useState(0)
   const [reloadKey, setReloadKey]     = useState(0)
   const [storedPmc, setStoredPmc]     = useState(undefined) // daily_metrics: undefined = loading, null = none / local-only
@@ -93,7 +99,7 @@ export default function AnalyticsSection({ embedded = false, initialTab = 'Load'
             </button>
           ))}
         </div>
-        {activeTab !== 'Journal' && <RangeSelector range={range} onRange={setRange} />}
+        {activeTab !== 'Journal' && <RangeSelector range={range} onRange={setRange} maxDays={maxDays} />}
       </div>
 
       {(ridesStatus === 'loading' || ridesStatus === 'error') && !(activeTab === 'Load' && pmc) && activeTab !== 'Health' ? (

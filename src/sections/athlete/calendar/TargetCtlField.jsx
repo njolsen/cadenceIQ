@@ -1,3 +1,5 @@
+import Locked from '../../../components/Locked'
+import { useFeature } from '../../../hooks/useTier'
 import { CTL_PATH, ctlPath, rampCheck, suggestTarget } from '../../../lib/ctlPath'
 
 const muted = { color: 'var(--color-text-muted)' }
@@ -9,6 +11,9 @@ const LEVEL_COLOR = { steep: 'var(--color-bad-text)', ambitious: 'var(--color-me
 // target (string); ctl: today's CTL (null before there are rides); race: { name, date } | null;
 // taper: days (taperDays()).
 export default function TargetCtlField({ value, onChange, ctl, today, race, taper }) {
+  const gate = useFeature('targetCtl')
+  if (!gate.ready) return null
+  if (!gate.can) return <Locked compact feature="targetCtl" note="Set a target fitness (CTL) for your goal race" />
   if (!race) return <p className="text-[12px]" style={muted}>Pick a goal event to set a target fitness (CTL) for it.</p>
   if (ctl == null) return <p className="text-[12px]" style={muted}>A target fitness (CTL) needs your rides: once a few weeks are in, set one from the plan.</p>
   const suggested = suggestTarget({ ctl, today, raceDate: race.date, taper })

@@ -2,7 +2,7 @@
 // (playwright.config.js). A page error, or a console error other than a failed request
 // (the mock answers 503 for API calls it doesn't cover), fails the test.
 import { test as base, expect } from '@playwright/test'
-import { ME, SUPABASE, mockApi, mockSupabase, sessionScript } from './mock.js'
+import { ME, SUPABASE, grantRoute, mockApi, mockSupabase, sessionScript } from './mock.js'
 
 const test = base.extend({
   signedIn: [true, { option: true }],
@@ -181,3 +181,49 @@ test.describe('signed in', () => {
     await expect(plan.getByText(/free while it.s in beta/)).toBeVisible()
   })
 })
+
+// CIQ-158: one gate for every feature. The same screens as Free, Base and Peak: what's locked
+// says which plan has it, and nothing errors on any tier.
+for (const [tier, name] of [['free', 'Free'], ['base', 'Base'], ['peak', 'Peak']]) {
+  test.describe(`as ${name}`, () => {
+    test.beforeEach(async ({ page }) => {
+      await page.route(`${SUPABASE}/rest/v1/entitlements**`, grantRoute(tier))
+    })
+
+    test('Account shows the plan', async ({ page }) => {
+      await page.goto('/account')
+      const plan = page.getByRole('region', { name: 'Your plan' })
+      await expect(plan.getByText(name, { exact: true })).toBeVisible()
+    })
+
+    test('Analytics ranges', async ({ page }) => {
+      await page.goto('/athlete')
+      await page.getByRole('tab', { name: 'Analytics', exact: true }).click()
+      await expect(page.getByText('Performance management chart')).toBeVisible()
+      const sixMonths = page.getByRole('button', { name: '6M' })
+      if (tier === 'free') {
+        await expect(sixMonths).toBeDisabled()
+        await expect(page.getByRole('link', { name: 'Compare plans' })).toBeVisible()
+      } else {
+        await sixMonths.click()
+        await expect(sixMonths).toHaveAttribute('aria-pressed', 'true')
+      }
+    })
+
+    test('What the coach remembers', async ({ page }) => {
+      await page.goto('/athlete?settings=connections')
+      await expect(page.getByText('Your data').first()).toBeVisible()
+      if (tier === 'free') {
+        await expect(page.locator('[data-locked="coachMemory"]')).toBeVisible()
+        await expect(page.getByRole('textbox', { name: 'New memory' })).toHaveCount(0)
+      } else {
+        await expect(page.getByRole('textbox', { name: 'New memory' })).toBeVisible()
+      }
+    })
+
+    test('My Garage', async ({ page }) => {
+      await page.goto('/equipment')
+      await expect(page.getByText('Parts & builds').first()).toBeVisible()
+    })
+  })
+}

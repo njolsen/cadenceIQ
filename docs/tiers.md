@@ -46,8 +46,8 @@ done (CIQ-165) and added to both.
 AI allowances are checked against cost: a rider who uses the whole allowance should cost under
 20% of the price in AI (Base about $2.40 a month, Peak about $4.40). Chat starts on the small
 model and hands over to the bigger one when needed (CIQ-153); Peak's stronger models and the
-per-tier checks come with CIQ-160. Nothing is enforced yet: the gate is CIQ-158 and the comparison
-riders see is CIQ-161. Billing is CIQ-42.
+per-tier checks come with CIQ-160. The gate (below) is CIQ-158; the comparison riders see is
+CIQ-161. Billing is CIQ-42.
 
 ## How a rider's tier is decided (CIQ-157)
 
@@ -58,6 +58,43 @@ riders see is CIQ-161. Billing is CIQ-42.
   `src/lib/tiers.js`). No grant, or every grant ended, = **Free**. A grant ending never deletes
   anything the rider saved.
 - Feedback records the sender's tier at the time (set by the database from their grants).
+
+## The gate (CIQ-158)
+
+One check, two places, both reading `FEATURES` in `src/lib/tiers.js`:
+
+- **The server enforces it** (`server/tierGate.cjs`): `requireFeature(key)` sits in front of every
+  AI route (`/api/coach/ask` coachChat, `/api/coach/story` aiStory, `/api/coach/review`
+  weeklyReview, `/api/plan-ai/read` and `/build` aiPlans). It reads the rider's grants and
+  `app_admins` with the service key; a tier without the feature gets 403 `{ code: 'tier', feature,
+  needs }`, and a plan it can't read gets 503 (it never guesses Free or Peak). The overnight weekly
+  reviews skip riders whose plan has no written reviews. Admins count as **Peak**; with no database
+  (local only) everything is allowed. View as never reaches the server.
+- **The browser shows it** (`TierProvider` in `src/context/TierContext.jsx`, loaded once around
+  the signed-in app; `useTier()`, `useFeature(key)` → `{ ready, can, limit, needs }`): nothing is
+  locked or unlocked until the tier is known; if it can't be read the screen stays open (the server
+  still checks every AI route). A locked feature shows `components/Locked.jsx`: what it does (the
+  feature's `blurb`), "Part of Base" (or "More in Base" for a Free limit) and **Compare plans**
+  (`/account#plans`, CIQ-161).
+- Features written straight to the database through RLS (garage, coach memory, target CTL,
+  upgrade tests) are gated in the browser only: the data is the rider's own, and going down a tier
+  must never take it away.
+
+What's locked where:
+
+| Feature | Locked | Stays, on every plan |
+|---|---|---|
+| aiStory | the AI's wording is never asked for | the rules wording; a story already saved |
+| weeklyReview | Write this week's review | the week's numbers; reviews already written |
+| aiPlans | Build it for me, Let AI read it | Build my plan (CadenceIQ's own), Copy prompt, upload |
+| coachMemory | adding a fact | the list, deleting |
+| raceForecast | the projected form in My Races and the season plan strip | the Overview's race line and Push yourself's block (safety) |
+| targetCtl | setting or changing it | a path already set, on the plan bar and Analytics → Load |
+| upgradeTest | setting up or editing a test, ticking runs | a test already set up and its answer; Remove |
+| garage (Free: 2) | Add bike and Restore at 2 bikes | bikes past the first 2, read-only, with their wear; Retire |
+| analytics (Free: 90 days) | the 6M and 1Y ranges | 4W, 12W and the Journal's last 90 days; every ride stays saved |
+
+Nothing inside the readiness score, today's choices, time off or anything about safety is ever locked.
 
 ## Beta testers (CIQ-159)
 

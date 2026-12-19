@@ -17,6 +17,8 @@ import LocalBikeShops from './LocalBikeShops'
 import DIYMaintenance from './DIYMaintenance'
 import ServiceReminders from '../../components/ServiceReminders'
 import { serviceReminders } from './serviceReminders'
+import Locked from '../../components/Locked'
+import { useFeature } from '../../hooks/useTier'
 
 const GROUPS = [
   { label: 'Bikes', types: BIKE_TYPES, add: '+ Add bike' },
@@ -28,6 +30,8 @@ const monthYear = iso => new Date(iso + 'T12:00:00').toLocaleDateString('en-US',
 // first (services/garageApi.js), then shown; a failed save shows a banner and changes nothing.
 export default function EquipmentSection() {
   const { user } = useAuth()
+  // Free keeps 2 bikes (CIQ-158): past that, Add bike is locked and the extra bikes stay, read-only.
+  const bikeGate = useFeature('garage')
   const userId = user?.id ?? null
   const { profile } = useProfile()
   const [garage, setGarage] = useState({ bikes: [], components: {}, fits: {}, rideRows: [] })
@@ -196,16 +200,22 @@ export default function EquipmentSection() {
           {GROUPS.map(group => {
             const bikes = active.filter(b => group.types.includes(b.type))
             const gone = retired.filter(b => group.types.includes(b.type))
+            const limit = group.types === BIKE_TYPES && bikeGate.ready ? bikeGate.limit : null
+            const atLimit = limit != null && bikes.length >= limit
             return (
               <div key={group.label}>
                 <div className="flex items-center justify-between mb-2">
                   <p className="section-title">{group.label}</p>
-                  <button onClick={() => setAddingTo(group.label)} className="text-[11px] font-medium px-3 py-1 rounded transition-colors"
-                    style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }}>{group.add}</button>
+                  {group.types === BIKE_TYPES && !bikeGate.ready ? null : atLimit ? (
+                    <Locked compact feature="garage" note={`Free keeps ${limit} bikes`} />
+                  ) : (
+                    <button onClick={() => setAddingTo(group.label)} className="text-[11px] font-medium px-3 py-1 rounded transition-colors"
+                      style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }}>{group.add}</button>
+                  )}
                 </div>
                 <div className="space-y-2">
-                  {bikes.map(bike => (
-                    <BikeCard key={bike.id} bike={bike} components={garage.components[bike.id] ?? []} fits={garage.fits[bike.id] ?? []}
+                  {bikes.map((bike, i) => (
+                    <BikeCard key={bike.id} readOnly={limit != null && i >= limit} bike={bike} components={garage.components[bike.id] ?? []} fits={garage.fits[bike.id] ?? []}
                       weightKg={profile.weight} open={openBike === bike.id}
                       photo={{ url: photos[bike.photoPath] ?? null, available: photosAvailable(userId), onAttach: handleAttachPhoto(bike), onRemove: handleRemovePhoto(bike) }}
                       onToggle={() => setOpenBike(prev => (prev === bike.id ? null : bike.id))}
@@ -229,7 +239,8 @@ export default function EquipmentSection() {
                     {gone.map(b => (
                       <span key={b.id}>
                         {b.name} <span className="data-value">· {monthYear(b.retiredOn)}</span>{' '}
-                        <button onClick={() => handleRestoreBike(b.id)} className="font-semibold" style={{ color: 'var(--color-blue-text)' }}>Restore</button>
+                        <button onClick={() => handleRestoreBike(b.id)} disabled={atLimit} title={atLimit ? `Free keeps ${limit} bikes: retire one first` : undefined}
+                          className="font-semibold disabled:opacity-50" style={{ color: 'var(--color-blue-text)' }}>Restore</button>
                       </span>
                     ))}
                   </div>
