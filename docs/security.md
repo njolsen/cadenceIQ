@@ -101,6 +101,7 @@ year for the keys above that can be swapped without riders noticing.
 | `daily_metrics` | fitness / fatigue / form | Personal |
 | `seasons`, `races`, `workouts`, `training_plans` | season, races (and results, CIQ-55), planned sessions, training plans (with a target CTL path, `ctl_target`, CIQ-184: numbers worked out from the rider's fitness that day) | Personal |
 | `groups`, `group_members`, `group_events`, `group_event_rsvps` | Social (CIQ-55): groups, who's in them, group events, going / maybe. **Shared with the group's members**: RLS lets members read the group, its members, events and answers; other members' names (first name + last initial), photos and shared races come only through `group_roster()` / `group_shared_races()` (security definer, members only, `supabase/tests/rls_groups.sql`). Rides, results and health data are never shared | Personal (shared within a group) |
+| `group_feed_reactions`, `group_members.share_rides` / `share_rides_since` | The group feed (CIQ-194): `group_feed()` (security definer, members only) gives the last 30 days of a group's events, answers, shared races and, from members who turned ride sharing on for that group, cycling rides started since they did (time, distance, climbing, indoor only; never Strava or Garmin rides, power, HR, route or title); reactions (Nice / Strong / Cheers) are read by the group's members, each rider adds and removes only their own | Personal (shared within a group) |
 | `bikes`, `components`, `bike_fits`, `parts`, `bike_builds` | the garage, fits | Personal |
 | `coach_messages`, `coach_memory`, `coach_feedback`, `coach_reviews` | coach chat, memories, thumbs, reviews | Personal (may contain Health) |
 | `coach_usage` | job, model, hand-over reason, batch flag, tokens (cache reads / writes apart) and cost per AI request, no text | Operational |
@@ -122,7 +123,7 @@ year for the keys above that can be swapped without riders noticing.
 is fixed in the migration's header comment and checked by `supabase/tests/rls_groups.sql` (run it
 after any change to the social tables, with `rls_own_rows.sql`). Joining needs the invite code
 (`join_group()`, 12 random hex characters (48 bits), the owner can replace it); nobody can add someone else. Strava
-and Garmin rides never appear there (their terms), and nor does anything worked out from them.
+and Garmin rides never appear there (their terms; Garmin pending the owner's check of its terms for sharing with other users), and nor does anything worked out from them. A shared ride shows only its time, distance, climbing and indoor flag (CIQ-194).
 
 **Rate limits (CIQ-135).** Every `/api` and `/auth` request is counted by address, every
 signed-in request by rider, with stricter rules on sign-up, the Apple Shortcut, ride uploads, AI,
@@ -237,6 +238,7 @@ values and no deployment addresses.
 | 2026-12-12 | Cloudflare DNS | TXT `v=spf1 -all`, `*._domainkey` `v=DKIM1; p=`, `_dmarc` `p=reject; sp=reject; adkim=s; aspf=s` (no report address yet) | CIQ-105: the domain sends no email, so mail claiming to be from it is rejected; replaced in CIQ-104 | owner |
 | 2026-12-12 | Cloudflare DNS | CAA `0 issue "letsencrypt.org"`; Cloudflare adds its own CAs because Universal SSL stays on (accepted: turning it off would break the site if a record were ever proxied) | CIQ-105: only Vercel's CA (and Cloudflare's) may issue certificates | owner |
 | 2026-12-12 | Cloudflare Registrar | DNSSEC enabled (Cloudflare adds the DS record at the registry); checked: auto-renew on, transfer lock on, WHOIS redaction on | CIQ-105 | owner |
+| 2026-12-19 | Supabase schema | `group_feed_reactions`, `group_members.share_rides` + `share_rides_since` (stamped by a trigger), RPC `group_feed` (security definer, intended, like the other group RPCs), `group_roster` adds `share_rides` | CIQ-194 | Claude |
 | 2026-12-12 | Cloudflare account | 2FA: security key + Microsoft Authenticator; backup codes saved | CIQ-105 | owner |
 | 2026-12-12 | Strava API app | Website → https://cadenceiqcycling.com | CIQ-68 | owner |
 | 2026-12-12 | Turnstile | removed the old .vercel.app hostname; cadenceiqcycling.com only | CIQ-68, least privilege | owner |

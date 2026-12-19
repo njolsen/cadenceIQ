@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { Copy, RefreshCw } from 'lucide-react'
-import { deleteGroup, newInviteCode, removeMember, setShareRaces, updateGroup } from '../../services/socialApi'
+import { deleteGroup, newInviteCode, removeMember, setShareRaces, setShareRides, updateGroup } from '../../services/socialApi'
 import { cleanGroup, inviteLink, LIMITS } from './groups'
 
 const input = 'w-full rounded px-2.5 py-1.5 text-sm'
 const inputStyle = { border: 'var(--border)', backgroundColor: 'var(--color-surface)' }
 
-// The group's name and description, the invite (owner), sharing my races, leave / delete.
+// The group's name and description, the invite (owner), sharing my races and rides, leave / delete.
 export default function GroupHeader({ userId, group, isOwner, memberCount, onChanged, onGone }) {
   const [editing, setEditing] = useState(false)
   const [form, setForm] = useState({ name: group.name, description: group.description })
@@ -42,9 +42,9 @@ export default function GroupHeader({ userId, group, isOwner, memberCount, onCha
     if (!window.confirm(`Leave ${group.name}? You'll need a new invite to come back.`)) return
     act(async () => { await removeMember(group.id, userId); onGone() })
   }
-  const toggleShare = e => {
+  const toggleShare = save => e => {
     const share = e.target.checked
-    act(async () => { await setShareRaces(group.id, userId, share); await onChanged() })
+    act(async () => { await save(group.id, userId, share); await onChanged() })
   }
 
   return (
@@ -93,11 +93,21 @@ export default function GroupHeader({ userId, group, isOwner, memberCount, onCha
         </p>
 
         <label className="flex items-start gap-2 cursor-pointer pt-1">
-          <input type="checkbox" className="mt-0.5" checked={group.mine.shareRaces} onChange={toggleShare} disabled={busy} />
+          <input type="checkbox" className="mt-0.5" checked={group.mine.shareRaces} onChange={toggleShare(setShareRaces)} disabled={busy} />
           <span>
             Share my upcoming races with this group
             <span className="block text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
-              Name, date, priority and place only. Off by default; your rides and results stay private.
+              Name, date, priority and place only. Off by default; your results stay private.
+            </span>
+          </span>
+        </label>
+        <label className="flex items-start gap-2 cursor-pointer">
+          <input type="checkbox" className="mt-0.5" checked={group.mine.shareRides} onChange={toggleShare(setShareRides)} disabled={busy} />
+          <span>
+            Share my finished rides with this group
+            <span className="block text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
+              From now on, in the group's feed: time, distance, climbing and indoor or outdoor only, never power,
+              heart rate, routes or health. Rides from Strava or Garmin Connect are never shared. Off by default.
             </span>
           </span>
         </label>

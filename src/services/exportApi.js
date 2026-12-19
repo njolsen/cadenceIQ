@@ -47,6 +47,8 @@ export const EXPORT_TABLES = [
   { table: 'group_members', order: ['group_id'] },
   { table: 'group_events', order: ['id'] },
   { table: 'group_event_rsvps', order: ['event_id'] },
+  // The feed's reactions the rider gave (CIQ-194).
+  { table: 'group_feed_reactions', order: ['group_id', 'item_key'] },
 ]
 const BUCKETS = ['bike-photos', 'fit-reports', 'feedback']
 
