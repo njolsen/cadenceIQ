@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { coachTake } from './coachTake'
+import { coachTake, takeReasons } from './coachTake'
 import { todayOptions } from './todayOptions'
 import { trainingRec } from './readiness'
 
@@ -69,5 +69,11 @@ describe('coachTake', () => {
         expect(t.reasonKinds).not.toContain('race')
       }
     })
+  })
+
+  it('leaves out on the timeline the reasons its steps above already say (CIQ-193)', () => {
+    const take = { reasons: ['Yesterday was easy.', 'Recovery 80%.', 'This week: 120 of 420 TSS so far (planned).'], reasonKinds: ['yesterday', 'body', 'week'] }
+    expect(takeReasons(take)).toEqual(['This week: 120 of 420 TSS so far (planned).'])
+    expect(takeReasons({ reasons: ['Valley RR in 5 days: too tired.'], reasonKinds: ['race'] })).toEqual(['Valley RR in 5 days: too tired.'])
   })
 })

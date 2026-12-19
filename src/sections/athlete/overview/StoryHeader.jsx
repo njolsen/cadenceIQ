@@ -1,14 +1,11 @@
 import { useState } from 'react'
-import CoachThumbs from '../coach/CoachThumbs'
 import DayNav from './DayNav'
 import ScoreBuild from './ScoreBuild'
 import CheckIn from './CheckIn'
 import { scoreColor, readinessLabel } from './readiness'
-import { ADHERENCE_STYLE } from '../../analytics/journal'
 
 const soft = a => `rgb(var(--rgb-white) / ${a})`
 const TONE = { good: 'var(--color-good)', medium: 'var(--color-medium)', bad: 'var(--color-bad)', neutral: 'var(--color-white)' }
-const BADGE = { followed: 'var(--color-good)', easier: 'var(--color-medium)', harder: 'var(--color-bad)' }
 
 function Ring({ readiness, estimated, size }) {
   const c = readiness != null ? scoreColor(readiness).fill : soft(0.18)
@@ -25,35 +22,6 @@ function Ring({ readiness, estimated, size }) {
         <span className="data-value font-bold" style={{ fontSize: size > 90 ? 32 : 22, lineHeight: 1, color: c }}>{readiness ?? '—'}</span>
         <span className="text-[11px] mt-1" style={{ color: soft(0.7) }}>{estimated ? 'estimated' : 'ready'}</span>
       </div>
-    </div>
-  )
-}
-
-// Marks words written by the AI coach (CIQ-71), not the app's rules.
-function AiTag() {
-  return <span className="text-[11px] font-semibold" style={{ color: 'var(--color-blue)' }} title="Worded by the AI coach from today's inputs">AI coach</span>
-}
-
-// One column of the story, split from the other by a hairline (no boxes inside the screen).
-function Panel({ title, badge, children }) {
-  return (
-    <div className="flex flex-col gap-2 py-4 md:py-0 md:px-6 first:md:pl-0 last:md:pr-0">
-      <div className="flex items-center justify-between gap-2 min-h-[22px]">
-        <span className="text-[13px] font-semibold" style={{ color: soft(0.6) }}>{title}</span>
-        {badge}
-      </div>
-      {children}
-    </div>
-  )
-}
-
-function Stats({ items }) {
-  if (!items.length) return null
-  return (
-    <div className="flex flex-wrap gap-x-4 gap-y-1 data-value text-[12px]" style={{ color: soft(0.7) }}>
-      {items.map(s => (
-        <span key={s.label}>{s.label} <span style={{ color: TONE[s.tone ?? 'neutral'] }}>{s.value}</span></span>
-      ))}
     </div>
   )
 }
@@ -103,19 +71,12 @@ function Subline({ scores, whoopState, onRetryWhoop }) {
 }
 
 // The Overview's opening (CIQ-82): the day, the readiness ring and today's call, how the score
-// is built and how the rider is today (CIQ-122: always scored, no log step), then yesterday and
-// what it means for today, told in sentences (story.js). Past days are read-only.
-// yesterday: { status, story: yesterdayStory() | null, onRetry }; today: todayStory();
-// why: { factors, changes } | null; nav: DayNav props; save(patch): today's day.
-export default function StoryHeader({ day, scores, whoopState, readOnly, yesterday, today, why, nav, save, onRetryWhoop, onOpenSchedule }) {
+// is built and how the rider is today (CIQ-122: always scored, no log step). What happened
+// yesterday and what it means for today moved into the timeline under it (CIQ-193). Past days
+// are read-only. headline: todayStory().headline; why: { factors, changes } | null;
+// nav: DayNav props; save(patch): today's day.
+export default function StoryHeader({ day, scores, whoopState, readOnly, headline, why, nav, save, onRetryWhoop, onOpenSchedule }) {
   const [whyOpen, setWhyOpen] = useState(false)
-  const y = yesterday.story
-  const badge = y?.adherence && (
-    <span className="text-[12px] font-semibold flex items-center gap-1.5" style={{ color: soft(0.85) }}>
-      <span className="w-2 h-2 rounded-full" style={{ backgroundColor: BADGE[y.adherence] }} />
-      {ADHERENCE_STYLE[y.adherence].label}
-    </span>
-  )
 
   return (
     <div className="card overflow-hidden">
@@ -126,7 +87,7 @@ export default function StoryHeader({ day, scores, whoopState, readOnly, yesterd
           <div className="sm:hidden"><Ring readiness={scores.readiness} estimated={scores.cap?.key === 'noData'} size={72} /></div>
           <div className="hidden sm:block"><Ring readiness={scores.readiness} estimated={scores.cap?.key === 'noData'} size={104} /></div>
           <div className="min-w-0 flex flex-col gap-1.5">
-            <h2 className="text-[22px] sm:text-[30px] font-semibold leading-tight tracking-tight">{today.headline}</h2>
+            <h2 className="text-[22px] sm:text-[30px] font-semibold leading-tight tracking-tight">{headline}</h2>
             <p className="text-[14px]" style={{ color: soft(0.75) }}>
               <Subline scores={scores} whoopState={whoopState} onRetryWhoop={onRetryWhoop} />
               {why && <> · <button onClick={() => setWhyOpen(o => !o)} aria-expanded={whyOpen} className="font-semibold" style={{ color: 'var(--color-blue)' }}>{whyOpen ? 'Hide why' : 'Why?'}</button></>}
@@ -138,30 +99,6 @@ export default function StoryHeader({ day, scores, whoopState, readOnly, yesterd
         <CheckIn day={day} bookedHours={scores.bookedHours} readOnly={readOnly} save={save} onOpenSchedule={onOpenSchedule} />
 
         {why && whyOpen && <WhyPanel factors={why.factors} changes={why.changes} />}
-
-        <div className="grid md:grid-cols-2 pt-4 divide-y md:divide-y-0 md:divide-x" style={{ borderTop: `1px solid ${soft(0.12)}`, '--tw-divide-opacity': 1, borderColor: soft(0.12) }}>
-          <Panel title={readOnly ? 'The day before' : 'Yesterday'} badge={badge}>
-            {yesterday.status === 'error' ? (
-              <p className="text-[14px]" style={{ color: soft(0.75) }}>
-                Couldn't load yesterday. <button onClick={yesterday.onRetry} className="font-semibold underline" style={{ color: 'var(--color-blue)' }}>Retry</button>
-              </p>
-            ) : yesterday.status === 'loading' || !y ? (
-              <p className="text-[14px]" style={{ color: soft(0.75) }}>Loading yesterday…</p>
-            ) : (
-              <>
-                <p className="text-[15px] leading-relaxed">{y.text}</p>
-                {y.garmin && <p className="text-[12px] mt-1" style={{ color: soft(0.7) }}>{y.garmin}</p>}
-                <Stats items={y.stats} />
-              </>
-            )}
-          </Panel>
-          <Panel title={readOnly ? 'That day' : 'So today'} badge={today.ai ? <span className="flex items-center gap-2"><CoachThumbs kind="story" refKey={day.date} text={today.lines[0]} onDark /><AiTag /></span> : null}>
-            {today.lines.length
-              ? <div className="flex flex-col gap-1.5">{today.lines.map(l => <p key={l} className="text-[15px] leading-relaxed">{l}</p>)}</div>
-              : <p className="text-[14px]" style={{ color: soft(0.75) }}>Nothing more to go on yet.</p>}
-            <Stats items={today.chips} />
-          </Panel>
-        </div>
       </div>
     </div>
   )

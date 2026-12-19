@@ -71,14 +71,13 @@ export function yesterdayStory(y, isToday = true) {
 const VERB = { rest: 'Take a rest day', easy: 'Keep it easy', endurance: 'Ride steady', hard: 'A good day to go hard', long: 'Go long' }
 
 // todayStory({ scores, options, choice, planned, factors, race, saved }) →
-//   { headline, lines: [string], kinds: [string], chips: [{ label, value, tone }] }
+//   { headline, lines: [string], kinds: [string] }
 // kinds: what each line is about, body | form | plan | time | race | raceForm (form and
 // raceForm come from rides: raceForm is the race line with its projected form, CIQ-142).
 // scores: dayScores(); options: todayOptions() | null; choice: today's saved pick | null;
 // planned: { name, minutes, tss, kind } (plannedWorkout of today's bike workout) | null;
 // factors: adviceFactors() (strongest first); race: nextRace() + { forecast } (today only) | null;
 // saved: the readiness snapshot saved with a past day (its advice wins over a recompute).
-// tone is 'good' | 'medium' | 'bad' | 'neutral' (only what hurts gets a colour).
 // off: a day off for time off (CIQ-182), whatever the advice says.
 export function todayStory({ scores, options = null, choice = null, planned = null, factors = [], race = null, saved = null, off = false }) {
   const best = scores.windows?.[0] ?? null
@@ -128,9 +127,5 @@ export function todayStory({ scores, options = null, choice = null, planned = nu
     else add('race', `${race.name} is in ${race.days} day${race.days === 1 ? '' : 's'}.`)
   }
 
-  // The numbers that drive it.
-  const chips = []
-  if (options?.form != null) chips.push({ label: 'form', value: signed(options.form), tone: options.form <= -30 ? 'bad' : options.form <= -10 ? 'medium' : 'neutral' })
-  if (best) chips.push({ label: 'free', value: `${toLabel(best.start)}–${toLabel(best.end)}`, tone: 'neutral' })
-  return { headline, lines, kinds, chips }
+  return { headline, lines, kinds }
 }

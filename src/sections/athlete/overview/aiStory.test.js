@@ -5,7 +5,6 @@ const story = {
   headline: 'Ride your plan',
   lines: ['HRV is up and you slept well.', 'Form +4: fresh.', 'Planned: Sweet spot, 1h.'],
   kinds: ['body', 'form', 'plan'],
-  chips: [],
 }
 const take = { sentence: 'Ride the plan as written.', reasons: ["Yesterday's easy spin left little fatigue.", 'HRV is up.', 'This week: 120 of 400 planned TSS so far.'], reasonKinds: ['yesterday', 'body', 'week'] }
 const AI = { today: 'You are fresh and free tonight: ride the sweet spot.', take: 'Stick to the plan today.', why: 'Your HRV is above your usual.' }

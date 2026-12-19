@@ -59,3 +59,11 @@ export function coachTake({ result, factors = [], yesterday = null }) {
   }
   return { sentence, reasons: reasons.slice(0, 3), reasonKinds: reasonKinds.slice(0, 3), option: coach.option, matches: coach.matches }
 }
+
+// On the Overview's timeline (CIQ-193) yesterday's ride and the body already have their own
+// steps above the coach's call, so its reasons keep only what they don't say: a race off
+// target, or the week / tomorrow's form.
+export const SAID_ABOVE = ['yesterday', 'body']
+export function takeReasons(take) {
+  return take.reasons.filter((_, i) => !SAID_ABOVE.includes(take.reasonKinds?.[i]))
+}
