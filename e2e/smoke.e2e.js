@@ -46,6 +46,12 @@ test.describe('signed in', () => {
   test('Overview', async ({ page }) => {
     await page.goto('/athlete')
     await expect(page.getByLabel("How today's readiness is built")).toBeVisible()
+    // CIQ-193: the day as one timeline over the choices, and no second story in the header
+    const timeline = page.getByRole('list', { name: 'How the day stands' })
+    for (const step of ['Yesterday', 'This morning', 'The coach says', 'Pick one for today']) {
+      await expect(timeline.getByText(step, { exact: true })).toBeVisible()
+    }
+    await expect(page.getByText('So today', { exact: true })).toHaveCount(0)
   })
 
   // CIQ-187: the logo is home, from another page, another tab or an earlier day.

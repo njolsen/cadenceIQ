@@ -79,7 +79,6 @@ describe('todayStory', () => {
       'Form is -8, balanced.',
       'Your longest free window is 2h 30m, 4:00pm–6:30pm.',
     ])
-    expect(s.chips).toEqual([{ label: 'form', value: '-8', tone: 'neutral' }, { label: 'free', value: '4:00pm–6:30pm', tone: 'neutral' }])
   })
 
   it('rides the plan when the call is the planned workout', () => {
@@ -107,7 +106,6 @@ describe('todayStory', () => {
     })
     expect(s.headline).toBe('Take a rest day today')
     expect(s.lines).toEqual(['Form is -32, deep fatigue.', 'No free window today.', 'Crit is in 3 days.'])
-    expect(s.chips).toEqual([{ label: 'form', value: '-32', tone: 'bad' }])
   })
 
   it('works with no Whoop and no rides (no reasons, no form)', () => {

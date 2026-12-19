@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { scoreDay, readinessSnapshot, internalHealth } from './readiness'
 import StoryHeader from './StoryHeader'
 import TodayOptions from './TodayOptions'
+import DayTimeline from './DayTimeline'
 import { plannedWorkout } from './todayPlan'
 import { todayOptions } from './todayOptions'
 import { coachTake } from './coachTake'
@@ -17,9 +18,9 @@ import { isFtpTest } from '../../../lib/ftpTest'
 import TimeOffPlan from './TimeOffPlan'
 import { choiceLimit } from './planAdjust'
 
-// One day on the Overview as a story: the story header (yesterday → so today → the call,
-// CIQ-82, with how readiness is built and how the rider is, CIQ-122), today's choices and the
-// coach's take (CIQ-83), then the cards passed as children (the week strip, CIQ-84); the
+// One day on the Overview as a story: the story header (the day, the ring and the call, CIQ-82,
+// with how readiness is built and how the rider is, CIQ-122), then Today: the day's timeline
+// (yesterday → this morning → the coach's call, CIQ-193) over today's choices (CIQ-83), then the cards passed as children (the week strip, CIQ-84); the
 // schedule opens in DaySchedule. The day is the saved day (see
 // services/scheduleApi.js) plus Whoop. Every change goes through onSave(patch); readOnly (a
 // past day) shows the day as saved, with no editing.
@@ -119,16 +120,26 @@ export default function DayOverview({ children, day, readOnly, onSave, recapStat
     }
   }
 
+  // The day as one timeline (CIQ-193): yesterday → this morning → the coach's call → the choices.
+  const timeline = (
+    <DayTimeline date={day.date} readOnly={readOnly} yesterday={yesterday} today={story} take={take} choosing={Boolean(options)}
+      pick={{ picked: day.choice?.option === 'coach', busy: picking, onPick: pick, onUndo: undoPick }} />
+  )
+
   return (
     <>
       <StoryHeader
         day={day} scores={scores} whoopState={whoopState} readOnly={readOnly}
-        yesterday={yesterday} today={story} why={why} nav={nav} save={save}
+        headline={story.headline} why={why} nav={nav} save={save}
         onRetryWhoop={onRetryWhoop} onOpenSchedule={() => setScheduleOpen(true)}
       />
       {!readOnly && <TimeOffPlan timeOff={timeOff} today={day.date} />}
-      {(readOnly || offStatus !== 'off') && <TodayOptions result={options} take={take} saved={day.readiness} choice={day.choice ?? null} readOnly={readOnly}
-        busy={picking} onPick={pick} onUndo={undoPick} />}
+      {options || readOnly ? (
+        <TodayOptions timeline={timeline} result={options} saved={day.readiness} choice={day.choice ?? null} readOnly={readOnly}
+          busy={picking} onPick={pick} onUndo={undoPick} />
+      ) : (
+        <div className="card px-5 sm:px-7 pt-4"><p className="section-title mb-3">Today</p>{timeline}</div>
+      )}
       {ftpTest && <FtpTestResult title={ftpTest.name} rides={dayRides} />}
       {children}
       {/* Rendered on <body> so the page's spacing and stacking don't apply to the overlay */}
