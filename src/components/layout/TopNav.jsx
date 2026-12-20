@@ -19,7 +19,6 @@ import { startTour } from '../../lib/tour'
 
 const NAV_ITEMS = [
   { to: '/athlete',   label: 'Athlete' },
-  { to: '/ride',      label: 'Ride' },
   { to: '/social',    label: 'Social' },
   { to: '/equipment', label: 'My Garage' },
 ]

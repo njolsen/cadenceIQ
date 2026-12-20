@@ -29,7 +29,7 @@ function numbers(kind, r, units) {
   return out
 }
 
-// One kind of device in Ride → Trainer and sensors: what it is, its state, live numbers and
+// One kind of device in the ride view's Trainer and sensors: what it is, its state, live numbers and
 // Connect / Disconnect. device: useDevices().devices[kind] or undefined; saved: the remembered
 // one; now: for staleness (ticks each second).
 export default function DeviceRow({ kind, device, saved, now, units, onConnect, onRetry, onDisconnect, onForget }) {

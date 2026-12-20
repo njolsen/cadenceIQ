@@ -3,6 +3,9 @@ import { targetWords } from '../season/weekTarget'
 import { minutesText } from './todayPlan'
 import { ROLE_LABEL } from './todayOptions'
 import WorkoutShape from './WorkoutShape'
+import RideItButton from '../../../components/ride/RideItButton'
+import { rideable, startRide } from '../../../lib/ride/ride'
+import { todayIso } from '../../../lib/dates'
 
 const ZONE_COLOR = Object.fromEntries(ZONE_LEGEND.map(([color, name]) => [name, color]))
 const muted = { color: 'var(--color-text-muted)' }
@@ -84,6 +87,7 @@ function OptionTile({ option, form, week, usualWeek, picked, otherPicked, busy, 
                 {otherPicked ? 'Switch to this' : 'Do this'}
               </button>
             )}
+            {rideable(option) && <RideItButton compact onClick={() => startRide({ name: option.name, blocks: option.blocks, tss: option.tss, date: todayIso() })} />}
           </div>
         </>
       )}

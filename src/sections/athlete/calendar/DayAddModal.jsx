@@ -6,6 +6,8 @@ import EventForm from './forms/EventForm'
 import GymForm, { GYM_ACCENT } from './forms/GymForm'
 import PlanForm from './forms/PlanForm'
 import WorkoutBuilder from './workout-builder/WorkoutBuilder'
+import RideItButton from '../../../components/ride/RideItButton'
+import { rideable, startRide } from '../../../lib/ride/ride'
 import FtpTestResult from '../../../components/FtpTestResult'
 import { isFtpTest } from '../../../lib/ftpTest'
 import { todayIso } from '../../../lib/dates'
@@ -320,6 +322,10 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
             <div className="p-4 flex flex-col gap-4">
               {/* An FTP test, today or done (CIQ-138): enter the result here too */}
               {isFtpTest(bikeItem.name) && date <= todayIso() && <FtpTestResult title={bikeItem.name} rides={dayRides} />}
+              {/* Not ridden yet (today or later): ride it indoors now (CIQ-199) */}
+              {date >= todayIso() && rideable(bikeItem) && (
+                <RideItButton onClick={() => { startRide({ ...bikeItem, date }); onClose() }} />
+              )}
               <WorkoutBuilder
                 dateStr={date}
                 existing={bikeItem}

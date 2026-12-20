@@ -119,6 +119,25 @@ test.describe('signed in', () => {
     await expect(page.getByText(`${MONTHS[now.getMonth()]} ${now.getFullYear()}`, { exact: true }).first()).toBeVisible()
   })
 
+  // CIQ-199: a planned workout not ridden yet opens with Ride it now.
+  test('Calendar: Ride it now on a planned workout', async ({ page }) => {
+    const d = new Date()
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    await page.route(`${SUPABASE}/rest/v1/workouts**`, route => route.request().method() === 'GET'
+      ? route.fulfill({ json: [{ id: 'w1', date: today, kind: 'bike', name: 'Threshold 2 × 10', plan_id: null, key_session: false,
+        structure: { blocks: [{ id: 1, type: 'recovery', durationMin: 10, ftpPct: 55 }, { id: 2, type: 'hard_easy', sets: 2, workMin: 10, workFtpPct: 95, restMin: 5, restFtpPct: 50 }], totalMin: 40 } }] })
+      : route.fallback())
+    await page.goto('/athlete')
+    await page.getByRole('tab', { name: /^(Training & Racing )?Calendar$/ }).click()
+    await page.getByText('Threshold 2 × 10').first().click()
+    await page.getByRole('button', { name: 'Ride it now' }).click()
+    const view = page.getByRole('dialog', { name: 'Ride' })
+    await expect(view.getByRole('heading', { name: 'Threshold 2 × 10' })).toBeVisible()
+    await expect(view.getByText('1. Connect your devices')).toBeVisible()
+    await view.getByRole('button', { name: 'Cancel' }).click()
+    await expect(view).toHaveCount(0)
+  })
+
   test('Analytics', async ({ page }) => {
     await page.goto('/athlete')
     await page.getByRole('tab', { name: 'Analytics', exact: true }).click()
@@ -158,32 +177,52 @@ test.describe('signed in', () => {
     const allowance = page.getByRole('region', { name: 'Your AI allowance' })
     await expect(allowance.getByText('100 of 100 questions left this month')).toBeVisible()
     await expect(allowance.getByText('2 of 2 AI plans left this season')).toBeVisible()
-    // CIQ-207: the trainer and sensors live on the Ride page now.
+    // The trainer and sensors live in the ride view (CIQ-199), not Settings.
     await expect(page.getByRole('region', { name: 'Trainer and sensors' })).toHaveCount(0)
   })
 
-  // CIQ-198: the simulated trainer (VITE_BLE_SIM) connects, shows live numbers, and reconnects
-  // by itself after a drop; the heart-rate strap is remembered for next time.
-  test('Ride: trainer and sensors', async ({ page }) => {
-    await page.goto('/ride')
-    await expect(page.getByRole('heading', { name: 'Ride indoors' })).toBeVisible()
-    await expect(page.getByText('No bike workout planned today.', { exact: false })).toBeVisible()
-    const card = page.getByRole('region', { name: 'Trainer and sensors' })
-    const trainer = card.getByRole('listitem', { name: 'Smart trainer' })
+  // CIQ-198 / CIQ-199: Ride it on today's choices opens the ride view: connect the simulated
+  // trainer (VITE_BLE_SIM) first, then ride with live numbers and ERG; a drop pauses the workout
+  // until the trainer reconnects; ending shows the summary.
+  test('Ride it: connect, ride, end', async ({ page }) => {
+    await page.goto('/athlete')
+    await page.getByRole('button', { name: 'Ride it' }).first().click()
+    const view = page.getByRole('dialog', { name: 'Ride' })
+    await expect(view.getByText('1. Connect your devices')).toBeVisible()
+    await expect(view.getByRole('button', { name: 'Start ride' })).toBeDisabled()
+
+    const trainer = view.getByRole('listitem', { name: 'Smart trainer' })
     await trainer.getByRole('button', { name: 'Connect' }).click()
     await expect(trainer.getByText('CadenceIQ Sim Trainer')).toBeVisible()
-    await expect(trainer.getByText('Connected', { exact: true })).toBeVisible()
     await expect(trainer.getByText('rpm')).toBeVisible()
-    await expect(trainer.getByText(/^(150|155|160) ?W$/)).toBeVisible()
-    await page.evaluate(() => window.__ciqBleSim.drop('trainer'))
-    await expect(trainer.getByText('Connection dropped · reconnecting…')).toBeVisible()
-    await expect(trainer.getByText('Reconnected')).toBeVisible()
-
-    const hr = card.getByRole('listitem', { name: 'Heart-rate strap' })
+    const hr = view.getByRole('listitem', { name: 'Heart-rate strap' })
     await hr.getByRole('button', { name: 'Connect' }).click()
     await expect(hr.getByText('bpm')).toBeVisible()
-    await hr.getByRole('button', { name: 'Disconnect' }).click()
-    await expect(hr.getByRole('button', { name: 'Connect CadenceIQ Sim HR' })).toBeVisible()
+
+    await view.getByRole('button', { name: 'Start ride' }).click()
+    await expect(view.getByText(/^Step 1 of \d+/)).toBeVisible()
+    await expect(view.getByText('Target (ERG)')).toBeVisible()
+    await expect(view.getByText('0:02').first()).toBeVisible({ timeout: 5000 })
+    // ERG: the simulated trainer follows the target.
+    const target = await view.getByText('Target (ERG)').locator('..').locator('.data-value').innerText()
+    const watts = parseInt(target, 10)
+    await expect(view.getByText('Power', { exact: true }).locator('..').locator('.data-value')).toHaveText(new RegExp(`^(${watts}|${watts + 5}|${watts + 10}) ?W$`))
+
+    await page.evaluate(() => window.__ciqBleSim.drop('trainer'))
+    await expect(view.getByText('Lost the trainer, so the workout is paused.', { exact: false })).toBeVisible()
+    await expect(view.getByText('Lost the trainer', { exact: false })).toHaveCount(0, { timeout: 5000 })
+
+    await view.getByRole('button', { name: 'Pause' }).click()
+    await expect(view.getByRole('button', { name: 'Resume' })).toBeVisible()
+    await view.getByRole('button', { name: 'Back a step' }).click()
+    await expect(view.getByText('Time', { exact: true }).locator('..').locator('.data-value')).toHaveText('0:00')
+    await view.getByRole('button', { name: 'Harder' }).click()
+    await expect(view.getByTitle('Intensity')).toHaveText('105%')
+    await view.getByRole('button', { name: 'End ride' }).last().click()
+    await expect(view.getByText('Ride done')).toBeVisible()
+    await expect(view.getByText('Avg heart rate')).toBeVisible()
+    await view.getByRole('button', { name: 'Close' }).click()
+    await expect(view).toHaveCount(0)
   })
 
   // CIQ-190: a rider (ME is not in app_admins) sees no owner card once the check has answered.

@@ -4,6 +4,7 @@
 // (lib/ble/encode.js) about once a second. window.__ciqBleSim.drop('trainer') drops one, to see
 // reconnecting. Never loaded otherwise (services/bluetooth.js imports it only when simulating).
 import { GATT } from '../lib/ble/devices'
+import { OP } from '../lib/ble/ftmsControl'
 import { cscCrank, cyclingPower, ftmsFeatures, heartRate, indoorBikeData } from '../lib/ble/encode'
 
 const CADENCE = 90
@@ -11,7 +12,7 @@ const TICKS_PER_REV = Math.round(1024 * 60 / CADENCE)
 
 const DEVICES = {
   [GATT.ftms]: { kind: 'trainer', name: 'CadenceIQ Sim Trainer', measurement: GATT.indoorBikeData,
-    make: s => indoorBikeData({ speedKmh: 32.4, cadence: CADENCE, power: 150 + (s.n % 3) * 5 }), features: true },
+    make: s => indoorBikeData({ speedKmh: 32.4, cadence: CADENCE, power: (s.target ?? 150) + (s.n % 3) * 5 }), features: true },
   [GATT.heartRate]: { kind: 'hr', name: 'CadenceIQ Sim HR', measurement: GATT.heartRateMeasurement, make: s => heartRate(128 + (s.n % 2)) },
   [GATT.power]: { kind: 'power', name: 'CadenceIQ Sim Power', measurement: GATT.powerMeasurement,
     make: s => cyclingPower({ power: 152, crank: crank(s) }) },
@@ -50,6 +51,19 @@ class SimCharacteristic extends EventTarget {
   async readValue() { return this.value }
 }
 
+// The trainer's control point: Set Target Power holds that many watts (ERG); Stop lets go.
+function simControl(state) {
+  return {
+    startNotifications: async () => {},
+    async writeValueWithResponse(bytes) {
+      const b = new Uint8Array(bytes.buffer ?? bytes)
+      if (b[0] === OP.setPower) state.target = b[1] | (b[2] << 8)
+      if (b[0] === OP.stopOrPause) state.target = null
+      state.commands = (state.commands ?? 0) + 1
+    },
+  }
+}
+
 class SimDevice extends EventTarget {
   constructor(service, spec) {
     super()
@@ -58,7 +72,10 @@ class SimDevice extends EventTarget {
     this.state = { n: 0 }
     const device = this
     const chars = { [spec.measurement]: new SimCharacteristic(this, spec.make) }
-    if (spec.features) chars[GATT.ftmsFeature] = Object.assign(new SimCharacteristic(this, ftmsFeatures), { value: ftmsFeatures() })
+    if (spec.features) {
+      chars[GATT.ftmsFeature] = Object.assign(new SimCharacteristic(this, ftmsFeatures), { value: ftmsFeatures() })
+      chars[GATT.ftmsControl] = simControl(this.state)
+    }
     this.chars = chars
     this.gatt = {
       connected: false,
