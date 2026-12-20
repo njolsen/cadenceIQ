@@ -6,13 +6,12 @@
 // Work / rest repeats (hard_easy, hard_harder_easy) become FIT repeat steps; warmup / cooldown
 // are steady steps marked as such; ramps are their steady steps, as in the .zwo export.
 
-export const TARGET_BAND = 5
-const FIT_EPOCH_S = 631065600 // 1989-12-31T00:00:00Z in Unix seconds
-const PROFILE_VERSION = 2132
-const NAME_BYTES = 32
+import { T, fitFile, fitTime } from '../../../../lib/fit/fitEncode'
 
-// FIT base types: [code, size]
-const T = { enum: [0x00, 1], uint16: [0x84, 2], uint32: [0x86, 4], uint32z: [0x8c, 4], string: [0x07, NAME_BYTES] }
+export { fitCrc } from '../../../../lib/fit/fitEncode'
+
+export const TARGET_BAND = 5
+
 const DURATION = { time: 0, repeatUntilStepsComplete: 6 }
 const TARGET = { power: 4 }
 const INTENSITY = { active: 0, rest: 1, warmup: 2, cooldown: 3 }
@@ -71,55 +70,11 @@ export function fitSeconds(steps) {
   return total
 }
 
-// FIT's CRC-16.
-const CRC_TABLE = [0x0000, 0xcc01, 0xd801, 0x1400, 0xf001, 0x3c00, 0x2800, 0xe401, 0xa001, 0x6c00, 0x7800, 0xb401, 0x5000, 0x9c01, 0x8801, 0x4400]
-export function fitCrc(bytes, crc = 0) {
-  for (const byte of bytes) {
-    let tmp = CRC_TABLE[crc & 0xf]
-    crc = ((crc >> 4) & 0x0fff) ^ tmp ^ CRC_TABLE[byte & 0xf]
-    tmp = CRC_TABLE[crc & 0xf]
-    crc = ((crc >> 4) & 0x0fff) ^ tmp ^ CRC_TABLE[(byte >> 4) & 0xf]
-  }
-  return crc
-}
-
-// Little-endian byte writer.
-function writer() {
-  const bytes = []
-  const put = (value, [, size]) => { for (let i = 0; i < size; i++) bytes.push(Number((BigInt(value) >> BigInt(8 * i)) & 0xffn)) }
-  const str = text => {
-    const enc = new TextEncoder().encode(text)
-    let cut = Math.min(enc.length, NAME_BYTES - 1)
-    while (cut > 0 && (enc[cut] & 0xc0) === 0x80) cut-- // don't split a UTF-8 character
-    for (let i = 0; i < NAME_BYTES; i++) bytes.push(i < cut ? enc[i] : 0)
-  }
-  return { bytes, put, str }
-}
-
-// Messages: [local type, global number, [[field number, type, value], ...]].
-function encode(messages) {
-  const w = writer()
-  const defined = new Map()
-  for (const [local, global, fields] of messages) {
-    const signature = `${global}:${fields.map(f => f[0]).join(',')}`
-    if (defined.get(local) !== signature) {
-      w.bytes.push(0x40 | local, 0, 0) // definition header, reserved, little-endian
-      w.put(global, T.uint16)
-      w.bytes.push(fields.length)
-      for (const [num, type] of fields) w.bytes.push(num, type[1], type[0])
-      defined.set(local, signature)
-    }
-    w.bytes.push(local)
-    for (const [, type, value] of fields) (type === T.string ? w.str(value) : w.put(value, type))
-  }
-  return w.bytes
-}
-
 // { name, blocks } → the .fit file's bytes (Uint8Array). now = the file's creation time.
 export function workoutToFit({ name, blocks }, now = new Date()) {
   const title = name?.trim() || 'CadenceIQ workout'
   const steps = fitSteps(blocks)
-  const created = Math.max(0, Math.floor(now.getTime() / 1000) - FIT_EPOCH_S)
+  const created = fitTime(now.getTime())
   const messages = [
     [0, 0, [[0, T.enum, 5], [1, T.uint16, 255], [2, T.uint16, 0], [3, T.uint32z, created || 1], [4, T.uint32, created]]], // file_id: workout, development
     [1, 26, [[4, T.enum, 2], [6, T.uint16, steps.length], [8, T.string, title]]], // workout: cycling
@@ -129,14 +84,5 @@ export function workoutToFit({ name, blocks }, now = new Date()) {
           [3, T.enum, TARGET.power], [4, T.uint32, 0], [5, T.uint32, Math.max(1, s.pct - TARGET_BAND)], [6, T.uint32, s.pct + TARGET_BAND],
           [7, T.enum, s.intensity]]])),
   ]
-  const data = encode(messages)
-  const header = [14, 0x20]
-  const hw = writer()
-  hw.put(PROFILE_VERSION, T.uint16)
-  hw.put(data.length, [0, 4])
-  header.push(...hw.bytes, 0x2e, 0x46, 0x49, 0x54) // ".FIT"
-  const headerCrc = fitCrc(header)
-  header.push(headerCrc & 0xff, headerCrc >> 8)
-  const crc = fitCrc(data, fitCrc(header))
-  return Uint8Array.from([...header, ...data, crc & 0xff, crc >> 8])
+  return fitFile(messages)
 }

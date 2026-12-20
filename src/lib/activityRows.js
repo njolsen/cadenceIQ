@@ -54,7 +54,7 @@ export const stravaActivityRow = (userId, a) => activityRow(userId, { ...a, sour
 // Columns rowToActivity needs.
 export const ACTIVITY_COLUMNS = 'id, source, external_id, name, sport, sport_type, start_time, date, moving_time_s, ' +
   'distance_m, elevation_gain_m, calories, avg_cadence, avg_hr, max_hr, avg_power, normalized_power, strain, device, ' +
-  'trainer, gear_external_id, bike_id, best_efforts'
+  'trainer, gear_external_id, bike_id, best_efforts, samples_path'
 
 function fmtTime(s) {
   const h = Math.floor(s / 3600)
@@ -91,6 +91,7 @@ export function rowToActivity(r, ftp) {
     gear_external_id: r.gear_external_id ?? null, // Strava's bike id (CIQ-22)
     bike_id:          r.bike_id ?? null,          // the bike the rider picked for this ride (CIQ-118)
     best_efforts:     cleanEfforts(r.best_efforts), // best 1 / 5 / 8 / 20 min power (CIQ-146)
+    samples_path:     r.samples_path ?? null,      // a CadenceIQ ride's recording (CIQ-200)
     est_tss:          load.tss,
     tss_estimated:    load.tssEstimated,
     intensity_factor: load.intensityFactor,

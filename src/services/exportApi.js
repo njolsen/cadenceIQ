@@ -51,7 +51,7 @@ export const EXPORT_TABLES = [
   // The feed's reactions the rider gave (CIQ-194).
   { table: 'group_feed_reactions', order: ['group_id', 'item_key'] },
 ]
-const BUCKETS = ['bike-photos', 'fit-reports', 'feedback']
+const BUCKETS = ['bike-photos', 'fit-reports', 'feedback', 'ride-samples']
 
 async function readTable(userId, { table, own = 'user_id', columns = '*', order }) {
   const rows = []

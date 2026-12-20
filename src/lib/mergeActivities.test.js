@@ -18,6 +18,15 @@ describe('mergeActivities', () => {
     expect(out[0].merged_ids).toEqual(['garmin_1', 'whoop_x'])
   })
 
+  it('makes a ride recorded in CadenceIQ the record, ahead of Zwift, Garmin and Strava copies (CIQ-200)', () => {
+    const ciq = { id: 'cadenceiq_1', source: 'cadenceiq', trainer: true, date: '2026-12-01', start_time: T('12:01'), moving_time_s: 3550, avg_power: 222, heart_rate: 0, est_tss: 71, tss_estimated: false }
+    const out = mergeActivities([zw, st, ga, wh, ciq])
+    expect(out).toHaveLength(1)
+    expect(out[0]).toMatchObject({ id: 'cadenceiq_1', est_tss: 71, heart_rate: 145, strain: 12.3 })
+    expect(out[0].sources[0]).toBe('cadenceiq')
+    expect(mergeActivities([{ ...st, name: 'MyWhoosh ride', device: 'MyWhoosh' }, ciq])[0].id).toBe('cadenceiq_1')
+  })
+
   it('prefers Zwift over Strava when both have power', () => {
     expect(mergeActivities([st, zw])[0].id).toBe('zwift_a')
   })

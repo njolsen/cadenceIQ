@@ -13,7 +13,7 @@ const express = require('express')
 const { getAdmin, forgetUser } = require('./supabaseAdmin.cjs')
 
 // Every bucket that keeps files under '<user id>/'.
-const BUCKETS = ['bike-photos', 'fit-reports', 'feedback']
+const BUCKETS = ['bike-photos', 'fit-reports', 'feedback', 'ride-samples']
 const PAGE = 100
 
 const fail = (res, status, error) => res.status(status).json({ error })

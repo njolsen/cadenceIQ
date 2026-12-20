@@ -120,6 +120,7 @@ year for the keys above that can be swapped without riders noticing.
 | bucket `bike-photos` | bike photos | Personal |
 | bucket `fit-reports` | fitters' PDFs (may include body measurements) | Personal |
 | bucket `feedback` | screenshots of the app (can show any of the above) | Personal / Health |
+| bucket `ride-samples` | rides recorded in CadenceIQ's ride view (CIQ-200): a gzipped JSON file per ride at `<user id>/<start ms>.json.gz`, second-by-second power, heart rate and cadence; own folder only (Storage policies), 5 MB, `application/gzip`; the ride's `activities` row (`source = 'cadenceiq'`, `samples_path`, `raw` = the planned workout ridden and the device names) points at it; in the export and deleted with the account | Health |
 | local `data/` (gitignored) | Zwift / uploaded .fit files, old session files on the owner's machine | Personal |
 
 **Shared views (CIQ-55).** Groups are the only place one rider sees another. What a member sees
@@ -170,8 +171,8 @@ plugins, no framing by other sites (`frame-ancestors 'none'`, `X-Frame-Options: 
 to the site. Also `nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`,
 `Cross-Origin-Opener-Policy: same-origin`, and a Permissions-Policy with camera, microphone,
 payment and USB off, location for the site only (Find shops near me) and Bluetooth for the site only
-(the smart trainer and sensors, CIQ-198: readings stay in the browser, only device names are kept,
-in localStorage). HSTS is Vercel's own.
+(the smart trainer and sensors, CIQ-198: device names are kept in localStorage; live readings
+leave the browser only as a ride the rider records in the ride view, CIQ-200). HSTS is Vercel's own.
 `style-src` keeps `'unsafe-inline'` because React draws inline styles; scripts have no such
 exception. **The policy and this table change together:** a new service the browser calls is
 added to the header's list and here (and to the privacy policy) in the same PR, or the browser
@@ -218,6 +219,7 @@ values and no deployment addresses.
 
 | Date | System | Change | Why | By |
 |---|---|---|---|---|
+| 2026-12-20 | Supabase schema + Storage | migration `20261220200000_cadenceiq_rides.sql`: `activities.source` allows `cadenceiq`, new column `samples_path` (only on those rows), private bucket `ride-samples` (5 MB, `application/gzip`) with own-folder policies, `group_feed()` replaced with `cadenceiq` added to the shared sources (grants unchanged: authenticated only). Advisors: only the notes already there. Privacy policy says rides recorded in the app keep their second-by-second power, heart rate and cadence and the devices' names, `POLICY_VERSION` 2026-12-20.2 | CIQ-200 | Claude |
 | 2026-12-20 | Resend + Cloudflare DNS + Supabase Auth | Resend account (GitHub sign-in); domain added (us-east-1), records `resend._domainkey` TXT, `send` and `rsend` CNAME (DNS only) added by hand; open / click tracking off, TLS Enforced, receiving off; API key with Sending access for this domain only, typed into Supabase SMTP (smtp.resend.com:465, sender no-reply@); auth email rate limit 30 an hour. Resend's Cloudflare auto-configure and Supabase integration not used (least access). Tested: a sign-in link to Gmail passed SPF, DKIM and DMARC and signed in | Auth email from the domain, past the built-in sender's limits, before opening sign-up wider (CIQ-111) | Nick |
 | 2026-12-20 | Garmin developer portal | Endpoint review cleared: Activities, Activity Details, Deregistrations and Permissions enabled. A Data Generator test pushed 3 sample activities, saved correctly, then deleted from the owner's rides | First Garmin push end to end (CIQ-115) | Nick, Claude |
 | 2026-12-20 | Cloudflare DNS | DNSSEC confirmed Active (DS record published) | Domain hardening done (CIQ-105) | Nick |

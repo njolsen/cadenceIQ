@@ -1,0 +1,133 @@
+import { gunzipSync, gzipSync, strFromU8, strToU8 } from 'fflate'
+import { toIsoDate } from '../dates.js'
+import { rideLoad } from '../tss.js'
+import { bestEfforts, cleanEfforts } from '../bestEfforts.js'
+import { normalizedPower } from '../trackFiles.js'
+import { INVALID, T, fitFile, fitTime } from '../fit/fitEncode.js'
+
+// A ride recorded in CadenceIQ (CIQ-200): what's saved and what can be downloaded. Pure.
+//   samples = one per second the clock ran: { t: Unix ms, power, hr, cadence } (null when missing).
+//   The summary goes to `activities` (source 'cadenceiq', external_id = the start in ms);
+//   the samples go, gzipped, to the private bucket `ride-samples` (services/indoorRideApi.js).
+
+export const RECORD = {
+  MIN_SAVE_S: 60,        // a ride pedaled for less than this isn't saved (a tap on Start, a test)
+  SAMPLES_VERSION: 1,
+  BUCKET: 'ride-samples',
+}
+
+export const SOURCE = 'cadenceiq'
+const num = v => (Number.isFinite(v) ? v : null)
+const avg = list => (list.length ? Math.round(list.reduce((a, b) => a + b, 0) / list.length) : null)
+
+export const longEnough = samples => (samples?.length ?? 0) >= RECORD.MIN_SAVE_S
+
+// The bucket path: the rider's own folder, one file per ride.
+export const samplesPath = (userId, startMs) => `${userId}/${startMs}.json.gz`
+
+// Samples → gzipped JSON (columns, times as seconds after the start) and back.
+export function packSamples(startMs, samples) {
+  const col = k => samples.map(s => num(s[k]))
+  const body = { v: RECORD.SAMPLES_VERSION, start: startMs, t: samples.map(s => Math.round((s.t - startMs) / 1000)), power: col('power'), hr: col('hr'), cadence: col('cadence') }
+  return gzipSync(strToU8(JSON.stringify(body)))
+}
+export function unpackSamples(bytes) {
+  const body = JSON.parse(strFromU8(gunzipSync(bytes)))
+  if (body?.v !== RECORD.SAMPLES_VERSION || !Array.isArray(body.t)) throw new Error('Not a CadenceIQ ride file')
+  return { startMs: body.start, samples: body.t.map((t, i) => ({ t: body.start + t * 1000, power: body.power[i], hr: body.hr[i], cadence: body.cadence[i] })) }
+}
+
+// What the samples add up to: averages, maxima, NP, TSS at the rider's FTP (lib/tss.js).
+export function samplesSummary(samples, ftp) {
+  const watts = samples.map(s => Math.max(0, num(s.power) ?? 0))
+  const hasPower = samples.some(s => num(s.power) != null)
+  const hrs = samples.map(s => num(s.hr)).filter(v => v > 0)
+  const cads = samples.map(s => num(s.cadence)).filter(v => v > 0)
+  const seconds = samples.length
+  const np = hasPower ? normalizedPower(watts) || null : null
+  const avgPower = hasPower ? avg(watts) : null
+  const load = rideLoad({ seconds, normalizedPower: np, avgPower, ftp })
+  return {
+    seconds, avgPower, np, maxPower: hasPower ? Math.max(...watts) : null,
+    avgHr: avg(hrs), maxHr: hrs.length ? Math.max(...hrs) : null, avgCadence: avg(cads),
+    tss: load.tss, tssEstimated: load.tssEstimated, intensityFactor: load.intensityFactor,
+    efforts: hasPower ? cleanEfforts(bestEfforts(watts)) : null,
+  }
+}
+
+// The ride in the API shape activityRow() takes, plus what only this source keeps (`raw`).
+// workout = the planned workout ridden ({ id, name, date }); devices = names of what was connected.
+export function rideActivity({ workout, startMs, endMs, samples, ftp, devices }) {
+  const s = samplesSummary(samples, ftp)
+  return {
+    source: SOURCE,
+    external_id: String(startMs),
+    name: workout?.name?.trim() || 'Indoor ride',
+    sport: 'cycling',
+    sport_type: 'ride',
+    trainer: true,
+    date: toIsoDate(new Date(startMs)),
+    start_time: new Date(startMs).toISOString(),
+    moving_time_s: s.seconds,
+    elapsed_time_s: Math.max(s.seconds, Math.round((endMs - startMs) / 1000)),
+    avg_power: s.avgPower,
+    normalized_power: s.np,
+    heart_rate: s.avgHr,
+    max_hr: s.maxHr,
+    cadence: s.avgCadence,
+    est_tss: s.tss,
+    tss_estimated: s.tssEstimated,
+    intensity_factor: s.intensityFactor,
+    best_efforts: s.efforts,
+    raw: {
+      workout: workout ? { id: workout.id ?? null, name: workout.name ?? null, date: workout.date ?? null } : null,
+      devices: (devices ?? []).filter(Boolean).slice(0, 4).map(d => String(d).slice(0, 60)),
+    },
+  }
+}
+
+// FIT messages used below (global numbers and fields from the FIT profile).
+const MSG = { fileId: 0, record: 20, event: 21, lap: 19, session: 18, activity: 34 }
+const EVENT = { timer: 0, activity: 26 }
+const TYPE = { start: 0, stop: 1, stopAll: 4 }
+const SPORT = { cycling: 2 }, SUB_SPORT = { indoorCycling: 6 }
+const or = (v, invalid) => (Number.isFinite(v) ? v : invalid)
+
+// The ride as a standard FIT activity file, to upload to Strava, Garmin Connect, TrainingPeaks…
+// One record per second ridden, one lap, one session (indoor cycling).
+export function rideToFit({ startMs, samples, ftp }) {
+  if (!samples?.length) throw new Error('Nothing was recorded')
+  const s = samplesSummary(samples, ftp)
+  const start = fitTime(startMs)
+  const end = fitTime(samples[samples.length - 1].t)
+  const elapsedMs = Math.max(0, end - start) * 1000
+  const timerMs = s.seconds * 1000
+  const u8 = v => or(v == null ? null : Math.min(254, Math.round(v)), INVALID.uint8)
+  const u16 = v => or(v == null ? null : Math.min(65534, Math.round(v)), INVALID.uint16)
+  const totals = [
+    [253, T.uint32, end], [2, T.uint32, start], [7, T.uint32, elapsedMs], [8, T.uint32, timerMs],
+    [0, T.enum, EVENT.lap], [1, T.enum, TYPE.stop],
+  ]
+  const messages = [
+    [0, MSG.fileId, [[0, T.enum, 4], [1, T.uint16, 255], [2, T.uint16, 0], [3, T.uint32z, start || 1], [4, T.uint32, start]]], // activity, development
+    [1, MSG.event, [[253, T.uint32, start], [0, T.enum, EVENT.timer], [1, T.enum, TYPE.start]]],
+    ...samples.map(x => [2, MSG.record, [[253, T.uint32, fitTime(x.t)], [7, T.uint16, u16(x.power)], [3, T.uint8, u8(x.hr)], [4, T.uint8, u8(x.cadence)]]]),
+    [1, MSG.event, [[253, T.uint32, end], [0, T.enum, EVENT.timer], [1, T.enum, TYPE.stopAll]]],
+    [3, MSG.lap, [...totals.map(f => (f[0] === 0 ? [0, T.enum, 9] : f)), // event: lap
+      [19, T.uint16, u16(s.avgPower)], [20, T.uint16, u16(s.maxPower)], [15, T.uint8, u8(s.avgHr)], [16, T.uint8, u8(s.maxHr)], [17, T.uint8, u8(s.avgCadence)]]],
+    [4, MSG.session, [...totals.map(f => (f[0] === 0 ? [0, T.enum, 8] : f)), // event: session
+      [5, T.enum, SPORT.cycling], [6, T.enum, SUB_SPORT.indoorCycling],
+      [20, T.uint16, u16(s.avgPower)], [21, T.uint16, u16(s.maxPower)], [16, T.uint8, u8(s.avgHr)], [17, T.uint8, u8(s.maxHr)], [18, T.uint8, u8(s.avgCadence)],
+      [34, T.uint16, u16(s.np)], [35, T.uint16, u16(s.tss != null ? s.tss * 10 : null)], [36, T.uint16, u16(s.intensityFactor != null ? s.intensityFactor * 1000 : null)],
+      [25, T.uint16, 0], [26, T.uint16, 1]]],
+    [5, MSG.activity, [[253, T.uint32, end], [0, T.uint32, timerMs], [1, T.uint16, 1], [2, T.enum, 0], [3, T.enum, EVENT.activity], [4, T.enum, TYPE.stop]]],
+  ]
+  return fitFile(messages)
+}
+
+export const fitFileName = (name, startMs) => {
+  const d = new Date(startMs)
+  const stamp = `${toIsoDate(d)}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`
+  const slug = (name || 'ride').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'ride'
+  return `cadenceiq-${stamp}-${slug}.fit`
+}

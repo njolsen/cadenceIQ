@@ -28,7 +28,7 @@ export default function RideView({ workout, onClose }) {
       )}
       {!ride.started && <RideSetup workout={workout} length={ride.length} ftp={ftp} onStart={ride.start} onClose={onClose} />}
       {riding && <RideDashboard ride={ride} ftp={ftp} />}
-      {ride.done && <RideSummary workout={workout} stats={ride.stats} ftp={ftp} onClose={onClose} />}
+      {ride.done && <RideSummary workout={workout} record={ride.record} ftp={ftp} onClose={onClose} />}
     </div>,
     document.body,
   )
