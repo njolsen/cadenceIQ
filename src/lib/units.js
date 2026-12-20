@@ -86,3 +86,7 @@ export function distanceInText(text, units) {
   if (units !== 'metric' || !text) return text
   return text.replace(/(\d[\d,]*) mi\b/g, (_, n) => `${(Math.round((Number(n.replace(/,/g, '')) * KM_PER_MI) / 100) * 100).toLocaleString('en-US')} km`)
 }
+
+// A speed in km/h (what trainers send, CIQ-198) in the profile's units, to 1 decimal.
+export const speedUnit = units => (units === 'metric' ? 'km/h' : 'mph')
+export const speedFromKmh = (kmh, units) => Math.round((units === 'metric' ? kmh : kmh / KM_PER_MI) * 10) / 10

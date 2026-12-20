@@ -1,0 +1,82 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { forget, loadRemembered, remember, saveRemembered } from '../lib/ble/devices'
+import { bluetoothOn, bluetoothState, chooseDevice, connectError, openDevice, SIMULATED } from '../services/bluetooth'
+
+// The rider's trainer and sensors (CIQ-198), connected once and kept while the app is open, so
+// Settings and the ride screen (CIQ-199) share them. useDevices() → { support, on, simulated,
+// devices: { trainer: { name, state, reading, at, features, dropped, error } }, remembered,
+// connect(kind, { again }), retry(kind), disconnect(kind), forget(kind) }. Remembered devices
+// (name only) are kept in this browser's localStorage; readings never leave the browser.
+const DevicesContext = createContext(null)
+
+const storage = () => { try { return window.localStorage } catch { return null } }
+
+export function DevicesProvider({ children }) {
+  const support = useMemo(() => bluetoothState(), [])
+  const [on, setOn] = useState(true)
+  const [remembered, setRemembered] = useState(() => loadRemembered(storage()))
+  const [devices, setDevices] = useState({})
+  const handles = useRef({})
+
+  useEffect(() => {
+    if (!support.ok) return
+    let live = true
+    bluetoothOn().then(v => { if (live) setOn(v) })
+    return () => { live = false }
+  }, [support.ok])
+
+  useEffect(() => {
+    const open = handles.current
+    return () => Object.values(open).forEach(h => h.close())
+  }, [])
+
+  const patch = useCallback((kind, p) => setDevices(d => ({ ...d, [kind]: { ...d[kind], ...p } })), [])
+
+  const keep = useCallback(next => {
+    saveRemembered(storage(), next)
+    setRemembered(next)
+  }, [])
+
+  const connect = useCallback(async (kind, { again = false } = {}) => {
+    patch(kind, { error: null })
+    let device
+    try {
+      device = await chooseDevice(kind, again ? remembered[kind]?.name : null)
+    } catch (err) {
+      patch(kind, { error: connectError(err) })
+      return
+    }
+    if (!device) return // closed the chooser
+    keep(remember(remembered, kind, device))
+    handles.current[kind]?.close()
+    patch(kind, { name: device.name || 'Unnamed device', state: 'connecting', reading: null, at: null, features: null, dropped: false })
+    handles.current[kind] = openDevice(device, kind, {
+      onState: state => patch(kind, state === 'reconnecting' ? { state, dropped: true } : { state }),
+      onReading: reading => patch(kind, { reading, at: Date.now() }),
+      onFeatures: features => patch(kind, { features }),
+    })
+  }, [remembered, keep, patch])
+
+  const retry = useCallback(kind => handles.current[kind]?.retry(), [])
+
+  const disconnect = useCallback(kind => {
+    handles.current[kind]?.close()
+    delete handles.current[kind]
+    setDevices(d => {
+      const next = { ...d }
+      delete next[kind]
+      return next
+    })
+  }, [])
+
+  const forgetDevice = useCallback(kind => {
+    disconnect(kind)
+    keep(forget(remembered, kind))
+  }, [disconnect, keep, remembered])
+
+  const value = useMemo(() => ({ support, on, simulated: SIMULATED, devices, remembered, connect, retry, disconnect, forget: forgetDevice }),
+    [support, on, devices, remembered, connect, retry, disconnect, forgetDevice])
+  return <DevicesContext.Provider value={value}>{children}</DevicesContext.Provider>
+}
+
+export const useDevices = () => useContext(DevicesContext)

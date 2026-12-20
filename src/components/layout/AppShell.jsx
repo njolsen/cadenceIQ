@@ -4,9 +4,12 @@ import FtpBanner from './FtpBanner'
 import RateLimitNotice from './RateLimitNotice'
 import FeedbackButton from '../FeedbackButton'
 import TourGate from '../tour/TourGate'
+import { DevicesProvider } from '../../context/DevicesContext'
 
 export default function AppShell() {
   return (
+    // The trainer and sensors stay connected across pages (CIQ-198).
+    <DevicesProvider>
     <div className="h-screen flex flex-col overflow-hidden" style={{ backgroundColor: 'var(--color-bg)' }}>
       <TopNav />
       <FtpBanner />
@@ -18,5 +21,6 @@ export default function AppShell() {
       <FeedbackButton />
       <TourGate />
     </div>
+    </DevicesProvider>
   )
 }

@@ -34,6 +34,7 @@ export default defineConfig({
       VITE_SUPABASE_URL: 'http://fake.supabase.test',
       VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_fake',
       VITE_TURNSTILE_SITE_KEY: '',
+      VITE_BLE_SIM: 'true', // simulated trainer and sensors (services/simBluetooth.js, CIQ-198)
     },
   },
 })

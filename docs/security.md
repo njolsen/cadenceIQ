@@ -169,7 +169,9 @@ Fonts and OpenStreetMap; images from the site, Supabase (signed links), `data:` 
 plugins, no framing by other sites (`frame-ancestors 'none'`, `X-Frame-Options: DENY`), forms only
 to the site. Also `nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`,
 `Cross-Origin-Opener-Policy: same-origin`, and a Permissions-Policy with camera, microphone,
-payment and USB off and location for the site only (Find shops near me). HSTS is Vercel's own.
+payment and USB off, location for the site only (Find shops near me) and Bluetooth for the site only
+(the smart trainer and sensors, CIQ-198: readings stay in the browser, only device names are kept,
+in localStorage). HSTS is Vercel's own.
 `style-src` keeps `'unsafe-inline'` because React draws inline styles; scripts have no such
 exception. **The policy and this table change together:** a new service the browser calls is
 added to the header's list and here (and to the privacy policy) in the same PR, or the browser

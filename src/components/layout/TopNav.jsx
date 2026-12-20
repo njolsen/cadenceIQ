@@ -12,6 +12,7 @@ import AiAllowanceCard from './AiAllowanceCard'
 import { useAuth } from '../../context/AuthContext'
 import ConnectionsList from '../connections/ConnectionsList'
 import CalendarLinks from '../connections/CalendarLinks'
+import DevicesCard from '../devices/DevicesCard'
 import { useConnections } from '../../hooks/useConnections'
 import { OPEN_SETTINGS, SETTINGS_PARAM } from '../../lib/connections'
 import { HOME_PATH, HOME_LABEL, goOverview } from '../../lib/nav'
@@ -65,6 +66,8 @@ function SettingsModal({ section, onClose }) {
             </div>
             <ConnectionsList connections={connections} manage calendarLinks={authEnabled ? <CalendarLinks /> : null} />
           </section>
+
+          <DevicesCard />
 
           <AiAllowanceCard />
           <CoachMemoryCard />

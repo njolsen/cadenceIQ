@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { weightToDisplay, weightFromDisplay, weightError, weightUnit, timezoneOptions, distanceUnit, distanceToDisplay, formatDistance, distanceFromDisplay, distanceInText } from './units'
+import { weightToDisplay, weightFromDisplay, weightError, weightUnit, timezoneOptions, distanceUnit, distanceToDisplay, formatDistance, distanceFromDisplay, distanceInText, speedUnit, speedFromKmh } from './units'
 
 describe('weight units', () => {
   it('shows kg as lb to one decimal for imperial, unchanged for metric', () => {
@@ -67,5 +67,14 @@ describe('garage distances (CIQ-132)', () => {
     expect(distanceInText('Replace every 2,000 mi or when worn.', 'metric')).toBe('Replace every 3,200 km or when worn.')
     expect(distanceInText('Replace at 2,500 mi.', 'imperial')).toBe('Replace at 2,500 mi.')
     expect(distanceInText('', 'metric')).toBe('')
+  })
+})
+
+describe('trainer speed (CIQ-198)', () => {
+  it('shows km/h as mph or km/h', () => {
+    expect(speedFromKmh(32.4, 'imperial')).toBe(20.1)
+    expect(speedUnit('imperial')).toBe('mph')
+    expect(speedFromKmh(32.44, 'metric')).toBe(32.4)
+    expect(speedUnit('metric')).toBe('km/h')
   })
 })
