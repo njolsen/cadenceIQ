@@ -158,14 +158,17 @@ test.describe('signed in', () => {
     const allowance = page.getByRole('region', { name: 'Your AI allowance' })
     await expect(allowance.getByText('100 of 100 questions left this month')).toBeVisible()
     await expect(allowance.getByText('2 of 2 AI plans left this season')).toBeVisible()
+    // CIQ-207: the trainer and sensors live on the Ride page now.
+    await expect(page.getByRole('region', { name: 'Trainer and sensors' })).toHaveCount(0)
   })
 
   // CIQ-198: the simulated trainer (VITE_BLE_SIM) connects, shows live numbers, and reconnects
   // by itself after a drop; the heart-rate strap is remembered for next time.
-  test('Settings: trainer and sensors', async ({ page }) => {
-    await page.goto('/athlete?settings=connections')
+  test('Ride: trainer and sensors', async ({ page }) => {
+    await page.goto('/ride')
+    await expect(page.getByRole('heading', { name: 'Ride indoors' })).toBeVisible()
+    await expect(page.getByText('No bike workout planned today.', { exact: false })).toBeVisible()
     const card = page.getByRole('region', { name: 'Trainer and sensors' })
-    await card.scrollIntoViewIfNeeded()
     const trainer = card.getByRole('listitem', { name: 'Smart trainer' })
     await trainer.getByRole('button', { name: 'Connect' }).click()
     await expect(trainer.getByText('CadenceIQ Sim Trainer')).toBeVisible()

@@ -6,7 +6,7 @@ import DeviceRow from './DeviceRow'
 
 const muted = { color: 'var(--color-text-muted)' }
 
-// Settings → Trainer and sensors (CIQ-198): connect a smart trainer, heart-rate strap, power meter
+// Ride → Trainer and sensors (CIQ-198; moved from Settings in CIQ-207): connect a smart trainer, heart-rate strap, power meter
 // and cadence sensor over Bluetooth and see their numbers live. Browsers that can't (Safari on
 // iPhone / iPad) get a note instead of buttons.
 export default function DevicesCard() {

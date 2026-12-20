@@ -3,6 +3,7 @@ import AppShell from './components/layout/AppShell'
 import AuthGate from './components/auth/AuthGate'
 import AthleteSection from './sections/athlete/AthleteSection'
 import EquipmentSection from './sections/equipment/EquipmentSection'
+import RideSection from './sections/ride/RideSection'
 import SocialSection from './sections/social/SocialSection'
 import LegalPage from './sections/legal/LegalPage'
 import LandingPage from './sections/landing/LandingPage'
@@ -62,6 +63,7 @@ function SignedInApp() {
                   <Route path="athlete"   element={<AthleteSection />} />
                   <Route path="equipment" element={<EquipmentSection />} />
                   <Route path="social"    element={<SocialSection />} />
+                  <Route path="ride"      element={<RideSection />} />
                   <Route path="analytics" element={<Navigate to="/athlete" replace />} />
                 </Route>
               </Routes>

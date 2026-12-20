@@ -18,7 +18,7 @@ npm run build     # production build — must pass
 npm run e2e       # browser smoke tests (Playwright, e2e/): every main screen, desktop + phone, mocked Supabase / API — must pass
 ```
 
-**Before calling a change done:** `npm run lint && npm test && npm run build`, and `npm run e2e` for anything on screen (GitHub Actions runs all four on every pull request: `.github/workflows/ci.yml`, the smoke tests as a second job). Tests live next to the module they cover (`tss.js` → `tss.test.js`); a change to any number the app computes needs a test. For UI changes, also run the app and look at the affected screen. **Smoke tests (CIQ-133):** `e2e/smoke.e2e.js` opens the landing page, sign-in, privacy, Overview, calendar, Analytics, My Garage, Social, Settings and Account in Chromium at desktop and phone size and fails on any page error or console error (failed requests aside). The app runs against a fake Supabase host (`playwright.config.js` sets `VITE_SUPABASE_URL=http://fake.supabase.test`) answered by `e2e/mock.js` (with `VITE_BLE_SIM=true`, so Bluetooth devices are the simulated ones, CIQ-198) (a made-up signed-in rider, consented to the current `POLICY_VERSION`, with six weeks of rides; API sources not connected, the coach off, anything else 503). A new main screen gets a test there; a screen that needs data the mock lacks gets it in `mock.js`. Files are `*.e2e.js` so Vitest leaves them alone. Without the API running, the app still renders (fetches fail quietly; Analytics shows empty charts).
+**Before calling a change done:** `npm run lint && npm test && npm run build`, and `npm run e2e` for anything on screen (GitHub Actions runs all four on every pull request: `.github/workflows/ci.yml`, the smoke tests as a second job). Tests live next to the module they cover (`tss.js` → `tss.test.js`); a change to any number the app computes needs a test. For UI changes, also run the app and look at the affected screen. **Smoke tests (CIQ-133):** `e2e/smoke.e2e.js` opens the landing page, sign-in, privacy, Overview, calendar, Analytics, Ride, My Garage, Social, Settings and Account in Chromium at desktop and phone size and fails on any page error or console error (failed requests aside). The app runs against a fake Supabase host (`playwright.config.js` sets `VITE_SUPABASE_URL=http://fake.supabase.test`) answered by `e2e/mock.js` (with `VITE_BLE_SIM=true`, so Bluetooth devices are the simulated ones, CIQ-198) (a made-up signed-in rider, consented to the current `POLICY_VERSION`, with six weeks of rides; API sources not connected, the coach off, anything else 503). A new main screen gets a test there; a screen that needs data the mock lacks gets it in `mock.js`. Files are `*.e2e.js` so Vitest leaves them alone. Without the API running, the app still renders (fetches fail quietly; Analytics shows empty charts).
 
 ## Backlog & how we work
 
@@ -99,7 +99,7 @@ API routes: `GET /api/activities` (local-only mode: Zwift+Whoop+uploads+Strava, 
 
 ```
 src/
-  App.jsx                     AuthProvider → routes: / (landing, signed in or not; email-link visits → /athlete), /privacy, /terms, else AuthGate → ProfileProvider → /account (CIQ-96), /athlete, /equipment, /social; /analytics → /athlete
+  App.jsx                     AuthProvider → routes: / (landing, signed in or not; email-link visits → /athlete), /privacy, /terms, else AuthGate → ProfileProvider → /account (CIQ-96), /athlete, /ride (CIQ-207), /equipment, /social; /analytics → /athlete
   main.jsx                    React root; starts listening for the browser's install prompt
   components/
     Avatar.jsx                initials or photo; photos are cropped and shrunk to 160px before saving
@@ -114,11 +114,11 @@ src/
     auth/AuthGate.jsx         sign-in wall; auth/SignInScreen.jsx (email link form)
     layout/AppShell.jsx       TopNav + <Outlet>
     tour/Tour.jsx, TourGate.jsx  the first-sign-in tour (CIQ-191): coach marks over the Overview, once per rider, Take the tour replays it
-    layout/TopNav.jsx         the logo (a link home to the Overview, CIQ-187: `lib/nav.js`), nav (Athlete / Social / My Garage), avatar menu (Profile, Settings, Take the tour, Account, Sign out), settings modal (Connections, the coach's memory, Your data, Install; then the owner's Admin section, CIQ-190); opens ProfileModal and Settings (OPEN_SETTINGS, or ?settings=<section>)
+    layout/TopNav.jsx         the logo (a link home to the Overview, CIQ-187: `lib/nav.js`), nav (Athlete / Ride / Social / My Garage), avatar menu (Profile, Settings, Take the tour, Account, Sign out), settings modal (Connections, the coach's memory, Your data, Install; then the owner's Admin section, CIQ-190); opens ProfileModal and Settings (OPEN_SETTINGS, or ?settings=<section>)
     connections/ConnectionsList.jsx, ConnectionRow.jsx, SourceIcon.jsx, HealthSourceChoice.jsx  every app to connect by bucket, with status, Connect / Disconnect, and which wearable counts for health (CIQ-94, CIQ-166; Settings and the first-sign-in step)
     connections/HistoryImport.jsx  Bring in your ride history under the Ride files row: the export .zip or ride files, range, progress, Stop, the summary (CIQ-148)
     connections/AppleSetup.jsx  Apple Watch's Shortcut setup under its row: steps, address, key (once), fields (CIQ-168)
-    devices/DevicesCard.jsx, DeviceRow.jsx  Settings → Trainer and sensors (CIQ-198): connect / disconnect / forget, live power, cadence, speed, heart rate, reconnecting
+    devices/DevicesCard.jsx, DeviceRow.jsx  Trainer and sensors on the Ride page (CIQ-198; out of Settings since CIQ-207): connect / disconnect / forget, live power, cadence, speed, heart rate, reconnecting
     connections/CalendarLinks.jsx  Settings → Other calendars (ICS link): add / remove links, how to find one (CIQ-81)
     profile/ConnectApps.jsx, ConnectAppsGate.jsx  first sign-in: Connect your apps, once per rider (CIQ-94)
     profile/PlanSetup.jsx, PlanSetupGate.jsx  first sign-in, next: Your training plan: Build / Upload / plan as I go, once per rider (CIQ-102)
@@ -150,7 +150,7 @@ src/
   context/ProfileContext.jsx  profile; useProfile()
   context/TierContext.jsx     TierProvider: the rider's tier for the gate (CIQ-158); useTier(), useFeature()
   context/StravaContext.jsx   Strava status + history import (auto on load); useStrava()
-  context/DevicesContext.jsx  the trainer and sensors, connected once in AppShell and shared (Settings, the ride screen CIQ-199); useDevices()
+  context/DevicesContext.jsx  the trainer and sensors, connected once in AppShell and shared (Settings, the Ride page and the ride screen CIQ-199); useDevices()
   hooks/useBikeRegEvents.js   fetch BikeReg events for a region while enabled
   hooks/useFtpSuggestion.js   the FTP suggestion while FTP is empty, read once per rider and day (CIQ-143)
   hooks/useLoad.js            load a value when a key changes (CIQ-145): status / value / error derived from the key, reload(), set(); keep: the last value stays while the next loads
@@ -341,6 +341,7 @@ src/
       AddBikeModal.jsx, LocalBikeShops.jsx, DIYMaintenance.jsx
       garageData.js           types, groupsets, default components per type, componentWear(), gearRides(), outdoorOnly(), wear status, refit rule, example garage
     social/                   Social (CIQ-55): SocialSection.jsx (tabs Feed / Groups / Events / My profile, ?join=<code> opens Groups), FeedTab.jsx + FeedRow.jsx + feed.js (the group feed, CIQ-194: GitHub-style rows by day, reactions saved at once; feedItem(), feedText(), rideLine(), timeAgo(), dedupeRides(), feedByDay(), reactionSummary(), toggleReaction()), useGroups.js, groups.js (names, codes, event form → row, answers, team races), GroupsTab / GroupStart / GroupDetail / GroupHeader / GroupEvents / EventItem / EventForm / TeamRaces / GroupMembers, EventsTab, ProfileTab / ProfileRaces / RaceResultForm / RideRecords
+    ride/RideSection.jsx      Ride (CIQ-207): where an indoor ride starts: today's planned bike workout (RideToday.jsx) and the trainer and sensors (DevicesCard); the workout player (CIQ-199) starts here
     account/AccountPage.jsx   the portal's account home (CIQ-96): plan, Compare plans (#plans, CIQ-161), connected apps, your data, Launch CadenceIQ, Sign out
     landing/                  the public landing page (CIQ-41): LandingPage.jsx, OpenAppLinks.jsx (signed in, CIQ-96), LandingHero.jsx, LandingFeatures.jsx, ConnectsTo.jsx, LandingPlans.jsx (Plans, #plans, CIQ-161), JoinForm.jsx → SignupForm.jsx (CIQ-95, with Captcha.jsx) or WaitlistForm.jsx, landingData.js (example numbers), landing.css
     legal/LegalPage.jsx       public /privacy and /terms pages; legalText.js = the words, POLICY_VERSION, needsConsent() (CIQ-34)
