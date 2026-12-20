@@ -3,9 +3,10 @@ import { forget, loadRemembered, remember, saveRemembered } from '../lib/ble/dev
 import { bluetoothOn, bluetoothState, chooseDevice, connectError, openDevice, SIMULATED } from '../services/bluetooth'
 
 // The rider's trainer and sensors (CIQ-198), connected once and kept while the app is open, so
-// Settings and the ride screen (CIQ-199) share them. useDevices() → { support, on, simulated,
-// devices: { trainer: { name, state, reading, at, features, dropped, error } }, remembered,
-// connect(kind, { again }), retry(kind), disconnect(kind), forget(kind) }. Remembered devices
+// the ride view's setup step and the ride itself (CIQ-199) share them. useDevices() → { support, on,
+// simulated, devices: { trainer: { name, state, reading, at, features, control, dropped, error } },
+// remembered, connect(kind, { again }), retry(kind), disconnect(kind), forget(kind), erg(watts),
+// releaseErg() }. Remembered devices
 // (name only) are kept in this browser's localStorage; readings never leave the browser.
 const DevicesContext = createContext(null)
 
@@ -54,10 +55,15 @@ export function DevicesProvider({ children }) {
       onState: state => patch(kind, state === 'reconnecting' ? { state, dropped: true } : { state }),
       onReading: reading => patch(kind, { reading, at: Date.now() }),
       onFeatures: features => patch(kind, { features }),
+      onControl: control => patch(kind, { control }),
     })
   }, [remembered, keep, patch])
 
   const retry = useCallback(kind => handles.current[kind]?.retry(), [])
+
+  // ERG on the trainer (CIQ-199): hold these watts, or let go. → Promise<boolean> (sent or not).
+  const erg = useCallback(watts => handles.current.trainer?.targetPower(watts) ?? Promise.resolve(false), [])
+  const releaseErg = useCallback(() => handles.current.trainer?.release() ?? Promise.resolve(false), [])
 
   const disconnect = useCallback(kind => {
     handles.current[kind]?.close()
@@ -74,8 +80,8 @@ export function DevicesProvider({ children }) {
     keep(forget(remembered, kind))
   }, [disconnect, keep, remembered])
 
-  const value = useMemo(() => ({ support, on, simulated: SIMULATED, devices, remembered, connect, retry, disconnect, forget: forgetDevice }),
-    [support, on, devices, remembered, connect, retry, disconnect, forgetDevice])
+  const value = useMemo(() => ({ support, on, simulated: SIMULATED, devices, remembered, connect, retry, disconnect, forget: forgetDevice, erg, releaseErg }),
+    [support, on, devices, remembered, connect, retry, disconnect, forgetDevice, erg, releaseErg])
   return <DevicesContext.Provider value={value}>{children}</DevicesContext.Provider>
 }
 

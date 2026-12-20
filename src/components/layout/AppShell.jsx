@@ -5,10 +5,11 @@ import RateLimitNotice from './RateLimitNotice'
 import FeedbackButton from '../FeedbackButton'
 import TourGate from '../tour/TourGate'
 import { DevicesProvider } from '../../context/DevicesContext'
+import RideGate from '../ride/RideGate'
 
 export default function AppShell() {
   return (
-    // The trainer and sensors stay connected across pages (CIQ-198).
+    // The trainer and sensors stay connected across pages (CIQ-198); the ride view uses them (CIQ-199).
     <DevicesProvider>
     <div className="h-screen flex flex-col overflow-hidden" style={{ backgroundColor: 'var(--color-bg)' }}>
       <TopNav />
@@ -20,6 +21,8 @@ export default function AppShell() {
       </main>
       <FeedbackButton />
       <TourGate />
+      {/* The ride view, opened by Ride it on a planned workout (CIQ-199) */}
+      <RideGate />
     </div>
     </DevicesProvider>
   )
