@@ -105,7 +105,7 @@ year for the keys above that can be swapped without riders noticing.
 | `bikes`, `components`, `bike_fits`, `parts`, `bike_builds` | the garage, fits | Personal |
 | `upgrade_tests` | Did that upgrade make me faster? (CIQ-195): one guided test per equipment change: course, pacing, which saved rides were runs (`<source>_<external_id>`), wind and temperature noted; own rows only, the rides stay in `activities` | Personal |
 | `coach_messages`, `coach_memory`, `coach_feedback`, `coach_reviews` | coach chat, memories, thumbs, reviews | Personal (may contain Health) |
-| `coach_usage` | job, model, hand-over reason, batch flag, tokens (cache reads / writes apart) and cost per AI request, no text | Operational |
+| `coach_usage` | job, model, hand-over reason, batch flag, the rider's tier, tokens (cache reads / writes apart) and cost per AI request, no text | Operational |
 | `coach_batches` | an overnight review batch: Anthropic's batch id, the week, when collected (CIQ-154); service key only, no rider id | Operational |
 | `coach_batch_items` | which rider each overnight request is for (`r-<n>`, never the rider id, goes to Anthropic), the week, pending / done / failed; the rider reads their own, exported | Operational |
 | `feedback` | testers' notes, page, browser, screenshot path, the sender's tier (CIQ-159) | Personal |
@@ -253,6 +253,8 @@ values and no deployment addresses.
 | 2026-12-12 | Vercel domains, Cloudflare DNS | cadenceiqcycling.com added (www → apex 308); A + CNAME records, DNS only | CIQ-68 | Claude, owner |
 | 2026-12-12 | Cloudflare Registrar | bought cadenceiqcycling.com (auto-renew on) | CIQ-68 | owner |
 | 2026-12-19 | Supabase schema + data | `entitlements.source` may be `thanks`: the thank-you year of Base after the beta (owner's decision 2026-12-19), migration `20261219300000_thank_you_year.sql`; the 2 testers with a beta grant got it (Base, 2027-08-31 23:59:59 → 2028-08-31 23:59:59 UTC); new testers get both grants at invite / sign-up, only while the beta is on. Same table, policies and grants; RLS OK (35 tables), advisors unchanged. Privacy policy names it, `POLICY_VERSION` 2026-12-19.3 | CIQ-197 | Claude |
+| 2026-12-20 | Supabase schema | `coach_usage.tier` column (free / base / peak, checked; null on earlier rows), migration `20261220100000_coach_usage_tier.sql`. Same table, policies and grants (a rider reads their own rows; only the server writes); advisors unchanged | Spend per tier for the owner and each rider's allowance (CIQ-160); counts only, no text | Claude |
+| 2026-12-20 | API | Per-tier AI: each rider's allowance (questions a month, AI plans a season) is checked on the server before the call; Peak's chat hand-overs, weekly reviews and plans run on Opus 5.5 (`PEAK_*_MODEL`, optional, unset). Same processor (Anthropic), same data sent; no spend until the coach is switched on | CIQ-160 | Claude |
 | 2026-12-19 | API access control | The AI routes (coach ask / story / review, plan AI read / build) and the overnight reviews check the rider's plan on the server (`server/tierGate.cjs`, service-key read of `entitlements` + `app_admins`; fails closed with 503); no new data stored, no new service | CIQ-158 | Claude |
 
 ## 9. Routine

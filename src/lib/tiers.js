@@ -139,7 +139,7 @@ export const FEATURES = [
   { key: 'targetCtl', name: 'Target fitness for your goal race, and the path to it', blurb: 'Set the fitness you want on race day and see the path there, week by week, and how steep it is.', tier: 'base', stories: ['CIQ-184'] },
   { key: 'upgradeTest', name: 'Did that upgrade make me faster? A guided test', blurb: 'A guided test on your own course that says whether a new part really made you faster.', tier: 'base', stories: ['CIQ-195'] },
   // Peak: coached for race season.
-  { key: 'strongerModels', name: 'Stronger AI models for the coach and your plans', blurb: "The coach and your plans on Anthropic's stronger models.", tier: 'peak', ai: true, stories: ['CIQ-160'], coming: true },
+  { key: 'strongerModels', name: 'Stronger AI models for the coach and your plans', blurb: "The coach's harder questions, your weekly review and your plans on Anthropic's strongest model.", tier: 'peak', ai: true, stories: ['CIQ-160'] },
   { key: 'adaptPlan', name: 'The coach adapts your plan as the weeks go', blurb: "The coach moves and resizes your sessions as the weeks go, from how you're riding.", tier: 'peak', ai: true, stories: ['CIQ-163'], coming: true },
   { key: 'raceStrategy', name: 'Race-day strategy', blurb: 'A plan for race day: pacing, fuelling and where to spend your matches.', tier: 'peak', ai: true, stories: ['CIQ-164'], coming: true },
   { key: 'earlyAccess', name: 'Early access to new features', blurb: 'New features before everyone else.', tier: 'peak', stories: [] },

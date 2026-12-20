@@ -8,7 +8,7 @@ import { askCoach, clearMessages, loadCoachStatus, loadMessages } from '../../..
 export function useCoachChat(open) {
   const { user } = useAuth()
   const userId = user?.id ?? null
-  const [status, setStatus] = useState(null)          // { on, reason, message } | null while checking
+  const [status, setStatus] = useState(null)          // loadCoachStatus() | null while checking
   const [messages, setMessages] = useState([])
   const [loadState, setLoadState] = useState('idle')  // idle | loading | ready | error
   const [pending, setPending] = useState(null)        // the question being answered
@@ -42,6 +42,9 @@ export function useCoachChat(open) {
       const at = new Date().toISOString()
       // The saved ids when the server has them (thumbs need the answer's), else temporary ones.
       setMessages(ms => [...ms, { id: a.ids?.question ?? `q-${at}`, at, role: 'rider', body: q, seen: [], stopped: null }, { id: a.ids?.answer ?? `a-${at}`, at, role: 'coach', body: a.answer, seen: a.seen, stopped: a.stopped }])
+      // What's left after this one (CIQ-160); the last one used shows the limit at once.
+      if (a.allowance) setStatus(st => (st ? { ...st, allowance: a.allowance } : st))
+      if (a.allowance?.limit != null && a.allowance.left <= 0) loadCoachStatus().then(setStatus)
       return true
     } catch (err) {
       setError(err.message)

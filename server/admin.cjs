@@ -13,7 +13,7 @@
 const express = require('express')
 const { getAdmin, forgetUser } = require('./supabaseAdmin.cjs')
 const { grantBeta, MODES, allUsers, isRemoved, adminIds, activeRiders, loadSignupSettings, saveSignupSettings } = require('./riders.cjs')
-const { JOBS, jobModel, spendByJob, loadCoachSettings, saveCoachSettings, periodStarts } = require('./coachLimits.cjs')
+const { JOBS, TIER_JOBS, jobModel, spendByJob, spendByTier, loadCoachSettings, saveCoachSettings, periodStarts } = require('./coachLimits.cjs')
 const stravaWebhook = require('./stravaWebhook.cjs')
 const garminPush = require('./garminPush.cjs')
 const garmin = require('./garmin.cjs')
@@ -181,19 +181,21 @@ function adminRouter({
   })
 
   // The AI coach's switch and spending guards (CIQ-70): { enabled, dailyCap, monthlyLimitUsd,
-  // keySet, models, spentUsd, byJob } (spentUsd = this month so far; models = each job's model
-  // and effort, CIQ-151; byJob = this month's calls, cost and tokens per job, cache reads apart).
+  // keySet, models, peakModels, spentUsd, byJob, byTier } (spentUsd = this month so far; models =
+  // each job's model and effort, CIQ-151; peakModels = Peak's own, CIQ-160; byJob = this month's
+  // calls, cost and tokens per job, cache reads apart; byTier = calls, cost and riders per tier).
   // Off and $0 until the owner changes them (CIQ-75).
   router.get('/coach', async (req, res) => {
     try {
       const settings = await loadCoachSettings(req.db)
       const { data, error } = await req.db.from('coach_usage')
-        .select('job, handover, cost_usd, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens')
+        .select('user_id, job, tier, handover, cost_usd, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens')
         .gte('created_at', periodStarts().month)
       if (error) throw new Error(`Couldn't read coach usage (${error.message})`)
       const spentUsd = Math.round(data.reduce((s, r) => s + Number(r.cost_usd), 0) * 100) / 100
       const models = Object.fromEntries(Object.entries(JOBS).map(([job, j]) => [job, { model: jobModel(job, env), effort: j.effort }]))
-      res.json({ ...settings, keySet: Boolean(coachKey), models, spentUsd, byJob: spendByJob(data) })
+      const peakModels = Object.fromEntries(Object.keys(TIER_JOBS.peak).map(job => [job, jobModel(job, env, 'peak')]))
+      res.json({ ...settings, keySet: Boolean(coachKey), models, peakModels, spentUsd, byJob: spendByJob(data), byTier: spendByTier(data) })
     } catch (err) {
       fail(res, 502, err.message)
     }

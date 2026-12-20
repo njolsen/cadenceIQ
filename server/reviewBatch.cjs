@@ -22,7 +22,8 @@ const { getAdmin } = require('./supabaseAdmin.cjs')
 const { jobModel, coachGate, recordUsage, loadCoachSettings } = require('./coachLimits.cjs')
 const { weekFacts, reviewParams, reviewFromMessage, reviewableWeek, addDays } = require('./coachReview.cjs')
 const { allUsers, isRemoved } = require('./riders.cjs')
-const { riderHas } = require('./tierGate.cjs')
+const { riderTier } = require('./tierGate.cjs')
+const tiersLib = () => import('../src/lib/tiers.js')
 
 const BATCH_KIND = 'review'
 const NO_AI_HEALTH_OVERNIGHT = ['whoop']
@@ -46,7 +47,8 @@ async function coveredRiders(db, week) {
 }
 
 // → { submitted, reason }: reason off | not_monday | none when nothing was sent.
-async function submitWeeklyReviews({ db = getAdmin(), client, apiKey = process.env.ANTHROPIC_API_KEY, model = jobModel('review'), now = new Date() } = {}) {
+// model: one model for every rider (tests); unset, each rider's tier's (Peak: PEAK_REVIEW_MODEL, CIQ-160).
+async function submitWeeklyReviews({ db = getAdmin(), client, apiKey = process.env.ANTHROPIC_API_KEY, model: fixedModel = null, now = new Date() } = {}) {
   const week = batchWeek(now)
   if (!week) return { submitted: 0, reason: 'not_monday' }
   if (!apiKey || !client) return { submitted: 0, reason: 'off' }
@@ -59,9 +61,11 @@ async function submitWeeklyReviews({ db = getAdmin(), client, apiKey = process.e
   for (const userId of riders) {
     // Each rider's limits, as for their own request (the monthly limit is everyone's spend so
     // far; a batch's cost lands when it's collected, at half the price of asking by day).
+    const tier = await riderTier(db, userId)
+    if (!(await tiersLib()).includes(tier, 'weeklyReview')) continue // written reviews are part of Base (CIQ-158)
+    const model = fixedModel ?? jobModel('review', process.env, tier)
     const g = await coachGate({ db, apiKey, model, userId, now })
     if (!g.on) continue
-    if (!(await riderHas(db, userId, 'weeklyReview'))) continue // written reviews are part of Base (CIQ-158)
     const facts = await weekFacts({ db, userId, today, noAiHealth: NO_AI_HEALTH_OVERNIGHT }, week)
     if (!facts?.rides.length) continue // a week with no ride the coach may read gets no review
     requests.push({ userId, custom_id: `r-${requests.length + 1}`, params: reviewParams(model, facts) })
@@ -82,7 +86,9 @@ async function saveResult(db, item, result, model) {
   if (result?.type !== 'succeeded') return 'failed'
   const message = result.message
   try {
-    await recordUsage(db, { userId: item.user_id, job: 'review', model: message.model ?? model, usage: message.usage ?? {}, lookups: ['review'], batch: true })
+    // The tier as it is now: a batch is collected the night after it was sent (CIQ-160).
+    const tier = await riderTier(db, item.user_id).catch(() => null)
+    await recordUsage(db, { userId: item.user_id, job: 'review', model: message.model ?? model, usage: message.usage ?? {}, lookups: ['review'], batch: true, tier })
   } catch (err) {
     console.error(`reviews: usage not saved: ${String(err.message).slice(0, 200)}`)
   }

@@ -57,6 +57,7 @@ Supabase key with that prefix is the publishable one.
 | `CHAT_FIRST_MODEL` | optional, default `claude-haiku-5-5` (low effort) | API: where every chat question starts (CIQ-153); it hands over to `CHAT_MODEL` for long stretches of data, plan changes, race strategy or when it asks to. The same as `CHAT_MODEL` = one model |
 | `REVIEW_MODEL` | optional, default `claude-sonnet-5-5` (medium effort) | API: the weekly review (CIQ-74, CIQ-151) |
 | `PLAN_MODEL` | optional, default `claude-sonnet-5-5` (medium effort) | API: reading plan files and building plans (CIQ-88 / CIQ-93) |
+| `PEAK_CHAT_MODEL` / `PEAK_REVIEW_MODEL` / `PEAK_PLAN_MODEL` | optional, default `claude-opus-5-5` (same efforts) | API: Peak riders' bigger chat model, weekly review and plans (CIQ-160, `TIER_JOBS`). Free and Base use the settings above; every chat question still starts on `CHAT_FIRST_MODEL`. The nightly workflow doesn't pass it, so overnight Peak reviews use the default |
 
 Each AI job has its own model (CIQ-151, `JOBS` in `server/coachLimits.cjs`, which also sets each job's effort); a model the server has no price for keeps that job off. `COACH_MODEL` is gone. Settings → Admin → Beta testers → AI spend this month shows each job's calls, cost and how much of its prompt came from the cache.
 
@@ -422,8 +423,13 @@ a rider who uses only Strava. A test (`server/coach.test.js`) checks this.
 | `coach_daily_cap` | `20` | questions per rider per day (UTC) |
 | `coach_monthly_limit_usd` | `0` | what all riders' questions may cost per calendar month; `0` = nothing, so the coach stays shut even when switched on |
 
-Each question is logged in `coach_usage` (tokens, cost in US$ from the model's price, lookup names;
-never the question or answer). A question that fails half-way still counts what it used.
+Each question is logged in `coach_usage` (tokens, cost in US$ from the model's price, lookup names,
+the rider's tier; never the question or answer). A question that fails half-way still counts what it used.
+
+On top of these, each rider has their plan's allowance (CIQ-160, `docs/tiers.md`): questions a month
+(Free 3, Base 100, Peak 150) and AI plans a season (Base 2, Peak no limit), from `FEATURES` in
+`src/lib/tiers.js`. A rider at their allowance gets 429 with when it comes back; the overall daily
+cap and monthly limit still apply to everyone.
 
 **Switching it on (CIQ-75, only once the owner approves the spend):**
 

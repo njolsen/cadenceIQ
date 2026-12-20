@@ -130,6 +130,16 @@ describe('weekly reviews overnight (CIQ-154)', () => {
     expect(await submit()).toMatchObject({ submitted: 1 })
   })
 
+  it("writes a Peak rider's review on Peak's model, and records the tier (CIQ-160)", async () => {
+    tables.entitlements.push({ user_id: ME, tier: 'peak', source: 'owner', starts_at: '2026-01-01T00:00:00Z', ends_at: null })
+    expect(await submit({ model: undefined })).toMatchObject({ submitted: 1 })
+    expect(client.created[0].requests[0].params.model).toBe('claude-opus-5-5')
+    client.status = 'ended'
+    client.results = [{ custom_id: 'r-1', result: { type: 'succeeded', message: message(JSON.stringify(REVIEW)) } }]
+    await collectBatches({ db, client, model: MODEL })
+    expect(tables.coach_usage).toEqual([expect.objectContaining({ user_id: ME, job: 'review', batch: true, tier: 'peak' })])
+  })
+
   it('sends one request per rider with a week of rides the coach may read, never a rider id or Whoop', async () => {
     expect(await submit()).toEqual({ submitted: 1, reason: null })
     expect(client.created).toHaveLength(1)
@@ -168,7 +178,7 @@ describe('weekly reviews overnight (CIQ-154)', () => {
     client.results = [{ custom_id: 'r-1', result: { type: 'succeeded', message: message(JSON.stringify(REVIEW)) } }]
     expect(await collectBatches({ db, client, model: MODEL })).toEqual({ collected: 1, waiting: 0 })
     expect(tables.coach_reviews).toEqual([expect.objectContaining({ user_id: ME, week_start: WEEK, ...REVIEW, model: MODEL })])
-    expect(tables.coach_usage).toEqual([expect.objectContaining({ user_id: ME, job: 'review', batch: true, cost_usd: costUsd(MODEL, usage, { batch: true }) })])
+    expect(tables.coach_usage).toEqual([expect.objectContaining({ user_id: ME, job: 'review', batch: true, tier: 'base', cost_usd: costUsd(MODEL, usage, { batch: true }) })])
     expect(costUsd(MODEL, usage, { batch: true })).toBeCloseTo(costUsd(MODEL, usage) / 2, 6)
     expect(tables.coach_batch_items[0]).toMatchObject({ status: 'done', finished_at: expect.any(String) })
     expect(tables.coach_batches[0].ended_at).toEqual(expect.any(String))

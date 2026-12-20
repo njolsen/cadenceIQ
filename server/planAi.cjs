@@ -5,7 +5,8 @@
 // the server; the same daily cap and monthly limit apply (coachLimits.cjs). One Claude call
 // per plan, logged in coach_usage like a coach question.
 //
-//   GET  /api/plan-ai/status → { on, reason, message }
+//   GET  /api/plan-ai/status → { on, reason, message, tier, allowance }   allowance: the rider's AI
+//        plans this season (CIQ-160: Base 2, Peak no limit; Peak's plans on PEAK_PLAN_MODEL)
 //   POST /api/plan-ai/read  { text, fileName } → { csv }   CIQ-88: a plan file in any layout,
 //        as text read in the browser, → the CadenceIQ plan format (CIQ-86)
 //   POST /api/plan-ai/build {} → { csv }                    CIQ-93: the rider's saved Build my
@@ -19,6 +20,7 @@
 const express = require('express')
 const { getAdmin } = require('./supabaseAdmin.cjs')
 const { JOBS, jobModel, coachGate, recordUsage } = require('./coachLimits.cjs')
+const { tierOf } = require('./tierGate.cjs')
 
 const MAX_TEXT = 100000 // characters of plan file text (~25k tokens)
 const MAX_TOKENS = 32000
@@ -28,6 +30,13 @@ const LIMIT_TEXT = {
   daily: "You've used the coach as much as you can today. Try again tomorrow",
   monthly: 'The coach has reached its spending limit for this month',
 }
+// At the rider's own allowance (CIQ-160).
+function allowanceText(a) {
+  if (!a || a.limit === 0) return 'AI plans are part of Base'
+  return `You've used your ${a.limit} AI plan${a.limit === 1 ? '' : 's'} this season. Upload your own plan or use Build my plan, which still work`
+}
+const limitText = g => (g.reason === 'allowance' ? allowanceText(g.allowance) : LIMIT_TEXT[g.reason])
+const LIMITED = ['daily', 'allowance', 'monthly']
 
 const API_NOTE = 'You are replying through an API, not a chat: reply with only the CSV text itself (header row first), with no code fence and nothing before or after it.'
 
@@ -69,21 +78,24 @@ async function writePlan({ client, model, system, content, usage }) {
 }
 
 // getDb: the service-key client; apiKey: ANTHROPIC_API_KEY; makeClient(apiKey) for tests.
+// model: one model for every tier (tests); unset, each tier's (PLAN_MODEL, Peak's PEAK_PLAN_MODEL).
 function planAiRouter({
   getDb = getAdmin,
   apiKey = process.env.ANTHROPIC_API_KEY,
-  model = jobModel('plan'),
+  model = null,
   makeClient = key => { const Anthropic = require('@anthropic-ai/sdk'); return new Anthropic({ apiKey: key }) },
 } = {}) {
   const router = express.Router()
   let client = null
 
-  const gate = req => coachGate({ db: getDb(), apiKey, model, userId: req.userId })
+  const modelFor = tier => model ?? jobModel('plan', process.env, tier)
+  const gate = (req, tier) => coachGate({ db: getDb(), apiKey, model: modelFor(tier), userId: req.userId, tier, feature: 'aiPlans' })
 
   router.get('/status', async (req, res) => {
     try {
-      const g = req.userId ? await gate(req) : { on: false, reason: 'off' }
-      res.json({ on: g.on, reason: g.reason, message: g.on ? null : LIMIT_TEXT[g.reason] ?? OFF.build })
+      const tier = req.userId && apiKey ? await tierOf(req, getDb()) : null
+      const g = tier ? await gate(req, tier) : { on: false, reason: 'off' }
+      res.json({ on: g.on, reason: g.reason, message: g.on ? null : limitText(g) ?? OFF.build, tier, allowance: g.allowance ?? null })
     } catch (err) {
       console.error('Plan AI status failed:', err.message)
       res.json({ on: false, reason: 'off', message: OFF.build })
@@ -93,17 +105,20 @@ function planAiRouter({
   // The shared steps: sign-in, the switch and limits, the call, the usage row.
   async function run(req, res, kind, prepare) {
     if (!req.userId) return res.status(401).json({ error: 'Sign in to CadenceIQ first' })
-    let g
+    if (!apiKey) return res.status(503).json({ error: OFF[kind], off: true }) // off: nothing is read
+    let g, tier
     try {
-      g = await gate(req)
+      tier = await tierOf(req, getDb())
+      g = await gate(req, tier)
     } catch (err) {
       console.error('Plan AI check failed:', err.message)
       return res.status(503).json({ error: OFF[kind], off: true })
     }
     if (!g.on) {
-      const limited = g.reason === 'daily' || g.reason === 'monthly'
-      return res.status(limited ? 429 : 503).json({ error: limited ? LIMIT_TEXT[g.reason] : OFF[kind], off: true, reason: g.reason })
+      const limited = LIMITED.includes(g.reason)
+      return res.status(limited ? 429 : 503).json({ error: limited ? limitText(g) : OFF[kind], off: true, reason: g.reason, allowance: g.allowance ?? null })
     }
+    const model = modelFor(tier)
     const db = getDb()
     let request
     try {
@@ -124,7 +139,7 @@ function planAiRouter({
       result = { status: 502, error: "The AI couldn't write the plan just now. Try again in a minute" }
     }
     try {
-      await recordUsage(db, { userId: req.userId, job: `plan_${kind}`, model, usage, lookups: [`${kind}_plan`] })
+      await recordUsage(db, { userId: req.userId, job: `plan_${kind}`, model, usage, lookups: [`${kind}_plan`], tier })
     } catch (err) {
       console.error('Plan AI usage not saved:', err.message)
     }

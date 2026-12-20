@@ -15,6 +15,7 @@
 const express = require('express')
 const { getAdmin } = require('./supabaseAdmin.cjs')
 const { COACH_OFF, JOBS, jobModel, coachGate, recordUsage } = require('./coachLimits.cjs')
+const { tierOf } = require('./tierGate.cjs')
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 const MAX_TOKENS = 4000
@@ -76,8 +77,9 @@ function storyRouter({
   router.post('/', async (req, res) => {
     if (!req.userId) return res.status(401).json({ error: 'Sign in to CadenceIQ first' })
     const db = getDb()
-    let g
+    let g, tier
     try {
+      tier = await tierOf(req, db)
       g = await coachGate({ db, apiKey, model, userId: req.userId })
     } catch (err) {
       console.error('Coach story check failed:', err.message)
@@ -113,7 +115,7 @@ function storyRouter({
       console.error('Coach story failed:', err.status ?? '', err.name)
     }
     try {
-      await recordUsage(db, { userId: req.userId, job: 'story', model, usage, lookups: ['story'] })
+      await recordUsage(db, { userId: req.userId, job: 'story', model, usage, lookups: ['story'], tier })
     } catch (err) {
       console.error('Coach story usage not saved:', err.message)
     }

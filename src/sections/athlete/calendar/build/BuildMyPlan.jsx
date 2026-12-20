@@ -3,6 +3,7 @@ import { useProfile } from '../../../../context/ProfileContext'
 import { weightUnit } from '../../../../lib/units'
 import { INTAKE_SECTIONS, cleanIntake, intakeHints, intakeMissing, intakePrefill, intakePrompt } from '../../../../lib/planIntake'
 import { aiBuildPlan, loadPlanAiStatus } from '../../../../services/planAiApi'
+import AllowanceMeter from '../../../../components/AllowanceMeter'
 import { parseDelimited } from '../upload/planFiles'
 import { readPlan } from '../upload/planRead'
 import { buildPlan } from './planBuilder'
@@ -176,10 +177,14 @@ export default function BuildMyPlan({ races, activityByDate, today, onClose, onU
             </button>
             <div className="flex flex-col gap-2 pt-3" style={{ borderTop: 'var(--border)' }}>
               <h3 className="font-semibold text-[14px]">Or let the coach build it</h3>
+              {ai.on && aiGate.can && ai.allowance?.limit != null && <AllowanceMeter allowance={ai.allowance} tier={ai.tier} />}
               {!ai.on ? (
                 <>
                   <button disabled className="min-h-[44px] rounded-full text-[13px] font-semibold opacity-50" style={{ border: 'var(--border)', color: 'var(--color-text-muted)' }}>Build it for me</button>
-                  <p className="text-[12px]" style={muted}>{ai.message ?? 'Coming when the coach is on'}. Copy prompt works now.</p>
+                  {ai.reason === 'allowance' && ai.allowance
+                    ? <AllowanceMeter allowance={ai.allowance} tier={ai.tier} />
+                    : <p className="text-[12px]" style={muted}>{ai.message ?? 'Coming when the coach is on'}. Copy prompt works now.</p>}
+                  {ai.reason === 'allowance' && <p className="text-[12px]" style={muted}>Build my plan and Copy prompt still work.</p>}
                 </>
               ) : !aiGate.ready ? null : !aiGate.can ? (
                 <Locked feature="aiPlans" note="The coach writes the plan from your answers. Build my plan and Copy prompt work on every plan." />
