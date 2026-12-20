@@ -126,6 +126,14 @@ export function rideSummary(stats, ftp) {
 // One reading from every connected device: power from a power meter if there is one, else the
 // trainer; cadence from the trainer, else the power meter, else the cadence sensor; heart rate
 // from the strap. Stale readings (lib/ble/devices.js isStale) are passed in as missing.
+// Is the rider pedaling? The ride's clock runs only then: power above 0, or with no power
+// reading at all, cadence above 0. With neither (only a heart-rate strap) it can't tell, so it runs.
+export function pedaling(reading = {}) {
+  if (Number.isFinite(reading.power)) return reading.power > 0
+  if (Number.isFinite(reading.cadence)) return reading.cadence > 0
+  return true
+}
+
 export function combine({ trainer, power, cadence, hr } = {}) {
   const pick = (...vals) => vals.find(v => Number.isFinite(v))
   return {

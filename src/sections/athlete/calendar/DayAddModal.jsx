@@ -322,10 +322,6 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
             <div className="p-4 flex flex-col gap-4">
               {/* An FTP test, today or done (CIQ-138): enter the result here too */}
               {isFtpTest(bikeItem.name) && date <= todayIso() && <FtpTestResult title={bikeItem.name} rides={dayRides} />}
-              {/* Not ridden yet (today or later): ride it indoors now (CIQ-199) */}
-              {date >= todayIso() && rideable(bikeItem) && (
-                <RideItButton onClick={() => { startRide({ ...bikeItem, date }); onClose() }} />
-              )}
               <WorkoutBuilder
                 dateStr={date}
                 existing={bikeItem}
@@ -333,6 +329,10 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
                 onClose={() => { setEditBikeItem(null); onClose() }}
                 onSave={w => { onUpdateWorkout({ ...bikeItem, ...w, id: bikeItem.id, type: 'bike', name: w.name || bikeItem.name }); setEditBikeItem(null); onClose() }}
               />
+              {/* Not ridden yet (today or later): ride it indoors now (CIQ-199), below the builder */}
+              {date >= todayIso() && rideable(bikeItem) && (
+                <RideItButton onClick={() => { startRide({ ...bikeItem, date }); onClose() }} />
+              )}
             </div>
           )
         })()}

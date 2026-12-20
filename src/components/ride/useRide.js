@@ -1,11 +1,12 @@
 import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import { useDevices } from '../../context/DevicesContext'
 import { isStale } from '../../lib/ble/devices'
-import { addSecond, backTo, clampBias, combine, emptyStats, RIDE, rideLength, rideSteps, skipTo, stepAt, targetWatts } from '../../lib/ride/ride'
+import { addSecond, backTo, pedaling, clampBias, combine, emptyStats, RIDE, rideLength, rideSteps, skipTo, stepAt, targetWatts } from '../../lib/ride/ride'
 
 // One ride of a workout (CIQ-199): the clock, the numbers, ERG and the screen kept awake.
-// The clock runs once a second while riding, and stops by itself when the trainer it started
-// with drops (it picks up again when the trainer is back). → everything the ride view draws.
+// The clock runs once a second while riding and only while the rider pedals (power above 0,
+// `pedaling()`): at 0 W the interval waits, and it stops when the trainer it started with drops
+// (it picks up again when the trainer is back or the pedals turn). → everything the ride view draws.
 export default function useRide(workout, ftp) {
   const { devices, erg, releaseErg } = useDevices()
   const steps = useMemo(() => rideSteps(workout.blocks), [workout.blocks])
@@ -33,7 +34,11 @@ export default function useRide(workout, ftp) {
     const fresh = k => (devices[k] && !isStale(devices[k].at, at) ? devices[k].reading : null)
     return combine({ trainer: fresh('trainer'), power: fresh('power'), cadence: fresh('cadence'), hr: fresh('hr') })
   }
-  const tick = useEffectEvent(() => setS(p => ({ ...p, t: p.t + 1, stats: addSecond(p.stats, readingAt(Date.now())) })))
+  const tick = useEffectEvent(() => {
+    const reading = readingAt(Date.now())
+    if (!pedaling(reading)) return
+    setS(p => ({ ...p, t: p.t + 1, stats: addSecond(p.stats, reading) }))
+  })
   useEffect(() => {
     if (!running) return
     const id = setInterval(tick, 1000)
@@ -60,10 +65,12 @@ export default function useRide(workout, ftp) {
     return () => { live = false; document.removeEventListener('visibilitychange', back); lock?.release().catch(() => {}) }
   }, [s.started, done])
 
+  const live = readingAt(now)
   return {
     steps, length, where, target, running, done, trainerLost, canErg, ergActive,
+    coasting: running && !pedaling(live),
     t: s.t, started: s.started, paused: s.paused, bias: s.bias, ergOn: s.ergOn, stats: s.stats,
-    live: readingAt(now),
+    live,
     start: () => setS(p => ({ ...p, started: true, withTrainer: trainer?.state === 'connected' })),
     togglePause: () => setS(p => ({ ...p, paused: !p.paused })),
     skip: () => setS(p => ({ ...p, t: skipTo(steps, p.t) })),
