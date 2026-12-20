@@ -53,3 +53,19 @@ export function completionText(c) {
   const unit = c.by === 'tss' ? 'planned TSS' : 'planned minutes'
   return `Rode ${c.done} of ${c.planned} ${unit}: ${Math.round(c.ratio * 100)}% of plan.`
 }
+
+// A day on the calendar as single items (CIQ-210): each planned bike workout with the rides that
+// count for it and how it went, and the rides no planned workout claimed (shown on their own).
+// → { done: { workoutId: { completion, rides } }, loose: rides }
+export function dayPlan(dayWorkouts = [], dayRides = [], { past = false } = {}) {
+  const done = {}
+  const claimed = new Set()
+  for (const w of dayWorkouts) {
+    const completion = planCompletion(w, { dayRides, dayWorkouts, past })
+    if (!completion) continue
+    const rides = completion.level === 'missed' ? [] : ridesFor(w, dayRides, dayWorkouts)
+    rides.forEach(r => claimed.add(r))
+    done[w.id] = { completion, rides }
+  }
+  return { done, loose: dayRides.filter(r => !claimed.has(r)) }
+}

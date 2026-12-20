@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { planCompletion, ridesFor, completionText } from './planCompletion'
+import { planCompletion, ridesFor, completionText, dayPlan } from './planCompletion'
 
 const plan = { id: 'w1', type: 'bike', name: '2hr Endurance', tss: 79, blocks: [{ type: 'recovery', durationMin: 120, ftpPct: 65 }] }
 const ride = (tss, mins, extra = {}) => ({ sport: 'cycling', est_tss: tss, moving_time_s: mins * 60, ...extra })
@@ -41,5 +41,21 @@ describe('ridesFor', () => {
     expect(ridesFor(plan, [ride(78, 120), { sport: 'running', est_tss: 30 }], [plan])).toHaveLength(1)
     expect(ridesFor(plan, [ride(78, 120)], [plan, other])).toEqual([])
     expect(ridesFor(plan, [ride(40, 60, { workout_id: 'w2' })], [plan])).toEqual([])
+  })
+})
+
+describe('dayPlan', () => {
+  it('folds the ride into its planned workout, so the day shows one item', () => {
+    const r = ride(78, 120)
+    const run = { sport: 'running', est_tss: 20, moving_time_s: 1800 }
+    const day = dayPlan([plan, { id: 'g', type: 'gym' }], [r, run])
+    expect(day.done.w1).toMatchObject({ completion: { level: 'plan' }, rides: [r] })
+    expect(day.done.g).toBeUndefined()
+    expect(day.loose).toEqual([run])
+  })
+  it('keeps every ride loose when nothing is planned, and marks a missed plan', () => {
+    const r = ride(50, 60)
+    expect(dayPlan([], [r]).loose).toEqual([r])
+    expect(dayPlan([plan], [], { past: true }).done.w1).toMatchObject({ completion: { level: 'missed' }, rides: [] })
   })
 })

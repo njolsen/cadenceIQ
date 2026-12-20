@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from 'react'
-import { MONTH_NAMES, DAY_NAMES, monthsAround } from './calendarData'
+import { MONTH_NAMES, DAY_NAMES, monthsAround, daySummary } from './calendarData'
 import DayAddModal from './DayAddModal'
 import FitUpload from './FitUpload'
 import MonthView from './MonthView'
@@ -120,27 +120,8 @@ export default function WeeklyCalendar({
     if (el && scrollRef.current) scrollRef.current.scrollTo({ top: getRelativeTop(el) - 4, behavior: 'smooth' })
   }
 
-  function fmtSecs(s) {
-    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60)
-    return h ? `${h}h ${m}m` : `${m}m`
-  }
-
   function getDaySummary(dateStr) {
-    const acts = activityByDate[dateStr]
-    if (!acts?.length) return null
-    const sorted = [...acts].sort((a, b) => b.moving_time_s - a.moving_time_s)
-    const totalTSS  = acts.reduce((s, a) => s + (a.est_tss || 0), 0)
-    const totalSecs = acts.reduce((s, a) => s + (a.moving_time_s || 0), 0)
-    const totalDist = acts.reduce((s, a) => s + parseFloat(a.distance_mi || 0), 0)
-    return {
-      count: acts.length,
-      totalTSS: Math.round(totalTSS),
-      tssEstimated: acts.some(a => a.tss_estimated), // any ride scored without power → show as "~"
-      totalDuration: fmtSecs(totalSecs),
-      totalDist: totalDist.toFixed(1),
-      primary: sorted[0],
-      all: sorted,
-    }
+    return daySummary(activityByDate[dateStr])
   }
 
 

@@ -132,6 +132,11 @@ test.describe('signed in', () => {
     await expect(page.getByLabel('Steady 75: To plan')).toBeVisible()
     await expect(page.getByLabel('Big day: Off plan')).toBeVisible()
     await expect(page.getByLabel('Skipped spin: Missed')).toBeVisible()
+    // One item a day: the ride is inside its planned workout, which opens both.
+    await page.getByLabel('Steady 75: To plan').click()
+    await expect(page.getByText('Planned', { exact: true })).toBeVisible()
+    await expect(page.getByText(/^Rode \d+ of 74 planned TSS/)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Open the planned workout' })).toBeVisible()
   })
 
   // CIQ-199: a planned workout not ridden yet opens with Ride it now.
