@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useMemo, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useDevices } from '../../context/DevicesContext'
 import { isStale } from '../../lib/ble/devices'
 import { addSecond, backTo, pedaling, clampBias, combine, emptyStats, RIDE, rideLength, rideSteps, skipTo, stepAt, targetWatts } from '../../lib/ride/ride'
@@ -6,11 +6,14 @@ import { addSecond, backTo, pedaling, clampBias, combine, emptyStats, RIDE, ride
 // One ride of a workout (CIQ-199): the clock, the numbers, ERG and the screen kept awake.
 // The clock runs once a second while riding and only while the rider pedals (power above 0,
 // `pedaling()`): at 0 W the interval waits, and it stops when the trainer it started with drops
-// (it picks up again when the trainer is back or the pedals turn). → everything the ride view draws.
+// (it picks up again when the trainer is back or the pedals turn). Each second it runs is kept as
+// a sample ({ t, power, hr, cadence }) for saving the ride (CIQ-200: record()). → everything the ride view draws.
 export default function useRide(workout, ftp) {
   const { devices, erg, releaseErg } = useDevices()
   const steps = useMemo(() => rideSteps(workout.blocks), [workout.blocks])
   const length = rideLength(steps)
+  const samples = useRef([])
+  const times = useRef({ start: null, end: null })
   const [s, setS] = useState({ started: false, paused: false, ended: false, t: 0, bias: 100, ergOn: true, stats: emptyStats(), withTrainer: false })
 
   const trainer = devices.trainer
@@ -34,10 +37,21 @@ export default function useRide(workout, ftp) {
     const fresh = k => (devices[k] && !isStale(devices[k].at, at) ? devices[k].reading : null)
     return combine({ trainer: fresh('trainer'), power: fresh('power'), cadence: fresh('cadence'), hr: fresh('hr') })
   }
+  // What was ridden, kept when the ride ends (for the summary and saving it).
+  const snapshot = () => ({
+    startMs: times.current.start,
+    endMs: times.current.end ?? Date.now(),
+    samples: samples.current.slice(),
+    devices: Object.values(devices).filter(d => d?.state === 'connected').map(d => d.name),
+  })
   const tick = useEffectEvent(() => {
     const reading = readingAt(Date.now())
     if (!pedaling(reading)) return
-    setS(p => ({ ...p, t: p.t + 1, stats: addSecond(p.stats, reading) }))
+    const at = Date.now()
+    samples.current.push({ t: at, power: reading.power ?? null, hr: reading.hr ?? null, cadence: reading.cadence ?? null })
+    const finished = s.t + 1 >= length
+    if (finished) times.current.end = at
+    setS(p => ({ ...p, t: p.t + 1, stats: addSecond(p.stats, reading), ...(finished ? { record: snapshot() } : {}) }))
   })
   useEffect(() => {
     if (!running) return
@@ -69,15 +83,30 @@ export default function useRide(workout, ftp) {
   return {
     steps, length, where, target, running, done, trainerLost, canErg, ergActive,
     coasting: running && !pedaling(live),
+    record: s.record ?? null,
     t: s.t, started: s.started, paused: s.paused, bias: s.bias, ergOn: s.ergOn, stats: s.stats,
     live,
-    start: () => setS(p => ({ ...p, started: true, withTrainer: trainer?.state === 'connected' })),
+    start: () => {
+      times.current = { start: Date.now(), end: null }
+      samples.current = []
+      setS(p => ({ ...p, started: true, withTrainer: trainer?.state === 'connected' }))
+    },
     togglePause: () => setS(p => ({ ...p, paused: !p.paused })),
-    skip: () => setS(p => ({ ...p, t: skipTo(steps, p.t) })),
+    skip: () => {
+      // Skipping the last step ends the ride: keep what was ridden.
+      const last = skipTo(steps, s.t) >= length
+      if (last) times.current.end ??= Date.now()
+      const record = last ? snapshot() : null
+      setS(p => ({ ...p, t: skipTo(steps, p.t), ...(record ? { record: p.record ?? record } : {}) }))
+    },
     back: () => setS(p => ({ ...p, t: backTo(steps, p.t) })),
     easier: () => setS(p => ({ ...p, bias: clampBias(p.bias - RIDE.BIAS_STEP) })),
     harder: () => setS(p => ({ ...p, bias: clampBias(p.bias + RIDE.BIAS_STEP) })),
     toggleErg: () => setS(p => ({ ...p, ergOn: !p.ergOn })),
-    end: () => setS(p => ({ ...p, ended: true })),
+    end: () => {
+      times.current.end ??= Date.now()
+      const record = snapshot()
+      setS(p => ({ ...p, ended: true, record: p.record ?? record }))
+    },
   }
 }

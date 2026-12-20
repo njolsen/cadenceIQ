@@ -7,7 +7,8 @@ import { bluetoothOn, bluetoothState, chooseDevice, connectError, openDevice, SI
 // simulated, devices: { trainer: { name, state, reading, at, features, control, dropped, error } },
 // remembered, connect(kind, { again }), retry(kind), disconnect(kind), forget(kind), erg(watts),
 // releaseErg() }. Remembered devices
-// (name only) are kept in this browser's localStorage; readings never leave the browser.
+// (name only) are kept in this browser's localStorage. Live readings leave the browser only as a
+// ride the rider records in the ride view (CIQ-200: saved with the names of the devices used).
 const DevicesContext = createContext(null)
 
 const storage = () => { try { return window.localStorage } catch { return null } }

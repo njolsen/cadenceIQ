@@ -23,6 +23,7 @@ export function usesGarmin(rides) {
 // A source's name as shown under a ride's title.
 export function sourceLabel(src, act) {
   if (src === 'zwift')  return 'Zwift'
+  if (src === 'cadenceiq') return 'Ridden in CadenceIQ' // CIQ-200
   const platform = platformName(platformFromText(act?.device)) // MyWhoosh, Rouvy… (CIQ-172)
   // A ride an indoor app synced to Garmin Connect (CIQ-128): the app recorded it, Garmin carried it.
   if (src === 'garmin') return platform ? `${platform} (via Garmin Connect)` : act?.sport_type === 'virtual_ride' ? 'Zwift (via Garmin Connect)' : garminDevice(act)

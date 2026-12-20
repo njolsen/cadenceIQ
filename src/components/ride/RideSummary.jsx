@@ -1,5 +1,10 @@
-import { clock, rideSummary } from '../../lib/ride/ride'
+import { useEffect, useState } from 'react'
+import { Check, Download } from 'lucide-react'
+import { useAuth } from '../../context/AuthContext'
+import { clock } from '../../lib/ride/ride'
+import { RECORD, longEnough, samplesSummary } from '../../lib/ride/rideRecord'
 import { formatTss } from '../../lib/tss'
+import { canSaveRides, downloadFit, saveIndoorRide } from '../../services/indoorRideApi'
 
 const muted = { color: 'var(--color-text-muted)' }
 
@@ -12,10 +17,25 @@ function Stat({ label, value, unit }) {
   )
 }
 
-// After a ride (CIQ-199): what was ridden. Saving it to the calendar comes with CIQ-200, so this
-// says plainly that it isn't kept.
-export default function RideSummary({ workout, stats, ftp, onClose }) {
-  const s = rideSummary(stats, ftp)
+// After a ride (CIQ-199): what was ridden. It's saved to the rider's rides at once (CIQ-200), so
+// the calendar, readiness and the journal count it; a ride under a minute isn't. Download .fit
+// gives the ride as a FIT file for Strava, Garmin Connect and the rest.
+export default function RideSummary({ workout, record, ftp, onClose }) {
+  const { user } = useAuth()
+  const userId = user?.id ?? null
+  const samples = record?.samples ?? []
+  const s = samplesSummary(samples, ftp)
+  const [status, setStatus] = useState(() => (!longEnough(samples) ? 'short' : !canSaveRides(userId) ? 'local' : 'saving'))
+
+  const save = () => saveIndoorRide(userId, { workout, ftp, ...record })
+    .then(() => setStatus('saved'), () => setStatus('error'))
+  useEffect(() => {
+    if (status === 'saving') save()
+    // Saves once when the summary opens; Retry saves again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per ride, not on every status change
+  }, [])
+  const retry = () => { setStatus('saving'); save() }
+
   return (
     <div className="max-w-xl mx-auto w-full p-4 sm:p-6">
       <div className="card p-5 space-y-4">
@@ -31,10 +51,36 @@ export default function RideSummary({ workout, stats, ftp, onClose }) {
           <Stat label="Avg heart rate" value={s.avgHr} unit="bpm" />
           <Stat label="Avg cadence" value={s.avgCadence} unit="rpm" />
         </div>
+
+        <div role="status" className="text-[13px]">
+          {status === 'saving' && <p style={muted}>Saving to your rides…</p>}
+          {status === 'saved' && (
+            <p className="flex items-center gap-1.5" style={{ color: 'var(--color-good-text)' }}>
+              <Check size={15} strokeWidth={1.75} /> Saved to your rides. It counts on the calendar, in readiness and in your journal.
+            </p>
+          )}
+          {status === 'error' && (
+            <p className="flex items-center gap-2 flex-wrap" style={{ color: 'var(--color-bad-text)' }}>
+              Couldn't save this ride.
+              <button onClick={retry} className="btn-ghost text-[13px] px-3 py-1">Retry</button>
+            </p>
+          )}
+          {status === 'short' && <p style={muted}>Rides under {RECORD.MIN_SAVE_S / 60} minute of pedaling aren't saved.</p>}
+          {status === 'local' && <p style={muted}>Sign in to save rides. You can still download this one.</p>}
+        </div>
+
+        <div className="flex flex-col sm:flex-row gap-2">
+          {samples.length > 0 && (
+            <button onClick={() => downloadFit({ name: workout.name, startMs: record.startMs, samples, ftp })}
+              className="btn-ghost flex-1 py-2.5 text-[14px] font-semibold flex items-center justify-center gap-2">
+              <Download size={16} strokeWidth={1.75} /> Download .fit
+            </button>
+          )}
+          <button onClick={onClose} className="btn-primary flex-1 py-2.5 text-[14px] font-semibold">Close</button>
+        </div>
         <p className="text-[12px]" style={muted}>
-          Rides done here aren't saved to your calendar yet; that's coming next. If a watch or bike computer recorded it too, it comes in from there as usual.
+          If a watch or bike computer recorded it too, that copy counts as the same ride, not a second one.
         </p>
-        <button onClick={onClose} className="btn-primary w-full py-2.5 text-[14px] font-semibold">Close</button>
       </div>
     </div>
   )

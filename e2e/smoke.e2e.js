@@ -240,6 +240,50 @@ test.describe('signed in', () => {
     await expect(view).toHaveCount(0)
   })
 
+  // CIQ-200: a ride over a minute is saved when it ends: its recording to the ride-samples bucket,
+  // then the ride to activities (source cadenceiq); Download .fit gives the file. The page's clock
+  // is fast-forwarded a second at a time, so the simulated trainer keeps sending.
+  test('Ride it: the ride is saved and downloads as .fit', async ({ page }) => {
+    await page.clock.install()
+    await page.goto('/athlete')
+    await page.getByRole('button', { name: 'Ride it' }).first().click()
+    const view = page.getByRole('dialog', { name: 'Ride' })
+    const trainer = view.getByRole('listitem', { name: 'Smart trainer' })
+    await trainer.getByRole('button', { name: 'Connect' }).click()
+    await expect(trainer.getByText('rpm')).toBeVisible()
+    await view.getByRole('button', { name: 'Start ride' }).click()
+    await expect(view.getByText(/^Step 1 of \d+/)).toBeVisible()
+    for (let i = 0; i < 65; i++) await page.clock.runFor(1000)
+    await expect(view.getByText('Time', { exact: true }).locator('..').locator('.data-value')).toHaveText(/^1:0\d$/)
+
+    const upload = page.waitForRequest(r => r.url().includes('/storage/v1/object/ride-samples/') && r.method() === 'POST')
+    const saved = page.waitForRequest(r => r.url().includes('/rest/v1/activities') && r.method() === 'POST')
+    await view.getByRole('button', { name: 'End ride' }).last().click()
+    await upload
+    const row = JSON.parse((await saved).postData())
+    expect(row).toMatchObject({ source: 'cadenceiq', trainer: true, sport: 'cycling', tss_estimated: false })
+    expect(row.moving_time_s).toBeGreaterThanOrEqual(60)
+    expect(row.samples_path).toMatch(new RegExp(`^${ME}/\\d+\\.json\\.gz$`))
+    expect(row.raw.devices).toEqual(['CadenceIQ Sim Trainer'])
+    await expect(view.getByText('Saved to your rides.', { exact: false })).toBeVisible()
+
+    const download = page.waitForEvent('download')
+    await view.getByRole('button', { name: 'Download .fit' }).click()
+    expect((await download).suggestedFilename()).toMatch(/^cadenceiq-\d{4}-\d{2}-\d{2}-\d{4}-.+\.fit$/)
+    await view.getByRole('button', { name: 'Close' }).click()
+  })
+
+  // CIQ-200: ended before a minute of pedaling, nothing is saved.
+  test('Ride it: a ride under a minute is not saved', async ({ page }) => {
+    await page.goto('/athlete')
+    await page.getByRole('button', { name: 'Ride it' }).first().click()
+    const view = page.getByRole('dialog', { name: 'Ride' })
+    await view.getByRole('listitem', { name: 'Heart-rate strap' }).getByRole('button', { name: 'Connect' }).click()
+    await view.getByRole('button', { name: 'Start ride' }).click()
+    await view.getByRole('button', { name: 'End ride' }).last().click()
+    await expect(view.getByText("Rides under 1 minute of pedaling aren't saved.")).toBeVisible()
+  })
+
   // CIQ-190: a rider (ME is not in app_admins) sees no owner card once the check has answered.
   test('Settings: no admin cards for a rider', async ({ page }) => {
     const checked = page.waitForResponse(r => r.url().includes('/rest/v1/app_admins'))

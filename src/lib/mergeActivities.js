@@ -10,7 +10,8 @@
 //
 // One source of truth per kind of data (CIQ-120), so sources never overlap:
 //   - outdoor rides: the device that recorded them (Garmin; Wahoo later), or a file the rider uploaded;
-//   - indoor rides: the indoor platform (Zwift, MyWhoosh, Rouvy: lib/indoorPlatforms.js, CIQ-172),
+//   - indoor rides: a ride recorded in CadenceIQ itself (CIQ-200: it held the trainer, so it's the
+//     record ahead of any copy also sent to Garmin, Strava or a platform), else the indoor platform (Zwift, MyWhoosh, Rouvy: lib/indoorPlatforms.js, CIQ-172),
 //     whichever copy names it (Zwift's folder or a .fit upload, then Garmin, then Strava); a Garmin
 //     or Strava "virtual ride" that names no platform is taken as Zwift's (synced to Garmin Connect,
 //     CIQ-128, or Strava); then whatever else recorded it;
@@ -65,8 +66,9 @@ function rank(order, act) {
   return i === -1 ? order.length : i
 }
 
-// Indoor: a copy that names its platform comes before any that doesn't.
+// Indoor: CadenceIQ's own recording first (CIQ-200), then a copy that names its platform, then the rest.
 function indoorRank(act) {
+  if (act.source === 'cadenceiq') return -1
   return platformOf(act) ? rank(PLATFORM_ORDER, act) : PLATFORM_ORDER.length + 1 + rank(INDOOR_ORDER, act)
 }
 

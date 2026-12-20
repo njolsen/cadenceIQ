@@ -5,6 +5,7 @@ import { sourcesLabel } from '../../lib/garmin'
 import { supabase } from '../../services/supabase'
 import RideBike from './RideBike'
 import StravaSegments from './StravaSegments'
+import RideFitDownload from './RideFitDownload'
 
 function StatRow({ label, value, unit }) {
   if (value == null || value === 0 || value === '') return null
@@ -111,6 +112,7 @@ export default function ActivityDetailModal({ day, ftp, onClose, onBikeChange })
               <StatRow label="Whoop Strain"      value={act.strain || null} />
               {supabase && act.sport === 'cycling' && <RideBike act={act} onSaved={onBikeChange} />}
               {act.sport === 'cycling' && stravaActivityId(act) && <StravaSegments stravaId={stravaActivityId(act)} />}
+              {act.source === 'cadenceiq' && act.samples_path && <RideFitDownload act={act} />}
               <StravaLink act={act} />
             </div>
           ))}
