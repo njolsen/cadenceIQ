@@ -3,7 +3,7 @@
 // POLICY_VERSION whenever what riders agree to changes: everyone is asked again on next load.
 // Each section is { heading, text: [paragraphs] } or { heading, list: [items] } (or both).
 
-export const POLICY_VERSION = '2026-12-20.2'
+export const POLICY_VERSION = '2026-12-20.3'
 export const POLICY_DATE = 'December 20, 2026'
 
 // Shown on the pages when set (VITE_CONTACT_EMAIL); otherwise riders use the Feedback button.
@@ -65,7 +65,7 @@ export const PRIVACY = [
       'Members of a group you’re in. They see your first name, the first letter of your last name and your photo; the group’s events and who said they’re going; your upcoming races (name, date, priority, place) only if you turn on sharing for that group; and, only if you turn on ride sharing for that group, each cycling ride you finish from then on (its time, distance, climbing and whether it was indoors; never power, heart rate, route, title or health data, and never a ride from Strava or Garmin Connect), in the group’s feed for 30 days, with the reactions members give. They never see your results, health data, plans, garage or anything else. Joining needs the group’s invite code; you can leave, and an owner can remove members or delete the group, at any time.',
       'The owner, who runs the database, can see stored data when that’s needed to fix a problem or answer your feedback, and does not look otherwise.',
       'The services the app runs on, which store or carry the data for us and may not use it for anything else: Supabase (database, sign-in and file storage, in the United States), Vercel (hosting, United States) and GitHub (runs the nightly sync).',
-      'The apps you connect (Strava, Garmin, Whoop, Oura, Google) receive our requests for your data, as you allowed when you connected them. We send them nothing else.',
+      'The apps you connect (Strava, Garmin, Whoop, Oura, Google) receive our requests for your data, as you allowed when you connected them. We send them nothing else, with one exception you choose: when Strava is connected with permission to add activities, each ride you do in CadenceIQ’s ride view is uploaded to your Strava account as a .fit file (its time, power, heart rate and cadence, and the workout’s name). It then follows your Strava privacy settings. Rides already on Strava stay there if you disconnect.',
       'Rides that came from Strava are shown only to you, as Strava’s terms require, and are never sent to an AI model.',
       'Oura: if you connect your Oura Ring, what we read from Oura is used only for your own readiness and health charts. It is never sent to an AI model, including our AI coach, and never used to train or improve AI models.',
       'Garmin Connect: if you connect it, Garmin sends us your activities (time, duration, distance, climbing, power, heart rate, cadence, calories and the device that recorded them). We use them only to show your rides and work out your training load, fitness and fatigue, and equipment wear, for you alone. They are stored with Supabase and served through Vercel, like the rest of your data. They are never sold, never shared with anyone else, never sent to an AI model and never used to train, evaluate or improve AI models. Disconnecting Garmin in Settings, or removing CadenceIQ in Garmin Connect, stops it and deletes the Garmin rides we saved.',

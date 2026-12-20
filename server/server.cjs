@@ -26,6 +26,7 @@ const { adminRouter }                                                           
 const { calendarFeedsRouter }                                                       = require('./calendarFeeds.cjs')
 const { signupRouter }                                                              = require('./signup.cjs')
 const { getSegments }                                                               = require('./stravaSegments.cjs')
+const { sendRide, uploadStatus, sendError, MAX_BYTES: STRAVA_UPLOAD_MAX }           = require('./stravaUpload.cjs')
 const { STRAVA_FULL }                                                              = require('./stravaCapacity.cjs')
 const { webhookRouter }                                                             = require('./stravaWebhook.cjs')
 const { appleHealthRouter, appleRouter }                                            = require('./appleHealth.cjs')
@@ -103,7 +104,7 @@ app.use('/api/coach/ask', POST_ONLY(requireFeature('coachChat')))
 app.use('/api/coach/story', POST_ONLY(requireFeature('aiStory')))
 app.use('/api/coach/review', POST_ONLY(requireFeature('weeklyReview')))
 app.use(['/api/plan-ai/read', '/api/plan-ai/build'], POST_ONLY(requireFeature('aiPlans')))
-app.post('/api/activities/upload', rateLimit('upload'))
+app.post(['/api/activities/upload', '/api/strava/upload/:externalId'], rateLimit('upload'))
 app.post(['/api/strava/connect', '/api/garmin/connect', '/api/oura/connect', '/api/google/connect', '/api/whoop/connect',
   '/api/oura/sync', '/api/apple/key', '/api/admin/invite'], rateLimit('connect'))
 app.get('/api/bikereg/search', rateLimit('bikereg'))
@@ -329,6 +330,24 @@ app.get('/api/strava/history', async (req, res) => {
   } catch (err) {
     console.error('/api/strava/history error:', err.message)
     res.status(502).json({ error: err.message })
+  }
+})
+
+// A ride done in CadenceIQ goes to the rider's Strava (CIQ-208): the FIT file as the body; then
+// GET with ?upload= until Strava has made the activity. See server/stravaUpload.cjs.
+app.post('/api/strava/upload/:externalId', express.raw({ type: '*/*', limit: STRAVA_UPLOAD_MAX }), async (req, res) => {
+  try {
+    res.json(await sendRide(req.params.externalId, Buffer.isBuffer(req.body) ? req.body : null))
+  } catch (err) {
+    sendError(res, err)
+  }
+})
+
+app.get('/api/strava/upload/:externalId', async (req, res) => {
+  try {
+    res.json(await uploadStatus(req.params.externalId, req.query.upload))
+  } catch (err) {
+    sendError(res, err)
   }
 })
 
