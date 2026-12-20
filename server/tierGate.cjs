@@ -12,6 +12,8 @@
 //     doesn't include it; 503 when the tier can't be read (these routes cost money, so they
 //     fail closed).
 //   riderHas(db, userId, key) → boolean, for the nightly job.
+//   tierOf(req, db) → the tier requireFeature() found (req.tier), else read again: the AI routes
+//     pick the tier's model and allowance with it (CIQ-160).
 //
 // Never logs a rider id.
 
@@ -47,6 +49,7 @@ function requireFeature(key, { getDb = getAdmin } = {}) {
       return res.status(503).json({ error: "Couldn't check your plan. Try again in a minute" })
     }
     const { includes, tierFor, FEATURES } = await tiers()
+    req.tier = tier
     if (includes(tier, key)) return next()
     const needs = tierFor(key)
     const name = FEATURES.find(f => f.key === key)?.name ?? 'This'
@@ -54,4 +57,8 @@ function requireFeature(key, { getDb = getAdmin } = {}) {
   }
 }
 
-module.exports = { riderTier, riderHas, requireFeature }
+async function tierOf(req, db) {
+  return req.tier ?? riderTier(db, req.userId)
+}
+
+module.exports = { riderTier, riderHas, requireFeature, tierOf }

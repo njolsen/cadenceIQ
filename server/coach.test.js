@@ -34,7 +34,7 @@ function fakeDb(tables, { ignoreNeq = false } = {}) {
       in: (k, vs) => { filters.push(r => vs.includes(r[k])); return b },
       gte: (k, v) => { filters.push(r => r[k] >= v); return b },
       lte: (k, v) => { filters.push(r => r[k] <= v); return b },
-      order: (k, o = {}) => { if (k === 'id' || k === 'created_at') sort = { k, asc: o.ascending !== false }; return b },
+      order: (k, o = {}) => { if (k === 'id' || k === 'created_at' || k === 'start_date') sort = { k, asc: o.ascending !== false }; return b },
       limit: n => { limit = n; return b },
       range: (a, z) => { range = [a, z]; return b },
       maybeSingle: () => Promise.resolve({ data: rows()[0] ?? null, error: null }),
@@ -65,6 +65,7 @@ function data() {
     today, d,
     tables: {
       app_settings: [{ id: true, coach_enabled: true, coach_daily_cap: 3, coach_monthly_limit_usd: 5 }],
+      entitlements: [{ user_id: ME, tier: 'base', source: 'beta', starts_at: null, ends_at: null }],
       profiles: [{ id: ME, ftp: 250, weight_kg: '70.00', zones: null, units: 'metric', timezone: 'UTC', race_categories: {}, first_name: 'Secret' }],
       activities: [
         ride(ME, 'zwift', d(3), 200),
@@ -137,12 +138,15 @@ describe('the coach is off by default (CIQ-70)', () => {
   it('answers "Coach is off" without a key, and makes no outside call', async () => {
     apiKey = undefined
     server.close(); await start()
-    expect(await (await fetch(`${base}/status`)).json()).toEqual({ on: false, reason: 'off', message: 'Coach is off' })
     const r = await ask('How am I doing?')
     expect(r.status).toBe(503)
     expect(await r.json()).toMatchObject({ error: 'Coach is off', off: true })
     expect(made).toBe(0)
-    expect(db.reads).toEqual([]) // not even the settings are read
+    expect(db.reads).toEqual([]) // asking reads nothing, not even the settings
+    // The status still says what's left of the rider's allowance (CIQ-160), from counts only.
+    expect(await (await fetch(`${base}/status`)).json()).toMatchObject({ on: false, reason: 'off', message: 'Coach is off', tier: 'base', allowance: { limit: 100, used: 0, left: 100 } })
+    expect(db.reads).not.toContain('coach_messages')
+    expect(made).toBe(0)
   })
 
   it('answers "Coach is off" with a key while the owner\'s switch is off', async () => {
@@ -243,7 +247,7 @@ describe('asking the coach', () => {
   it('runs the lookups Claude asks for, answers, and records the tokens and cost', async () => {
     client = fakeClient([toolUse('get_rides', { start: fixture.d(7), end: fixture.today }), answer('Ride easy today.')])
     const r = await ask('  Should I ride hard today?  ')
-    expect(await r.json()).toEqual({ answer: 'Ride easy today.', lookups: ['get_rides'], seen: [lookupLabel('get_rides', { start: fixture.d(7), end: fixture.today })], stopped: 'end_turn', saved: true, ids: { question: 1, answer: 2 } })
+    expect(await r.json()).toEqual({ answer: 'Ride easy today.', lookups: ['get_rides'], seen: [lookupLabel('get_rides', { start: fixture.d(7), end: fixture.today })], stopped: 'end_turn', saved: true, ids: { question: 1, answer: 2 }, allowance: expect.objectContaining({ limit: 100, used: 1, left: 99 }) })
 
     const [first, second] = client.requests
     expect(first.model).toBe('claude-opus-5-5')
@@ -260,7 +264,7 @@ describe('asking the coach', () => {
 
     expect(fixture.tables.coach_usage).toHaveLength(1)
     expect(fixture.tables.coach_usage[0]).toMatchObject({
-      user_id: ME, job: 'chat', model: 'claude-opus-5-5', input_tokens: 3000, output_tokens: 400, lookups: ['get_rides'], cost_usd: costUsd('claude-opus-5-5', usage(3000, 400)),
+      user_id: ME, job: 'chat', model: 'claude-opus-5-5', input_tokens: 3000, output_tokens: 400, lookups: ['get_rides'], cost_usd: costUsd('claude-opus-5-5', usage(3000, 400)), tier: 'base',
     })
   })
 
@@ -488,5 +492,88 @@ describe('small model first (CIQ-153)', () => {
     expect(handoverRule("What's my race strategy for Saturday?")).toBe('race')
     expect(handoverRule('Pacing plan for the crit?')).toBe('race')
     expect(LONG_LOOKUP_DAYS).toBe(42)
+  })
+})
+
+describe('allowances and models by tier (CIQ-160)', () => {
+  const chatRow = (userId, created_at, output_tokens = 300) => ({ user_id: userId, job: 'chat', created_at, cost_usd: 0.01, output_tokens })
+
+  it('stops a rider at their tier\'s questions this month, before calling Claude', async () => {
+    fixture.tables.app_settings[0].coach_daily_cap = 200
+    fixture.tables.entitlements = [] // Free: 3 questions a month
+    const now = new Date().toISOString()
+    fixture.tables.coach_usage = [chatRow(ME, now), chatRow(ME, now), chatRow(ME, '2000-01-01T00:00:00Z'), chatRow(ME, now, 0)]
+    // Last month's question and one that wrote nothing don't count: 2 used, 1 left.
+    client = fakeClient([answer('Fine.')])
+    const ok = await ask('How am I doing?')
+    expect(ok.status).toBe(200)
+    expect((await ok.json()).allowance).toMatchObject({ limit: 3, used: 3, left: 0 })
+    expect(fixture.tables.coach_usage.at(-1)).toMatchObject({ tier: 'free' })
+    // Now the third question is used: the next is stopped, with when they come back.
+    const r = await ask('And now?')
+    expect(r.status).toBe(429)
+    const body = await r.json()
+    expect(body).toMatchObject({ reason: 'allowance', off: true, allowance: { limit: 3, left: 0 } })
+    expect(body.error).toMatch(/^You've used your 3 questions this month\. They come back on January 1$/)
+    expect(made).toBe(1)
+    const status = await (await fetch(`${base}/status`)).json()
+    expect(status).toMatchObject({ on: false, reason: 'allowance', tier: 'free', allowance: { left: 0 }, plans: { limit: 0 } })
+  })
+
+  it('counts only this rider\'s questions and not overnight reviews', async () => {
+    const { allowanceLeft } = require('./coachLimits.cjs')
+    const now = new Date().toISOString()
+    fixture.tables.coach_usage = [chatRow(OTHER, now), chatRow(ME, now), { ...chatRow(ME, now), job: 'review', batch: true }, { ...chatRow(ME, now), job: 'story' }]
+    expect(await allowanceLeft({ db, userId: ME, tier: 'base', feature: 'coachChat' })).toMatchObject({ limit: 100, used: 1, left: 99, per: 'questions a month' })
+    expect(await allowanceLeft({ db, userId: ME, tier: 'peak', feature: 'coachChat' })).toMatchObject({ limit: 150, used: 1, left: 149 })
+  })
+
+  it('counts AI plans since the season started, at most a year back', async () => {
+    const { allowanceLeft } = require('./coachLimits.cjs')
+    const now = new Date('2027-03-10T12:00:00Z')
+    fixture.tables.seasons = [{ user_id: ME, start_date: '2026-01-05' }, { user_id: ME, start_date: '2027-01-05' }, { user_id: ME, start_date: '2027-06-01' }] // the latest that has started counts
+    fixture.tables.coach_usage = [
+      { user_id: ME, job: 'plan_build', created_at: '2027-02-01T00:00:00Z', output_tokens: 900 },
+      { user_id: ME, job: 'plan_read', created_at: '2026-12-01T00:00:00Z', output_tokens: 900 }, // last season
+    ]
+    expect(await allowanceLeft({ db, userId: ME, tier: 'base', feature: 'aiPlans', now })).toMatchObject({ limit: 2, used: 1, left: 1, since: '2027-01-05T00:00:00.000Z', resets: null })
+    expect(await allowanceLeft({ db, userId: ME, tier: 'peak', feature: 'aiPlans', now })).toMatchObject({ limit: null, left: null })
+    expect(await allowanceLeft({ db, userId: ME, tier: 'free', feature: 'aiPlans', now })).toMatchObject({ limit: 0, left: 0 })
+    fixture.tables.seasons = [] // no season: the last year
+    expect((await allowanceLeft({ db, userId: ME, tier: 'base', feature: 'aiPlans', now })).used).toBe(2)
+  })
+
+  it('gives Peak the stronger model, and Free and Base the usual one', async () => {
+    expect(jobModel('chat', {}, 'peak')).toBe('claude-opus-5-5')
+    expect(jobModel('review', {}, 'peak')).toBe('claude-opus-5-5')
+    expect(jobModel('plan', {}, 'peak')).toBe('claude-opus-5-5')
+    expect(jobModel('story', {}, 'peak')).toBe('claude-haiku-5-5') // the morning's wording stays small
+    expect(jobModel('chat_first', {}, 'peak')).toBe('claude-haiku-5-5') // small model first, still
+    expect(jobModel('chat', {}, 'base')).toBe('claude-sonnet-5-5')
+    expect(jobModel('chat', { PEAK_CHAT_MODEL: 'claude-sonnet-5-5' }, 'peak')).toBe('claude-sonnet-5-5')
+
+    server.close()
+    const app = express()
+    app.use(express.json())
+    app.use((req, _res, next) => { req.userId = ME; req.tier = 'peak'; next() }) // as requireFeature() leaves it
+    app.use('/api/coach', coachRouter({ getDb: () => db, apiKey, firstModel: 'claude-haiku-5-5', makeClient: () => { made++; return client } }))
+    await new Promise(r => { server = app.listen(0, r) })
+    base = `http://127.0.0.1:${server.address().port}/api/coach`
+    client = fakeClient([answer('Plan it like this.')])
+    expect((await ask('Change my training plan for the race')).status).toBe(200) // a plan change goes straight to the bigger model
+    expect(client.requests[0].model).toBe('claude-opus-5-5')
+    expect(fixture.tables.coach_usage.at(-1)).toMatchObject({ tier: 'peak', model: 'claude-opus-5-5', handover: 'plan' })
+  })
+
+  it('records the tier and sums spend per tier for the owner', async () => {
+    const { spendByTier } = require('./coachLimits.cjs')
+    await expect(recordUsage(db, { userId: ME, job: 'chat', model: 'claude-haiku-5-5', usage: {}, lookups: [], tier: 'gold' })).rejects.toThrow(/Unknown tier/)
+    expect(spendByTier([
+      { user_id: ME, tier: 'base', cost_usd: '0.02' }, { user_id: ME, tier: 'base', cost_usd: 0.01 },
+      { user_id: OTHER, tier: 'peak', cost_usd: 0.05 }, { user_id: OTHER, tier: null, cost_usd: 0.1 },
+    ])).toEqual({
+      free: { calls: 0, costUsd: 0, riders: 0 }, base: { calls: 2, costUsd: 0.03, riders: 1 },
+      peak: { calls: 1, costUsd: 0.05, riders: 1 }, unknown: { calls: 1, costUsd: 0.1, riders: 1 },
+    })
   })
 })

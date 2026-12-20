@@ -30,10 +30,75 @@ const USAGE_JOBS = ['chat', 'story', 'review', 'plan_read', 'plan_build']
 //   asked: the small model called hand_over; long: a lookup over LONG_LOOKUP_DAYS, or the
 //   question names a long stretch; plan: a change to the plan; race: a race strategy.
 const HANDOVER_REASONS = ['asked', 'long', 'plan', 'race']
+// What coach_usage.tier can hold (CIQ-160; null on rows from before it).
+const USAGE_TIERS = ['free', 'base', 'peak']
 
-// A job's model: its setting, else the default.
-function jobModel(job, env = process.env) {
+// Peak's stronger models (CIQ-160, the owner's 2026-12-19 decision: 'stronger model, small model
+// first'): the chat's bigger model, the weekly review and plans run on Opus for Peak riders. The
+// chat still starts on CHAT_FIRST_MODEL, and the morning's wording stays on Haiku for everyone.
+// Free and Base use JOBS. Each has its own setting, like JOBS.
+const TIER_JOBS = {
+  peak: {
+    chat:   { env: 'PEAK_CHAT_MODEL',   model: 'claude-opus-5-5' },
+    review: { env: 'PEAK_REVIEW_MODEL', model: 'claude-opus-5-5' },
+    plan:   { env: 'PEAK_PLAN_MODEL',   model: 'claude-opus-5-5' },
+  },
+}
+
+// A job's model: its setting, else the default; for a tier with its own model (Peak), that one.
+function jobModel(job, env = process.env, tier = null) {
+  const t = tier ? TIER_JOBS[tier]?.[job] : null
+  if (t) return env[t.env] || t.model
   return env[JOBS[job].env] || JOBS[job].model
+}
+
+// What each tier's allowance counts (CIQ-160): the jobs that use it up and how long it lasts.
+// The numbers are limitFor(tier, feature) in src/lib/tiers.js (FEATURES), never typed here.
+//   coachChat: questions a month (calendar month, UTC)
+//   aiPlans:   plans a season (since the rider's current season started, at most a year back;
+//              no season: the last year)
+// A call that wrote nothing (no output tokens: it failed before Claude answered) isn't counted.
+// The morning's wording and the weekly review have no allowance: one a day, one a week.
+const ALLOWANCES = {
+  coachChat: { jobs: ['chat'], period: 'month' },
+  aiPlans: { jobs: ['plan_read', 'plan_build'], period: 'season' },
+}
+const tiersLib = () => import('../src/lib/tiers.js')
+const YEAR_MS = 365 * 86400000
+
+// When the allowance's period started and when it comes back: { since, resets } (ISO; resets
+// null for a season, which ends when the rider starts the next one).
+async function allowancePeriod(db, userId, period, now = new Date()) {
+  if (period === 'month') {
+    const since = periodStarts(now).month
+    const resets = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString()
+    return { since, resets }
+  }
+  const today = now.toISOString().slice(0, 10)
+  const { data, error } = await db.from('seasons').select('start_date').eq('user_id', userId)
+    .lte('start_date', today).order('start_date', { ascending: false }).limit(1)
+  if (error) throw new Error(`Couldn't read the season (${error.message})`)
+  const yearAgo = new Date(now.getTime() - YEAR_MS).toISOString()
+  const start = data?.[0]?.start_date ? new Date(`${data[0].start_date}T00:00:00Z`).toISOString() : null
+  return { since: start && start > yearAgo ? start : yearAgo, resets: null }
+}
+
+// A rider's allowance for a feature on their tier → { feature, per, limit, used, left, since,
+// resets }; limit / left null = no limit (nothing is read then); 0 = not on this tier.
+async function allowanceLeft({ db, userId, tier, feature, now = new Date() }) {
+  const a = ALLOWANCES[feature]
+  if (!a) throw new Error(`No allowance for ${feature}`)
+  const { limitFor, featureOf } = await tiersLib()
+  const limit = limitFor(tier, feature)
+  const per = featureOf(feature)?.per ?? null
+  if (limit === null) return { feature, per, limit: null, used: null, left: null, since: null, resets: null }
+  if (limit === 0) return { feature, per, limit: 0, used: 0, left: 0, since: null, resets: null }
+  const { since, resets } = await allowancePeriod(db, userId, a.period, now)
+  const { data, error } = await db.from('coach_usage').select('job, output_tokens, batch')
+    .eq('user_id', userId).in('job', a.jobs).gte('created_at', since)
+  if (error) throw new Error(`Couldn't read coach usage (${error.message})`)
+  const used = (data ?? []).filter(r => r.batch !== true && (r.output_tokens ?? 0) > 0).length
+  return { feature, per, limit, used, left: Math.max(0, limit - used), since, resets }
 }
 
 // US$ per million tokens: input, output, cache reads, 5-minute cache writes. A model missing
@@ -79,10 +144,12 @@ function periodStarts(now = new Date()) {
   return { day: day.toISOString(), month: month.toISOString() }
 }
 
-// Whether the coach may be called: { on, reason, model, settings }. reason: off | model |
-// daily | monthly. Reads no usage while the coach is off.
+// Whether the coach may be called: { on, reason, model, settings, allowance }. reason: off |
+// model | daily | allowance | monthly. Reads no usage while the coach is off.
 // models: any other models the job may use (the chat's first model); each needs a price.
-async function coachGate({ db, apiKey, model, models = [], userId, now = new Date() }) {
+// tier + feature (CIQ-160): also check the rider's allowance for it (allowanceLeft()); the
+// result carries it either way, so the rider can be told what's left.
+async function coachGate({ db, apiKey, model, models = [], userId, tier = null, feature = null, now = new Date() }) {
   if (!apiKey || !db) return { on: false, reason: 'off' }
   const settings = await loadCoachSettings(db)
   if (!settings.enabled) return { on: false, reason: 'off', settings }
@@ -94,10 +161,12 @@ async function coachGate({ db, apiKey, model, models = [], userId, now = new Dat
     db.from('coach_usage').select('cost_usd').gte('created_at', month),
   ])
   if (today.error || thisMonth.error) throw new Error(`Couldn't read coach usage (${(today.error || thisMonth.error).message})`)
-  if ((today.data ?? []).filter(r => r.batch !== true).length >= settings.dailyCap) return { on: false, reason: 'daily', settings }
+  const allowance = feature ? await allowanceLeft({ db, userId, tier, feature, now }) : null
+  if ((today.data ?? []).filter(r => r.batch !== true).length >= settings.dailyCap) return { on: false, reason: 'daily', settings, allowance }
+  if (allowance && allowance.limit !== null && allowance.left <= 0) return { on: false, reason: 'allowance', settings, allowance }
   const spent = (thisMonth.data ?? []).reduce((s, r) => s + Number(r.cost_usd), 0)
-  if (spent >= settings.monthlyLimitUsd) return { on: false, reason: 'monthly', settings }
-  return { on: true, reason: null, model, settings }
+  if (spent >= settings.monthlyLimitUsd) return { on: false, reason: 'monthly', settings, allowance }
+  return { on: true, reason: null, model, settings, allowance }
 }
 
 // One row per request (a chat question is one row however many model calls it took, so the
@@ -106,8 +175,10 @@ async function coachGate({ db, apiKey, model, models = [], userId, now = new Dat
 // parts: [{ model, usage }] when more than one model worked on it (CIQ-153): tokens and cost
 // are added up, and `model` is the one that wrote the answer. handover: one of HANDOVER_REASONS.
 // batch: an overnight review through the Batch API (CIQ-154), at its price.
-async function recordUsage(db, { userId, job, model, usage = {}, parts, handover = null, lookups, batch = false }) {
+// tier: the rider's tier when they asked (CIQ-160), so the owner sees spend per tier.
+async function recordUsage(db, { userId, job, model, usage = {}, parts, handover = null, lookups, batch = false, tier = null }) {
   if (!USAGE_JOBS.includes(job)) throw new Error(`Unknown AI job ${job}`)
+  if (tier !== null && !USAGE_TIERS.includes(tier)) throw new Error(`Unknown tier ${tier}`)
   if (handover !== null && !HANDOVER_REASONS.includes(handover)) throw new Error(`Unknown hand-over ${handover}`)
   const all = parts ?? [{ model, usage }]
   const sum = k => all.reduce((s, p) => s + (p.usage?.[k] ?? 0), 0)
@@ -124,6 +195,7 @@ async function recordUsage(db, { userId, job, model, usage = {}, parts, handover
     cost_usd: cost,
     lookups,
     batch,
+    tier,
   })
   if (error) throw new Error(`Couldn't record coach usage (${error.message})`)
 }
@@ -147,4 +219,17 @@ function spendByJob(rows = []) {
   return out
 }
 
-module.exports = { COACH_OFF, JOBS, USAGE_JOBS, HANDOVER_REASONS, jobModel, spendByJob, PRICES, BATCH_SHARE, costUsd, loadCoachSettings, saveCoachSettings, periodStarts, coachGate, recordUsage }
+// This month's rows → spend per tier: { free | base | peak | unknown: { calls, costUsd, riders } }.
+// unknown = rows from before CIQ-160. riders: how many riders the calls came from.
+function spendByTier(rows = []) {
+  const out = Object.fromEntries([...USAGE_TIERS, 'unknown'].map(t => [t, { calls: 0, costUsd: 0, riders: new Set() }]))
+  for (const r of rows) {
+    const t = out[USAGE_TIERS.includes(r.tier) ? r.tier : 'unknown']
+    t.calls += 1
+    t.costUsd += Number(r.cost_usd) || 0
+    if (r.user_id) t.riders.add(r.user_id)
+  }
+  return Object.fromEntries(Object.entries(out).map(([k, t]) => [k, { calls: t.calls, costUsd: Math.round(t.costUsd * 1e4) / 1e4, riders: t.riders.size }]))
+}
+
+module.exports = { COACH_OFF, JOBS, TIER_JOBS, ALLOWANCES, USAGE_TIERS, allowanceLeft, allowancePeriod, spendByTier, USAGE_JOBS, HANDOVER_REASONS, jobModel, spendByJob, PRICES, BATCH_SHARE, costUsd, loadCoachSettings, saveCoachSettings, periodStarts, coachGate, recordUsage }

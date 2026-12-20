@@ -38,7 +38,7 @@ done (CIQ-165) and added to both.
 | Race-day form forecast | — | Yes | Yes |
 | Target fitness for your goal race, and the path to it | — | Yes | Yes |
 | Did that upgrade make me faster? A guided test | — | Yes | Yes |
-| Stronger AI models for the coach and your plans (coming) | — | — | Yes |
+| Stronger AI models for the coach and your plans | — | — | Yes |
 | The coach adapts your plan as the weeks go (coming) | — | — | Yes |
 | Race-day strategy (coming) | — | — | Yes |
 | Early access to new features | — | — | Yes |
@@ -46,8 +46,34 @@ done (CIQ-165) and added to both.
 AI allowances are checked against cost: a rider who uses the whole allowance should cost under
 20% of the price in AI (Base about $2.40 a month, Peak about $4.40). Chat starts on the small
 model and hands over to the bigger one when needed (CIQ-153); Peak's stronger models and the
-per-tier checks come with CIQ-160. The gate (below) is CIQ-158; the comparison riders see is
+per-tier checks are below (CIQ-160). The gate (below) is CIQ-158; the comparison riders see is
 CIQ-161 (below). Billing is CIQ-42.
+
+## AI allowances and models by tier (CIQ-160)
+
+- **Allowances, checked on the server before every call** (`allowanceLeft()` in
+  `server/coachLimits.cjs`, numbers from `limitFor()`, never typed twice), together with the
+  owner's daily cap and monthly limit:
+  - Ask the AI coach: questions a **calendar month** (UTC): Free 3, Base 100, Peak 150.
+  - AI plans (read a file, or build one): a **season**, counted since the rider's current season
+    started, at most a year back (no season: the last year): Base 2, Peak no limit.
+  - The morning's wording and the weekly review have none: one a day, one a week.
+  - A call that wrote nothing (it failed before Claude answered) isn't counted.
+- **At the limit** the route answers 429 `reason: 'allowance'` with when it comes back. The coach
+  panel says so, shows the meter and which plan has more (Compare plans), and points to the
+  Overview's rules-written coach's take, which keeps working. Build my plan and Upload my plan say
+  the same for AI plans; CadenceIQ's own Build my plan and Copy prompt still work.
+- **What the rider sees:** Settings → Your AI allowance (questions left this month, AI plans left
+  this season, also while the coach is off) and the coach panel's meter (`AllowanceMeter.jsx`,
+  words from `lib/aiAllowance.js`).
+- **Models:** Free and Base run every job on `JOBS` (story Haiku, chat Haiku first then Sonnet,
+  review and plans Sonnet). Peak (and the owner) gets Opus 5.5 for the chat's hand-overs, the
+  weekly review (also overnight) and plans (`TIER_JOBS`, each with a `PEAK_*_MODEL` setting); the
+  chat still starts small and the morning's wording stays on Haiku. Which jobs get the stronger
+  model is Claude's proposal for 'stronger model' (2026-12-19); the owner confirms or changes it.
+- **For the owner:** every `coach_usage` row records the tier; Settings → Admin → AI spend this
+  month shows calls, riders, cost and cost per rider for each plan, and Peak's models.
+- The costs per plan are estimates until CIQ-152 measures them on real samples.
 
 ## How a rider's tier is decided (CIQ-157)
 

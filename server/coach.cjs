@@ -6,7 +6,9 @@
 // app_settings.coach_enabled is false, every route answers "Coach is off" and nothing leaves
 // the server: the Anthropic client isn't even created.
 //
-//   GET  /api/coach/status → { on, reason, message }   reason: off | model | daily | monthly
+//   GET  /api/coach/status → { on, reason, message, tier, allowance, plans }
+//        reason: off | model | daily | allowance | monthly; allowance: this month's questions
+//        and plans: this season's AI plans, as allowanceLeft() gives them (CIQ-160)
 //   POST /api/coach/ask { question } → { answer, lookups, seen, stopped }
 //
 // The chat (CIQ-72): each answered question and its answer are saved in coach_messages (the
@@ -30,7 +32,8 @@
 
 const express = require('express')
 const { getAdmin } = require('./supabaseAdmin.cjs')
-const { COACH_OFF, JOBS, jobModel, coachGate, recordUsage } = require('./coachLimits.cjs')
+const { COACH_OFF, JOBS, jobModel, coachGate, recordUsage, allowanceLeft } = require('./coachLimits.cjs')
+const { tierOf } = require('./tierGate.cjs')
 const { COACH_TOOLS, runLookup, lookupLabel } = require('./coachData.cjs')
 
 const MAX_QUESTION = 2000
@@ -84,6 +87,15 @@ const REASON_TEXT = {
   daily: "You've asked the coach as many times as you can today. Try again tomorrow",
   monthly: 'The coach has reached its spending limit for this month',
 }
+
+// At the rider's own allowance (CIQ-160): '… They come back on January 1'.
+function allowanceText(a) {
+  if (!a || a.limit === 0) return 'Questions for the coach are part of a paid plan'
+  const back = a.resets ? ` They come back on ${new Date(a.resets).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' })}` : ''
+  return `You've used your ${a.limit} question${a.limit === 1 ? '' : 's'} this month.${back}`
+}
+const reasonText = g => (g.reason === 'allowance' ? allowanceText(g.allowance) : REASON_TEXT[g.reason])
+const LIMITED = ['daily', 'allowance', 'monthly']
 
 const today = () => new Date().toISOString().slice(0, 10)
 
@@ -174,40 +186,51 @@ async function answerQuestion({ client, model, firstModel, question, ctx, histor
 }
 
 // getDb: the service-key client; apiKey: ANTHROPIC_API_KEY; makeClient(apiKey) for tests.
-// model: CHAT_MODEL; firstModel: CHAT_FIRST_MODEL (CIQ-153).
+// model: the bigger model for every tier (tests); unset, each tier's (jobModel('chat', env,
+// tier): CHAT_MODEL, Peak's PEAK_CHAT_MODEL, CIQ-160). firstModel: CHAT_FIRST_MODEL (CIQ-153).
 function coachRouter({
   getDb = getAdmin,
   apiKey = process.env.ANTHROPIC_API_KEY,
-  model = jobModel('chat'),
+  model = null,
   firstModel = jobModel('chat_first'),
   makeClient = key => { const Anthropic = require('@anthropic-ai/sdk'); return new Anthropic({ apiKey: key }) },
 } = {}) {
   const router = express.Router()
   let client = null
 
-  const gate = req => coachGate({ db: getDb(), apiKey, model, models: [firstModel], userId: req.userId })
+  const modelFor = tier => model ?? jobModel('chat', process.env, tier)
+  const gate = (req, tier) => coachGate({ db: getDb(), apiKey, model: modelFor(tier), models: [firstModel], userId: req.userId, tier, feature: 'coachChat' })
 
+  // Also what's left of the rider's allowances, coach on or off (CIQ-160: the coach panel and
+  // Settings show it). Counts only, never what was asked.
   router.get('/status', async (req, res) => {
+    if (!req.userId) return res.json({ on: false, reason: 'off', message: COACH_OFF, tier: null, allowance: null, plans: null })
     try {
-      const g = req.userId ? await gate(req) : { on: false, reason: 'off' }
-      res.json({ on: g.on, reason: g.reason, message: g.on ? null : REASON_TEXT[g.reason] })
+      const db = getDb()
+      const tier = await tierOf(req, db)
+      const g = await gate(req, tier)
+      const allowance = g.allowance ?? (db ? await allowanceLeft({ db, userId: req.userId, tier, feature: 'coachChat' }) : null)
+      const plans = db ? await allowanceLeft({ db, userId: req.userId, tier, feature: 'aiPlans' }) : null
+      res.json({ on: g.on, reason: g.reason, message: g.on ? null : reasonText(g), tier, allowance, plans })
     } catch (err) {
       console.error('Coach status failed:', err.message)
-      res.json({ on: false, reason: 'off', message: COACH_OFF })
+      res.json({ on: false, reason: 'off', message: COACH_OFF, tier: null, allowance: null, plans: null })
     }
   })
 
   router.post('/ask', async (req, res) => {
     if (!req.userId) return res.status(401).json({ error: 'Sign in to CadenceIQ first' })
     const question = String(req.body?.question ?? '').trim()
-    let g
+    if (!apiKey) return res.status(503).json({ error: COACH_OFF, off: true }) // off: nothing is read
+    let g, tier
     try {
-      g = await gate(req)
+      tier = await tierOf(req, getDb())
+      g = await gate(req, tier)
     } catch (err) {
       console.error('Coach check failed:', err.message)
       return res.status(503).json({ error: COACH_OFF, off: true })
     }
-    if (!g.on) return res.status(g.reason === 'daily' || g.reason === 'monthly' ? 429 : 503).json({ error: REASON_TEXT[g.reason], off: true, reason: g.reason })
+    if (!g.on) return res.status(LIMITED.includes(g.reason) ? 429 : 503).json({ error: reasonText(g), off: true, reason: g.reason, allowance: g.allowance ?? null })
     if (!question) return res.status(400).json({ error: 'Ask the coach a question' })
     if (question.length > MAX_QUESTION) return res.status(400).json({ error: `Keep the question under ${MAX_QUESTION} characters` })
 
@@ -221,15 +244,15 @@ function coachRouter({
         .eq('user_id', req.userId).order('id', { ascending: false }).limit(HISTORY)
       if (error) throw new Error('Could not read the conversation')
       const history = historyTurns([...earlier].reverse())
-      result = await answerQuestion({ client, model, firstModel, question, ctx: { db, userId: req.userId, today: today() }, history, parts, lookups })
+      result = await answerQuestion({ client, model: modelFor(tier), firstModel, question, ctx: { db, userId: req.userId, today: today() }, history, parts, lookups })
     } catch (err) {
       console.error('Coach failed:', err.status ?? '', err.name)
     }
     // Every asked question counts towards the daily cap, and its tokens towards the month's spend.
     try {
       // One row per question, both models' tokens and cost added up; model = the one that answered.
-      const last = parts.at(-1) ?? { model }
-      await recordUsage(db, { userId: req.userId, job: 'chat', model: last.model, parts, handover: last.handover ?? null, lookups })
+      const last = parts.at(-1) ?? { model: modelFor(tier) }
+      await recordUsage(db, { userId: req.userId, job: 'chat', model: last.model, parts, handover: last.handover ?? null, lookups, tier })
     } catch (err) {
       console.error('Coach usage not saved:', err.message)
     }
@@ -242,10 +265,12 @@ function coachRouter({
     if (saveError) console.error('Coach conversation not saved:', saveError.message)
     // ids: the saved question's and answer's, for thumbs up / down on the answer (CIQ-73).
     const ids = saveError ? null : { question: saved.find(m => m.role === 'rider')?.id ?? null, answer: saved.find(m => m.role === 'coach')?.id ?? null }
-    res.json({ answer: result.answer, lookups: result.lookups, seen: result.seen, stopped: result.stopped, saved: !saveError, ids })
+    // What's left after this question (CIQ-160): the panel updates without asking again.
+    const allowance = g.allowance?.limit != null ? { ...g.allowance, used: g.allowance.used + 1, left: Math.max(0, g.allowance.left - 1) } : g.allowance ?? null
+    res.json({ answer: result.answer, lookups: result.lookups, seen: result.seen, stopped: result.stopped, saved: !saveError, ids, allowance })
   })
 
   return router
 }
 
-module.exports = { coachRouter, askClaude, answerQuestion, handoverRule, historyTurns, SYSTEM, HAND_OVER, LONG_LOOKUP_DAYS }
+module.exports = { coachRouter, allowanceText, askClaude, answerQuestion, handoverRule, historyTurns, SYSTEM, HAND_OVER, LONG_LOOKUP_DAYS }

@@ -8,6 +8,7 @@ import AdminSection from './AdminSection'
 import YourDataCard from './YourDataCard'
 import InstallCard from './InstallCard'
 import CoachMemoryCard from './CoachMemoryCard'
+import AiAllowanceCard from './AiAllowanceCard'
 import { useAuth } from '../../context/AuthContext'
 import ConnectionsList from '../connections/ConnectionsList'
 import CalendarLinks from '../connections/CalendarLinks'
@@ -65,6 +66,7 @@ function SettingsModal({ section, onClose }) {
             <ConnectionsList connections={connections} manage calendarLinks={authEnabled ? <CalendarLinks /> : null} />
           </section>
 
+          <AiAllowanceCard />
           <CoachMemoryCard />
 
           <YourDataCard />

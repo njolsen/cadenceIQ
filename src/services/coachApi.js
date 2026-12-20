@@ -4,15 +4,21 @@ import { supabase } from './supabase'
 // The AI coach (CIQ-70) from the browser, through the server only. Off (no key, switched off,
 // local-only or unreachable) reads as { on: false } and the app keeps its rules wording.
 
-// → { on, reason, message }
+// → { on, reason, message, tier, allowance, plans, failed }: allowance = questions this month,
+// plans = AI plans this season (CIQ-160, see lib/aiAllowance.js); null when not read. failed:
+// the server couldn't be reached or answered with an error.
+const NO_STATUS = { on: false, reason: 'off', message: null, tier: null, allowance: null, plans: null }
 export async function loadCoachStatus() {
   try {
     const res = await apiFetch('/api/coach/status')
-    if (!res.ok) return { on: false, reason: 'off', message: null }
+    if (!res.ok) return { ...NO_STATUS, failed: true }
     const json = await res.json()
-    return { on: json.on === true, reason: json.reason ?? null, message: json.message ?? null }
+    return {
+      on: json.on === true, reason: json.reason ?? null, message: json.message ?? null,
+      tier: json.tier ?? null, allowance: json.allowance ?? null, plans: json.plans ?? null, failed: false,
+    }
   } catch {
-    return { on: false, reason: 'off', message: null }
+    return { ...NO_STATUS, failed: true }
   }
 }
 
@@ -47,8 +53,9 @@ export async function clearMessages(userId) {
   if (error) throw new Error("Couldn't clear the conversation")
 }
 
-// A question → { answer, seen, stopped, ids: { question, answer } | null }. Throws with the server's reason; err.off when the
-// coach is off or at a limit.
+// A question → { answer, seen, stopped, ids: { question, answer } | null, allowance }. Throws with
+// the server's reason; err.off when the coach is off or at a limit (err.reason 'allowance': the
+// rider's own questions this month are used up, CIQ-160).
 export async function askCoach(question) {
   let res
   try {
@@ -61,9 +68,10 @@ export async function askCoach(question) {
     const err = new Error(json.error || "The coach couldn't answer just now. Try again in a minute.")
     err.off = Boolean(json.off)
     err.pending = Boolean(json.pending)
+    err.reason = json.reason ?? null
     throw err
   }
-  return { answer: json.answer, seen: Array.isArray(json.seen) ? json.seen : [], stopped: json.stopped ?? null, ids: json.ids ?? null }
+  return { answer: json.answer, seen: Array.isArray(json.seen) ? json.seen : [], stopped: json.stopped ?? null, ids: json.ids ?? null, allowance: json.allowance ?? null }
 }
 
 // CIQ-74: the coach's weekly reviews. Saved ones are read through RLS (they stay readable

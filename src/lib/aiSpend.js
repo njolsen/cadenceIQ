@@ -56,3 +56,27 @@ export function handoverLine(byJob = {}) {
   const share = Math.round((t.handedOver ?? 0) / t.calls * 100)
   return `Handed over ${t.handedOver ?? 0} of ${t.calls} question${t.calls === 1 ? '' : 's'} (${share}%) · ${dollars(t.costUsd / t.calls)} a question`
 }
+
+// Spend per tier this month (CIQ-160), from GET /api/admin/coach's byTier: [{ tier, label, calls,
+// riders, cost, perRider }], Free → Peak, then rows from before tiers were recorded (only if any).
+const TIER_LABELS = { free: 'Free', base: 'Base', peak: 'Peak', unknown: 'Before tiers' }
+export function tierRows(byTier = {}) {
+  return Object.keys(TIER_LABELS)
+    .filter(t => t !== 'unknown' || (byTier.unknown?.calls ?? 0) > 0)
+    .map(t => {
+      const x = byTier[t] ?? {}
+      const riders = x.riders ?? 0
+      return { tier: t, label: TIER_LABELS[t], calls: x.calls ?? 0, riders, cost: dollars(x.costUsd), perRider: riders ? dollars(x.costUsd / riders) : '—' }
+    })
+}
+
+// Peak's own models (CIQ-160): 'Peak: coach chat, weekly review and plans on Opus 5.5', or null.
+const PEAK_JOB_WORDS = { chat: 'coach chat', review: 'weekly review', plan: 'plans' }
+export function peakModelsLine(peakModels = {}) {
+  const jobs = Object.keys(PEAK_JOB_WORDS).filter(j => peakModels[j])
+  if (!jobs.length) return null
+  const byModel = {}
+  for (const j of jobs) (byModel[peakModels[j]] ??= []).push(PEAK_JOB_WORDS[j])
+  const list = words => (words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : words[0])
+  return `Peak: ${Object.entries(byModel).map(([m, w]) => `${list(w)} on ${modelName(m)}`).join('; ')}`
+}

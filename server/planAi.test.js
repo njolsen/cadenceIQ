@@ -27,7 +27,11 @@ function fakeDb(tables) {
     const b = {
       select: (_c, o = {}) => { head = Boolean(o.head); reads.push(name); return b },
       eq: (k, v) => { filters.push(r => r[k] === v); return b },
+      in: (k, vs) => { filters.push(r => vs.includes(r[k])); return b },
       gte: (k, v) => { filters.push(r => r[k] >= v); return b },
+      lte: (k, v) => { filters.push(r => r[k] <= v); return b },
+      order: () => b,
+      limit: () => b,
       maybeSingle: () => Promise.resolve({ data: rows()[0] ?? null, error: null }),
       insert: row => { (tables[name] ??= []).push({ created_at: new Date().toISOString(), ...row }); return Promise.resolve({ error: null }) },
       then: (ok, bad) => Promise.resolve(head ? { count: rows().length, error: null } : { data: rows(), error: null }).then(ok, bad),
@@ -72,6 +76,7 @@ beforeEach(async () => {
   tables = {
     app_settings: [{ id: true, coach_enabled: true, coach_daily_cap: 5, coach_monthly_limit_usd: 5 }],
     profiles: [{ id: ME, coach_intake: ANSWERS, units: 'metric' }],
+    entitlements: [{ user_id: ME, tier: 'peak', source: 'owner', starts_at: null, ends_at: null }],
     coach_usage: [],
   }
   db = fakeDb(tables)
@@ -95,6 +100,34 @@ describe('plan AI is off with the coach (CIQ-88, CIQ-93)', () => {
     expect(await build.json()).toMatchObject({ error: 'Coming when the coach is on', off: true })
     expect(made).toBe(0)
     expect(db.reads).toEqual([])
+  })
+
+  it("stops at the rider's AI plans this season, and says what's left (CIQ-160)", async () => {
+    tables.entitlements = [{ user_id: ME, tier: 'base', source: 'beta', starts_at: null, ends_at: null }] // 2 a season
+    const plan = () => ({ user_id: ME, job: 'plan_build', created_at: new Date().toISOString(), cost_usd: 0.1, output_tokens: 5000 })
+    tables.coach_usage = [plan()]
+    expect(await (await fetch(`${base}/status`)).json()).toMatchObject({ on: true, allowance: { limit: 2, used: 1, left: 1 } })
+    tables.coach_usage.push(plan())
+    const r = await post('/build')
+    expect(r.status).toBe(429)
+    const body = await r.json()
+    expect(body).toMatchObject({ reason: 'allowance', allowance: { left: 0 } })
+    expect(body.error).toMatch(/2 AI plans this season.*Build my plan/)
+    expect(made).toBe(0)
+  })
+
+  it("writes a Peak rider's plan on Peak's model, and records the tier", async () => {
+    server.close()
+    const app = express()
+    app.use(express.json())
+    app.use((req, _res, next) => { req.userId = ME; next() })
+    app.use('/api/plan-ai', planAiRouter({ getDb: () => db, apiKey, makeClient: () => { made++; return client } }))
+    await new Promise(r => { server = app.listen(0, r) })
+    base = `http://127.0.0.1:${server.address().port}/api/plan-ai`
+    client = fakeClient([reply(PLAN_CSV)])
+    expect((await post('/build')).status).toBe(200)
+    expect(client.requests[0].model).toBe('claude-opus-5-5')
+    expect(tables.coach_usage).toEqual([expect.objectContaining({ job: 'plan_build', model: 'claude-opus-5-5', tier: 'peak' })])
   })
 
   it('says so with a key while the coach is switched off', async () => {

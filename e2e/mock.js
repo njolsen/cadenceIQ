@@ -66,8 +66,21 @@ export async function mockApi(route) {
   const json = body => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
   if (path === '/api/signup') return json({ open: false, reason: 'waitlist' })
   if (path === '/api/zwift/status') return json({ hosted: true })
+  if (path === '/api/coach/status') return json(coachStatus())
   if (/^\/api\/[a-z]+\/status$/.test(path)) return json({ connected: false, configured: false, enabled: false })
   return route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"not in the smoke test"}' })
+}
+
+// The coach's status (CIQ-160): off, with a Base rider's allowances. on / reason / used change it
+// for a browser check of the meters and the limit.
+export function coachStatus({ on = false, reason = 'off', tier = 'base', used = 0, plansUsed = 0 } = {}) {
+  const limits = { free: [3, 0], base: [100, 2], peak: [150, null] }[tier]
+  const left = (limit, u) => (limit === null ? null : Math.max(0, limit - u))
+  return {
+    on, reason, message: on ? null : reason === 'allowance' ? `You've used your ${limits[0]} questions this month. They come back on January 1` : 'Coach is off', tier,
+    allowance: { feature: 'coachChat', per: 'questions a month', limit: limits[0], used, left: left(limits[0], used), since: '2026-12-01T00:00:00.000Z', resets: '2027-01-01T00:00:00.000Z' },
+    plans: { feature: 'aiPlans', per: 'plans a season', limit: limits[1], used: limits[1] === null ? null : plansUsed, left: left(limits[1], plansUsed), since: null, resets: null },
+  }
 }
 
 // A signed-in session in the place supabase-js keeps it (sb-<host's first label>-auth-token).

@@ -3,6 +3,7 @@ import { PLAN_FILE_ACCEPT, PlanFileError, parseDelimited, planText, readPlanFile
 import { addFtpTest, editSession, placePlan, readPlan, addDays, mondayOf } from './planRead'
 import { useProfile } from '../../../../context/ProfileContext'
 import { aiReadPlan, loadPlanAiStatus } from '../../../../services/planAiApi'
+import AllowanceMeter from '../../../../components/AllowanceMeter'
 import PlanCheck from './PlanCheck'
 import PlanAdd from './PlanAdd'
 import Locked from '../../../../components/Locked'
@@ -156,11 +157,14 @@ export default function PlanUpload({ races, workouts, today, built, ctl, onSave,
                   <div className="mt-2.5"><Locked compact feature="aiPlans" note="Let AI read it into the format" /></div>
                 ) : ai.on && !aiGate.ready ? null : ai.on ? (
                   <div className="mt-2.5 pt-2.5 flex flex-col gap-1.5" style={{ borderTop: 'var(--border)' }}>
+                    {ai.allowance?.limit != null && <AllowanceMeter allowance={ai.allowance} tier={ai.tier} />}
                     <button onClick={readWithAi} className="btn-primary min-h-[40px] self-start">Let AI read it</button>
                     <p className="text-[12px]" style={muted}>Sends this file&apos;s text to Anthropic&apos;s Claude to put it in the format. You check every session before anything is added.</p>
                   </div>
                 ) : (
-                  <p className="mt-1.5 text-[12px]" style={muted}>Letting AI read it: {ai.message ?? 'coming when the coach is on'}.</p>
+                  ai.reason === 'allowance' && ai.allowance
+                    ? <div className="mt-2.5"><AllowanceMeter allowance={ai.allowance} tier={ai.tier} /></div>
+                    : <p className="mt-1.5 text-[12px]" style={muted}>Letting AI read it: {ai.message ?? 'coming when the coach is on'}.</p>
                 ))}
               </div>
             )}

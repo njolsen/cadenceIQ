@@ -16,6 +16,7 @@
 const express = require('express')
 const { getAdmin } = require('./supabaseAdmin.cjs')
 const { COACH_OFF, JOBS, jobModel, coachGate, recordUsage } = require('./coachLimits.cjs')
+const { tierOf } = require('./tierGate.cjs')
 const { LOOKUPS } = require('./coachData.cjs')
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
@@ -111,10 +112,12 @@ async function pendingOvernight(db, userId, week) {
   return Boolean(data)
 }
 
+// model: one model for every tier (tests); unset, each tier's (REVIEW_MODEL, Peak's
+// PEAK_REVIEW_MODEL, CIQ-160).
 function reviewRouter({
   getDb = getAdmin,
   apiKey = process.env.ANTHROPIC_API_KEY,
-  model = jobModel('review'),
+  model: fixedModel = null,
   makeClient = key => { const Anthropic = require('@anthropic-ai/sdk'); return new Anthropic({ apiKey: key }) },
 } = {}) {
   const router = express.Router()
@@ -123,8 +126,10 @@ function reviewRouter({
   router.post('/', async (req, res) => {
     if (!req.userId) return res.status(401).json({ error: 'Sign in to CadenceIQ first' })
     const db = getDb()
-    let g
+    let g, tier, model
     try {
+      tier = await tierOf(req, db)
+      model = fixedModel ?? jobModel('review', process.env, tier)
       g = await coachGate({ db, apiKey, model, userId: req.userId })
     } catch (err) {
       console.error('Coach review check failed:', err.message)
@@ -165,7 +170,7 @@ function reviewRouter({
       console.error('Coach review failed:', err.status ?? '', err.name)
     }
     try {
-      await recordUsage(db, { userId: req.userId, job: 'review', model, usage, lookups: ['review'] })
+      await recordUsage(db, { userId: req.userId, job: 'review', model, usage, lookups: ['review'], tier })
     } catch (err) {
       console.error('Coach review usage not saved:', err.message)
     }

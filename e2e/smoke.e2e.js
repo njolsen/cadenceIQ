@@ -154,6 +154,10 @@ test.describe('signed in', () => {
       await expect(page.getByRole('region', { name: title })).toBeVisible()
     }
     await expect(page.getByText('Your data').first()).toBeVisible()
+    // CIQ-160: what's left of the AI allowance, with the coach off too.
+    const allowance = page.getByRole('region', { name: 'Your AI allowance' })
+    await expect(allowance.getByText('100 of 100 questions left this month')).toBeVisible()
+    await expect(allowance.getByText('2 of 2 AI plans left this season')).toBeVisible()
   })
 
   // CIQ-190: a rider (ME is not in app_admins) sees no owner card once the check has answered.
