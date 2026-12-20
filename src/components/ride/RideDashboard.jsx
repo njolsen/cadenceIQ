@@ -45,6 +45,7 @@ export default function RideDashboard({ ride, ftp }) {
         </p>
       )}
       {ride.paused && !ride.trainerLost && <p role="status" className="text-[13px]" style={dim}>Paused</p>}
+      {ride.coasting && <p role="status" className="text-[13px]" style={dim}>Paused at 0 W: the interval carries on when you pedal</p>}
       {cd != null && <p role="status" className="text-[15px] font-semibold" style={{ color: zoneColor(where.next.v) }}>Hard step in {cd}…</p>}
 
       {/* The numbers */}

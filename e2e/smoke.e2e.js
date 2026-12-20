@@ -130,6 +130,10 @@ test.describe('signed in', () => {
     await page.goto('/athlete')
     await page.getByRole('tab', { name: /^(Training & Racing )?Calendar$/ }).click()
     await page.getByText('Threshold 2 × 10').first().click()
+    // Below the builder, under Save workout.
+    const save = await page.getByRole('button', { name: 'Save workout' }).boundingBox()
+    const ride = await page.getByRole('button', { name: 'Ride it now' }).boundingBox()
+    expect(ride.y).toBeGreaterThan(save.y)
     await page.getByRole('button', { name: 'Ride it now' }).click()
     const view = page.getByRole('dialog', { name: 'Ride' })
     await expect(view.getByRole('heading', { name: 'Threshold 2 × 10' })).toBeVisible()
@@ -207,6 +211,17 @@ test.describe('signed in', () => {
     const target = await view.getByText('Target (ERG)').locator('..').locator('.data-value').innerText()
     const watts = parseInt(target, 10)
     await expect(view.getByText('Power', { exact: true }).locator('..').locator('.data-value')).toHaveText(new RegExp(`^(${watts}|${watts + 5}|${watts + 10}) ?W$`))
+
+    // 0 W: the interval waits until the pedals turn again.
+    await page.evaluate(() => window.__ciqBleSim.coast(true))
+    await expect(view.getByText('Paused at 0 W', { exact: false })).toBeVisible({ timeout: 5000 })
+    const timeTile = view.getByText('Time', { exact: true }).locator('..').locator('.data-value')
+    const held = await timeTile.innerText()
+    await page.waitForTimeout(2500)
+    await expect(timeTile).toHaveText(held)
+    await page.evaluate(() => window.__ciqBleSim.coast(false))
+    await expect(view.getByText('Paused at 0 W', { exact: false })).toHaveCount(0, { timeout: 5000 })
+    await expect(timeTile).not.toHaveText(held, { timeout: 5000 })
 
     await page.evaluate(() => window.__ciqBleSim.drop('trainer'))
     await expect(view.getByText('Lost the trainer, so the workout is paused.', { exact: false })).toBeVisible()

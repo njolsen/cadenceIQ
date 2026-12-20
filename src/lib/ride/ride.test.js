@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addSecond, backTo, clampBias, clock, combine, countdown, emptyStats, rideLength, rideSteps, rideSummary, rideable, skipTo, stepAt, stepLabel, targetWatts } from './ride'
+import { addSecond, backTo, pedaling, clampBias, clock, combine, countdown, emptyStats, rideLength, rideSteps, rideSummary, rideable, skipTo, stepAt, stepLabel, targetWatts } from './ride'
 
 // 10 min warm-up at 60%, then 2 × (4 min at 105% / 2 min at 50%).
 const BLOCKS = [
@@ -60,6 +60,17 @@ describe('moving around', () => {
     expect(countdown(steps, 599)).toBe(1)
     expect(countdown(steps, 835)).toBeNull() // hard → easy
     expect(countdown(steps, 955)).toBe(5)
+  })
+})
+
+describe('pedaling', () => {
+  it('runs on power above 0, else cadence, else can\'t tell', () => {
+    expect(pedaling({ power: 180, cadence: 0 })).toBe(true)
+    expect(pedaling({ power: 0, cadence: 90 })).toBe(false)
+    expect(pedaling({ cadence: 85 })).toBe(true)
+    expect(pedaling({ cadence: 0 })).toBe(false)
+    expect(pedaling({ hr: 120 })).toBe(true)
+    expect(pedaling()).toBe(true)
   })
 })
 
