@@ -6,9 +6,9 @@
 // key (CIQ-158).
 
 export const TIERS = [
-  { key: 'free', name: 'Free', rank: 0 },
-  { key: 'base', name: 'Base', rank: 1 },
-  { key: 'peak', name: 'Peak', rank: 2 },
+  { key: 'free', name: 'Free', rank: 0, tagline: 'Train on your own.' },
+  { key: 'base', name: 'Base', rank: 1, tagline: 'Your coach every morning.' },
+  { key: 'peak', name: 'Peak', rank: 2, tagline: 'Coached for race season.' },
 ]
 const TIER = Object.fromEntries(TIERS.map(t => [t.key, t]))
 
@@ -184,3 +184,40 @@ export const ADMIN_TIER = { tier: 'peak', name: 'Peak', source: 'owner', endsAt:
 
 // The lowest tier that has a feature (for 'Included in Base'), or null.
 export const tierFor = key => (FEATURE[key] ? TIER[FEATURE[key].tier] : null)
+
+// ── The comparison riders see (CIQ-161): written from FEATURES and PRICES, never typed twice ──
+
+// '$12 a month or $99 a year', or 'Free'.
+export function priceLine(tier) {
+  const p = PRICES[tier]
+  return p ? `$${p.month} a month or $${p.year} a year` : 'Free'
+}
+
+// What one tier has of one feature, for a cell: { has, text, coming }. text: null (a plain yes or
+// no), or the amount ('2 bikes', '100 questions a month', 'No limit').
+export function compareCell(tier, key) {
+  const f = FEATURE[key]
+  if (!f) return { has: false, text: null, coming: false }
+  const has = includes(tier, key)
+  let text = null
+  if (has && f.limit) {
+    const v = limitFor(tier, key)
+    text = v == null ? 'No limit' : `${v} ${f.per}`
+  }
+  return { has, text, coming: Boolean(f.coming) && has }
+}
+
+// A tier's card: what it adds over the tier below. → [{ key, name, text, coming }]: features
+// that start at this tier, then Free features whose limit grows here ('100 questions a month').
+export function tierHighlights(tier) {
+  const t = TIER[tier]
+  if (!t) return []
+  const below = TIERS.find(x => x.rank === t.rank - 1)
+  return FEATURES.flatMap(f => {
+    if (f.tier === tier) return [{ key: f.key, name: f.name, text: compareCell(tier, f.key).text, coming: Boolean(f.coming) }]
+    if (below && f.limit && includes(tier, f.key) && limitFor(below.key, f.key) !== limitFor(tier, f.key) && includes(below.key, f.key)) {
+      return [{ key: f.key, name: f.name, text: compareCell(tier, f.key).text, coming: false }]
+    }
+    return []
+  })
+}

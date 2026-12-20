@@ -141,6 +141,7 @@ src/
     layout/FeedbackInbox.jsx  Settings card for admins (inside AdminSection): testers' feedback with screenshots, Mark done (CIQ-31)
     profile/ConsentScreen.jsx terms + privacy + health-data consent before the app (CIQ-34)
     Locked.jsx                a locked feature (CIQ-158): what it does, Part of Base / More in Base, Compare plans
+    PlanCompare.jsx           Free / Base / Peak side by side from lib/tiers.js (CIQ-161): cards, the beta note, Compare every feature; the landing page and the account home
     FeedbackButton.jsx        the Feedback pill on every screen: screenshot + note → feedback table (CIQ-31)
   context/AuthContext.jsx     Supabase session; useAuth()
   context/ProfileContext.jsx  profile; useProfile()
@@ -187,7 +188,7 @@ src/
     raceResults.js            race results (CIQ-55): cleanResult(), parseRaceTime(), resultText(), splitRaces()
     rideRecords.js            whole-ride bests for My profile (CIQ-55): rideRecords(), wattsPerKg()
     aiSpend.js                AI spend by job (CIQ-151): JOB_LABELS, spendRows(), cacheShare(), dollars(), modelName()
-    tiers.js                  plan tiers (CIQ-157): what each includes and costs (CIQ-156): FEATURES (tier, limits, coming), PRICES, includes(), limitFor(), tierFor(); TIERS, SOURCES, inForce(), currentTier() (the best grant in force, else Free), atLeast(), tierLine(); beta testers (CIQ-159): BETA (Base until 2027-08-31, then the thank-you year of Base to 2028-08-31, CIQ-197: betaGrants(), betaOn(), upcomingGrant(), upcomingLine()), grantEnd(), the owner's View as (viewedTier(), VIEW_AS_KEY)
+    tiers.js                  plan tiers (CIQ-157): what each includes and costs (CIQ-156): FEATURES (tier, limits, coming), PRICES, includes(), limitFor(), tierFor(); TIERS, SOURCES, inForce(), currentTier() (the best grant in force, else Free), atLeast(), tierLine(); beta testers (CIQ-159): BETA (Base until 2027-08-31, then the thank-you year of Base to 2028-08-31, CIQ-197: betaGrants(), betaOn(), upcomingGrant(), upcomingLine()), grantEnd(), the owner's View as (viewedTier(), VIEW_AS_KEY); the comparison (CIQ-161): taglines in TIERS, priceLine(), compareCell(), tierHighlights()
     ctlPath.js                target CTL for a goal race and the path to it (CIQ-184): CTL_PATH, suggestTarget(), ctlPath(), pathOn(), rampCheck(), pathGap(), pathPoints(), taperDays(), cleanPath()
     trackFiles.js             .gpx / .tcx ride files (CIQ-148): readTrack(), trackKind(), trackSport(), normalizedPower(), localDate(); also used by server/uploads.cjs
     exportArchive.js          ride history from an export file (CIQ-148): IMPORT, rideFileKind(), stravaActivities(), preSkip(), judgeRide(), importSummary(), sinceDate()
@@ -332,8 +333,8 @@ src/
       AddBikeModal.jsx, LocalBikeShops.jsx, DIYMaintenance.jsx
       garageData.js           types, groupsets, default components per type, componentWear(), gearRides(), outdoorOnly(), wear status, refit rule, example garage
     social/                   Social (CIQ-55): SocialSection.jsx (tabs Feed / Groups / Events / My profile, ?join=<code> opens Groups), FeedTab.jsx + FeedRow.jsx + feed.js (the group feed, CIQ-194: GitHub-style rows by day, reactions saved at once; feedItem(), feedText(), rideLine(), timeAgo(), dedupeRides(), feedByDay(), reactionSummary(), toggleReaction()), useGroups.js, groups.js (names, codes, event form → row, answers, team races), GroupsTab / GroupStart / GroupDetail / GroupHeader / GroupEvents / EventItem / EventForm / TeamRaces / GroupMembers, EventsTab, ProfileTab / ProfileRaces / RaceResultForm / RideRecords
-    account/AccountPage.jsx   the portal's account home (CIQ-96): plan, connected apps, your data, Launch CadenceIQ, Sign out
-    landing/                  the public landing page (CIQ-41): LandingPage.jsx, OpenAppLinks.jsx (signed in, CIQ-96), LandingHero.jsx, LandingFeatures.jsx, ConnectsTo.jsx, JoinForm.jsx → SignupForm.jsx (CIQ-95, with Captcha.jsx) or WaitlistForm.jsx, landingData.js (example numbers), landing.css
+    account/AccountPage.jsx   the portal's account home (CIQ-96): plan, Compare plans (#plans, CIQ-161), connected apps, your data, Launch CadenceIQ, Sign out
+    landing/                  the public landing page (CIQ-41): LandingPage.jsx, OpenAppLinks.jsx (signed in, CIQ-96), LandingHero.jsx, LandingFeatures.jsx, ConnectsTo.jsx, LandingPlans.jsx (Plans, #plans, CIQ-161), JoinForm.jsx → SignupForm.jsx (CIQ-95, with Captcha.jsx) or WaitlistForm.jsx, landingData.js (example numbers), landing.css
     legal/LegalPage.jsx       public /privacy and /terms pages; legalText.js = the words, POLICY_VERSION, needsConsent() (CIQ-34)
 server/                          Express server (see Architecture); server/jobs/sync.cjs is the nightly sync
 api/index.js                     Vercel function entry: exports the Express app (every file in api/ becomes a function, so server code lives in server/)
@@ -412,7 +413,7 @@ supabase/tests/rls_groups.sql    what group members can and can't see of each ot
 | Which apps can be connected, the Connections list, the first-sign-in step | `lib/connections.js`, `hooks/useConnections.js`, `components/connections/`, `profile/ConnectApps.jsx` |
 | Beta testers: invite, remove, who's admin | `server/admin.cjs`, `services/testersApi.js`, `layout/TestersCard.jsx`, `app_admins` |
 | The landing page and waitlist | `sections/landing/`, `services/waitlistApi.js`, `waitlist` table |
-| What Free / Base / Peak include and cost (features, limits, prices) | `FEATURES` / `PRICES` in `lib/tiers.js`, then the table in `docs/tiers.md` (a test keeps them in step) |
+| What Free / Base / Peak include and cost (features, limits, prices) | `FEATURES` / `PRICES` in `lib/tiers.js`, then the table in `docs/tiers.md` (a test keeps them in step); riders see it through `components/PlanCompare.jsx` (CIQ-161) |
 | The feature gate: what's locked on which plan, the server check, the lock card | `docs/tiers.md` (The gate), `FEATURES` in `lib/tiers.js`, `server/tierGate.cjs` (`requireFeature()`, on the AI routes in `server/server.cjs`), `useFeature()` in `context/TierContext.jsx`, `components/Locked.jsx` |
 | A rider's tier (who has Free / Base / Peak, grants, end dates, testers' grants, View as) | `docs/tiers.md`, `lib/tiers.js` (`BETA`), `services/tierApi.js`, `hooks/useTier.js`, `grantBeta()` in `server/riders.cjs`, `/testers/:id/tier` in `server/admin.cjs`, `layout/TesterTier.jsx`, `entitlements` table, Your plan in `account/AccountPage.jsx` |
 | The account home (plan, apps, data, launch) | `sections/account/AccountPage.jsx`, `Home` in `App.jsx`, `lib/authLink.js` |

@@ -1,8 +1,9 @@
 import { useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import Logo from '../../components/Logo'
 import Avatar from '../../components/Avatar'
 import YourDataCard from '../../components/layout/YourDataCard'
+import PlanCompare from '../../components/PlanCompare'
 import { useAuth } from '../../context/AuthContext'
 import { useProfile } from '../../context/ProfileContext'
 import { useConnections } from '../../hooks/useConnections'
@@ -80,6 +81,11 @@ export default function AccountPage() {
   const { rows } = useConnections()
   const tier = useTier()
   useEffect(() => { document.title = 'Your account · CadenceIQ' }, [])
+  // Compare plans (a lock's link, CIQ-158) lands on /account#plans: bring the comparison into view.
+  const { hash } = useLocation()
+  useEffect(() => {
+    if (hash === '#plans') document.getElementById('plans')?.scrollIntoView({ block: 'start' })
+  }, [hash])
 
   const name = [profile.firstName, profile.lastName].filter(Boolean).join(' ')
   const apps = rows.filter(r => r.kind === 'oauth' || r.kind === 'key' || r.kind === 'local')
@@ -104,7 +110,12 @@ export default function AccountPage() {
       </div>
 
       <main className="max-w-[880px] mx-auto px-5 py-8 grid gap-5">
-        <Section id="plans" title="Your plan"><PlanBody tier={tier} /></Section>
+        <Section id="your-plan" title="Your plan"><PlanBody tier={tier} /></Section>
+
+        <section id="plans" aria-label="Compare plans" className="scroll-mt-4">
+          <h2 className="m-0 mb-3 text-[18px]">Compare plans</h2>
+          <PlanCompare current={tier.status === 'ok' ? tier.tier.tier : null} />
+        </section>
 
         <Section title="Connected apps"
           action={<Link to={`/athlete?${SETTINGS_PARAM}=connections`} className="text-[15px] font-semibold whitespace-nowrap">Manage connections</Link>}>

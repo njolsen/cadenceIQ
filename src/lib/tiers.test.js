@@ -174,3 +174,32 @@ describe('the gate (CIQ-158)', () => {
     expect(featureOf('nope')).toBeUndefined()
   })
 })
+
+describe('the comparison riders see (CIQ-161)', async () => {
+  const { priceLine, compareCell, tierHighlights } = await import('./tiers')
+  it('writes prices from PRICES', () => {
+    expect(priceLine('free')).toBe('Free')
+    expect(priceLine('base')).toBe('$12 a month or $99 a year')
+    expect(priceLine('peak')).toBe('$22 a month or $199 a year')
+  })
+  it('gives each cell a yes / no and the amount for a limit', () => {
+    expect(compareCell('free', 'readiness')).toEqual({ has: true, text: null, coming: false })
+    expect(compareCell('free', 'weeklyReview').has).toBe(false)
+    expect(compareCell('free', 'garage').text).toBe('2 bikes')
+    expect(compareCell('base', 'garage').text).toBe('No limit')
+    expect(compareCell('base', 'coachChat').text).toBe('100 questions a month')
+    expect(compareCell('free', 'aiPlans').has).toBe(false)
+    expect(compareCell('peak', 'raceStrategy')).toEqual({ has: true, text: null, coming: true })
+    expect(compareCell('base', 'raceStrategy').coming).toBe(false)
+  })
+  it('lists what each tier adds over the one below', () => {
+    const base = tierHighlights('base').map(h => h.key)
+    expect(base).toEqual(expect.arrayContaining(['weeklyReview', 'coachChat', 'garage', 'analytics', 'aiPlans']))
+    expect(base).not.toContain('readiness')
+    const peak = tierHighlights('peak')
+    expect(peak.map(h => h.key)).toEqual(expect.arrayContaining(['coachChat', 'aiPlans', 'raceStrategy', 'earlyAccess']))
+    expect(peak.map(h => h.key)).not.toContain('garage') // no limit on Base already
+    expect(peak.find(h => h.key === 'raceStrategy').coming).toBe(true)
+    expect(tierHighlights('free').length).toBe(FEATURES.filter(f => f.tier === 'free').length)
+  })
+})
