@@ -160,6 +160,29 @@ test.describe('signed in', () => {
     await expect(allowance.getByText('2 of 2 AI plans left this season')).toBeVisible()
   })
 
+  // CIQ-198: the simulated trainer (VITE_BLE_SIM) connects, shows live numbers, and reconnects
+  // by itself after a drop; the heart-rate strap is remembered for next time.
+  test('Settings: trainer and sensors', async ({ page }) => {
+    await page.goto('/athlete?settings=connections')
+    const card = page.getByRole('region', { name: 'Trainer and sensors' })
+    await card.scrollIntoViewIfNeeded()
+    const trainer = card.getByRole('listitem', { name: 'Smart trainer' })
+    await trainer.getByRole('button', { name: 'Connect' }).click()
+    await expect(trainer.getByText('CadenceIQ Sim Trainer')).toBeVisible()
+    await expect(trainer.getByText('Connected', { exact: true })).toBeVisible()
+    await expect(trainer.getByText('rpm')).toBeVisible()
+    await expect(trainer.getByText(/^(150|155|160) ?W$/)).toBeVisible()
+    await page.evaluate(() => window.__ciqBleSim.drop('trainer'))
+    await expect(trainer.getByText('Connection dropped · reconnecting…')).toBeVisible()
+    await expect(trainer.getByText('Reconnected')).toBeVisible()
+
+    const hr = card.getByRole('listitem', { name: 'Heart-rate strap' })
+    await hr.getByRole('button', { name: 'Connect' }).click()
+    await expect(hr.getByText('bpm')).toBeVisible()
+    await hr.getByRole('button', { name: 'Disconnect' }).click()
+    await expect(hr.getByRole('button', { name: 'Connect CadenceIQ Sim HR' })).toBeVisible()
+  })
+
   // CIQ-190: a rider (ME is not in app_admins) sees no owner card once the check has answered.
   test('Settings: no admin cards for a rider', async ({ page }) => {
     const checked = page.waitForResponse(r => r.url().includes('/rest/v1/app_admins'))

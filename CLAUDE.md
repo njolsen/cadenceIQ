@@ -18,7 +18,7 @@ npm run build     # production build — must pass
 npm run e2e       # browser smoke tests (Playwright, e2e/): every main screen, desktop + phone, mocked Supabase / API — must pass
 ```
 
-**Before calling a change done:** `npm run lint && npm test && npm run build`, and `npm run e2e` for anything on screen (GitHub Actions runs all four on every pull request: `.github/workflows/ci.yml`, the smoke tests as a second job). Tests live next to the module they cover (`tss.js` → `tss.test.js`); a change to any number the app computes needs a test. For UI changes, also run the app and look at the affected screen. **Smoke tests (CIQ-133):** `e2e/smoke.e2e.js` opens the landing page, sign-in, privacy, Overview, calendar, Analytics, My Garage, Social, Settings and Account in Chromium at desktop and phone size and fails on any page error or console error (failed requests aside). The app runs against a fake Supabase host (`playwright.config.js` sets `VITE_SUPABASE_URL=http://fake.supabase.test`) answered by `e2e/mock.js` (a made-up signed-in rider, consented to the current `POLICY_VERSION`, with six weeks of rides; API sources not connected, the coach off, anything else 503). A new main screen gets a test there; a screen that needs data the mock lacks gets it in `mock.js`. Files are `*.e2e.js` so Vitest leaves them alone. Without the API running, the app still renders (fetches fail quietly; Analytics shows empty charts).
+**Before calling a change done:** `npm run lint && npm test && npm run build`, and `npm run e2e` for anything on screen (GitHub Actions runs all four on every pull request: `.github/workflows/ci.yml`, the smoke tests as a second job). Tests live next to the module they cover (`tss.js` → `tss.test.js`); a change to any number the app computes needs a test. For UI changes, also run the app and look at the affected screen. **Smoke tests (CIQ-133):** `e2e/smoke.e2e.js` opens the landing page, sign-in, privacy, Overview, calendar, Analytics, My Garage, Social, Settings and Account in Chromium at desktop and phone size and fails on any page error or console error (failed requests aside). The app runs against a fake Supabase host (`playwright.config.js` sets `VITE_SUPABASE_URL=http://fake.supabase.test`) answered by `e2e/mock.js` (with `VITE_BLE_SIM=true`, so Bluetooth devices are the simulated ones, CIQ-198) (a made-up signed-in rider, consented to the current `POLICY_VERSION`, with six weeks of rides; API sources not connected, the coach off, anything else 503). A new main screen gets a test there; a screen that needs data the mock lacks gets it in `mock.js`. Files are `*.e2e.js` so Vitest leaves them alone. Without the API running, the app still renders (fetches fail quietly; Analytics shows empty charts).
 
 ## Backlog & how we work
 
@@ -118,6 +118,7 @@ src/
     connections/ConnectionsList.jsx, ConnectionRow.jsx, SourceIcon.jsx, HealthSourceChoice.jsx  every app to connect by bucket, with status, Connect / Disconnect, and which wearable counts for health (CIQ-94, CIQ-166; Settings and the first-sign-in step)
     connections/HistoryImport.jsx  Bring in your ride history under the Ride files row: the export .zip or ride files, range, progress, Stop, the summary (CIQ-148)
     connections/AppleSetup.jsx  Apple Watch's Shortcut setup under its row: steps, address, key (once), fields (CIQ-168)
+    devices/DevicesCard.jsx, DeviceRow.jsx  Settings → Trainer and sensors (CIQ-198): connect / disconnect / forget, live power, cadence, speed, heart rate, reconnecting
     connections/CalendarLinks.jsx  Settings → Other calendars (ICS link): add / remove links, how to find one (CIQ-81)
     profile/ConnectApps.jsx, ConnectAppsGate.jsx  first sign-in: Connect your apps, once per rider (CIQ-94)
     profile/PlanSetup.jsx, PlanSetupGate.jsx  first sign-in, next: Your training plan: Build / Upload / plan as I go, once per rider (CIQ-102)
@@ -149,6 +150,7 @@ src/
   context/ProfileContext.jsx  profile; useProfile()
   context/TierContext.jsx     TierProvider: the rider's tier for the gate (CIQ-158); useTier(), useFeature()
   context/StravaContext.jsx   Strava status + history import (auto on load); useStrava()
+  context/DevicesContext.jsx  the trainer and sensors, connected once in AppShell and shared (Settings, the ride screen CIQ-199); useDevices()
   hooks/useBikeRegEvents.js   fetch BikeReg events for a region while enabled
   hooks/useFtpSuggestion.js   the FTP suggestion while FTP is empty, read once per rider and day (CIQ-143)
   hooks/useLoad.js            load a value when a key changes (CIQ-145): status / value / error derived from the key, reload(), set(); keep: the last value stays while the next loads
@@ -195,6 +197,7 @@ src/
     ctlPath.js                target CTL for a goal race and the path to it (CIQ-184): CTL_PATH, suggestTarget(), ctlPath(), pathOn(), rampCheck(), pathGap(), pathPoints(), taperDays(), cleanPath()
     trackFiles.js             .gpx / .tcx ride files (CIQ-148): readTrack(), trackKind(), trackSport(), normalizedPower(), localDate(); also used by server/uploads.cjs
     exportArchive.js          ride history from an export file (CIQ-148): IMPORT, rideFileKind(), stravaActivities(), preSkip(), judgeRide(), importSummary(), sinceDate()
+    ble/                      smart trainers and sensors over Bluetooth (CIQ-198): readings.js (Indoor Bike Data, Cycling Power, CSC, Heart Rate, FTMS features → numbers; revRate(), cadenceTracker()), ftmsControl.js (Request Control, Set Target Power = ERG, start / stop, the trainer's answers), devices.js (KINDS: trainer / hr / power / cadence with their GATT numbers and readers, retryDelay(), isStale(), remembered devices, bluetoothSupport(), UNSUPPORTED), encode.js (the same messages as bytes, for the simulator and tests)
     pmc.js                    the one CTL / ATL / TSB formula: stepLoad() (one day), pmcSeries(), pmcFromRows(), extendTo(), addDays(); used by Analytics, the nightly job and today's options
   services/                   all fetch() calls live here
     socialApi.js              groups, members, events, answers through RLS + the group RPCs (CIQ-55)
@@ -216,6 +219,8 @@ src/
     whoopApi.js               Whoop status/connect/recovery/disconnect; a disconnect fires WHOOP_DISCONNECTED so the Athlete page and Settings agree
     stravaApi.js              Strava status/connect/disconnect; importStravaHistory → activities table
     recoveryApi.js            Whoop days → recovery_days: syncWhoopDays (180-day backfill, then incremental; once more after calories were added), loadRecoveryDay, loadRecoveryDays, loadHealthDays (every source, for Health), syncOuraDays (CIQ-170, one at a time), wearableSyncDone (Whoop + Oura, so Health reads after them)
+    bluetooth.js              Web Bluetooth (CIQ-198): bluetoothState(), bluetoothOn(), chooseDevice(kind, name), openDevice() (connect, notifications, reconnect on retryDelay() up to RETRIES, then 'lost'), connectError(); SIMULATED = VITE_BLE_SIM or ?blesim in dev
+    simBluetooth.js           simulated trainer, HR strap, power meter and cadence sensor (e2e and dev only; window.__ciqBleSim.drop(kind)); never in the production build
     apiFetch.js               fetch() for /api with the rider's Supabase session (Bearer); every API call goes through it; a 429 fires RATE_LIMITED (CIQ-135), retryAfterSeconds()
     garminApi.js              Garmin Connect status / connect / disconnect (CIQ-39)
     googleCalendarApi.js      Google Calendar status/connect/disconnect, fetchDayEvents(date) (the browser's local day)
@@ -393,6 +398,7 @@ supabase/tests/rls_groups.sql    what group members can and can't see of each ot
 | Calendar grid rendering | `calendar/MonthView.jsx` |
 | What happens when you add something to a day | `calendar/DayAddModal.jsx` → `calendar/forms/*` |
 | Structured workout editor | `calendar/workout-builder/` |
+| Smart trainer and sensors (Bluetooth messages, connecting, reconnecting, the simulator) | `lib/ble/`, `services/bluetooth.js`, `services/simBluetooth.js`, `context/DevicesContext.jsx`, `components/devices/` |
 | Workout export (Zwift .zwo, Garmin .fit) | `workout-builder/zwo.js`, `workout-builder/fitWorkout.js`, `WorkoutExport.jsx` |
 | Workout persistence | `services/workoutsApi.js`, workout handlers in `AthleteSection.jsx` |
 | The plan file format, guide and AI prompt | `lib/planFormat.js` (then regenerate `public/cadenceiq-plan-template.csv`), `docs/plan-format.md`, `calendar/PlanFileGuide.jsx` |

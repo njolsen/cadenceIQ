@@ -1,0 +1,95 @@
+// Simulated Bluetooth devices (CIQ-198), standing in for navigator.bluetooth in the browser tests
+// (VITE_BLE_SIM=true, playwright.config.js) and in development (?blesim): a trainer, a heart-rate
+// strap, a power meter and a cadence sensor, each sending the bytes a real one would
+// (lib/ble/encode.js) about once a second. window.__ciqBleSim.drop('trainer') drops one, to see
+// reconnecting. Never loaded otherwise (services/bluetooth.js imports it only when simulating).
+import { GATT } from '../lib/ble/devices'
+import { cscCrank, cyclingPower, ftmsFeatures, heartRate, indoorBikeData } from '../lib/ble/encode'
+
+const CADENCE = 90
+const TICKS_PER_REV = Math.round(1024 * 60 / CADENCE)
+
+const DEVICES = {
+  [GATT.ftms]: { kind: 'trainer', name: 'CadenceIQ Sim Trainer', measurement: GATT.indoorBikeData,
+    make: s => indoorBikeData({ speedKmh: 32.4, cadence: CADENCE, power: 150 + (s.n % 3) * 5 }), features: true },
+  [GATT.heartRate]: { kind: 'hr', name: 'CadenceIQ Sim HR', measurement: GATT.heartRateMeasurement, make: s => heartRate(128 + (s.n % 2)) },
+  [GATT.power]: { kind: 'power', name: 'CadenceIQ Sim Power', measurement: GATT.powerMeasurement,
+    make: s => cyclingPower({ power: 152, crank: crank(s) }) },
+  [GATT.csc]: { kind: 'cadence', name: 'CadenceIQ Sim Cadence', measurement: GATT.cscMeasurement, make: s => cscCrank(crank(s)) },
+}
+
+// One crank revolution per message, at CADENCE.
+const crank = s => ({ revs: s.n & 0xffff, time: (s.n * TICKS_PER_REV) & 0xffff })
+
+function notFound() {
+  const err = new Error('Not found')
+  err.name = 'NotFoundError'
+  return err
+}
+
+class SimCharacteristic extends EventTarget {
+  constructor(device, make) {
+    super()
+    this.device = device
+    this.make = make
+    this.timer = null
+  }
+  async startNotifications() {
+    clearInterval(this.timer)
+    this.timer = setInterval(() => this.send(), 1000)
+    this.send()
+    return this
+  }
+  async stopNotifications() { clearInterval(this.timer) }
+  send() {
+    if (!this.device.gatt.connected) { clearInterval(this.timer); return }
+    this.device.state.n += 1
+    this.value = this.make(this.device.state)
+    this.dispatchEvent(new Event('characteristicvaluechanged'))
+  }
+  async readValue() { return this.value }
+}
+
+class SimDevice extends EventTarget {
+  constructor(service, spec) {
+    super()
+    this.id = `sim-${spec.kind}`
+    this.name = spec.name
+    this.state = { n: 0 }
+    const device = this
+    const chars = { [spec.measurement]: new SimCharacteristic(this, spec.make) }
+    if (spec.features) chars[GATT.ftmsFeature] = Object.assign(new SimCharacteristic(this, ftmsFeatures), { value: ftmsFeatures() })
+    this.chars = chars
+    this.gatt = {
+      connected: false,
+      async connect() { this.connected = true; return this },
+      disconnect() {
+        if (!this.connected) return
+        this.connected = false
+        device.dispatchEvent(new Event('gattserverdisconnected'))
+      },
+      async getPrimaryService(uuid) {
+        if (uuid !== service) throw notFound()
+        return { getCharacteristic: async u => { if (!chars[u]) throw notFound(); return chars[u] } }
+      },
+    }
+  }
+}
+
+export function simBluetooth() {
+  const made = {}
+  const deviceFor = service => (made[service] ??= new SimDevice(service, DEVICES[service]))
+  const api = {
+    getAvailability: async () => true,
+    getDevices: async () => Object.values(made),
+    async requestDevice({ filters }) {
+      const service = filters?.[0]?.services?.[0]
+      if (!DEVICES[service]) throw notFound()
+      return deviceFor(service)
+    },
+  }
+  if (typeof window !== 'undefined') {
+    window.__ciqBleSim = { drop: kind => Object.values(made).find(d => d.id === `sim-${kind}`)?.gatt.disconnect() }
+  }
+  return api
+}
