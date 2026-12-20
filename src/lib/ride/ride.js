@@ -11,7 +11,18 @@ export const RIDE = {
   BIAS_STEP: 5,         // intensity − / + in percent
   BIAS_MIN: 50,
   BIAS_MAX: 150,
+  SMOOTH_MS: 3000,      // the big Power number: the average of the last 3 s (one pedal stroke swings it)
+  ERG_RESEND_MS: 5000,  // ERG: send the target again this often, so a missed write or a trainer reset recovers
 }
+
+// The average power over the last `ms` of readings [{ at, power }] (ms clock); null when none.
+export function averagePower(points, at, ms = RIDE.SMOOTH_MS) {
+  const recent = (points ?? []).filter(p => Number.isFinite(p.power) && p.at > at - ms && p.at <= at)
+  return recent.length ? recent.reduce((sum, p) => sum + p.power, 0) / recent.length : null
+}
+
+// The last `ms` of readings, with this one added (what averagePower() needs).
+export const keepRecent = (points, point, ms = RIDE.SMOOTH_MS) => [...(points ?? []).filter(p => p.at > point.at - ms), point]
 
 // Open the ride view from anywhere (the calendar, the Overview): startRide({ name, blocks, date, id }).
 export const START_RIDE = 'ciq:start-ride'
@@ -138,8 +149,17 @@ export function combine({ trainer, power, cadence, hr } = {}) {
   const pick = (...vals) => vals.find(v => Number.isFinite(v))
   return {
     power: pick(power?.power, trainer?.power),
+    // the same device's last 3 s (lib/ride averagePower(), kept by DevicesContext)
+    power3s: Number.isFinite(power?.power) ? pick(power.power3s, power.power) : pick(trainer?.power3s, trainer?.power),
     cadence: pick(trainer?.cadence, power?.cadence, cadence?.cadence),
     hr: pick(hr?.hr, trainer?.hr),
     speedKmh: pick(trainer?.speedKmh, cadence?.speedKmh),
   }
+}
+
+// What to tell the rider when the trainer doesn't take ERG (the reason from services/bluetooth.js).
+export function ergProblemText(reason) {
+  if (reason === 'not permitted' || reason === 'control lost') return 'The trainer isn\'t taking ERG from CadenceIQ, so it isn\'t holding the watts. Close other apps connected to it (Zwift, the trainer\'s own app, a bike computer set to control it); CadenceIQ asks again every few seconds.'
+  if (reason === 'not supported') return 'This trainer doesn\'t take a target power over Bluetooth. Turn ERG off and ride the target by feel, or update the trainer\'s firmware.'
+  return 'The trainer didn\'t take the target. Trying again every few seconds.'
 }

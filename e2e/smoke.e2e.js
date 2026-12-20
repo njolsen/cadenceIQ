@@ -210,7 +210,16 @@ test.describe('signed in', () => {
     // ERG: the simulated trainer follows the target.
     const target = await view.getByText('Target (ERG)').locator('..').locator('.data-value').innerText()
     const watts = parseInt(target, 10)
-    await expect(view.getByText('Power', { exact: true }).locator('..').locator('.data-value')).toHaveText(new RegExp(`^(${watts}|${watts + 5}|${watts + 10}) ?W$`))
+    const power = view.getByText('Power · 3 s', { exact: true }).locator('..').locator('.data-value').first()
+    await expect.poll(async () => parseInt(await power.innerText(), 10)).toBeGreaterThanOrEqual(watts)
+    expect(parseInt(await power.innerText(), 10)).toBeLessThanOrEqual(watts + 10)
+
+    // A trainer that won't hand over control says so, and ERG picks up again once it does.
+    await page.evaluate(() => window.__ciqBleSim.refuse(true))
+    await page.evaluate(() => window.__ciqBleSim.drop('trainer'))
+    await expect(view.getByText(/isn't taking ERG/)).toBeVisible({ timeout: 10000 })
+    await page.evaluate(() => window.__ciqBleSim.refuse(false))
+    await expect(view.getByText(/isn't taking ERG/)).toHaveCount(0, { timeout: 10000 })
 
     // 0 W: the interval waits until the pedals turn again.
     await page.evaluate(() => window.__ciqBleSim.coast(true))

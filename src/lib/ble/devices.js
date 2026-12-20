@@ -4,7 +4,7 @@ import { cadenceTracker, parseCsc, parseCyclingPower, parseHeartRate, parseIndoo
 
 // Bluetooth SIG numbers. Web Bluetooth takes them as plain numbers.
 export const GATT = {
-  ftms: 0x1826, indoorBikeData: 0x2ad2, ftmsFeature: 0x2acc, ftmsControl: 0x2ad9,
+  ftms: 0x1826, indoorBikeData: 0x2ad2, ftmsFeature: 0x2acc, ftmsControl: 0x2ad9, ftmsStatus: 0x2ada,
   power: 0x1818, powerMeasurement: 0x2a63,
   csc: 0x1816, cscMeasurement: 0x2a5b,
   heartRate: 0x180d, heartRateMeasurement: 0x2a37,

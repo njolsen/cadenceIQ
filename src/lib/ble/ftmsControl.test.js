@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { OP, requestControl, setTargetPower, startOrResume, stop, pause, parseControlResponse } from './ftmsControl'
+import { OP, requestControl, setTargetPower, startOrResume, stop, pause, parseControlResponse, parseMachineStatus } from './ftmsControl'
 
 const bytes = a => Array.from(a)
 const dv = (...b) => new DataView(Uint8Array.from(b).buffer)
@@ -30,5 +30,14 @@ describe('parseControlResponse', () => {
   it('is null for anything that is not an answer', () => {
     expect(parseControlResponse(dv(0x05, 0x01))).toBeNull()
     expect(parseControlResponse(dv(0x05, 0x01, 0x01))).toBeNull()
+  })
+})
+
+describe('parseMachineStatus', () => {
+  it('reads what makes ERG ask for control again', () => {
+    expect(parseMachineStatus(dv(0xff))).toBe('control lost')
+    expect(parseMachineStatus(dv(0x01))).toBe('reset')
+    expect(parseMachineStatus(dv(0x08, 0xc8, 0x00))).toBeNull() // target power changed: nothing to do
+    expect(parseMachineStatus(new DataView(new ArrayBuffer(0)))).toBeNull()
   })
 })

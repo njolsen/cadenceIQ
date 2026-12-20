@@ -23,6 +23,14 @@ export const pause = () => Uint8Array.of(OP.stopOrPause, 2)
 // ERG: hold this many watts (a whole number, 0–4000).
 export const setTargetPower = watts => Uint8Array.of(OP.setPower, ...s16(clamp(Math.round(watts), 0, 4000)))
 
+// What the trainer says on its Fitness Machine Status (0x2ADA) that matters for ERG: it was reset
+// or another app took control (→ ask for control again), or the rider stopped it on the trainer.
+const STATUS = { 0x01: 'reset', 0x02: 'stopped', 0xff: 'control lost' }
+export function parseMachineStatus(view) {
+  if (view.byteLength < 1) return null
+  return STATUS[view.getUint8(0)] ?? null
+}
+
 // The trainer's answer to a command: { op, result } where result is 'ok' or why not; null when
 // the bytes aren't an answer.
 export function parseControlResponse(view) {

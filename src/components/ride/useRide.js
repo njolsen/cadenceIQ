@@ -21,7 +21,8 @@ export default function useRide(workout, ftp) {
   const done = s.started && (s.ended || s.t >= length)
   const running = s.started && !s.paused && !done && !trainerLost
   const where = stepAt(steps, s.t)
-  const canErg = Boolean(trainer?.control) && trainer?.state === 'connected' && ftp > 0
+  // ERG needs a trainer that takes commands and says it can hold a target power.
+  const canErg = Boolean(trainer?.control) && trainer?.features?.erg !== false && trainer?.state === 'connected' && ftp > 0
   const ergActive = canErg && s.ergOn
   const target = targetWatts(where.step, ftp, s.bias)
 
@@ -59,10 +60,12 @@ export default function useRide(workout, ftp) {
     return () => clearInterval(id)
   }, [running])
 
-  // ERG: send the step's watts whenever it changes or the trainer comes back.
+  // ERG: send the step's watts whenever it changes or the trainer comes back, and again every
+  // RIDE.ERG_RESEND_MS, so a write the trainer missed, a reset or another app taking over recovers.
+  const ergBeat = Math.floor(now / RIDE.ERG_RESEND_MS)
   useEffect(() => {
     if (ergActive && s.started && !done && target != null) erg(target)
-  }, [ergActive, s.started, done, target, trainer?.state, erg])
+  }, [ergActive, s.started, done, target, trainer?.state, erg, ergBeat])
   useEffect(() => {
     if (done || (s.started && !s.ergOn)) releaseErg()
   }, [done, s.started, s.ergOn, releaseErg])
@@ -82,6 +85,7 @@ export default function useRide(workout, ftp) {
   const live = readingAt(now)
   return {
     steps, length, where, target, running, done, trainerLost, canErg, ergActive,
+    ergProblem: ergActive && s.started && !done && trainer?.erg?.ok === false ? trainer.erg.reason : null,
     coasting: running && !pedaling(live),
     record: s.record ?? null,
     t: s.t, started: s.started, paused: s.paused, bias: s.bias, ergOn: s.ergOn, stats: s.stats,
