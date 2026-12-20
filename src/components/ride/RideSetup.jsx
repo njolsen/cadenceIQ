@@ -1,5 +1,6 @@
 import { Play } from 'lucide-react'
 import { useDevices } from '../../context/DevicesContext'
+import { useStrava } from '../../context/StravaContext'
 import DevicesCard from '../devices/DevicesCard'
 import WorkoutShape from '../../sections/athlete/overview/WorkoutShape'
 import { clock } from '../../lib/ride/ride'
@@ -12,6 +13,7 @@ export default function RideSetup({ workout, length, ftp, onStart, onClose }) {
   const { devices, support } = useDevices()
   const connected = Object.values(devices).some(d => d.state === 'connected')
   const trainer = devices.trainer
+  const { status: strava, connect: connectStrava } = useStrava() ?? {}
   return (
     <div className="max-w-xl mx-auto w-full p-4 sm:p-6">
       <div className="card p-5 space-y-4">
@@ -42,6 +44,12 @@ export default function RideSetup({ workout, length, ftp, onStart, onClose }) {
           )}
           {ftp > 0 && trainer?.state === 'connected' && trainer.control && (
             <p className="text-[12px]" style={muted}>ERG is on: the trainer holds each step's watts. You can switch it off while riding.</p>
+          )}
+          {strava?.connected && strava.canUpload === false && (
+            <p className="text-[12px] flex items-center gap-2 flex-wrap rounded-md px-3 py-2" style={{ backgroundColor: 'rgb(var(--rgb-medium) / 0.12)', color: 'var(--color-text)' }}>
+              Strava can't take rides from CadenceIQ yet, so this one won't go there. Reconnect it first and leave every box ticked on Strava's page.
+              <button onClick={connectStrava} className="btn-ghost text-[12px] px-2.5 py-1">Reconnect Strava</button>
+            </p>
           )}
           <button onClick={onStart} disabled={!connected || !support.ok}
             className="btn-primary w-full justify-center flex items-center gap-2 py-2.5 text-[14px] font-semibold disabled:opacity-50">

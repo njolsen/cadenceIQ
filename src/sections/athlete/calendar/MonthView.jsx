@@ -8,6 +8,8 @@ import SeasonWeekTag from './SeasonWeekTag'
 import { weekTarget } from '../season/weekTarget'
 import { garminLabel, fromGarmin } from '../../../lib/garmin'
 import { STATUS_LABEL } from '../overview/planAdjust'
+import { planCompletion, COMPLETION_LABEL, COMPLETION_TONE } from './planCompletion'
+import PlanCompletion from './PlanCompletion'
 
 // The day's ride recorded by a Garmin device, for Garmin's attribution (CIQ-114).
 const garminAct = day => (day.all ?? [day.primary]).find(fromGarmin)
@@ -168,9 +170,18 @@ export default function MonthView({ todayDate, months, dividerRefs, todayRowRef,
                                            : w.type === 'plan'  ? 'rgb(var(--rgb-faint) / 0.3)'
                                            : 'rgb(var(--rgb-blue) / 0.25)'
                               const label = w.name || (w.type === 'gym' ? 'Gym' : w.type === 'event' ? 'Event' : w.type === 'plan' ? 'Life Event' : 'Ride')
+                              // CIQ-210: how the ride went against it (not for cleared / eased sessions)
+                              const done = cleared || easedTo ? null
+                                : planCompletion(w, { dayRides: actDay?.all ?? [], dayWorkouts: userWorkouts[dateStr] ?? [], past: dateStr < today })
+                              const tone = done && COMPLETION_TONE[done.level]
                               return (
                                 <div key={wi2} className="rounded-lg px-1 sm:px-2 py-1.5 mt-1 cursor-pointer min-w-0"
-                                  style={{ backgroundColor: bg, border: `0.5px solid ${border}`, opacity: cleared ? 0.5 : 1 }}
+                                  style={{
+                                    backgroundColor: tone ? `rgb(var(--rgb-${tone}) / 0.08)` : bg,
+                                    border: tone ? `0.5px ${done.level === 'missed' ? 'dashed' : 'solid'} rgb(var(--rgb-${tone}) / 0.45)` : `0.5px solid ${border}`,
+                                    opacity: cleared ? 0.5 : 1,
+                                  }}
+                                  aria-label={done ? `${label}: ${COMPLETION_LABEL[done.level]}` : undefined}
                                   title={cleared ? 'Cleared for time off' : easedTo ? `Eased for time off: ${easedTo}` : undefined}
                                   onClick={e => { e.stopPropagation(); onDaySelectItem(dateStr, w.id) }}
                                   onContextMenu={e => { e.preventDefault(); e.stopPropagation(); setContextMenu({ dateStr, itemId: w.id, item: w, label, x: e.clientX, y: e.clientY }) }}>
@@ -189,6 +200,7 @@ export default function MonthView({ todayDate, months, dividerRefs, todayRowRef,
                                   {w.tss > 0 && !cleared && !easedTo && (
                                     <p className="data-value text-[10px] font-semibold mt-0.5" style={{ color }}>~{w.tss}<span className="hidden sm:inline"> TSS</span></p>
                                   )}
+                                  {done && <PlanCompletion completion={done} />}
                                 </div>
                               )
                             })}

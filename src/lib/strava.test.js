@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { stravaActivityUrl, stravaActivityId, effortBadges, segmentTime, segmentLine, segmentUrl, segmentsSummary } from './strava'
+import { stravaActivityUrl, stravaActivityId, effortBadges, segmentTime, segmentLine, segmentUrl, segmentsSummary, ridesToSend, CATCH_UP } from './strava'
 
 describe('stravaActivityUrl', () => {
   it('links a Strava ride to its activity', () => {
@@ -44,5 +44,24 @@ describe('Strava segments (CIQ-117)', () => {
     expect(segmentsSummary({ efforts: [{ prRank: 2 }], segmentCount: 1 })).toBe('1 notable effort of 1 segment')
     expect(segmentsSummary({ efforts: [], segmentCount: 6 })).toBe('No PRs or top 10s on 6 segments')
     expect(segmentsSummary({ efforts: [], segmentCount: 0 })).toBe('No segments on this ride')
+  })
+})
+
+describe('ridesToSend (CIQ-210)', () => {
+  const nowMs = Date.parse('2026-12-20T23:00:00Z')
+  const row = (id, start, mins) => ({ external_id: id, start_time: start, moving_time_s: mins * 60 })
+  it('sends the last week\'s real rides once a day', () => {
+    const rows = [row('a', '2026-12-20T20:03:15Z', 120), row('b', '2026-12-20T19:19:47Z', 2), row('c', '2026-12-10T10:00:00Z', 90)]
+    expect(ridesToSend(rows, { nowMs, today: '2026-12-20' }).map(r => r.external_id)).toEqual(['a'])
+    expect(ridesToSend(rows, { nowMs, today: '2026-12-20', tried: { a: '2026-12-20' } })).toEqual([])
+    expect(ridesToSend(rows, { nowMs, today: '2026-12-21', tried: { a: '2026-12-20' } })).toHaveLength(1)
+    expect(CATCH_UP.MIN_SECONDS).toBe(600)
+  })
+  it('leaves out a ride Strava already has from another device', () => {
+    const rows = [row('a', '2026-12-20T20:03:15Z', 120)]
+    const garmin = { start_time: '2026-12-20T20:02:00Z', moving_time_s: 7100, elapsed_time_s: 7300 }
+    expect(ridesToSend(rows, { nowMs, today: '2026-12-20', onStrava: [garmin] })).toEqual([])
+    const morning = { start_time: '2026-12-20T14:00:00Z', moving_time_s: 3600 }
+    expect(ridesToSend(rows, { nowMs, today: '2026-12-20', onStrava: [morning] })).toHaveLength(1)
   })
 })

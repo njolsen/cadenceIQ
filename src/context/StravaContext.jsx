@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useEffect, useCallback, useRef } f
 import { getStravaStatus, connectStrava, disconnectStrava, importStravaHistory, stravaImportSummary } from '../services/stravaApi'
 import { useAuth } from './AuthContext'
 import { useProfile } from './ProfileContext'
+import { sendMissedRides } from '../services/indoorRideApi'
 
 const StravaContext = createContext(null)
 
@@ -28,8 +29,8 @@ export function StravaProvider({ children }) {
     if (running.current) return running.current
     setSync(s => ({ ...s, state: 'syncing', message: null }))
     running.current = importStravaHistory(userId, ftp)
-      .then(({ saved, summary }) => setSync({ state: 'idle', message: null, saved, summary }))
-      .catch(err => setSync(s => ({ ...s, state: 'error', message: err.message })))
+      .then(({ saved, summary }) => { setSync({ state: 'idle', message: null, saved, summary }); return true })
+      .catch(err => { setSync(s => ({ ...s, state: 'error', message: err.message })); return false })
       .finally(() => { running.current = null })
     return running.current
   }, [userId, ftp])
@@ -54,11 +55,15 @@ export function StravaProvider({ children }) {
     getStravaStatus()
       .then(st => {
         setStatus(st)
-        if (st.connected && userId && !oauthError) runSync()
+        if (st.connected && userId && !oauthError) {
+          // Then rides done in CadenceIQ that missed Strava go (CIQ-210), after the import, so one
+          // Strava already has from another device is seen and not sent twice.
+          runSync().then(ok => (ok && st.canUpload ? sendMissedRides(userId, ftp) : 0)).catch(() => {})
+        }
         else readSummary()
       })
       .catch(() => { setStatus(null); readSummary() })
-  }, [userId, runSync, oauthError])
+  }, [userId, runSync, oauthError, ftp])
 
   function connect() {
     return connectStrava().catch(err => setSync(s => ({ ...s, state: 'error', message: err.message })))

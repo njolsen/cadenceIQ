@@ -36,6 +36,8 @@ and other files are never sent.
 
 A ride the rider does in CadenceIQ's ride view goes to their own Strava through the uploads API, as a FIT file built from the ride's recording (`server/stravaUpload.cjs`), marked as a trainer ride and named after the workout. Only the rider's own `source = 'cadenceiq'` rides can be sent (checked on the server), each once: the Strava upload and activity id are kept on the ride (`activities.raw.strava`) and cleared when the rider disconnects or revokes access. The ride is the rider's own data from CadenceIQ, so the CadenceIQ ride stays the record (and may go to the coach); the Strava copy that comes back with the next import is Strava data like any other and merges into it. A sent ride links with "View on Strava".
 
+Rides that missed Strava (CIQ-210: the rider was connected before CadenceIQ could add rides, or a send failed) go on the next app load once Strava can take them, after the Strava import: the last 7 days, rides of 10 minutes or more, each tried once a day, and never a ride that overlaps one Strava already has (another device that recorded it and synced), so no second copy (`sendMissedRides()` in `services/indoorRideApi.js`, `ridesToSend()` in `lib/strava.js`). The ride view's setup says when Strava can't take rides yet, with Reconnect.
+
 ## Open questions for the owner
 
 1. **How long Strava data may be kept.** A developer-forum reply says the agreement
