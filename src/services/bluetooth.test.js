@@ -44,6 +44,23 @@ describe('openDevice', () => {
     expect(await handle.targetPower(200)).toBe(false)
   })
 
+  it('ERG: says when the trainer turns control down, and asks again on the next send', async () => {
+    vi.useFakeTimers()
+    const device = await simBluetooth().requestDevice({ filters: [{ services: [GATT.ftms] }] })
+    const ergs = []
+    const handle = openDevice(device, 'trainer', { ...watch().handlers, onErg: e => ergs.push(e) })
+    await vi.advanceTimersByTimeAsync(10)
+    device.state.refuse = true
+    expect(await handle.targetPower(200)).toBe(false)
+    expect(ergs.at(-1)).toEqual({ ok: false, reason: 'not permitted' })
+    expect(device.state.target).toBeUndefined()
+    device.state.refuse = false
+    expect(await handle.targetPower(200)).toBe(true)
+    expect(ergs.at(-1)).toEqual({ ok: true, watts: 200 })
+    expect(device.state.target).toBe(200)
+    handle.close()
+  })
+
   it('reconnects by itself after a drop', async () => {
     vi.useFakeTimers()
     const device = await simBluetooth().requestDevice({ filters: [{ services: [GATT.heartRate] }] })

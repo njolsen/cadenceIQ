@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addSecond, backTo, pedaling, clampBias, clock, combine, countdown, emptyStats, rideLength, rideSteps, rideSummary, rideable, skipTo, stepAt, stepLabel, targetWatts } from './ride'
+import { ergProblemText, averagePower, keepRecent, addSecond, backTo, pedaling, clampBias, clock, combine, countdown, emptyStats, rideLength, rideSteps, rideSummary, rideable, skipTo, stepAt, stepLabel, targetWatts } from './ride'
 
 // 10 min warm-up at 60%, then 2 × (4 min at 105% / 2 min at 50%).
 const BLOCKS = [
@@ -100,7 +100,29 @@ describe('numbers', () => {
   })
   it('combine: a power meter over the trainer, the strap for heart rate', () => {
     expect(combine({ trainer: { power: 150, cadence: 88, speedKmh: 30 }, power: { power: 160 }, hr: { hr: 130 } }))
-      .toEqual({ power: 160, cadence: 88, hr: 130, speedKmh: 30 })
+      .toEqual({ power: 160, power3s: 160, cadence: 88, hr: 130, speedKmh: 30 })
+    expect(combine({ trainer: { power: 150, power3s: 162 } }).power3s).toBe(162)
     expect(combine({ cadence: { cadence: 85 } })).toEqual({ power: undefined, cadence: 85, hr: undefined, speedKmh: undefined })
+  })
+})
+
+describe('averagePower', () => {
+  it('averages the last 3 seconds of readings', () => {
+    let pts = []
+    for (const [at, power] of [[0, 300], [1000, 180], [2000, 220], [3000, 200]]) pts = keepRecent(pts, { at, power })
+    expect(pts.map(p => p.at)).toEqual([1000, 2000, 3000])
+    expect(averagePower(pts, 3000)).toBe(200)
+    expect(averagePower(pts, 4500)).toBe(210) // the 1000 one is older than 3 s
+    expect(averagePower(pts, 9000)).toBeNull()
+    expect(averagePower([], 0)).toBeNull()
+  })
+})
+
+describe('ergProblemText', () => {
+  it('says what to do for each answer', () => {
+    expect(ergProblemText('not permitted')).toMatch(/Close other apps/)
+    expect(ergProblemText('control lost')).toMatch(/Close other apps/)
+    expect(ergProblemText('not supported')).toMatch(/by feel/)
+    expect(ergProblemText('failed')).toMatch(/Trying again/)
   })
 })

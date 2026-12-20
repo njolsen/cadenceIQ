@@ -1,12 +1,12 @@
 import { Minus, Pause, Play, Plus, SkipBack, SkipForward } from 'lucide-react'
 import RideProfile from './RideProfile'
-import { clock, countdown, rideSummary, stepLabel } from '../../lib/ride/ride'
+import { clock, countdown, ergProblemText, rideSummary, stepLabel } from '../../lib/ride/ride'
 import { zoneColor } from '../../sections/athlete/calendar/workout-builder/workoutMath'
 
 const dim = { color: 'rgb(var(--rgb-white) / 0.62)' }
 const shade = { backgroundColor: 'rgb(var(--rgb-white) / 0.06)' }
 
-function Tile({ label, value, unit, big = false, accent }) {
+function Tile({ label, value, unit, big = false, accent, note = null }) {
   return (
     <div className="rounded-md px-3 py-2.5 flex flex-col" style={shade}>
       <span className="text-[12px]" style={dim}>{label}</span>
@@ -14,6 +14,7 @@ function Tile({ label, value, unit, big = false, accent }) {
         style={{ color: accent ?? 'var(--color-white)' }}>
         {value ?? '—'}{value != null && unit && <span className="text-[14px] font-normal ml-1" style={dim}>{unit}</span>}
       </span>
+      {note && <span className="data-value text-[13px] mt-2" style={dim}>{note}</span>}
     </div>
   )
 }
@@ -44,6 +45,11 @@ export default function RideDashboard({ ride, ftp }) {
           Lost the trainer, so the workout is paused. It carries on when the trainer reconnects.
         </p>
       )}
+      {ride.ergProblem && (
+        <p role="status" className="rounded-md px-3 py-2 text-[13px]" style={{ backgroundColor: 'rgb(var(--rgb-medium) / 0.18)', color: 'var(--color-white)' }}>
+          {ergProblemText(ride.ergProblem)}
+        </p>
+      )}
       {ride.paused && !ride.trainerLost && <p role="status" className="text-[13px]" style={dim}>Paused</p>}
       {ride.coasting && <p role="status" className="text-[13px]" style={dim}>Paused at 0 W: the interval carries on when you pedal</p>}
       {cd != null && <p role="status" className="text-[15px] font-semibold" style={{ color: zoneColor(where.next.v) }}>Hard step in {cd}…</p>}
@@ -51,8 +57,9 @@ export default function RideDashboard({ ride, ftp }) {
       {/* The numbers */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
         <div className="col-span-2 row-span-2 grid">
-          <Tile label="Power" value={live.power != null ? Math.round(live.power) : null} unit="W" big
-            accent={step ? zoneColor(live.power != null && ftp > 0 ? live.power / ftp : step.v) : undefined} />
+          <Tile label="Power · 3 s" value={live.power3s != null ? Math.round(live.power3s) : null} unit="W" big
+            accent={step ? zoneColor(live.power3s != null && ftp > 0 ? live.power3s / ftp : step.v) : undefined}
+            note={live.power != null ? `Now ${Math.round(live.power)} W` : null} />
         </div>
         <Tile label={ride.ergActive ? 'Target (ERG)' : 'Target'} value={target ?? (step ? `${Math.round(step.v * ride.bias)}%` : null)} unit={target != null ? 'W' : null} />
         <Tile label="Interval left" value={step && !ride.done ? clock(where.left) : null} />

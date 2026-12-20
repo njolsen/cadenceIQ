@@ -5,7 +5,7 @@
 // real ones in the browser tests (VITE_BLE_SIM) and in development (?blesim in the address).
 import { GATT, RETRIES, bluetoothSupport, kindOf, retryDelay } from '../lib/ble/devices'
 import { parseFtmsFeatures } from '../lib/ble/readings'
-import { requestControl, setTargetPower, startOrResume, stop } from '../lib/ble/ftmsControl'
+import { parseControlResponse, parseMachineStatus, requestControl, setTargetPower, startOrResume, stop } from '../lib/ble/ftmsControl'
 import { installPlatform } from '../lib/install'
 
 export const SIMULATED = import.meta.env.VITE_BLE_SIM === 'true'
@@ -58,16 +58,20 @@ export function connectError(err) {
 }
 
 const CONNECT_TIMEOUT_MS = 10000
+// How long to wait for the trainer's answer to a command. FTMS answers every command; one that
+// doesn't answer in time is taken as done (the next re-send tells).
+export const ANSWER_MS = 2000
 const withTimeout = (promise, ms, schedule) => new Promise((resolve, reject) => {
   schedule(() => reject(new Error('timed out')), ms)
   promise.then(resolve, reject)
 })
 
 // Connects and keeps the device connected until close(). onReading({ power, cadence, speedKmh, hr });
-// onState('connecting' | 'connected' | 'reconnecting' | 'lost'); onFeatures(parseFtmsFeatures())
-// and onControl(true | false: can it take commands) for a trainer. A drop retries on retryDelay()
+// onState('connecting' | 'connected' | 'reconnecting' | 'lost'); onFeatures(parseFtmsFeatures()),
+// onControl(true | false: can it take commands) and onErg({ ok, watts } | { ok: false, reason })
+// for a trainer (reason: the trainer's answer, e.g. 'not permitted', or 'control lost'). A drop retries on retryDelay()
 // up to RETRIES times, then 'lost'. A trainer's handle also sets ERG watts (CIQ-199).
-export function openDevice(device, kindKey, { onReading, onState, onFeatures = () => {}, onControl = () => {}, now = Date.now, schedule = setTimeout, cancel = clearTimeout }) {
+export function openDevice(device, kindKey, { onReading, onState, onFeatures = () => {}, onControl = () => {}, onErg = () => {}, now = Date.now, schedule = setTimeout, cancel = clearTimeout }) {
   const kind = kindOf(kindKey)
   const read = kind.reader()
   let stopped = false
@@ -77,9 +81,21 @@ export function openDevice(device, kindKey, { onReading, onState, onFeatures = (
   let control = null     // the trainer's control point, when it has one
   let inControl = false  // Request Control answered since this connection opened
   let queue = Promise.resolve() // one GATT write at a time
+  let waiting = null     // { op, resolve }: the command waiting for the trainer's answer
 
   const onValue = e => {
     try { onReading(read(e.target.value, now())) } catch { /* a malformed message: skip it */ }
+  }
+
+  function onAnswer(e) {
+    const answer = parseControlResponse(e.target.value)
+    if (answer && waiting?.op === answer.op) { waiting.resolve(answer.result); waiting = null }
+  }
+  function onStatus(e) {
+    const status = parseMachineStatus(e.target.value)
+    if (!status || !inControl) return
+    inControl = false
+    onErg({ ok: false, reason: status })
   }
 
   async function open() {
@@ -95,9 +111,18 @@ export function openDevice(device, kindKey, { onReading, onState, onFeatures = (
       if (kindKey === 'trainer') {
         service.getCharacteristic(GATT.ftmsFeature).then(c => c.readValue()).then(v => { if (!stopped) onFeatures(parseFtmsFeatures(v)) }).catch(() => {})
         inControl = false
+        control?.removeEventListener('characteristicvaluechanged', onAnswer)
         control = await service.getCharacteristic(GATT.ftmsControl).catch(() => null)
         // FTMS answers commands as indications; some trainers refuse writes until they're on.
-        if (control) await control.startNotifications().catch(() => {})
+        if (control) {
+          control.addEventListener('characteristicvaluechanged', onAnswer)
+          await control.startNotifications().catch(() => {})
+        }
+        // Reset, stopped on the trainer, or another app took over: ERG has to ask again.
+        service.getCharacteristic(GATT.ftmsStatus).then(c => {
+          c.addEventListener('characteristicvaluechanged', onStatus)
+          return c.startNotifications()
+        }).catch(() => {})
         onControl(Boolean(control))
       }
       attempt = 0
@@ -124,6 +149,22 @@ export function openDevice(device, kindKey, { onReading, onState, onFeatures = (
   open()
 
   const write = bytes => (control.writeValueWithResponse ?? control.writeValue).call(control, bytes)
+  // Write a command and wait for the trainer's answer: 'ok', or why not ('not permitted', …).
+  const command = async bytes => {
+    const answer = new Promise(resolve => {
+      waiting = { op: bytes[0], resolve }
+      schedule(() => { if (waiting?.resolve === resolve) waiting = null; resolve('ok') }, ANSWER_MS)
+    })
+    await write(bytes)
+    return answer
+  }
+  const takeControl = async () => {
+    const answer = await command(requestControl())
+    if (answer !== 'ok') return answer
+    await command(startOrResume())
+    inControl = true
+    return 'ok'
+  }
   const send = task => {
     queue = queue.then(task).catch(() => false)
     return queue
@@ -133,19 +174,28 @@ export function openDevice(device, kindKey, { onReading, onState, onFeatures = (
     // ERG: hold this many watts. Asks for control first on each connection. → true when sent.
     targetPower: watts => send(async () => {
       if (!control || stopped || !device.gatt.connected) return false
-      if (!inControl) {
-        await write(requestControl())
-        await write(startOrResume())
-        inControl = true
+      try {
+        let answer = inControl ? 'ok' : await takeControl()
+        if (answer === 'ok') answer = await command(setTargetPower(watts))
+        if (answer === 'not permitted') { // control went elsewhere: ask again once
+          inControl = false
+          answer = await takeControl()
+          if (answer === 'ok') answer = await command(setTargetPower(watts))
+        }
+        if (answer === 'not permitted') inControl = false
+        onErg(answer === 'ok' ? { ok: true, watts: Math.round(watts) } : { ok: false, reason: answer })
+        return answer === 'ok'
+      } catch {
+        inControl = false
+        onErg({ ok: false, reason: 'failed' })
+        return false
       }
-      await write(setTargetPower(watts))
-      return true
     }),
     // ERG off: let the trainer go (the rider changes gear for effort).
     release: () => send(async () => {
       if (!control || !inControl || !device.gatt.connected) return false
-      await write(stop())
       inControl = false
+      await command(stop())
       return true
     }),
     // Try again now, after 'lost' (from a click).
@@ -155,6 +205,7 @@ export function openDevice(device, kindKey, { onReading, onState, onFeatures = (
       cancel(timer)
       device.removeEventListener('gattserverdisconnected', onDrop)
       measurement?.removeEventListener('characteristicvaluechanged', onValue)
+      control?.removeEventListener('characteristicvaluechanged', onAnswer)
       if (device.gatt.connected) device.gatt.disconnect()
     },
   }
