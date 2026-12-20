@@ -3,8 +3,8 @@
 // POLICY_VERSION whenever what riders agree to changes: everyone is asked again on next load.
 // Each section is { heading, text: [paragraphs] } or { heading, list: [items] } (or both).
 
-export const POLICY_VERSION = '2026-12-19.3'
-export const POLICY_DATE = 'December 19, 2026'
+export const POLICY_VERSION = '2026-12-20.1'
+export const POLICY_DATE = 'December 20, 2026'
 
 // Shown on the pages when set (VITE_CONTACT_EMAIL); otherwise riders use the Feedback button.
 export const CONTACT_EMAIL = import.meta.env.VITE_CONTACT_EMAIL || ''
@@ -71,6 +71,7 @@ export const PRIVACY = [
       'Garmin Connect: if you connect it, Garmin sends us your activities (time, duration, distance, climbing, power, heart rate, cadence, calories and the device that recorded them). We use them only to show your rides and work out your training load, fitness and fatigue, and equipment wear, for you alone. They are stored with Supabase and served through Vercel, like the rest of your data. They are never sold, never shared with anyone else, never sent to an AI model and never used to train, evaluate or improve AI models. Disconnecting Garmin in Settings, or removing CadenceIQ in Garmin Connect, stops it and deletes the Garmin rides we saved.',
       'Build my plan gives you a prompt to paste into an AI chat of your choice. It holds only what you typed, and that service handles it under its own terms; we never send it anywhere ourselves.',
       'Mail you send to an @cadenceiqcycling.com address passes through Cloudflare Email Routing on its way to the owner’s inbox.',
+      'Sign-in links and invitation emails are sent from no-reply@cadenceiqcycling.com through Resend (United States), which sees your email address and the message to deliver it, keeps a short record of the delivery, and may not use them for anything else. We don’t track whether you open these emails or click their links.',
       'Find shops near me (My Garage) sends your browser’s location to OpenStreetMap’s public services (Overpass and Nominatim) to find bike shops and the town you’re in. It is sent only when you click it, and we don’t save it.',
       'A calendar you add by its link (from Outlook, iCloud or elsewhere) is read by our server from wherever that calendar is kept, for today and the next 7 days, each time you open the app. That service sees a request from our server, nothing about you. Removing the link in Settings deletes it.',
       'Web fonts are loaded from Google Fonts, which sees your browser’s address when a page loads.',

@@ -40,6 +40,7 @@ Whoever controls these accounts controls CadenceIQ. The owner keeps the status c
 | Vercel (team CadenceIQ) | hosting, env vars, domains, routing rules | [x] | one member (the owner), checked 2026-12-12 (CIQ-106) |
 | Supabase (org CadenceIQ) | database, auth, file storage, the secret key | [ ] | |
 | Cloudflare | the domain, DNS, Turnstile | [x] | security key + authenticator app; backup codes in Apple Passwords |
+| Resend | sends email as the domain (auth email through Supabase SMTP, CIQ-111) | via GitHub | signed in with GitHub, so GitHub's 2FA protects it; no other team members |
 | Strava (API app owner) | Strava API app, callback domain | [ ] | |
 | Garmin Connect Developer Program | Garmin app, client secret, push endpoints (CIQ-27/39) | [ ] | |
 | Whoop developer dashboard | Whoop API app, redirect URIs | n/a | no 2FA offered: unique password, protected email |
@@ -71,6 +72,7 @@ revoke the old one.
 | `WHOOP_CLIENT_SECRET` | the Whoop API app | Vercel (prod only), Actions, local `.env` | Whoop developer dashboard |
 | `OURA_CLIENT_SECRET` | the Oura API app (CIQ-170) | **not set** until the owner registers the app: then Vercel (prod only, Sensitive), Actions, local `.env` | Oura developer portal → the app; riders' tokens keep working |
 | `GOOGLE_CLIENT_SECRET` | Google OAuth client | local `.env` only so far (CIQ-109) | Google Cloud → Credentials |
+| Resend API key (`supabase-auth-smtp`) | sends email as cadenceiqcycling.com (Sending access, this domain only) | Supabase → Authentication → SMTP only | Resend → API Keys: create a new one, paste it in Supabase, delete the old |
 | `TURNSTILE_SECRET_KEY` | checks the sign-up robot test | Vercel (prod) | Cloudflare → Turnstile → rotate |
 | `ANTHROPIC_API_KEY` | the coach's key to Claude | **not set** until CIQ-75 | Anthropic Console; Sensitive in Vercel; also an Actions secret for the overnight reviews (CIQ-154) |
 | Supabase DB password | direct Postgres access | password manager only | Supabase → Database settings |
@@ -149,6 +151,7 @@ class; added to `EXPORT_TABLES` / the bucket lists in `services/exportApi.js` an
 | GitHub Actions | nightly sync | data in transit; logs are **public** (outcomes only, no data) | US |
 | Cloudflare | DNS, Turnstile on sign-up | DNS lookups; browser + IP during the robot check | global |
 | Cloudflare Email Routing | forwards mail sent to hello@ / privacy@ | those messages in transit | global |
+| Resend | sends sign-in, invite and sign-up email (Supabase Auth custom SMTP, CIQ-111) | the rider's email address and the message (a sign-in link) while delivering it, plus Resend's delivery log; open / click tracking off | US East |
 | Strava, Whoop, Google | sources the rider connects | their own data, read-only scopes. Whoop's API terms (Oct 6, 2026) bar using WHOOP Data to create, test, train, fine-tune or improve AI: the coach may read a rider's own Whoop days to answer that rider's question, never to test, evaluate or tune the AI (owner, 2026-12-17) | US |
 | Oura | Oura Ring, a source the rider connects (CIQ-170) | our read-only requests (`daily` scope) for the rider's readiness, sleep and daily activity; we send nothing else. Oura data is never sent to AI or used to train AI (Oura's API agreement) | US / EU |
 | A calendar added by ICS link (Outlook, iCloud, …) | the rider's own calendar host, read by our server (CIQ-81) | a plain request for the feed from Vercel's address; we send nothing about the rider | the host's |
@@ -213,6 +216,9 @@ values and no deployment addresses.
 
 | Date | System | Change | Why | By |
 |---|---|---|---|---|
+| 2026-12-20 | Resend + Cloudflare DNS + Supabase Auth | Resend account (GitHub sign-in); domain added (us-east-1), records `resend._domainkey` TXT, `send` and `rsend` CNAME (DNS only) added by hand; open / click tracking off, TLS Enforced, receiving off; API key with Sending access for this domain only, typed into Supabase SMTP (smtp.resend.com:465, sender no-reply@); auth email rate limit 30 an hour. Resend's Cloudflare auto-configure and Supabase integration not used (least access). Tested: a sign-in link to Gmail passed SPF, DKIM and DMARC and signed in | Auth email from the domain, past the built-in sender's limits, before opening sign-up wider (CIQ-111) | Nick |
+| 2026-12-20 | Garmin developer portal | Endpoint review cleared: Activities, Activity Details, Deregistrations and Permissions enabled. A Data Generator test pushed 3 sample activities, saved correctly, then deleted from the owner's rides | First Garmin push end to end (CIQ-115) | Nick, Claude |
+| 2026-12-20 | Cloudflare DNS | DNSSEC confirmed Active (DS record published) | Domain hardening done (CIQ-105) | Nick |
 | 2026-12-18 | Supabase | `coach_batches` + `coach_batch_items` tables (RLS on; batches service key only, items readable by their rider), `coach_usage.batch` column | Weekly reviews written overnight through the Batch API at half price (CIQ-154); requests named `r-<n>`, never a rider id; Whoop left out of the facts | Claude |
 | 2026-12-18 | GitHub Actions | `ANTHROPIC_API_KEY` secret (optional, not set) and `REVIEW_MODEL` variable read by the nightly workflow | The overnight reviews (CIQ-154); unset = skipped | Claude |
 | 2026-12-18 | Supabase | `coach_usage.handover` column (asked / long / plan / race, checked; null otherwise) | Chat questions start on the small model; the owner sees how often they're handed over (CIQ-153); a reason code only, never the question | Claude |
@@ -270,11 +276,9 @@ values and no deployment addresses.
 
 ## Open items
 
-- Garmin (CIQ-39): enter the push addresses in Garmin's endpoint configuration (24–48 h domain review); log it in section 8.
 - Oura (CIQ-170): register the Oura API app (read-only `daily` scope), set its env vars in Vercel and Actions; log it in section 8. Until Oura approves the app, 10 riders at most.
 - 2FA ticks in section 2 (owner); Cloudflare is done.
-- Confirm DNSSEC shows Active (Cloudflare, domain → Registrations → Settings) (CIQ-105).
-- CIQ-111 send auth email through Resend + DMARC reports (before beta).
+- DMARC reports: turn on Cloudflare's DMARC Management (adds a `rua` address); optional.
 - CIQ-107 (owner, GitHub repo Settings): Code security → secret scanning + push protection on,
   private vulnerability reporting on, Dependabot alerts + security updates on; Branches → rule
   for `main`: require a pull request, require the CI check, block force pushes and deletion.
