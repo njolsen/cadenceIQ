@@ -6,6 +6,10 @@ import { supabase } from '../../services/supabase'
 import RideBike from './RideBike'
 import StravaSegments from './StravaSegments'
 import RideFitDownload from './RideFitDownload'
+import WorkoutShape from './overview/WorkoutShape'
+import { plannedWorkout, minutesText } from './overview/todayPlan'
+import PlanCompletion from './calendar/PlanCompletion'
+import { completionText } from './calendar/planCompletion'
 
 function StatRow({ label, value, unit }) {
   if (value == null || value === 0 || value === '') return null
@@ -31,7 +35,36 @@ function StravaLink({ act }) {
   )
 }
 
+// The planned workout a ride was ridden against (CIQ-210): how it went, its shape, plan vs ridden.
+function PlannedPart({ planned, day, onClose }) {
+  const plan = plannedWorkout(planned.workout)
+  return (
+    <div className="px-5 py-3 space-y-2" style={{ borderBottom: 'var(--border)' }}>
+      <div className="flex items-center justify-between gap-2">
+        <p className="label">Planned</p>
+        <PlanCompletion completion={planned.completion} />
+      </div>
+      <WorkoutShape blocks={planned.workout.blocks} height={34} />
+      <div className="grid grid-cols-2 gap-2 text-[13px]">
+        <div>
+          <p className="label">Plan</p>
+          <p className="data-value font-semibold">{plan.minutes ? minutesText(plan.minutes) : '—'}{plan.tss != null ? ` · ${plan.tss} TSS` : ''}</p>
+        </div>
+        <div>
+          <p className="label">Ridden</p>
+          <p className="data-value font-semibold">{day.totalDuration} · {formatTss(day.totalTSS, day.tssEstimated)} TSS</p>
+        </div>
+      </div>
+      <p className="text-[12px]" style={{ color: 'var(--color-text-muted)' }}>{completionText(planned.completion)}</p>
+      {planned.edit && (
+        <button onClick={() => { onClose(); planned.edit() }} className="btn-ghost text-[12px] px-2.5 py-1">Open the planned workout</button>
+      )}
+    </div>
+  )
+}
+
 // onBikeChange(): a ride's bike was changed (CIQ-118), so the rides reload.
+// day.planned (CIQ-210): { workout, completion, edit() } when the ride was a planned workout.
 export default function ActivityDetailModal({ day, ftp, onClose, onBikeChange }) {
   const acts = day.all ?? [day.primary]
   const fmtDate = d => {
@@ -56,7 +89,7 @@ export default function ActivityDetailModal({ day, ftp, onClose, onBikeChange })
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="font-semibold text-base leading-tight" style={{ color: 'var(--color-text)' }}>
-                {acts[0]?.name ?? 'Activity'}
+                {day.planned?.workout.name || acts[0]?.name || 'Activity'}
               </p>
               <p className="text-xs mt-0.5" style={{ color: 'var(--color-text-muted)' }}>
                 {fmtDate(acts[0]?.date)}{acts.length === 1 ? ` · ${sourcesLabel(acts[0])}` : ''}
@@ -86,6 +119,8 @@ export default function ActivityDetailModal({ day, ftp, onClose, onBikeChange })
             )}
           </div>
         </div>
+
+        {day.planned && <PlannedPart planned={day.planned} day={day} onClose={onClose} />}
 
         {/* Stats */}
         <div className="px-5 py-1">

@@ -30,3 +30,26 @@ export function durationSecs(str) {
   if (m) s += parseInt(m[1]) * 60
   return s
 }
+
+const fmtSecs = s => {
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60)
+  return h ? `${h}h ${m}m` : `${m}m`
+}
+
+// Rides → what a calendar card and the ride's detail show: totals, the longest ride first. null for none.
+export function daySummary(acts) {
+  if (!acts?.length) return null
+  const sorted = [...acts].sort((a, b) => b.moving_time_s - a.moving_time_s)
+  const totalTSS  = acts.reduce((s, a) => s + (a.est_tss || 0), 0)
+  const totalSecs = acts.reduce((s, a) => s + (a.moving_time_s || 0), 0)
+  const totalDist = acts.reduce((s, a) => s + parseFloat(a.distance_mi || 0), 0)
+  return {
+    count: acts.length,
+    totalTSS: Math.round(totalTSS),
+    tssEstimated: acts.some(a => a.tss_estimated), // any ride scored without power → show as "~"
+    totalDuration: fmtSecs(totalSecs),
+    totalDist: totalDist.toFixed(1),
+    primary: sorted[0],
+    all: sorted,
+  }
+}

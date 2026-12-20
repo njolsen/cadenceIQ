@@ -69,3 +69,28 @@ export function segmentsSummary(extras) {
   const head = bits.length ? bits.join(' and ') : `${efforts.length} notable effort${efforts.length === 1 ? '' : 's'}`
   return extras.segmentCount ? `${head} of ${extras.segmentCount} segment${extras.segmentCount === 1 ? '' : 's'}` : head
 }
+
+// Rides done in CadenceIQ that never reached Strava (CIQ-210: Strava connected before it could add
+// rides, or the send failed) go once it can: the last CATCH_UP.DAYS days, rides of at least
+// CATCH_UP.MIN_SECONDS (so a quick test spin stays home), each tried at most once a day.
+export const CATCH_UP = { DAYS: 7, MIN_SECONDS: 600, TRIED_KEY: 'ciq_strava_tried' }
+
+// rows: { external_id, start_time, moving_time_s } not sent yet; tried: { external_id: day tried };
+// onStrava: the rider's saved Strava rides { start_time, moving_time_s, elapsed_time_s } of the
+// same days. A ride Strava already has another way (a bike computer or app that also recorded it
+// and synced) overlaps one of them, so it's left out: sending it would make a second copy.
+export function ridesToSend(rows, { nowMs, today, tried = {}, onStrava = [] }) {
+  const since = nowMs - CATCH_UP.DAYS * 86400000
+  const span = r => {
+    const start = Date.parse(r.start_time)
+    return [start, start + 1000 * (Number(r.elapsed_time_s) || Number(r.moving_time_s) || 0)]
+  }
+  const overlaps = r => {
+    const [a, b] = span(r)
+    return onStrava.some(s => { const [c, d] = span(s); return a < d && c < b })
+  }
+  return (rows ?? []).filter(r => Date.parse(r.start_time) >= since
+    && (Number(r.moving_time_s) || 0) >= CATCH_UP.MIN_SECONDS
+    && tried[r.external_id] !== today
+    && !overlaps(r))
+}

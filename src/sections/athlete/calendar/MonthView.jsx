@@ -8,6 +8,10 @@ import SeasonWeekTag from './SeasonWeekTag'
 import { weekTarget } from '../season/weekTarget'
 import { garminLabel, fromGarmin } from '../../../lib/garmin'
 import { STATUS_LABEL } from '../overview/planAdjust'
+import { dayPlan, COMPLETION_LABEL, COMPLETION_TONE } from './planCompletion'
+import PlanCompletion from './PlanCompletion'
+import CompletedPlanCard from './CompletedPlanCard'
+import { daySummary } from './calendarData'
 
 // The day's ride recorded by a Garmin device, for Garmin's attribution (CIQ-114).
 const garminAct = day => (day.all ?? [day.primary]).find(fromGarmin)
@@ -86,6 +90,11 @@ export default function MonthView({ todayDate, months, dividerRefs, todayRowRef,
                 {weekDays.map((date) => {
                   const dateStr = toIsoDate(date)
                   const actDay  = getDaySummary(dateStr)
+                  // CIQ-210: a ridden planned workout and its ride are one item; other rides stay on their own
+                  const notes = timeOffNotes[dateStr]
+                  const planned = (userWorkouts[dateStr] ?? []).filter(w => !notes?.cleared.includes(w.id) && !notes?.eased[w.id])
+                  const day = dayPlan(planned, actDay?.all ?? [], { past: dateStr < today })
+                  const looseDay = daySummary(day.loose)
                   const isToday = dateStr === today
                   const isSecondaryMonth = date.getMonth() !== primaryMonth || date.getFullYear() !== primaryYear
                   return (
@@ -120,28 +129,28 @@ export default function MonthView({ todayDate, months, dividerRefs, todayRowRef,
 
 
                             {/* Completed activity — mini-box */}
-                            {actDay && (
+                            {looseDay && (
                               <div
                                 className="rounded-lg px-1 sm:px-2 py-1.5 flex-1 flex flex-col justify-between cursor-pointer min-w-0"
                                 style={{ backgroundColor: 'rgb(var(--rgb-blue) / 0.07)', border: '0.5px solid rgb(var(--rgb-good) / 0.2)' }}
-                                onClick={e => { e.stopPropagation(); onActivitySelect?.(actDay) }}
+                                onClick={e => { e.stopPropagation(); onActivitySelect?.(looseDay) }}
                               >
                                 <p className="text-xs font-semibold leading-tight flex items-center gap-1 min-w-0" style={{ color: 'var(--color-text)' }}>
-                                  <SportIcon sport={actDay.primary.sport} size={12} color="var(--color-text)" />
-                                  <span className="hidden sm:inline truncate">{actDay.primary.sport}</span>
+                                  <SportIcon sport={looseDay.primary.sport} size={12} color="var(--color-text)" />
+                                  <span className="hidden sm:inline truncate">{looseDay.primary.sport}</span>
                                 </p>
-                                {garminAct(actDay) && (
-                                  <p className="text-[9px] sm:text-[10px] leading-tight truncate mt-0.5" style={{ color: 'var(--color-text-muted)' }}>{garminLabel(garminAct(actDay))}</p>
+                                {garminAct(looseDay) && (
+                                  <p className="text-[9px] sm:text-[10px] leading-tight truncate mt-0.5" style={{ color: 'var(--color-text-muted)' }}>{garminLabel(garminAct(looseDay))}</p>
                                 )}
-                                {actDay.totalDuration && (
-                                  <p className="data-value text-[11px] sm:text-sm font-bold leading-tight sm:leading-none mt-1" style={{ color: 'var(--color-text)' }}>{actDay.totalDuration}</p>
+                                {looseDay.totalDuration && (
+                                  <p className="data-value text-[11px] sm:text-sm font-bold leading-tight sm:leading-none mt-1" style={{ color: 'var(--color-text)' }}>{looseDay.totalDuration}</p>
                                 )}
                                 <div className="flex items-center gap-1 mt-1 flex-wrap">
-                                  {actDay.totalDist > 0 && (
-                                    <span className="data-value text-[10px] hidden sm:inline" style={{ color: 'var(--color-text-muted)' }}>{parseFloat(actDay.totalDist).toFixed(1)} mi</span>
+                                  {looseDay.totalDist > 0 && (
+                                    <span className="data-value text-[10px] hidden sm:inline" style={{ color: 'var(--color-text-muted)' }}>{parseFloat(looseDay.totalDist).toFixed(1)} mi</span>
                                   )}
                                   <span className="data-value text-[10px] font-semibold" style={{ color: 'var(--color-good-text)' }}
-                                    title={actDay.tssEstimated ? 'Estimated from duration (no power data)' : undefined}>{formatTss(actDay.totalTSS, actDay.tssEstimated)}<span className="hidden sm:inline"> TSS</span></span>
+                                    title={looseDay.tssEstimated ? 'Estimated from duration (no power data)' : undefined}>{formatTss(looseDay.totalTSS, looseDay.tssEstimated)}<span className="hidden sm:inline"> TSS</span></span>
                                 </div>
                               </div>
                             )}
@@ -168,12 +177,29 @@ export default function MonthView({ todayDate, months, dividerRefs, todayRowRef,
                                            : w.type === 'plan'  ? 'rgb(var(--rgb-faint) / 0.3)'
                                            : 'rgb(var(--rgb-blue) / 0.25)'
                               const label = w.name || (w.type === 'gym' ? 'Gym' : w.type === 'event' ? 'Event' : w.type === 'plan' ? 'Life Event' : 'Ride')
+                              // CIQ-210: how the ride went against it; ridden, the card is the ride too
+                              const entry = day.done[w.id]
+                              const done = entry?.completion ?? null
+                              const tone = done && COMPLETION_TONE[done.level]
+                              const menu = e => { e.preventDefault(); e.stopPropagation(); setContextMenu({ dateStr, itemId: w.id, item: w, label, x: e.clientX, y: e.clientY }) }
+                              if (entry?.rides.length) {
+                                return (
+                                  <CompletedPlanCard key={wi2} workout={w} label={label} ride={daySummary(entry.rides)} completion={done}
+                                    onContextMenu={menu}
+                                    onOpen={() => onActivitySelect?.({ ...daySummary(entry.rides), planned: { workout: w, completion: done, edit: () => onDaySelectItem(dateStr, w.id) } })} />
+                                )
+                              }
                               return (
                                 <div key={wi2} className="rounded-lg px-1 sm:px-2 py-1.5 mt-1 cursor-pointer min-w-0"
-                                  style={{ backgroundColor: bg, border: `0.5px solid ${border}`, opacity: cleared ? 0.5 : 1 }}
+                                  style={{
+                                    backgroundColor: tone ? `rgb(var(--rgb-${tone}) / 0.08)` : bg,
+                                    border: tone ? `0.5px ${done.level === 'missed' ? 'dashed' : 'solid'} rgb(var(--rgb-${tone}) / 0.45)` : `0.5px solid ${border}`,
+                                    opacity: cleared ? 0.5 : 1,
+                                  }}
+                                  aria-label={done ? `${label}: ${COMPLETION_LABEL[done.level]}` : undefined}
                                   title={cleared ? 'Cleared for time off' : easedTo ? `Eased for time off: ${easedTo}` : undefined}
                                   onClick={e => { e.stopPropagation(); onDaySelectItem(dateStr, w.id) }}
-                                  onContextMenu={e => { e.preventDefault(); e.stopPropagation(); setContextMenu({ dateStr, itemId: w.id, item: w, label, x: e.clientX, y: e.clientY }) }}>
+                                  onContextMenu={menu}>
                                   <div className="flex items-center gap-1.5 min-w-0">
                                     <SportIcon type={w.type} size={12} color={color} />
                                     <span className="text-xs font-medium truncate min-w-0" style={{ color, textDecoration: cleared ? 'line-through' : undefined }}>{label}</span>
@@ -189,6 +215,7 @@ export default function MonthView({ todayDate, months, dividerRefs, todayRowRef,
                                   {w.tss > 0 && !cleared && !easedTo && (
                                     <p className="data-value text-[10px] font-semibold mt-0.5" style={{ color }}>~{w.tss}<span className="hidden sm:inline"> TSS</span></p>
                                   )}
+                                  {done && <PlanCompletion completion={done} />}
                                 </div>
                               )
                             })}

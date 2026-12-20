@@ -119,6 +119,26 @@ test.describe('signed in', () => {
     await expect(page.getByText(`${MONTHS[now.getMonth()]} ${now.getFullYear()}`, { exact: true }).first()).toBeVisible()
   })
 
+  // CIQ-210: a planned ride says how it went: to plan, partly, off plan, or missed.
+  test('Calendar: planned rides show how they went', async ({ page }) => {
+    const ago = n => { const d = new Date(); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+    const bike = (id, date, name, tss) => ({ id, date, kind: 'bike', name, plan_id: null, key_session: false,
+      structure: { blocks: [{ id: 1, type: 'recovery', durationMin: 75, ftpPct: 75 }], totalMin: 75, tss } })
+    await page.route(`${SUPABASE}/rest/v1/workouts**`, route => route.request().method() === 'GET'
+      ? route.fulfill({ json: [bike('w1', ago(1), 'Steady 75', 74), bike('w2', ago(2), 'Big day', 220), bike('w3', ago(7), 'Skipped spin', 50)] })
+      : route.fallback())
+    await page.goto('/athlete')
+    await page.getByRole('tab', { name: /^(Training & Racing )?Calendar$/ }).click()
+    await expect(page.getByLabel('Steady 75: To plan')).toBeVisible()
+    await expect(page.getByLabel('Big day: Off plan')).toBeVisible()
+    await expect(page.getByLabel('Skipped spin: Missed')).toBeVisible()
+    // One item a day: the ride is inside its planned workout, which opens both.
+    await page.getByLabel('Steady 75: To plan').click()
+    await expect(page.getByText('Planned', { exact: true })).toBeVisible()
+    await expect(page.getByText(/^Rode \d+ of 74 planned TSS/)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Open the planned workout' })).toBeVisible()
+  })
+
   // CIQ-199: a planned workout not ridden yet opens with Ride it now.
   test('Calendar: Ride it now on a planned workout', async ({ page }) => {
     const d = new Date()
