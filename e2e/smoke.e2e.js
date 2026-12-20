@@ -273,6 +273,33 @@ test.describe('signed in', () => {
     await view.getByRole('button', { name: 'Close' }).click()
   })
 
+  // CIQ-208: with Strava connected and allowed to add rides, the saved ride goes there by itself.
+  test('Ride it: the saved ride goes to Strava', async ({ page }) => {
+    await page.route('**/api/strava/status', route => route.fulfill({ json: { connected: true, name: 'Test Rider', canUpload: true } }))
+    let sent = null
+    await page.route('**/api/strava/upload/**', route => {
+      const body = route.request().postDataBuffer()
+      sent = { method: route.request().method(), url: route.request().url(), bytes: body?.length ?? 0, signature: body?.subarray(8, 12).toString() }
+      return route.fulfill({ json: { state: 'sent', uploadId: '7', activityId: '12345' } })
+    })
+    await page.clock.install()
+    await page.goto('/athlete')
+    await page.getByRole('button', { name: 'Ride it' }).first().click()
+    const view = page.getByRole('dialog', { name: 'Ride' })
+    const trainer = view.getByRole('listitem', { name: 'Smart trainer' })
+    await trainer.getByRole('button', { name: 'Connect' }).click()
+    await expect(trainer.getByText('rpm')).toBeVisible()
+    await view.getByRole('button', { name: 'Start ride' }).click()
+    for (let i = 0; i < 65; i++) await page.clock.runFor(1000)
+    await view.getByRole('button', { name: 'End ride' }).last().click()
+    await expect(view.getByText('On Strava.')).toBeVisible()
+    expect(sent.method).toBe('POST')
+    expect(sent.url).toMatch(/\/api\/strava\/upload\/\d{13}$/)
+    expect(sent.signature).toBe('.FIT')
+    expect(sent.bytes).toBeGreaterThan(500)
+    await expect(view.getByRole('link', { name: 'View on Strava' })).toHaveAttribute('href', 'https://www.strava.com/activities/12345')
+  })
+
   // CIQ-200: ended before a minute of pedaling, nothing is saved.
   test('Ride it: a ride under a minute is not saved', async ({ page }) => {
     await page.goto('/athlete')

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BUCKETS, SOURCES, WEARABLES, byBucket, healthSource, connectedCount, connectionRows, STRAVA_FULL, STRAVA_INSTEAD, STRAVA_LIMIT_HINT, STRAVA_OPEN, landingStatus } from './connections'
+import { BUCKETS, SOURCES, WEARABLES, byBucket, healthSource, connectedCount, connectionRows, STRAVA_FULL, STRAVA_INSTEAD, STRAVA_LIMIT_HINT, STRAVA_OPEN, STRAVA_RECONNECT, landingStatus } from './connections'
 
 const byKey = rows => Object.fromEntries(rows.map(r => [r.key, r]))
 const notConnected = { connected: false, configured: true }
@@ -78,6 +78,13 @@ describe('connectionRows', () => {
     expect(rows.whoop).toMatchObject({ line: 'Connected as Ada · since Nov 2, 2026', detail: 'Last nightly sync Dec 11, 2026' })
     expect(rows.zwift.line).toBe('Reading 1 ride file from Documents/Zwift/Activities')
     expect(connectedCount(Object.values(rows))).toBe(2) // Zwift's folder doesn't count as an app connected
+  })
+
+  it('offers Reconnect when Strava was connected without write access (CIQ-208)', () => {
+    const old = byKey(connectionRows({ strava: { connected: true, name: 'Ada R', canUpload: false } })).strava
+    expect(old).toMatchObject({ state: 'connected', reconnect: true, hint: STRAVA_RECONNECT })
+    const now = byKey(connectionRows({ strava: { connected: true, name: 'Ada R', canUpload: true } })).strava
+    expect(now.reconnect).toBeUndefined()
   })
 
   it('Garmin says when activity sharing is off at Garmin Connect (CIQ-39)', () => {

@@ -33,8 +33,8 @@ export default function ConnectionRow({ row, error, manage, onConnect, onDisconn
           <p className="text-[12px] leading-snug" style={muted}>{row.brings}</p>
           <p className="text-[11px] mt-1 leading-snug" style={{ color: connected ? 'var(--color-good-text)' : 'var(--color-text-muted)' }}>{row.line}</p>
         </div>
-        {row.canConnect && (
-          <button onClick={() => onConnect(row.key)} className="min-h-[36px] text-[12px] px-3 rounded font-semibold shrink-0" style={pill.blue}>Connect</button>
+        {(row.canConnect || (row.reconnect && onConnect)) && (
+          <button onClick={() => onConnect(row.key)} className="min-h-[36px] text-[12px] px-3 rounded font-semibold shrink-0" style={pill.blue}>{row.reconnect ? 'Reconnect' : 'Connect'}</button>
         )}
         {connected && row.canDisconnect && manage && (
           <button onClick={() => setConfirming(v => !v)} className="min-h-[36px] text-[12px] px-3 rounded font-medium shrink-0" style={pill.bad}>

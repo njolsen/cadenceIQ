@@ -25,9 +25,9 @@ export const SOURCES = [
   { key: 'zwift', bucket: 'indoor', short: 'Indoor rides', name: 'Zwift', icon: 'bike', kind: 'local', brings: 'Your Zwift rides, with Zwift\'s numbers: through Garmin Connect online, as .fit files you upload (many at once), or from the Zwift folder when CadenceIQ runs on your computer.',
     note: 'Zwift is the record for its indoor rides. It has no public API, so: in Zwift, open Settings → Connections and connect Garmin Connect; with Garmin Connect connected here, each Zwift ride then arrives as an indoor ride, counted as Zwift. For older rides, download the .fit files from your activities on zwift.com and upload them all at once with ↑ Upload .fit on the calendar. A Garmin or Strava copy of the same ride counts once, with Zwift\'s numbers.' },
   { key: 'upload', bucket: 'extra', short: 'Any ride file, or your whole history', name: 'Ride files', icon: 'upload', kind: 'upload', brings: 'A ride file from any device (↑ Upload .fit on the calendar), or your whole ride history from Garmin Connect\'s or Strava\'s export.' },
-  { key: 'strava', bucket: 'extra', short: 'Gear mileage, segments and your ride history', name: 'Strava', icon: 'activity', kind: 'oauth', brings: 'Extras only Strava has: your bikes\' mileage and your ride history (the last 2 years), plus rides from devices CadenceIQ doesn\'t connect to yet.',
+  { key: 'strava', bucket: 'extra', short: 'Gear mileage, segments and your ride history', name: 'Strava', icon: 'activity', kind: 'oauth', brings: 'Extras only Strava has: your bikes\' mileage and your ride history (the last 2 years), plus rides from devices CadenceIQ doesn\'t connect to yet. Rides you do in CadenceIQ\'s ride view go to your Strava by themselves.',
     note: 'Rides come from the device that recorded them (Garmin outdoors, Zwift indoors). Strava fills in your outdoor history until your first outdoor Garmin ride; after that, outdoor rides come from Garmin only. Zwift rides can come through Garmin Connect instead.',
-    leaving: 'CadenceIQ stops reading Strava, gives up its access there and deletes the rides it saved from Strava (Strava\'s terms). Garmin, Zwift, Whoop and uploaded rides stay.' },
+    leaving: 'CadenceIQ stops reading Strava, gives up its access there and deletes the rides it saved from Strava (Strava\'s terms). Garmin, Zwift, Whoop and uploaded rides stay, and rides already sent to Strava stay there.' },
   { key: 'whoop', bucket: 'wearable', short: 'Recovery, sleep and strain', name: 'Whoop', icon: 'heart-pulse', kind: 'oauth', brings: 'Recovery, HRV, sleep and strain, for your daily readiness, plus the calories and strain of each ride.',
     note: 'Whoop is the record for health: recovery, sleep, calories and strain. Its workouts don\'t show as rides; the ride comes from your Garmin or Zwift.',
     leaving: 'CadenceIQ stops reading Whoop. Recovery days already saved stay.' },
@@ -81,6 +81,7 @@ const fmtDay = day => fmtDate(`${day}T12:00:00`) // a 'YYYY-MM-DD' date, never s
 export const STRAVA_FULL = 'Strava isn\'t taking new riders for CadenceIQ yet'
 export const STRAVA_INSTEAD = 'Your rides can come in without it: connect Garmin Connect (Zwift can send its rides to Garmin Connect too), or upload a .fit file from any device on the calendar.'
 export const STRAVA_WAITING = 'Saved: this row will say when Strava has room'
+export const STRAVA_RECONNECT = 'Reconnect to let CadenceIQ add the rides you do in its ride view to your Strava.'
 export const STRAVA_OPEN = 'Strava has room now: connect when you\'re ready'
 // No limit set on the server: Connect shows, with a word on what to do if Strava says no.
 export const STRAVA_LIMIT_HINT = 'If Strava says "Limit of connected athletes exceeded", come back here and use Garmin or a .fit upload.'
@@ -113,7 +114,10 @@ export function connectionRows({ strava, whoop, google, zwift, garmin, apple, ou
     if (st === null) return { ...s, state: 'unreachable', line: 'Can\'t reach the CadenceIQ server' }
     if (st.connected) {
       const since = st.connectedAt ? ` · since ${fmtDate(st.connectedAt)}` : ''
-      return { ...s, state: 'connected', line: st.name ? `Connected as ${st.name}${since}` : `Connected${since}`, canDisconnect: true, detail: detailFor(s.key, stravaSync, lastRuns[s.key], st), alert: streakAlert(lastRuns[s.key]?.failedNights, s.key === 'strava') }
+      // Connected before Strava was asked for write access (CIQ-208): Reconnect lets rides go there.
+      const reconnect = s.key === 'strava' && st.canUpload === false
+      return { ...s, state: 'connected', line: st.name ? `Connected as ${st.name}${since}` : `Connected${since}`, canDisconnect: true, detail: detailFor(s.key, stravaSync, lastRuns[s.key], st), alert: streakAlert(lastRuns[s.key]?.failedNights, s.key === 'strava'),
+        ...(reconnect ? { reconnect: true, hint: STRAVA_RECONNECT } : {}) }
     }
     if (st.configured === false) return { ...s, state: 'not_set_up', line: 'Not set up on this server yet' }
     if (s.key === 'strava' && st.full) return { ...s, state: 'full', line: STRAVA_FULL, instead: STRAVA_INSTEAD, waiting: Boolean(stravaWaiting) }

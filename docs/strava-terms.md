@@ -19,7 +19,7 @@ three pages once and tick the open questions below.**
 | Attribution ("Powered by Strava" / "Compatible with Strava") is **optional**; if shown, the official logos, unmodified. | CadenceIQ shows no Strava logos. Strava is named in plain text only ("Rides from Strava", "Comes through Strava"). |
 | Don't suggest the app is **made or endorsed by Strava**; don't use Strava in the app's name. | The name is CadenceIQ; the terms page says Strava, Whoop, Google and BikeReg are separate services that don't make or endorse it. |
 | The **Connect with Strava** button, when used, links to Strava's OAuth authorize URL. | Connect goes to `https://www.strava.com/oauth/authorize` (`getAuthUrl()`). The button is the app's own "Connect" button, not Strava's artwork: see open question 2. |
-| Ask only for the access needed. | `read,activity:read_all` (private rides count toward training load); the callback refuses a connection without activity access. |
+| Ask only for the access needed. | `read,activity:read_all` (private rides count toward training load) and `activity:write` (CIQ-208: rides done in CadenceIQ's ride view are uploaded to the rider's own Strava, nothing else is written); the callback refuses a connection without activity access, and the granted scope is kept with the connection, so a rider who unticks write just isn't offered uploads. |
 | Stay within rate limits. | 100 requests / 15 min and 1,000 a day per app; a 2-year import is a few pages of 200, the nightly job one or two per rider. Segment results (CIQ-117) cost one detailed-activity call per ride, made only when the rider opens a ride from the last 90 days, saved on the ride's row (asked again hourly only on the ride's first day, while Strava is still ranking it), and a rate-limited answer shows a note, never an error. |
 | A new app may connect only as many athletes as its **capacity** on Strava's My API Application page (1 until upgraded; Strava shows "Limit of connected athletes exceeded" on its own page past it). | Raised to 10 on 14 December 2026 (CIQ-139). The server's `STRAVA_ATHLETE_LIMIT` holds the same number: once that many riders are connected, the others see Garmin and .fit upload instead of Connect (CIQ-140, `server/stravaCapacity.cjs`). Raise both together. |
 | Standard-tier access needs an **active Strava subscription** for apps under 10,000 users (2026). | The owner's developer account; nothing in the code. |
@@ -31,6 +31,10 @@ are the rider's own files, not data from Strava's API, so they're saved as ordin
 (`source = 'upload'`) and treated like any uploaded .fit file, the AI coach included. Only the
 ride files are read (opened in the browser, sent one at a time, not kept); the archive's photos
 and other files are never sent.
+
+## Uploads to Strava (CIQ-208)
+
+A ride the rider does in CadenceIQ's ride view goes to their own Strava through the uploads API, as a FIT file built from the ride's recording (`server/stravaUpload.cjs`), marked as a trainer ride and named after the workout. Only the rider's own `source = 'cadenceiq'` rides can be sent (checked on the server), each once: the Strava upload and activity id are kept on the ride (`activities.raw.strava`) and cleared when the rider disconnects or revokes access. The ride is the rider's own data from CadenceIQ, so the CadenceIQ ride stays the record (and may go to the coach); the Strava copy that comes back with the next import is Strava data like any other and merges into it. A sent ride links with "View on Strava".
 
 ## Open questions for the owner
 

@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react'
 import { Check, Download } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { clock } from '../../lib/ride/ride'
-import { RECORD, longEnough, samplesSummary } from '../../lib/ride/rideRecord'
+import { RECORD, longEnough, rideToFit, samplesSummary } from '../../lib/ride/rideRecord'
 import { formatTss } from '../../lib/tss'
 import { canSaveRides, downloadFit, saveIndoorRide } from '../../services/indoorRideApi'
+import StravaSend from './StravaSend'
 
 const muted = { color: 'var(--color-text-muted)' }
 
@@ -19,7 +20,8 @@ function Stat({ label, value, unit }) {
 
 // After a ride (CIQ-199): what was ridden. It's saved to the rider's rides at once (CIQ-200), so
 // the calendar, readiness and the journal count it; a ride under a minute isn't. Download .fit
-// gives the ride as a FIT file for Strava, Garmin Connect and the rest.
+// gives the ride as a FIT file for Garmin Connect and the rest; with Strava connected, the saved
+// ride goes there by itself (CIQ-208).
 export default function RideSummary({ workout, record, ftp, onClose }) {
   const { user } = useAuth()
   const userId = user?.id ?? null
@@ -68,6 +70,9 @@ export default function RideSummary({ workout, record, ftp, onClose }) {
           {status === 'short' && <p style={muted}>Rides under {RECORD.MIN_SAVE_S / 60} minute of pedaling aren't saved.</p>}
           {status === 'local' && <p style={muted}>Sign in to save rides. You can still download this one.</p>}
         </div>
+        {status === 'saved' && (
+          <StravaSend auto externalId={String(record.startMs)} getFit={() => rideToFit({ startMs: record.startMs, samples, ftp })} />
+        )}
 
         <div className="flex flex-col sm:flex-row gap-2">
           {samples.length > 0 && (

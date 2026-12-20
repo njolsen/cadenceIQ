@@ -15,7 +15,8 @@ const API_BASE  = 'https://www.strava.com/api/v3'
 const AUTH_URL  = 'https://www.strava.com/oauth/authorize'
 const TOKEN_URL = 'https://www.strava.com/oauth/token'
 const DEAUTH_URL = 'https://www.strava.com/oauth/deauthorize'
-const SCOPE     = 'read,activity:read_all'   // read_all includes rides marked private
+// read_all includes rides marked private; write lets rides done in CadenceIQ go to Strava (CIQ-208)
+const SCOPE     = 'read,activity:read_all,activity:write'
 const PER_PAGE  = 200                         // Strava's maximum
 const MAX_PAGES = 30                          // 6,000 activities: a safety stop, not a real limit
 
@@ -99,7 +100,8 @@ async function connectStrava(code, scope) {
   const data = await tokenRequest({ grant_type: 'authorization_code', code })
   st.session = {
     ...tokensFrom(data),
-    profile:     data.athlete ? { first_name: data.athlete.firstname, last_name: data.athlete.lastname } : null,
+    // The granted scope rides along in the profile: Strava lets the athlete untick write (CIQ-208).
+    profile:     { ...(data.athlete ? { first_name: data.athlete.firstname, last_name: data.athlete.lastname } : {}), scope: String(scope) },
     connectedAt: new Date().toISOString(),
     accountId:   data.athlete?.id != null ? String(data.athlete.id) : null, // maps webhook events (CIQ-97)
   }
@@ -132,9 +134,15 @@ async function getStravaStatus() {
   const p = s.profile ?? (s.athlete && { first_name: s.athlete.firstname, last_name: s.athlete.lastname })
   return {
     connected:   true,
-    name:        p ? [p.first_name, p.last_name].filter(Boolean).join(' ') : 'Strava athlete',
+    name:        p?.first_name || p?.last_name ? [p.first_name, p.last_name].filter(Boolean).join(' ') : 'Strava athlete',
     connectedAt: s.connectedAt ?? null,
+    canUpload:   String(s.profile?.scope || '').split(',').includes('activity:write'), // CIQ-208
   }
+}
+
+// The scope the rider granted, or '' for a connection made before CIQ-208 (read only).
+async function stravaScope() {
+  return String((await getSession())?.profile?.scope || '')
 }
 
 // The rider's Strava athlete id, for webhook events (CIQ-97). Connections made before CIQ-97
@@ -181,6 +189,7 @@ async function deleteStravaRides(db, userId) {
 // nightly job on a refused refresh token, the webhook on a deauthorization, CIQ-97).
 async function forgetStravaRider(db, userId) {
   await deleteStravaRides(db, userId)
+  await require('./stravaUpload.cjs').forgetSentRides(db, userId) // loaded here: it requires this file
   const { error } = await db.from('integration_tokens').delete().eq('user_id', userId).eq('provider', 'strava')
   if (error) throw new Error('Could not remove strava tokens')
 }
@@ -190,7 +199,10 @@ async function forgetStravaRider(db, userId) {
 async function disconnectStrava() {
   const token = (await getSession())?.accessToken
   const st = riders.current()
-  if (st.store.kind === 'db') await deleteStravaRides(getAdmin(), st.store.userId)
+  if (st.store.kind === 'db') {
+    await deleteStravaRides(getAdmin(), st.store.userId)
+    await require('./stravaUpload.cjs').forgetSentRides(getAdmin(), st.store.userId)
+  }
   await st.store.clear()
   st.session = null
   st.activityCache.clear()
@@ -215,6 +227,18 @@ async function stravaFetch(pathname, params = {}) {
     throw Object.assign(new Error('Strava rate limit reached (100 requests per 15 min). Try again later'), { status: 429 })
   }
   if (!res.ok) throw Object.assign(upstreamError('Strava API', res.status, await res.text()), { status: res.status })
+  return res.json()
+}
+
+// A request to Strava's API with the rider's token (uploads, CIQ-208): init as for fetch().
+// Errors carry .status like stravaFetch's.
+async function stravaRequest(pathname, init = {}) {
+  const token = await getAccessToken()
+  const res = await fetch(`${API_BASE}${pathname}`, { ...init, headers: { ...(init.headers ?? {}), Authorization: `Bearer ${token}` } })
+  if (res.status === 429) {
+    throw Object.assign(new Error('Strava rate limit reached. Try again in a few minutes'), { status: 429 })
+  }
+  if (!res.ok) throw Object.assign(upstreamError('Strava API', res.status, await res.text()), { status: res.status >= 500 ? 502 : res.status })
   return res.json()
 }
 
@@ -335,5 +359,7 @@ module.exports = {
   getStravaHistory,
   mapActivity,
   stravaFetch,
+  stravaRequest,
+  stravaScope,
   currentRider,
 }
