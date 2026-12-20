@@ -81,6 +81,7 @@ const fmtDay = day => fmtDate(`${day}T12:00:00`) // a 'YYYY-MM-DD' date, never s
 export const STRAVA_FULL = 'Strava isn\'t taking new riders for CadenceIQ yet'
 export const STRAVA_INSTEAD = 'Your rides can come in without it: connect Garmin Connect (Zwift can send its rides to Garmin Connect too), or upload a .fit file from any device on the calendar.'
 export const STRAVA_WAITING = 'Saved: this row will say when Strava has room'
+export const STRAVA_RECONNECT = 'Reconnect to let CadenceIQ add the rides you do in its ride view to your Strava.'
 export const STRAVA_OPEN = 'Strava has room now: connect when you\'re ready'
 // No limit set on the server: Connect shows, with a word on what to do if Strava says no.
 export const STRAVA_LIMIT_HINT = 'If Strava says "Limit of connected athletes exceeded", come back here and use Garmin or a .fit upload.'
@@ -113,7 +114,10 @@ export function connectionRows({ strava, whoop, google, zwift, garmin, apple, ou
     if (st === null) return { ...s, state: 'unreachable', line: 'Can\'t reach the CadenceIQ server' }
     if (st.connected) {
       const since = st.connectedAt ? ` · since ${fmtDate(st.connectedAt)}` : ''
-      return { ...s, state: 'connected', line: st.name ? `Connected as ${st.name}${since}` : `Connected${since}`, canDisconnect: true, detail: detailFor(s.key, stravaSync, lastRuns[s.key], st), alert: streakAlert(lastRuns[s.key]?.failedNights, s.key === 'strava') }
+      // Connected before Strava was asked for write access (CIQ-208): Reconnect lets rides go there.
+      const reconnect = s.key === 'strava' && st.canUpload === false
+      return { ...s, state: 'connected', line: st.name ? `Connected as ${st.name}${since}` : `Connected${since}`, canDisconnect: true, detail: detailFor(s.key, stravaSync, lastRuns[s.key], st), alert: streakAlert(lastRuns[s.key]?.failedNights, s.key === 'strava'),
+        ...(reconnect ? { reconnect: true, hint: STRAVA_RECONNECT } : {}) }
     }
     if (st.configured === false) return { ...s, state: 'not_set_up', line: 'Not set up on this server yet' }
     if (s.key === 'strava' && st.full) return { ...s, state: 'full', line: STRAVA_FULL, instead: STRAVA_INSTEAD, waiting: Boolean(stravaWaiting) }
