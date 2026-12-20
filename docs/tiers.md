@@ -47,7 +47,7 @@ AI allowances are checked against cost: a rider who uses the whole allowance sho
 20% of the price in AI (Base about $2.40 a month, Peak about $4.40). Chat starts on the small
 model and hands over to the bigger one when needed (CIQ-153); Peak's stronger models and the
 per-tier checks come with CIQ-160. The gate (below) is CIQ-158; the comparison riders see is
-CIQ-161. Billing is CIQ-42.
+CIQ-161 (below). Billing is CIQ-42.
 
 ## How a rider's tier is decided (CIQ-157)
 
@@ -58,6 +58,16 @@ CIQ-161. Billing is CIQ-42.
   `src/lib/tiers.js`). No grant, or every grant ended, = **Free**. A grant ending never deletes
   anything the rider saved.
 - Feedback records the sender's tier at the time (set by the database from their grants).
+
+## The comparison riders see (CIQ-161)
+
+`src/components/PlanCompare.jsx` draws Free / Base / Peak from `FEATURES`, `PRICES` and `TIERS`
+in `src/lib/tiers.js`, so nothing is typed twice: a card per plan (tagline, `priceLine()`, what
+starts at that plan from `tierHighlights()`), the beta note, and **Compare every feature**, a table
+built with `compareCell()`. Anything with `coming` is marked Coming. It shows on the landing page
+(`#plans`, `sections/landing/LandingPlans.jsx`), on the account home under Your plan (`#plans`,
+with the rider's own plan marked) and behind every lock (Compare plans → `/account#plans`). The
+words say only what the app does today; a feature that isn't built stays `coming` until it is.
 
 ## The gate (CIQ-158)
 

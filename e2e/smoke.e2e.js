@@ -29,6 +29,14 @@ test.describe('signed out', () => {
     await page.goto('/')
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Coaching that knows how you slept')
     await expect(page.getByRole('link', { name: 'Sign in' }).first()).toBeVisible()
+    // CIQ-161: the plans, from lib/tiers.js
+    const plans = page.getByRole('region', { name: 'Plans' })
+    await plans.scrollIntoViewIfNeeded()
+    for (const name of ['Free', 'Base', 'Peak']) await expect(plans.getByRole('listitem', { name })).toBeVisible()
+    await expect(plans.getByText('$12', { exact: true })).toBeVisible()
+    await plans.getByText('Compare every feature').click()
+    await expect(plans.getByRole('table')).toBeVisible()
+    await expect(plans.getByText('Coming').first()).toBeVisible()
   })
 
   test('sign-in screen', async ({ page }) => {
@@ -194,6 +202,10 @@ for (const [tier, name] of [['free', 'Free'], ['base', 'Base'], ['peak', 'Peak']
       await page.goto('/account')
       const plan = page.getByRole('region', { name: 'Your plan' })
       await expect(plan.getByText(name, { exact: true })).toBeVisible()
+      // CIQ-161: the comparison marks the rider's own plan
+      const compare = page.getByRole('region', { name: 'Compare plans' })
+      await expect(compare.getByRole('listitem', { name }).getByText('Your plan', { exact: true })).toBeVisible()
+      await expect(compare.getByText('Your plan', { exact: true })).toHaveCount(1)
     })
 
     test('Analytics ranges', async ({ page }) => {
@@ -203,7 +215,9 @@ for (const [tier, name] of [['free', 'Free'], ['base', 'Base'], ['peak', 'Peak']
       const sixMonths = page.getByRole('button', { name: '6M' })
       if (tier === 'free') {
         await expect(sixMonths).toBeDisabled()
-        await expect(page.getByRole('link', { name: 'Compare plans' })).toBeVisible()
+        await page.getByRole('link', { name: 'Compare plans' }).click()
+        await expect(page).toHaveURL(/\/account#plans$/)
+        await expect(page.getByRole('region', { name: 'Compare plans' })).toBeInViewport()
       } else {
         await sixMonths.click()
         await expect(sixMonths).toHaveAttribute('aria-pressed', 'true')
