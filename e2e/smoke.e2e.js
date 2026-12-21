@@ -223,6 +223,42 @@ test.describe('signed in', () => {
     expect(removed).toEqual({ target: 'p1', from_date: iso(0) })
   })
 
+  // CIQ-219: an uploaded plan's settings change before its sessions are added.
+  test('Calendar: adjust an uploaded plan before adding it', async ({ page }) => {
+    let created = null
+    await page.route(`${SUPABASE}/rest/v1/rpc/create_training_plan`, route => {
+      created = JSON.parse(route.request().postData())
+      route.fulfill({ json: 'p9' })
+    })
+    const csv = [
+      'type,week,day,title,sport,duration,structure,key,tss,notes',
+      'plan,,,Spring build,,,,,,',
+      'phase,1-2,,Base,,,,,,',
+      '1,Tue,Sweet spot,bike,1:00,15m Z2; 2x(10m 90%; 5m Z1); 15m Z2,yes,,',
+      '1,Thu,Endurance,bike,1:00,60m Z2,,,',
+      '1,Thu,Strength,gym,0:45,,,,',
+      '2,Sat,Long ride,bike,3:00,3h Z2,,,',
+    ].map(l => (l.startsWith('1,') || l.startsWith('2,') ? `,${l}` : l)).join('\n')
+    await page.goto('/athlete')
+    await page.getByRole('tab', { name: /^(Training & Racing )?Calendar$/ }).click()
+    await page.getByRole('button', { name: 'Upload my plan' }).first().click()
+    await page.getByLabel('Plan file').setInputFiles({ name: 'spring.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) })
+    const settings = page.getByRole('group', { name: 'Plan settings' })
+    await expect(settings.getByLabel('Plan name')).toHaveValue('Spring build')
+    await settings.getByLabel('Plan name').fill('My spring')
+    await settings.getByLabel('Move Thu to').selectOption('Wed')
+    await settings.getByLabel('Strength sessions').uncheck()
+    await expect(page.getByText('Adjusted: Thu → Wed · 1 strength session left out')).toBeVisible()
+    await page.getByRole('button', { name: /^Add 3 sessions/ }).click()
+    await expect.poll(() => created).not.toBe(null)
+    expect(created.plan.name).toBe('My spring')
+    const start = new Date(`${created.plan.start_date}T12:00:00`)
+    const wed = new Date(start); wed.setDate(start.getDate() + 2)
+    const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    expect(created.sessions.find(s => s.name === 'Endurance').date).toBe(iso(wed))
+    expect(created.sessions.some(s => s.kind === 'gym')).toBe(false)
+  })
+
   // CIQ-199: a planned workout not ridden yet opens with Ride it now.
   test('Calendar: Ride it now on a planned workout', async ({ page }) => {
     const d = new Date()

@@ -6,6 +6,8 @@ import { aiReadPlan, loadPlanAiStatus } from '../../../../services/planAiApi'
 import AllowanceMeter from '../../../../components/AllowanceMeter'
 import PlanCheck from './PlanCheck'
 import PlanAdd from './PlanAdd'
+import PlanSettings from './PlanSettings'
+import { NO_SETTINGS, adjustDraft, settingsSummary } from './planSettings'
 import Locked from '../../../../components/Locked'
 import { useFeature } from '../../../../hooks/useTier'
 import TargetCtlField from '../TargetCtlField'
@@ -43,6 +45,8 @@ export default function PlanUpload({ races, workouts, today, built, ctl, onSave,
   const [status, setStatus] = useState(built ? 'ready' : 'idle') // idle | reading | ready | error
   const [error, setError] = useState(null)
   const [draft, setDraft] = useState(built ?? null)
+  const [settings, setSettings] = useState(NO_SETTINGS) // the plan's big inputs, laid over the draft (CIQ-219)
+  const [reads, setReads] = useState(0) // a new read starts Plan settings afresh
   const [ai, setAi] = useState({ on: false, message: null })
   const aiGate = useFeature('aiPlans')
   const nextMonday = useMemo(() => { const m = mondayOf(today); return m === today ? today : addDays(m, 7) }, [today])
@@ -67,7 +71,7 @@ export default function PlanUpload({ races, workouts, today, built, ctl, onSave,
 
   async function choose(f) {
     if (!f) return
-    setFile({ name: f.name }); setDraft(null); setError(null); setSaveError(null)
+    setFile({ name: f.name }); setDraft(null); setError(null); setSaveError(null); setSettings(NO_SETTINGS); setReads(n => n + 1)
     if (f.size > MAX_BYTES) { setStatus('error'); setError({ text: 'That file is over 10 MB: a plan table is much smaller. Is it the right file?' }); return }
     setStatus('reading')
     let buffer = null
@@ -90,26 +94,28 @@ export default function PlanUpload({ races, workouts, today, built, ctl, onSave,
       const csv = await aiReadPlan(await planText(file.name, file.buffer), file.name)
       const plan = readPlan(parseDelimited(csv), file.name)
       if (!plan.ok) { setStatus('error'); setError({ text: `The AI's version couldn't be read either: ${plan.reason}`, format: true, tried: true }); return }
-      setDraft({ ...plan, source: 'ai-read' }); setStatus('ready')
+      setDraft({ ...plan, source: 'ai-read' }); setSettings(NO_SETTINGS); setReads(n => n + 1); setStatus('ready')
     } catch (e) {
       setStatus('error'); setError({ text: e.message, format: true })
     }
   }
 
-  const placement = useMemo(() => (draft ? placePlan(draft, { startDate, today, workouts, races, keepExisting }) : null),
-    [draft, startDate, today, workouts, races, keepExisting])
+  const plan = useMemo(() => (draft ? adjustDraft(draft, settings) : null), [draft, settings])
+  const placement = useMemo(() => (plan ? placePlan(plan, { startDate, today, workouts, races, keepExisting }) : null),
+    [plan, startDate, today, workouts, races, keepExisting])
+  const changes = draft ? settingsSummary(draft, settings) : []
 
   const goalRace = upcoming.find(r => r.id === goalRaceId) ?? null
-  const taper = placement && goalRace ? taperDays({ phases: draft.phases, planStart: placement.planStart, raceDate: goalRace.date }) : undefined
+  const taper = placement && goalRace ? taperDays({ phases: plan.phases, planStart: placement.planStart, raceDate: goalRace.date }) : undefined
 
   async function add() {
     setSaving(true); setSaveError(null)
-    const plan = {
-      name: draft.name.slice(0, 120), startDate: placement.planStart, weeksCount: Math.min(104, placement.weeksCount),
-      goalRaceId: goalRaceId || null, sourceFile: ['built', 'ai-built'].includes(draft.source) ? null : file.name.slice(0, 255), phases: draft.phases, weeks: draft.weeks,
+    const saved = {
+      name: plan.name.slice(0, 120), startDate: placement.planStart, weeksCount: Math.min(104, placement.weeksCount),
+      goalRaceId: goalRaceId || null, sourceFile: ['built', 'ai-built'].includes(draft.source) ? null : file.name.slice(0, 255), phases: plan.phases, weeks: plan.weeks,
       ctlTarget: goalRace && target !== '' ? ctlPath({ ctl, today, target, raceDate: goalRace.date, taper }) : null,
     }
-    const err = await onSave(plan, placement.toAdd)
+    const err = await onSave(saved, placement.toAdd)
     if (err) { setSaveError(err); setSaving(false) }
   }
 
@@ -189,13 +195,18 @@ export default function PlanUpload({ races, workouts, today, built, ctl, onSave,
           </Card>
 
           <Card n={2} title={built ? 'Check your plan' : 'Check what we read'} active={Boolean(draft)}>
-            {draft ? <PlanCheck draft={draft} ftp={profile.ftp} onEdit={(ref, fields) => setDraft(d => editSession(d, ref, fields))} onAddFtpTest={() => setDraft(addFtpTest)} />
+            {draft && (
+              <PlanSettings key={reads} draft={draft} settings={settings} onChange={setSettings}
+                startDate={startDate} onStartDate={setStartDate} goalRace={goalRace} today={today} />
+            )}
+            {draft ? <PlanCheck draft={plan} original={draft} ftp={profile.ftp} onEdit={(ref, fields) => setDraft(d => editSession(d, ref, fields))} onAddFtpTest={() => setDraft(addFtpTest)} />
               : <p className="text-[13px]" style={muted}>Weeks, phases and sessions show here once your file is read. Nothing is saved until you add it.</p>}
           </Card>
 
           <Card n={3} title="Add to my calendar" active={Boolean(draft)}>
             {placement ? (
               <>
+                {changes.length > 0 && <p className="text-[12px]" style={muted}>Adjusted: {changes.join(' · ')}</p>}
                 <TargetCtlField value={target} onChange={setTarget} ctl={ctl} today={today} race={goalRace} taper={taper} />
                 <PlanAdd placement={placement} keepExisting={keepExisting} onKeepExisting={setKeepExisting} onAdd={add} saving={saving} error={saveError} />
               </>

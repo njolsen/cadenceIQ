@@ -1,0 +1,161 @@
+import { useState } from 'react'
+import { PLAN_DAYS } from '../../../../lib/planFormat'
+import { cleanPhases, cleanTarget, doubledDays, offBikeCounts, planDays, shortDay, startForRace, weekOfDate } from './planSettings'
+import { addDays, mondayOf } from './planRead'
+
+const muted = { color: 'var(--color-text-muted)' }
+const input = 'min-h-[36px] rounded-lg px-2 text-[13px] w-full'
+const box = { border: 'var(--border)', backgroundColor: 'var(--color-surface)', color: 'var(--color-text)' }
+const OFF_BIKE = [['gym', 'Strength sessions'], ['mobility', 'Mobility sessions']]
+
+function Part({ title, children }) {
+  return (
+    <div className="flex flex-col gap-1.5 pt-2.5" style={{ borderTop: 'var(--border)' }}>
+      <p className="text-[13px] font-semibold">{title}</p>
+      {children}
+    </div>
+  )
+}
+
+// The top of Check (CIQ-219): the plan's big inputs, to look over and change before adding:
+// name, when it runs against the goal event, which day each of the file's days lands on, the
+// off-bike sessions, phases and weekly targets. draft: the plan as read (and edited);
+// settings: planSettings.js, laid over it by adjustDraft(). Keyed by the file, so a new file
+// starts from what it says.
+export default function PlanSettings({ draft, settings, onChange, startDate, onStartDate, goalRace, today }) {
+  const [rows, setRows] = useState(() => (settings.phases ?? draft.phases).map(p => ({ ...p })))
+  const [phaseError, setPhaseError] = useState(null)
+  const [showTargets, setShowTargets] = useState(false)
+  const set = patch => onChange({ ...settings, ...patch })
+
+  const days = planDays(draft)
+  const doubled = doubledDays(draft, settings.dayMap)
+  const counts = offBikeCounts(draft)
+  const start = draft.allDated ? draft.datedStart : mondayOf(startDate)
+  const end = addDays(start, draft.weeksCount * 7 - 1)
+  const raceWeek = goalRace ? weekOfDate(start, goalRace.date) : null
+  const lineUp = goalRace ? startForRace(draft, goalRace.date) : null
+  const pastWeeks = lineUp && lineUp < mondayOf(today) ? Math.round((new Date(`${mondayOf(today)}T12:00:00`) - new Date(`${lineUp}T12:00:00`)) / (7 * 86400000)) : 0
+  const fileTarget = w => draft.weeks.find(x => x.week === w)?.tssTarget ?? null
+  const targetValue = w => (w in settings.targets ? settings.targets[w] : fileTarget(w)) ?? ''
+  const setCount = Array.from({ length: draft.weeksCount }, (_, i) => i + 1).filter(w => targetValue(w) !== '').length
+
+  function moveDay(from, to) {
+    const dayMap = { ...settings.dayMap }
+    if (to === from) delete dayMap[from]
+    else dayMap[from] = to
+    set({ dayMap })
+  }
+  function editPhase(i, patch) {
+    const next = rows.map((r, j) => (j === i ? { ...r, ...patch } : r))
+    setRows(next)
+    const { phases, error } = cleanPhases(next, draft.weeksCount)
+    setPhaseError(error)
+    if (phases) set({ phases })
+  }
+  function resetPhases() {
+    setRows(draft.phases.map(p => ({ ...p }))); setPhaseError(null); set({ phases: null })
+  }
+  function setTarget(w, v) {
+    const t = cleanTarget(v)
+    if (t === undefined) return
+    const targets = { ...settings.targets }
+    if (t === fileTarget(w)) delete targets[w]
+    else targets[w] = t
+    set({ targets })
+  }
+
+  return (
+    <div className="flex flex-col gap-2.5 rounded-lg px-3 py-3" style={{ border: 'var(--border)' }} aria-label="Plan settings" role="group">
+      <p className="section-title">Plan settings</p>
+      <label className="flex flex-col gap-1 text-[12px]" style={{ color: 'var(--color-icon)' }}>Name
+        <input value={settings.name ?? draft.name} maxLength={120} aria-label="Plan name"
+          onChange={e => set({ name: e.target.value })} className={input} style={box} />
+      </label>
+
+      <Part title="When it runs">
+        <p className="text-[12px]" style={{ color: 'var(--color-icon)' }}>
+          Week 1 starts {shortDay(start)}; week <span className="data-value">{draft.weeksCount}</span> ends {shortDay(end)}.
+        </p>
+        {goalRace && (raceWeek === draft.weeksCount ? (
+          <p className="text-[12px]" style={{ color: 'var(--color-good-text)' }}>✓ {goalRace.name} is in the last week.</p>
+        ) : (
+          <div className="flex flex-col gap-1.5">
+            <p className="text-[12px]" style={{ color: 'var(--color-medium-text)' }}>
+              {goalRace.name} is {raceWeek === 0 ? 'before the plan starts' : raceWeek > draft.weeksCount ? `${raceWeek - draft.weeksCount} week${raceWeek - draft.weeksCount === 1 ? '' : 's'} after it ends` : `in week ${raceWeek} of ${draft.weeksCount}`}.
+            </p>
+            {lineUp && (
+              <button onClick={() => onStartDate(lineUp)} className="btn-ghost min-h-[36px] self-start text-[12px]">Line up the last week with {goalRace.name}</button>
+            )}
+            {lineUp && pastWeeks > 0 && <p className="text-[12px]" style={muted}>That starts {pastWeeks} week{pastWeeks === 1 ? '' : 's'} back: those weeks are skipped.</p>}
+          </div>
+        ))}
+        {draft.allDated && <p className="text-[12px]" style={muted}>Your file gives dates, so it runs on them.</p>}
+      </Part>
+
+      {days.length > 0 && (
+        <Part title="Training days">
+          <p className="text-[12px]" style={muted}>Move a day of the plan to the day you ride: every session on it moves, in its own week.</p>
+          <div className="grid grid-cols-2 gap-1.5">
+            {days.map(d => (
+              <label key={d} className="flex items-center gap-1.5 text-[12px]" style={{ color: 'var(--color-icon)' }}>
+                <span className="w-11 shrink-0 whitespace-nowrap">{PLAN_DAYS[d]} →</span>
+                <select value={settings.dayMap[d] ?? d} onChange={e => moveDay(d, Number(e.target.value))} className={input} style={box} aria-label={`Move ${PLAN_DAYS[d]} to`}>
+                  {PLAN_DAYS.map((name, i) => <option key={name} value={i}>{name}</option>)}
+                </select>
+              </label>
+            ))}
+          </div>
+          {doubled.map(x => (
+            <p key={x.day} className="text-[12px]" style={{ color: 'var(--color-medium-text)' }}>{PLAN_DAYS[x.day]} gets the sessions of {x.from.map(d => PLAN_DAYS[d]).join(' and ')}.</p>
+          ))}
+        </Part>
+      )}
+
+      {Object.keys(counts).length > 0 && (
+        <Part title="Off the bike">
+          {OFF_BIKE.filter(([k]) => counts[k]).map(([k, label]) => (
+            <label key={k} className="flex items-center gap-2 text-[13px]">
+              <input type="checkbox" checked={!settings.skip.includes(k)} style={{ accentColor: 'var(--color-blue)' }}
+                onChange={e => set({ skip: e.target.checked ? settings.skip.filter(x => x !== k) : [...settings.skip, k] })} />
+              {label} <span className="data-value" style={muted}>{counts[k]}</span>
+            </label>
+          ))}
+        </Part>
+      )}
+
+      {rows.length > 0 && (
+        <Part title="Phases">
+          {rows.map((p, i) => (
+            <div key={i} className="grid grid-cols-[1fr_52px_52px] gap-1.5 items-center">
+              <input value={p.name} onChange={e => editPhase(i, { name: e.target.value })} aria-label={`Phase ${i + 1} name`} className={input} style={box} />
+              <input type="number" min="1" max={draft.weeksCount} value={p.startWeek} onChange={e => editPhase(i, { startWeek: e.target.value })} aria-label={`${p.name} first week`} className={input} style={box} />
+              <input type="number" min="1" max={draft.weeksCount} value={p.endWeek} onChange={e => editPhase(i, { endWeek: e.target.value })} aria-label={`${p.name} last week`} className={input} style={box} />
+            </div>
+          ))}
+          <p className="text-[11px]" style={muted}>Name · first week · last week. Names like Base, Build, Peak and Taper set how hard each day may be.</p>
+          {phaseError && <p className="text-[12px]" style={{ color: 'var(--color-bad-text)' }}>{phaseError} Not applied yet.</p>}
+          {settings.phases && <button onClick={resetPhases} className="text-[12px] font-semibold self-start" style={{ color: 'var(--color-blue-text)' }}>Back to the file&apos;s phases</button>}
+        </Part>
+      )}
+
+      <Part title="Weekly targets">
+        <button onClick={() => setShowTargets(v => !v)} className="text-[12px] font-semibold self-start" style={{ color: 'var(--color-blue-text)' }} aria-expanded={showTargets}>
+          {showTargets ? 'Hide targets' : `${setCount ? `${setCount} of ${draft.weeksCount} weeks have a TSS target` : 'No week has a TSS target'} · Change`}
+        </button>
+        {showTargets && (
+          <>
+            <div className="grid grid-cols-4 gap-1.5">
+              {Array.from({ length: draft.weeksCount }, (_, i) => i + 1).map(w => (
+                <label key={w} className="flex flex-col gap-0.5 text-[11px]" style={muted}>Wk {w}
+                  <input type="number" min="0" max="3000" value={targetValue(w)} onChange={e => setTarget(w, e.target.value)} aria-label={`Week ${w} TSS target`} className={`${input} data-value`} style={box} />
+                </label>
+              ))}
+            </div>
+            <p className="text-[11px]" style={muted}>Blank = no target: that week&apos;s sessions add up to one.</p>
+          </>
+        )}
+      </Part>
+    </div>
+  )
+}
