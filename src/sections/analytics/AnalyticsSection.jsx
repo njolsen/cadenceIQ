@@ -112,7 +112,7 @@ export default function AnalyticsSection({ embedded = false, initialTab = 'Load'
             <div className="mb-4"><RidesStatus status={ridesStatus} onRetry={() => setReloadKey(k => k + 1)} /></div>
           )}
           {activeTab === 'Load'        && <LoadTab        pmc={pmc ?? []} range={range} ctlTarget={ctlTarget} />}
-          {activeTab === 'Performance' && <PerformanceTab activities={activities} range={range} profile={profile} />}
+          {activeTab === 'Performance' && <PerformanceTab activities={activities} range={range} profile={profile} today={today} />}
           {activeTab === 'Health'      && <HealthTab      days={health} range={range} today={today} onRetry={() => setHealthKey(k => k + 1)} />}
           {activeTab === 'Journal'     && <ReadinessJournal userId={userId} activities={activities} today={today} timeOffPlan={timeOffPlan} />}
           {activeTab !== 'Health' && <GarminNotice rides={activities} className="mt-3" />}

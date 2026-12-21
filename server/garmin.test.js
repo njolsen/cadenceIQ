@@ -217,7 +217,7 @@ describe('Garmin push saves (best efforts)', () => {
     const saved = await realDeps(db).saveActivities('u1', [{ activityId: 1, summary, samples }, { ...summary, activityId: 2 }])
     expect(saved).toBe(2)
     expect(upserts).toHaveLength(2)
-    expect(upserts[0].rows.map(r => [r.external_id, r.best_efforts])).toEqual([['1', { 60: 300, 300: 300 }]])
+    expect(upserts[0].rows.map(r => [r.external_id, r.best_efforts])).toEqual([['1', { 5: 300, 60: 300, 300: 300 }]])
     expect(upserts[1].rows.map(r => r.external_id)).toEqual(['2'])
     expect('best_efforts' in upserts[1].rows[0]).toBe(false)
   })

@@ -1,6 +1,7 @@
 // CIQ-133: does every main screen open without an error? Runs at desktop and phone size
 // (playwright.config.js). A page error, or a console error other than a failed request
 // (the mock answers 503 for API calls it doesn't cover), fails the test.
+import { gzipSync } from 'node:zlib'
 import { test as base, expect } from '@playwright/test'
 import { ME, SUPABASE, grantRoute, mockApi, mockSupabase, sessionScript } from './mock.js'
 
@@ -139,6 +140,36 @@ test.describe('signed in', () => {
     await expect(page.getByRole('button', { name: 'Open the planned workout' })).toBeVisible()
   })
 
+  // CIQ-201: a ride done in CadenceIQ shows each step's target against what was ridden.
+  test('Calendar: a CadenceIQ ride step by step', async ({ page }) => {
+    const y = new Date(); y.setDate(y.getDate() - 1); y.setHours(18, 0, 0, 0)
+    const date = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(y.getDate()).padStart(2, '0')}`
+    await page.route(`${SUPABASE}/rest/v1/workouts**`, route => route.request().method() === 'GET'
+      ? route.fulfill({ json: [{ id: 'w9', date, kind: 'bike', name: 'Over-unders', plan_id: null, key_session: false,
+        structure: { blocks: [{ id: 1, type: 'recovery', durationMin: 2, ftpPct: 50 }, { id: 2, type: 'recovery', durationMin: 2, ftpPct: 100 }], totalMin: 4, tss: 5 } }] })
+      : route.fallback())
+    await page.route(`${SUPABASE}/rest/v1/activities**`, route => {
+      if (route.request().method() !== 'GET') return route.fallback()
+      route.fulfill({ json: [{ id: 'c1', user_id: ME, source: 'cadenceiq', external_id: String(y.getTime()), name: 'Over-unders', sport: 'cycling', sport_type: 'ride', trainer: true,
+        date, start_time: y.toISOString(), moving_time_s: 240, elapsed_time_s: 240, avg_power: 195, normalized_power: 205, workout_id: 'w9', samples_path: `${ME}/${y.getTime()}.json.gz` }] })
+    })
+    const t = Array.from({ length: 240 }, (_, i) => i)
+    const file = gzipSync(JSON.stringify({ v: 2, start: y.getTime(), t, power: t.map(i => (i < 120 ? 130 : 240)), hr: t.map(() => 140), cadence: t.map(() => 90),
+      step: t.map(i => (i < 120 ? 0 : 1)), target: t.map(i => (i < 120 ? 130 : 260)), steps: [{ dur: 120, v: 0.5 }, { dur: 120, v: 1 }] }))
+    await page.route('**/ride-samples/**', route => route.request().method() === 'GET'
+      ? route.fulfill({ status: 200, contentType: 'application/gzip', body: file }) : route.fallback())
+    await page.goto('/athlete')
+    await page.getByRole('tab', { name: /^(Training & Racing )?Calendar$/ }).click()
+    await page.getByLabel(/^Over-unders: /).click()
+    const steps = page.getByRole('table', { name: 'Steps ridden' })
+    await expect(steps).toBeVisible()
+    await expect(steps.getByRole('row')).toHaveCount(3)
+    await expect(steps.getByRole('row').nth(1)).toContainText('130 W')
+    await expect(steps.getByRole('row').nth(2)).toContainText('260 W')
+    await expect(steps.getByRole('row').nth(2)).toContainText('240 W')
+    await expect(page.getByText('of the time in range')).toBeVisible()
+  })
+
   // CIQ-199: a planned workout not ridden yet opens with Ride it now.
   test('Calendar: Ride it now on a planned workout', async ({ page }) => {
     const d = new Date()
@@ -167,6 +198,11 @@ test.describe('signed in', () => {
     await page.getByRole('tab', { name: 'Analytics', exact: true }).click()
     await expect(page.getByText('Performance management chart')).toBeVisible()
     await expect(page.locator('.recharts-wrapper').first()).toBeVisible()
+    // CIQ-201: the power curve from the rides that keep their best efforts.
+    await page.getByRole('tab', { name: 'Performance' }).click()
+    await expect(page.getByText('Power curve')).toBeVisible()
+    await expect(page.getByLabel('Best 20 min')).toContainText('285')
+    await expect(page.getByLabel('Best 60 min')).toContainText('240')
     // CIQ-192: the Journal is a grid of the last 90 days, the day table behind a toggle.
     await page.getByRole('tab', { name: 'Journal' }).click()
     const grid = page.getByRole('grid')

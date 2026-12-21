@@ -34,7 +34,12 @@ describe('bestEfforts', () => {
   })
   it('leaves out durations longer than the ride', () => {
     const e = bestEfforts(flat(400, 200))
-    expect(e).toEqual({ 60: 200, 300: 200 })
+    expect(e).toEqual({ 5: 200, 60: 200, 300: 200 })
+  })
+  it('keeps the best 5 seconds and the best hour (CIQ-201)', () => {
+    const e = bestEfforts([...flat(10, 900), ...flat(3600, 200)])
+    expect(e[5]).toBe(900)
+    expect(e[3600]).toBe(Math.round((10 * 900 + 3590 * 200) / 3600))
   })
   it('null without power', () => {
     expect(bestEfforts(flat(2000, 0))).toBeNull()
