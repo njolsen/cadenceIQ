@@ -20,7 +20,7 @@ const shortDate = iso => new Date(`${iso}T12:00:00`).toLocaleDateString(undefine
 
 // The calendar's header (CIQ-101): one line on the season, this week, the plan and the next race,
 // over a thin strip of the season's weeks, so the calendar starts high on the screen.
-// Details opens the full season arc, season plan and plan bar (with Edit plan, Remove plan, forecasts);
+// Details opens the full season arc, season plan and plan bar (with Edit plan, forecasts; Remove plan is in the plan box);
 // the choice is remembered on this browser.
 // From 4 weeks before the season ends it offers Set up next season (CIQ-144: NextSeasonModal;
 // usual = usualWeek() for the proposal, onStartNextSeason(next) → true when saved).
@@ -60,7 +60,7 @@ export default function CalendarHeader({ seasonData, plan, forecasts, trainingPl
         </p>
       )}
       {trainingPlan && (
-        <PlanBar plan={trainingPlan} workouts={workouts} activityByDate={activityByDate} races={seasonData.races ?? []} today={today} onRemove={onRemovePlan}
+        <PlanBar plan={trainingPlan} workouts={workouts} activityByDate={activityByDate} races={seasonData.races ?? []} today={today}
           ctl={ctl} onSaveCtlTarget={onSaveCtlTarget} />
       )}
     </div>
@@ -120,7 +120,8 @@ export default function CalendarHeader({ seasonData, plan, forecasts, trainingPl
         )}
         {open && details}
       </div>
-      <PlanBox plan={trainingPlan} progress={progress} onBuildPlan={onBuildPlan} onUploadPlan={onUploadPlan} />
+      <PlanBox plan={trainingPlan} progress={progress} workouts={workouts} activityByDate={activityByDate} today={today}
+        onRemovePlan={onRemovePlan} onBuildPlan={onBuildPlan} onUploadPlan={onUploadPlan} />
       {nextOpen && (
         <NextSeasonModal season={season} races={seasonData.races ?? []} usual={usual} today={today}
           onStart={onStartNextSeason} onClose={() => setNextOpen(false)} />
