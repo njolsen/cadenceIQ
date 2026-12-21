@@ -266,6 +266,38 @@ test.describe('signed in', () => {
     await expect(page.getByRole('button', { name: 'Hide every day' })).toBeVisible()
   })
 
+  // CIQ-215: My Lab: add a lactate test with its report, then switch it on for rides.
+  test('Analytics: My Lab', async ({ page }) => {
+    const writes = []
+    page.on('request', r => { if (r.url().includes('/rest/v1/lab_tests') && r.method() !== 'GET') writes.push(r.postDataJSON()) })
+    const uploads = []
+    page.on('request', r => { if (r.url().includes('/storage/v1/object/lab-reports/') && r.method() === 'POST') uploads.push(r.url()) })
+    await page.goto('/athlete')
+    await page.getByRole('tab', { name: 'Analytics', exact: true }).click()
+    await page.getByRole('tab', { name: 'My Lab' }).click()
+    await expect(page.getByText('No lab tests yet')).toBeVisible()
+    await page.getByRole('button', { name: 'Add a lab test' }).click()
+    await expect(page.getByRole('radio', { name: 'Lactate test' })).toHaveAttribute('aria-checked', 'true')
+    await page.getByRole('textbox', { name: 'LT1 power' }).fill('200')
+    await page.getByRole('textbox', { name: 'LT2 power' }).fill('180')
+    await page.getByRole('button', { name: 'Save test' }).click()
+    await expect(page.getByText('The second threshold must be above the first')).toBeVisible()
+    await page.getByRole('textbox', { name: 'LT2 power' }).fill('272')
+    await page.getByRole('textbox', { name: 'LT2 heart rate' }).fill('168')
+    await page.getByLabel('Report file').setInputFiles({ name: 'lactate.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') })
+    await expect(page.getByText('lactate.pdf')).toBeVisible()
+    await page.getByRole('button', { name: 'Save test' }).click()
+    const card = page.getByRole('article', { name: 'Lactate test' })
+    await expect(card).toContainText('272')
+    await expect(card.getByRole('button', { name: 'lactate.pdf' })).toBeVisible()
+    expect(uploads.length).toBe(1)
+    expect(writes[0]).toMatchObject({ kind: 'lactate', results: { lt1Watts: 200, lt2Watts: 272, lt2Hr: 168 }, report_name: 'lactate.pdf' })
+    await card.getByRole('checkbox', { name: /Use in rides/ }).click()
+    await expect(card.getByRole('checkbox', { name: /Use in rides/ })).toBeChecked()
+    await expect(card.getByText('Its thresholds are the ones your rides use')).toBeVisible()
+    expect(writes.some(w => w.use_in_rides === true)).toBe(true)
+  })
+
   test('My Garage', async ({ page }) => {
     await page.goto('/equipment')
     await expect(page.getByText('Parts & builds').first()).toBeVisible()

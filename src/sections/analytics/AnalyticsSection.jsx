@@ -11,6 +11,7 @@ import { pmcSeries, extendTo, historyStart, addDays } from '../../lib/pmc'
 import { loadDailyMetrics, saveDailyMetrics } from '../../services/dailyMetricsApi'
 import { useLoad } from '../../hooks/useLoad'
 import ReadinessJournal from './ReadinessJournal'
+import MyLabTab from './lab/MyLabTab'
 import LoadTab from './LoadTab'
 import PerformanceTab from './PerformanceTab'
 import HealthTab from './HealthTab'
@@ -18,7 +19,9 @@ import RangeSelector from './RangeSelector'
 import { useFeature } from '../../hooks/useTier'
 import { RANGES } from './analyticsCharts'
 
-const TABS   = ['Load', 'Performance', 'Health', 'Journal']
+const TABS   = ['Load', 'Performance', 'Health', 'Journal', 'My Lab']
+// Tabs that don't read the rides (no range, no rides status).
+const NO_RIDES = ['Health', 'My Lab']
 const HEALTH_DAYS = 365 // the longest range
 
 // initialTab: the tab to open on (the Overview's links open Journal, Health or Load).
@@ -99,23 +102,24 @@ export default function AnalyticsSection({ embedded = false, initialTab = 'Load'
             </button>
           ))}
         </div>
-        {activeTab !== 'Journal' && <RangeSelector range={range} onRange={setRange} maxDays={maxDays} />}
+        {activeTab !== 'Journal' && activeTab !== 'My Lab' && <RangeSelector range={range} onRange={setRange} maxDays={maxDays} />}
       </div>
 
-      {(ridesStatus === 'loading' || ridesStatus === 'error') && !(activeTab === 'Load' && pmc) && activeTab !== 'Health' ? (
+      {(ridesStatus === 'loading' || ridesStatus === 'error') && !(activeTab === 'Load' && pmc) && !NO_RIDES.includes(activeTab) ? (
         <div className="h-56 flex items-center justify-center">
           <div className="w-full max-w-xl"><RidesStatus status={ridesStatus} onRetry={() => setReloadKey(k => k + 1)} /></div>
         </div>
       ) : (
         <>
-          {ridesStatus !== 'ready' && activeTab !== 'Health' && (
+          {ridesStatus !== 'ready' && !NO_RIDES.includes(activeTab) && (
             <div className="mb-4"><RidesStatus status={ridesStatus} onRetry={() => setReloadKey(k => k + 1)} /></div>
           )}
           {activeTab === 'Load'        && <LoadTab        pmc={pmc ?? []} range={range} ctlTarget={ctlTarget} />}
           {activeTab === 'Performance' && <PerformanceTab activities={activities} range={range} profile={profile} today={today} />}
           {activeTab === 'Health'      && <HealthTab      days={health} range={range} today={today} onRetry={() => setHealthKey(k => k + 1)} />}
           {activeTab === 'Journal'     && <ReadinessJournal userId={userId} activities={activities} today={today} timeOffPlan={timeOffPlan} />}
-          {activeTab !== 'Health' && <GarminNotice rides={activities} className="mt-3" />}
+          {activeTab === 'My Lab'      && <MyLabTab userId={userId} units={profile.units} today={today} />}
+          {!NO_RIDES.includes(activeTab) && <GarminNotice rides={activities} className="mt-3" />}
         </>
       )}
     </div>
