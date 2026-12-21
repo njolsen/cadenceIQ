@@ -76,6 +76,11 @@ describe('the saved ride', () => {
     expect(ride).toMatchObject({ source: 'cadenceiq', external_id: String(START), trainer: true, sport: 'cycling', name: 'Threshold 2 × 10', moving_time_s: 1200, elapsed_time_s: 1300 })
     expect(ride.raw).toEqual({ workout: { id: 'w1', name: 'Threshold 2 × 10', date: '2026-12-20' }, devices: ['Sim Trainer', 'Sim HR'] })
   })
+  it('keeps what was eaten (CIQ-212)', () => {
+    const fed = rideActivity({ workout, startMs: START, endMs: START + 1300_000, samples, ftp: 250, fuel: { rate: 60, eaten: 20, target: 20.4 } })
+    expect(fed.raw.fuel).toEqual({ rate: 60, eaten: 20, target: 20 })
+    expect(rideActivity({ workout, startMs: START, endMs: START, samples, ftp: 250, fuel: { rate: 0, eaten: 0, target: 0 } }).raw.fuel).toBeUndefined()
+  })
   it('makes an activities row', () => {
     const row = activityRow('u1', ride)
     expect(row).toMatchObject({ source: 'cadenceiq', external_id: String(START), avg_power: 250, avg_cadence: 90, tss_estimated: false, trainer: true })

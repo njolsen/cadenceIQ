@@ -57,7 +57,14 @@ export function samplesSummary(samples, ftp) {
 
 // The ride in the API shape activityRow() takes, plus what only this source keeps (`raw`).
 // workout = the planned workout ridden ({ id, name, date }); devices = names of what was connected.
-export function rideActivity({ workout, startMs, endMs, samples, ftp, devices }) {
+// The ride's fuel for raw (CIQ-212): { rate, eaten, target } in grams, or null with nothing to keep.
+function fuelRecord(fuel) {
+  const n = v => (Number.isFinite(v) && v >= 0 ? Math.round(v) : 0)
+  if (!fuel || !(fuel.rate > 0 || fuel.eaten > 0)) return null
+  return { rate: n(fuel.rate), eaten: n(fuel.eaten), target: n(fuel.target) }
+}
+
+export function rideActivity({ workout, startMs, endMs, samples, ftp, devices, fuel }) {
   const s = samplesSummary(samples, ftp)
   return {
     source: SOURCE,
@@ -82,6 +89,7 @@ export function rideActivity({ workout, startMs, endMs, samples, ftp, devices })
     raw: {
       workout: workout ? { id: workout.id ?? null, name: workout.name ?? null, date: workout.date ?? null } : null,
       devices: (devices ?? []).filter(Boolean).slice(0, 4).map(d => String(d).slice(0, 60)),
+      ...(fuelRecord(fuel) && { fuel: fuelRecord(fuel) }),
     },
   }
 }
