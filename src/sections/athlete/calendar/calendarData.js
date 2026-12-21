@@ -1,3 +1,5 @@
+import { plannedWorkout } from '../overview/todayPlan'
+
 export const MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December']
 
 export const DAY_NAMES   = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun']
@@ -52,4 +54,33 @@ export function daySummary(acts) {
     primary: sorted[0],
     all: sorted,
   }
+}
+
+// A planned item's minutes on its calendar card: a bike workout's blocks (or its own total), a gym
+// or PT / mobility item's duration; races, life events and rest days have none (null).
+export function itemMinutes(item) {
+  if (!item) return null
+  if (item.type === 'bike') return plannedWorkout(item).minutes
+  if (item.type === 'gym' || item.type === 'mobility') return Number(item.duration) > 0 ? Number(item.duration) : null
+  return null
+}
+
+// The day's total time for the date row: every ride's moving time plus the planned items not yet
+// ridden. rides = the day's rides, planned = its planned items still on the plan (not cleared),
+// ridden = ids of planned items a ride already counts for. On a past day only what was done counts:
+// rides, and gym / PT items ticked off. Minutes, 0 for none.
+export function dayMinutes(rides = [], planned = [], ridden = [], { past = false } = {}) {
+  const done = rides.reduce((s, a) => s + (a.moving_time_s || 0), 0) / 60
+  const rest = planned
+    .filter(w => !ridden.map(String).includes(String(w.id)))
+    .filter(w => !past || (w.done && w.type !== 'bike'))
+    .reduce((s, w) => s + (itemMinutes(w) || 0), 0)
+  return Math.round(done + rest)
+}
+
+// Minutes → '45m', '1h 30m', '2h'.
+export function shortMinutes(m) {
+  if (!m) return ''
+  const h = Math.floor(m / 60), r = Math.round(m % 60)
+  return h ? (r ? `${h}h ${r}m` : `${h}h`) : `${r}m`
 }
