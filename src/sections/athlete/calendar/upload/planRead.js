@@ -182,9 +182,21 @@ function guessFor(title, minutes) {
 
 // --- sessions ---------------------------------------------------------------------------
 
+// Sport names read as PT and mobility (CIQ-214), and its exercises from the notes:
+// 'Name: amount; Name: amount' (an item without a colon is a name with no amount).
+const MOBILITY_SPORTS = ['mobility', 'pt', 'physio', 'physical therapy', 'stretching', 'stretch', 'yoga']
+export const MOBILITY_MIN = 20
+export function mobilityExercises(notes) {
+  if (!notes || !/[;:]/.test(notes)) return []
+  return notes.split(';').map(s => s.trim()).filter(Boolean).slice(0, 30).map((s, i) => {
+    const at = s.indexOf(':')
+    return { id: i + 1, name: (at < 0 ? s : s.slice(0, at)).trim().slice(0, 80), amount: at < 0 ? '' : s.slice(at + 1).trim().slice(0, 60) }
+  }).filter(e => e.name)
+}
+
 // A session row's fields (strings, as in the file or as edited) → { ...raw, item, minutes,
 // issues, guess, placeable }. item: the calendar workout (bike: builder blocks, scored by
-// lib/tss.js through asWorkout; gym: minutes).
+// lib/tss.js through asWorkout; gym: minutes; mobility: minutes + exercises).
 export function buildSession(raw) {
   const issues = []
   const title = raw.title.trim() || 'Session'
@@ -201,7 +213,12 @@ export function buildSession(raw) {
   const notes = raw.notes.trim() || undefined
   let item, guess = null
 
-  if (raw.sport.trim().toLowerCase() === 'gym' || raw.sport.trim().toLowerCase() === 'strength') {
+  const sport = raw.sport.trim().toLowerCase()
+  if (MOBILITY_SPORTS.includes(sport)) {
+    if (duration == null) { guess = { duration: '0:20', structure: '' }; issues.push('No time given. We guessed 20 min.') }
+    const exercises = mobilityExercises(notes)
+    item = { type: 'mobility', name: title, duration: Math.round(duration ?? MOBILITY_MIN), exercises, ...(notes && !exercises.length && { notes }) }
+  } else if (sport === 'gym' || sport === 'strength') {
     if (duration == null) { guess = { duration: '1:00', structure: '' }; issues.push('No time given. We guessed 1 h.') }
     item = { type: 'gym', name: title, duration: Math.round(duration ?? 60), blocks: [], ...(notes && { notes }) }
   } else {

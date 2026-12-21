@@ -165,4 +165,18 @@ describe('buildPlanRows', () => {
     expect(gym.filter(s => s.week === 15)).toHaveLength(0)
     expect(gym.filter(s => s.week === 13)).toHaveLength(1) // peak: one
   })
+
+  it('adds mobility on rest and easy days, never on a key session or race day', () => {
+    const plan = buildPlan({ ...RIDERS.racer, mobility: 'Twice a week' })
+    const mob = plan.sessions.filter(s => s.item.type === 'mobility')
+    expect(mob.filter(s => s.week === 2)).toHaveLength(2)
+    expect(mob[0].item.exercises.length).toBeGreaterThan(2)
+    expect(mob[0].minutes).toBe(20)
+    for (const m of mob) {
+      expect(plan.sessions.some(s => s.week === m.week && s.day === m.day && (s.key || s.item.type === 'event')), `week ${m.week} ${PLAN_DAYS[m.day]}`).toBe(false)
+    }
+    // Rest days first: Mon and Fri aren't training days.
+    expect(mob.filter(s => s.week === 2).map(s => PLAN_DAYS[s.day])).toEqual(['Mon', 'Fri'])
+    expect(buildPlan(RIDERS.racer).sessions.some(s => s.item.type === 'mobility')).toBe(false)
+  })
 })

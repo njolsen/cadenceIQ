@@ -100,6 +100,8 @@ describe('intakePrompt', () => {
     const q = intakePrompt({ ...full, testMethod: 'No testing', strength: 'None', events: 'Local crit, B' })
     expect(q).not.toContain('Schedule the FTP tests')
     expect(q).not.toContain('Add strength sessions')
+    expect(q).not.toContain('sport mobility')
+    expect(q).not.toContain('lab test results')
     expect(q).toContain('With no A event')
     expect(q).toContain('keep the FTP I gave')
     expect(q).not.toContain('- Retest')
@@ -140,3 +142,12 @@ describe('no FTP yet (CIQ-138)', () => {
   })
 })
 
+describe('mobility and lab results in the prompt', () => {
+  it('asks for mobility sessions and uses lab thresholds when given', () => {
+    const q = intakePrompt({ ...full, mobility: 'Twice a week', lab: 'LT1 190 W, LT2 272 W' })
+    expect(q).toContain('Stretching, mobility or PT: Twice a week')
+    expect(q).toContain('Lab test results: LT1 190 W, LT2 272 W')
+    expect(q).toContain('(sport mobility, about 20 minutes, blank structure) twice a week')
+    expect(q).toContain('LT1 is the top of Z2')
+  })
+})

@@ -13,7 +13,7 @@ export default function SessionEdit({ session, onSave, onCancel }) {
   const [date, setDate] = useState(session.date ?? '')
   const [duration, setDuration] = useState(session.duration || session.guess?.duration || '')
   const [structure, setStructure] = useState(session.structure || session.guess?.structure || '')
-  const gym = session.item.type === 'gym'
+  const gym = ['gym', 'mobility'].includes(session.item.type)
 
   function save() {
     onSave(dated ? { date, duration, structure } : { week: String(week), day, duration, structure })

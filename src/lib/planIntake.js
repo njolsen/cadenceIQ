@@ -72,6 +72,8 @@ export const INTAKE_SECTIONS = [
     key: 'health', title: 'Strength and health',
     fields: [
       { key: 'strength', label: 'Strength training', type: 'choice', options: STRENGTH },
+      { key: 'mobility', label: 'Stretching, mobility or PT', type: 'choice', options: STRENGTH },
+      { key: 'lab', label: 'Lab test results (lactate or VO2 max)', type: 'textarea', placeholder: 'e.g. Lactate test Nov 2026: LT1 190 W / 138 bpm, LT2 272 W / 168 bpm' },
       { key: 'injuries', label: 'Injuries or limits to work around', type: 'textarea', placeholder: 'e.g. Sore knee on long climbs' },
       { key: 'recovery', label: 'Sleep and recovery', type: 'text', placeholder: 'e.g. 7 hours on weeknights, recover slowly after racing' },
     ],
@@ -192,7 +194,7 @@ function brief(a, units) {
     ['Time available', [line('Hours a week I can train', a.hoursPlanned), line('Days I can train', a.trainingDays),
       line('Long ride day', a.longDay), line('Longest weekday session', a.weekdayMax && `${a.weekdayMax} minutes`), line('Indoors or out', a.setting)]],
     ['Life', [line('Work and family', a.work), line('Busy weeks, travel or holidays', a.busy)]],
-    ['Strength and health', [line('Strength training', a.strength), line('Injuries or limits', a.injuries), line('Sleep and recovery', a.recovery)]],
+    ['Strength and health', [line('Strength training', a.strength), line('Stretching, mobility or PT', a.mobility), line('Lab test results', a.lab), line('Injuries or limits', a.injuries), line('Sleep and recovery', a.recovery)]],
     ['Preferences', [line('Sessions I like', a.likes), line('Sessions to avoid', a.dislikes), line('Other notes', a.notes)]],
   ]
   return parts.map(([h, ls]) => [h, ls.filter(Boolean)]).filter(([, ls]) => ls.length)
@@ -218,6 +220,8 @@ export function intakePrompt(answers, { units } = {}) {
       ? `I don't know my FTP yet, so the plan starts by finding it: in week 1, the day after an easy day, schedule ${firstTest(a).prompt} as a key session (key = yes) with "FTP test" in the title. Before it, only easy riding by feel (RPE 3–4 out of 10, able to talk; structure in Z1–Z2 only) and no session in % of FTP. Then retest every 6–8 weeks, at the start of a block, as sessions with "FTP test" in the title.`
       : a.testMethod && a.testMethod !== 'No testing' ? 'Schedule the FTP tests I asked for as sessions with "FTP test" in the title, after an easier day.' : null,
     a.strength && a.strength !== 'None' ? `Add strength sessions (sport gym) ${a.strength.toLowerCase()} on days that don't spoil the next key session; lighter in peak and taper.` : null,
+    a.mobility && a.mobility !== 'None' ? `Add stretching / mobility / PT sessions (sport mobility, about 20 minutes, blank structure) ${a.mobility.toLowerCase()}, on rest or easy days, with the exercises in notes as "name: amount" separated by semicolons.` : null,
+    a.lab ? 'Use my lab test results to set the intensities: LT1 is the top of Z2 (keep endurance rides below it) and LT2 is threshold (Z4 work sits just under or at it), and say in the notes when a session is set from them.' : null,
     'Work around my injuries and limits, and favour the sessions I like where they do the same job.',
     'Name every phase (type phase rows) and give every week a TSS target (type week rows) that its sessions add up to.',
   ].filter(Boolean)

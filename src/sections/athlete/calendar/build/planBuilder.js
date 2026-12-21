@@ -11,7 +11,7 @@ import { TESTS, cleanIntake, ftpUnknown, intakeMissing } from '../../../../lib/p
 import { toIsoDate } from '../../../../lib/dates'
 import { EASE_OFF, PHASES, seasonPlan } from '../../season/seasonPlan'
 import { addDays, hmm, mondayOf, readPlan } from '../upload/planRead'
-import { STRENGTH_MIN, ftpTest, intervalSession, openers, race, steady, strength } from './workoutLibrary'
+import { STRENGTH_MIN, ftpTest, intervalSession, mobility, openers, race, steady, strength } from './workoutLibrary'
 
 // Every number the builder uses.
 export const BUILD = {
@@ -124,7 +124,7 @@ export function testWeeks(a, weeks) {
 const dayCap = (d, { longDay, weekdayMax }) => (d === longDay ? BUILD.LONG_MAX : d < 5 ? weekdayMax : Math.max(weekdayMax, BUILD.WEEKEND_MAX))
 
 // One week → { sessions: [{ day, ...session }], tss, target }.
-// ctx: { days (indices), longDay, weekdayMax, hoursPlanned, maxKeys, strengthCount }.
+// ctx: { days (indices), longDay, weekdayMax, hoursPlanned, maxKeys, strengthCount, mobilityCount }.
 export function buildWeek({ week, target, races = [], test = null, firstTest = false }, ctx) {
   const slots = Array(7).fill(null)
   const hard = new Set() // keys, the long ride and races: what a key session must not follow or precede
@@ -165,8 +165,20 @@ export function buildWeek({ week, target, races = [], test = null, firstTest = f
     if (['endurance', 'recovery'].includes(slots[d]?.kind) && !hard.has((d + 1) % 7)) gym.add(d)
   }
 
-  return fitWeek(slots, gym, target, week, ctx)
+  const built = fitWeek(slots, gym, target, week, ctx)
+  // Mobility: short and done at home, so it fits beside anything but a key session or a race and
+  // counts against no time: rest days first, then recovery spins, then easy days.
+  const taken = new Set(built.sessions.filter(s => s.sport === 'mobility').map(s => s.day))
+  const free = d => !hard.has(d) && !gym.has(d) && !taken.has(d)
+  const rank = d => (!train.has(d) ? 0 : slots[d]?.kind === 'recovery' ? 1 : 2)
+  const mob = [0, 1, 2, 3, 4, 5, 6].filter(free).sort((x, y) => rank(x) - rank(y) || x - y).slice(0, ctx.mobilityCount ?? 0)
+  if (!mob.length) return built
+  const sessions = [...built.sessions, ...mob.map(d => ({ day: d, ...mobility() }))]
+  sessions.sort((a, b) => a.day - b.day || OFF_BIKE(a) - OFF_BIKE(b))
+  return { ...built, sessions }
 }
+
+const OFF_BIKE = s => (s.sport === 'gym' || s.sport === 'mobility' ? 1 : 0)
 
 // Sizes the long ride and easy days so the week lands on its target TSS, inside each day's
 // time and the week's hours; a target the time can't reach (or the fixed sessions pass) is
@@ -252,6 +264,7 @@ export function buildPlanRows(answers) {
     hoursPlanned: a.hoursPlanned,
     maxKeys: a.experience === 'Under a year' || days.length <= 3 ? 1 : 2,
     strengthCount: STRENGTH[a.strength] ?? 0,
+    mobilityCount: STRENGTH[a.mobility] ?? 0,
   }
 
   const row = o => PLAN_COLUMNS.map(c => (o[c.key] == null ? '' : String(o[c.key])))
@@ -276,7 +289,7 @@ export function buildPlanRows(answers) {
     for (const s of built.sessions) {
       rows.push(row({
         week: i + 1, day: PLAN_DAYS[s.day], title: s.title, sport: s.sport ?? 'bike', duration: hmm(s.minutes),
-        structure: s.sport === 'gym' ? '' : s.structure, key: isKey(s, w.phase) ? 'yes' : '', notes: s.notes,
+        structure: OFF_BIKE(s) ? '' : s.structure, key: isKey(s, w.phase) ? 'yes' : '', notes: s.notes,
       }))
     }
   })

@@ -13,7 +13,7 @@ The file is read in the browser and is never sent to the server. Rows above the 
 - dates written `M/D/YYYY`, and spreadsheet date cells;
 - `min` / `sec`, `@`, `FTP` and `zone 2` in the structure, and `,` between steps.
 
-A ride with no structure is given one steady step at a zone guessed from its title, shown in amber for you to check or edit. A gym session with no time is given 1 hour. A session with no week and day (or date) is left out until you edit it.
+A ride with no structure is given one steady step at a zone guessed from its title, shown in amber for you to check or edit. A gym session with no time is given 1 hour, a mobility session 20 minutes. A session with no week and day (or date) is left out until you edit it.
 
 ## Accepted files
 
@@ -32,12 +32,12 @@ You can upload any of these, as long as the table has the columns below with a h
 | `day` | `Mon` `Tue` `Wed` `Thu` `Fri` `Sat` `Sun` |
 | `date` | Use instead of week + day: the date as `YYYY-MM-DD`. |
 | `title` | The session's name, or the phase or plan name. |
-| `sport` | `bike` (or blank) or `gym` |
+| `sport` | `bike` (or blank), `gym` (strength) or `mobility` (stretching, mobility, yoga or physical therapy) |
 | `duration` | The total time as `h:mm`, such as `1:30`. |
-| `structure` | The ride's steps, separated by `;` (see below). Leave it blank for gym sessions or a free ride. |
+| `structure` | The ride's steps, separated by `;` (see below). Leave it blank for gym and mobility sessions or a free ride. |
 | `key` | `yes` for the week's key sessions; blank otherwise. |
 | `tss` | Optional. A session's planned TSS, or a `week` row's target. |
-| `notes` | Anything else, such as cues, cadence or fuelling. On a `phase` row, the phase's focus. |
+| `notes` | Anything else, such as cues, cadence or fuelling. On a `phase` row, the phase's focus. On a `mobility` row, its exercises as `name: amount`, separated by `;` (each becomes a line on the session). |
 
 Weeks run Monday to Sunday, and week 1 is the week the plan starts in. Rest days get no row.
 
@@ -84,6 +84,7 @@ week,1,,,,,,,,380,
 ,1,Tue,,Sweet spot 3x10,,1:15,warm-up 15m Z1-Z2; 3x(10m 88-94%; 5m Z1); cool-down 15m Z1,yes,,
 ,1,Thu,,Endurance,,1:30,90m Z2,,,
 ,1,Fri,,Strength,gym,0:45,,,,"Squats, deadlifts, core"
+,1,Fri,,Hip mobility,mobility,0:20,,,,Hip flexor stretch: 2 x 45 s each side; Pigeon pose: 2 x 60 s each side; Foam roll quads
 ,1,Sat,,Long ride,,3:00,3h Z2,yes,,Fuel 60 g carbs an hour
 ```
 

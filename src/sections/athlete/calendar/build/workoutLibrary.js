@@ -114,3 +114,8 @@ export const ftpTest = kind => scoreSession({ ...(FTP_TEST_SESSIONS[kind] ?? FTP
 // Strength (sport gym): not scored in TSS.
 export const STRENGTH_MIN = 45
 export const strength = () => ({ title: 'Strength', sport: 'gym', minutes: STRENGTH_MIN, tss: 0, notes: 'Squats, deadlifts, lunges, core. Lighter in peak and taper.', kind: 'gym', type: 'strength' })
+
+// PT and mobility (sport mobility, CIQ-214): not scored in TSS; notes = exercises as 'name: amount; …',
+// which the upload's reader turns into the item's exercise list.
+export const MOBILITY_MIN = 20
+export const mobility = () => ({ title: 'Mobility', sport: 'mobility', minutes: MOBILITY_MIN, tss: 0, notes: 'Hip flexor stretch: 2 x 45 s each side; Hamstring stretch: 2 x 45 s each side; Pigeon pose: 2 x 60 s each side; Foam roll quads and glutes: 5 min', kind: 'mobility', type: 'mobility' })
