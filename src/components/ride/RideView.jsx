@@ -1,7 +1,9 @@
+import { useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { useProfile } from '../../context/ProfileContext'
 import useRide from './useRide'
+import { hrZones } from '../../lib/hrZones'
 import RideSetup from './RideSetup'
 import RideDashboard from './RideDashboard'
 import RideSummary from './RideSummary'
@@ -11,7 +13,12 @@ import RideSummary from './RideSummary'
 export default function RideView({ workout, onClose }) {
   const { profile } = useProfile()
   const ftp = profile.ftp > 0 ? profile.ftp : null
-  const ride = useRide(workout, ftp)
+  const { thresholdHr, maxHr, zones: powerZones } = profile
+  const zones = useMemo(() => ({
+    power: ftp ? powerZones : null,
+    hr: hrZones({ thresholdHr, maxHr })?.zones ?? null,
+  }), [ftp, powerZones, thresholdHr, maxHr])
+  const ride = useRide(workout, ftp, zones)
   const riding = ride.started && !ride.done
 
   return createPortal(
@@ -27,7 +34,7 @@ export default function RideView({ workout, onClose }) {
         </div>
       )}
       {!ride.started && <RideSetup workout={workout} length={ride.length} ftp={ftp} onStart={ride.start} onClose={onClose} />}
-      {riding && <RideDashboard ride={ride} ftp={ftp} />}
+      {riding && <RideDashboard ride={ride} ftp={ftp} zones={zones} />}
       {ride.done && <RideSummary workout={workout} record={ride.record} ftp={ftp} onClose={onClose} />}
     </div>,
     document.body,

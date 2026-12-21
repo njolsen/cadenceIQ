@@ -227,6 +227,9 @@ test.describe('signed in', () => {
     await expect(view.getByText(/^Step 1 of \d+/)).toBeVisible()
     await expect(view.getByText('Target (ERG)')).toBeVisible()
     await expect(view.getByText('0:02').first()).toBeVisible({ timeout: 5000 })
+    // CIQ-211: live power and heart rate in the rider's zones, with time in each.
+    await expect(view.getByRole('img', { name: /^Power zone: Z\d/ })).toBeVisible()
+    await expect(view.getByRole('img', { name: /^Heart rate zone: Z\d/ })).toBeVisible()
     // ERG: the simulated trainer follows the target.
     const target = await view.getByText('Target (ERG)').locator('..').locator('.data-value').innerText()
     const watts = parseInt(target, 10)

@@ -50,6 +50,15 @@ describe('profile setup state (CIQ-61)', () => {
     expect((await loadProfile(null)).healthSource).toBeNull()
   })
 
+  it('keeps threshold and max heart rate, cleaned (CIQ-211)', async () => {
+    const p = await loadProfile(null)
+    expect(p.thresholdHr).toBeNull()
+    await saveProfile(null, { ...p, thresholdHr: '168', maxHr: 400 })
+    const again = await loadProfile(null)
+    expect(again.thresholdHr).toBe(168)
+    expect(again.maxHr).toBeNull()
+  })
+
   it('keeps racing categories and the license, cleaned', async () => {
     const p = await loadProfile(null)
     await saveProfile(null, { ...p, raceCategories: { road: '1', cx: '', bmx: '2' }, usacLicense: '12-345' })

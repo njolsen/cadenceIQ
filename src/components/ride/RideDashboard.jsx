@@ -1,5 +1,7 @@
 import { Minus, Pause, Play, Plus, SkipBack, SkipForward } from 'lucide-react'
 import RideProfile from './RideProfile'
+import RideZones from './RideZones'
+import { zoneIndex } from '../../lib/ride/rideZones'
 import { clock, countdown, ergProblemText, rideSummary, stepLabel } from '../../lib/ride/ride'
 import { zoneColor } from '../../sections/athlete/calendar/workout-builder/workoutMath'
 
@@ -23,12 +25,13 @@ const ctl = 'flex items-center justify-center gap-1.5 rounded-md px-3 py-2 text-
 const ctlStyle = { ...shade, color: 'var(--color-white)', border: '1px solid rgb(var(--rgb-white) / 0.14)' }
 
 // The ride itself (CIQ-199): the numbers that matter, where you are in the workout and the
-// controls. Drawn on navy, big enough to read from the saddle.
-export default function RideDashboard({ ride, ftp }) {
+// controls. Drawn on navy, big enough to read from the saddle. zones = { power, hr } (CIQ-211).
+export default function RideDashboard({ ride, ftp, zones }) {
   const { where, target, live, stats, steps, length, t } = ride
   const sum = rideSummary(stats, ftp)
   const cd = countdown(steps, t)
   const step = where.step
+  const hrAt = zoneIndex(zones.hr, live.hr)
   return (
     <div className="max-w-5xl mx-auto w-full p-3 sm:p-6 flex flex-col gap-3 sm:gap-4">
       {/* Where you are */}
@@ -64,12 +67,15 @@ export default function RideDashboard({ ride, ftp }) {
         <Tile label={ride.ergActive ? 'Target (ERG)' : 'Target'} value={target ?? (step ? `${Math.round(step.v * ride.bias)}%` : null)} unit={target != null ? 'W' : null} />
         <Tile label="Interval left" value={step && !ride.done ? clock(where.left) : null} />
         <Tile label="Cadence" value={live.cadence != null ? Math.round(live.cadence) : null} unit="rpm" />
-        <Tile label="Heart rate" value={live.hr ?? null} unit="bpm" />
+        <Tile label="Heart rate" value={live.hr ?? null} unit="bpm" accent={hrAt != null ? zones.hr[hrAt].color : undefined} />
         <Tile label="Time" value={clock(t)} />
         <Tile label="Time left" value={clock(length - t)} />
         <Tile label="Avg power" value={sum.avgPower} unit="W" />
         <Tile label="Avg heart rate" value={sum.avgHr} unit="bpm" />
       </div>
+
+      {/* Where the numbers sit in the rider's zones (CIQ-211) */}
+      <RideZones zones={zones} live={live} target={target} inZone={ride.inZone} />
 
       {/* The workout */}
       <div className="rounded-md p-3" style={shade}>

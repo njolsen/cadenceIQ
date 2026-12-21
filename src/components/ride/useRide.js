@@ -1,20 +1,23 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useDevices } from '../../context/DevicesContext'
 import { isStale } from '../../lib/ble/devices'
+import { addZoneSecond } from '../../lib/ride/rideZones'
 import { addSecond, backTo, pedaling, clampBias, combine, emptyStats, RIDE, rideLength, rideSteps, skipTo, stepAt, targetWatts } from '../../lib/ride/ride'
 
 // One ride of a workout (CIQ-199): the clock, the numbers, ERG and the screen kept awake.
 // The clock runs once a second while riding and only while the rider pedals (power above 0,
 // `pedaling()`): at 0 W the interval waits, and it stops when the trainer it started with drops
 // (it picks up again when the trainer is back or the pedals turn). Each second it runs is kept as
-// a sample ({ t, power, hr, cadence }) for saving the ride (CIQ-200: record()). → everything the ride view draws.
-export default function useRide(workout, ftp) {
+// a sample ({ t, power, hr, cadence }) for saving the ride (CIQ-200: record()), and counted into
+// the rider's power and heart rate zones (CIQ-211: zones = { power, hr }, each [{ low, high }] or null).
+// → everything the ride view draws.
+export default function useRide(workout, ftp, zones = {}) {
   const { devices, erg, releaseErg } = useDevices()
   const steps = useMemo(() => rideSteps(workout.blocks), [workout.blocks])
   const length = rideLength(steps)
   const samples = useRef([])
   const times = useRef({ start: null, end: null })
-  const [s, setS] = useState({ started: false, paused: false, ended: false, t: 0, bias: 100, ergOn: true, stats: emptyStats(), withTrainer: false })
+  const [s, setS] = useState({ started: false, paused: false, ended: false, t: 0, bias: 100, ergOn: true, stats: emptyStats(), withTrainer: false, inZone: { power: [], hr: [] } })
 
   const trainer = devices.trainer
   const trainerLost = s.withTrainer && trainer?.state !== 'connected'
@@ -52,7 +55,11 @@ export default function useRide(workout, ftp) {
     samples.current.push({ t: at, power: reading.power ?? null, hr: reading.hr ?? null, cadence: reading.cadence ?? null })
     const finished = s.t + 1 >= length
     if (finished) times.current.end = at
-    setS(p => ({ ...p, t: p.t + 1, stats: addSecond(p.stats, reading), ...(finished ? { record: snapshot() } : {}) }))
+    setS(p => ({
+      ...p, t: p.t + 1, stats: addSecond(p.stats, reading),
+      inZone: { power: addZoneSecond(p.inZone.power, zones.power, reading.power), hr: addZoneSecond(p.inZone.hr, zones.hr, reading.hr) },
+      ...(finished ? { record: snapshot() } : {}),
+    }))
   })
   useEffect(() => {
     if (!running) return
@@ -88,7 +95,7 @@ export default function useRide(workout, ftp) {
     ergProblem: ergActive && s.started && !done && trainer?.erg?.ok === false ? trainer.erg.reason : null,
     coasting: running && !pedaling(live),
     record: s.record ?? null,
-    t: s.t, started: s.started, paused: s.paused, bias: s.bias, ergOn: s.ergOn, stats: s.stats,
+    t: s.t, started: s.started, paused: s.paused, bias: s.bias, ergOn: s.ergOn, stats: s.stats, inZone: s.inZone,
     live,
     start: () => {
       times.current = { start: Date.now(), end: null }
