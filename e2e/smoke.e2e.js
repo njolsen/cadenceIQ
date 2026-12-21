@@ -170,6 +170,31 @@ test.describe('signed in', () => {
     await expect(page.getByText('of the time in range')).toBeVisible()
   })
 
+  // CIQ-214: a PT and mobility session on the calendar, ticked off from its tile.
+  test('Calendar: tick off a PT and mobility session', async ({ page }) => {
+    const d = new Date()
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    await page.route(`${SUPABASE}/rest/v1/workouts**`, route => route.request().method() === 'GET'
+      ? route.fulfill({ json: [{ id: 'm1', date: today, kind: 'mobility', name: 'Hip mobility', plan_id: null, key_session: false,
+        structure: { duration: 20, exercises: [{ id: 1, name: 'Pigeon pose', amount: '2 × 60 s each side' }] } }] })
+      // The database answers an update with the whole row, id included.
+      : route.fulfill({ json: { id: 'm1', ...route.request().postDataJSON() } }))
+    const saved = []
+    page.on('request', r => { if (r.url().includes('/rest/v1/workouts') && r.method() !== 'GET') saved.push(r.postDataJSON()) })
+    await page.goto('/athlete')
+    await page.getByRole('tab', { name: /^(Training & Racing )?Calendar$/ }).click()
+    const tick = page.getByRole('checkbox', { name: 'Hip mobility: done' }).first()
+    await expect(tick).toHaveAttribute('aria-checked', 'false')
+    await tick.click()
+    await expect(tick).toHaveAttribute('aria-checked', 'true')
+    await expect.poll(() => saved.some(b => JSON.stringify(b).includes('"done":true'))).toBe(true)
+    await page.getByText('Hip mobility').first().click()
+    await expect(page.getByText('Pigeon pose')).toBeVisible()
+    await expect(page.getByText('· Done')).toBeVisible()
+    await page.getByRole('button', { name: 'Edit' }).click()
+    await expect(page.getByRole('textbox', { name: 'Exercise' })).toHaveValue('Pigeon pose')
+  })
+
   // CIQ-213: Remove plan in the Training plan box says what goes and what stays.
   test('Calendar: remove the training plan', async ({ page }) => {
     const iso = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
@@ -239,6 +264,38 @@ test.describe('signed in', () => {
     await expect(page.getByRole('table')).toHaveCount(0)
     await page.getByRole('button', { name: 'Show every day' }).click()
     await expect(page.getByRole('button', { name: 'Hide every day' })).toBeVisible()
+  })
+
+  // CIQ-215: My Lab: add a lactate test with its report, then switch it on for rides.
+  test('Analytics: My Lab', async ({ page }) => {
+    const writes = []
+    page.on('request', r => { if (r.url().includes('/rest/v1/lab_tests') && r.method() !== 'GET') writes.push(r.postDataJSON()) })
+    const uploads = []
+    page.on('request', r => { if (r.url().includes('/storage/v1/object/lab-reports/') && r.method() === 'POST') uploads.push(r.url()) })
+    await page.goto('/athlete')
+    await page.getByRole('tab', { name: 'Analytics', exact: true }).click()
+    await page.getByRole('tab', { name: 'My Lab' }).click()
+    await expect(page.getByText('No lab tests yet')).toBeVisible()
+    await page.getByRole('button', { name: 'Add a lab test' }).click()
+    await expect(page.getByRole('radio', { name: 'Lactate test' })).toHaveAttribute('aria-checked', 'true')
+    await page.getByRole('textbox', { name: 'LT1 power' }).fill('200')
+    await page.getByRole('textbox', { name: 'LT2 power' }).fill('180')
+    await page.getByRole('button', { name: 'Save test' }).click()
+    await expect(page.getByText('The second threshold must be above the first')).toBeVisible()
+    await page.getByRole('textbox', { name: 'LT2 power' }).fill('272')
+    await page.getByRole('textbox', { name: 'LT2 heart rate' }).fill('168')
+    await page.getByLabel('Report file').setInputFiles({ name: 'lactate.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') })
+    await expect(page.getByText('lactate.pdf')).toBeVisible()
+    await page.getByRole('button', { name: 'Save test' }).click()
+    const card = page.getByRole('article', { name: 'Lactate test' })
+    await expect(card).toContainText('272')
+    await expect(card.getByRole('button', { name: 'lactate.pdf' })).toBeVisible()
+    expect(uploads.length).toBe(1)
+    expect(writes[0]).toMatchObject({ kind: 'lactate', results: { lt1Watts: 200, lt2Watts: 272, lt2Hr: 168 }, report_name: 'lactate.pdf' })
+    await card.getByRole('checkbox', { name: /Use in rides/ }).click()
+    await expect(card.getByRole('checkbox', { name: /Use in rides/ })).toBeChecked()
+    await expect(card.getByText('Its thresholds are the ones your rides use')).toBeVisible()
+    expect(writes.some(w => w.use_in_rides === true)).toBe(true)
   })
 
   test('My Garage', async ({ page }) => {

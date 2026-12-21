@@ -1,19 +1,19 @@
 import { supabase } from './supabase'
 import { apiFetch } from './apiFetch'
 
-// Planned calendar items (bike / gym / plan): the `workouts` table for the signed-in user,
+// Planned calendar items (bike / gym / mobility / plan; mobility = PT and stretching, CIQ-214): the `workouts` table for the signed-in user,
 // or localStorage `ciq_user_workouts` when the app runs local-only (no Supabase keys).
 // Races are not workouts (see seasonApi.js).
 //
-// App shape: { 'YYYY-MM-DD': [{ id, type: 'bike' | 'gym' | 'plan', name, ...details }] }
+// App shape: { 'YYYY-MM-DD': [{ id, type: 'bike' | 'gym' | 'mobility' | 'plan', name, ...details }] }
 // In the database, `structure` keeps every detail field as-is, so an item round-trips
 // unchanged; duration_min and tss are copied out of it for queries. A session from a training
 // plan (CIQ-85) carries planId and keySession, kept in their own columns (plan_id, key_session).
 
 const LOCAL_KEY = 'ciq_user_workouts'
 const COLUMNS = 'id, date, kind, name, structure, plan_id, key_session'
-const KINDS = ['bike', 'gym', 'plan']
-const DEFAULT_NAME = { bike: 'Bike Workout', gym: 'Gym / Strength', plan: 'Plan' }
+const KINDS = ['bike', 'gym', 'mobility', 'plan']
+const DEFAULT_NAME = { bike: 'Bike Workout', gym: 'Gym / Strength', mobility: 'PT and mobility', plan: 'Plan' }
 
 const inDb = userId => Boolean(supabase && userId)
 

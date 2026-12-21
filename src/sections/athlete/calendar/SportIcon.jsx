@@ -1,3 +1,5 @@
+import { PersonStanding } from 'lucide-react'
+
 function BikeIcon({ size = 11, color = 'currentColor' }) {
   const s = { stroke: color }
   return (
@@ -60,6 +62,9 @@ export default function SportIcon({ sport, type, size = 11, color }) {
   }
   if (s.includes('gym') || s.includes('strength') || s.includes('weight')) {
     return <DumbbellIcon size={size} color={color ?? 'currentColor'} />
+  }
+  if (s.includes('mobility')) {
+    return <PersonStanding size={size} color={color ?? 'currentColor'} strokeWidth={2} aria-hidden="true" style={{ display: 'inline', flexShrink: 0, verticalAlign: 'middle' }} />
   }
   if (s.includes('event') || s.includes('race') || s.includes('flag')) {
     return <FlagIcon size={size} color={color ?? 'currentColor'} />

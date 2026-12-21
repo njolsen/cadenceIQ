@@ -3,6 +3,7 @@ import { MONTH_NAMES, DAY_NAMES, monthsAround, daySummary } from './calendarData
 import DayAddModal from './DayAddModal'
 import FitUpload from './FitUpload'
 import MonthView from './MonthView'
+import { toggleDone } from './checkOff'
 import TodayRecommendation from './TodayRecommendation'
 
 // todayDate: today's date, which moves on at midnight (useToday(), CIQ-134); today: today's saved day.
@@ -210,8 +211,8 @@ export default function WeeklyCalendar({
           onCopyItem={item => setCopiedItem(item)}
           onPasteToDay={dateStr => {
             if (!copiedItem) return
-            // A pasted copy is the rider's own workout, not a plan session.
-            const { id, planId, keySession, ...rest } = copiedItem
+            // A pasted copy is the rider's own workout, not a plan session, and not done yet.
+            const { id, planId, keySession, done, ...rest } = copiedItem
             handleSaveWorkout(dateStr, rest)
             setCopiedItem(null)
           }}
@@ -223,6 +224,7 @@ export default function WeeklyCalendar({
           trainingPlan={trainingPlan}
           timeOffNotes={timeOffNotes}
           onActivitySelect={onActivitySelect}
+          onToggleDone={(dateStr, item) => handleUpdateWorkout(dateStr, toggleDone(item))}
         />
       </div>
 

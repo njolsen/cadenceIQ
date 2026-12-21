@@ -9,7 +9,7 @@ import { exportRow } from '../lib/garmin'
 // user_id also keeps an admin's export to their own feedback), as one .zip:
 //   data.json        every table, as stored
 //   csv/<table>.csv  the same rows, one spreadsheet per table
-//   files/<bucket>/  bike photos, fit reports and feedback screenshots
+//   files/<bucket>/  bike photos, fit reports, feedback screenshots, ride recordings and lab reports
 // Left out: app tokens and calendar links (never readable from the browser) and admin rights.
 
 const PAGE = 1000
@@ -31,6 +31,7 @@ export const EXPORT_TABLES = [
   { table: 'bike_fits', order: ['id'] },
   { table: 'bike_builds', order: ['id'] },
   { table: 'upgrade_tests', order: ['id'] },  // CIQ-195
+  { table: 'lab_tests', order: ['id'] },  // CIQ-215
   { table: 'parts', order: ['id'] },
   { table: 'feedback', order: ['id'] },
   { table: 'sync_runs', order: ['id'] },
@@ -51,7 +52,7 @@ export const EXPORT_TABLES = [
   // The feed's reactions the rider gave (CIQ-194).
   { table: 'group_feed_reactions', order: ['group_id', 'item_key'] },
 ]
-const BUCKETS = ['bike-photos', 'fit-reports', 'feedback', 'ride-samples']
+const BUCKETS = ['bike-photos', 'fit-reports', 'feedback', 'ride-samples', 'lab-reports']
 
 async function readTable(userId, { table, own = 'user_id', columns = '*', order }) {
   const rows = []

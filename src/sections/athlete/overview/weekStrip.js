@@ -57,6 +57,7 @@ export function weekStrip({ workouts = {}, rides = [], races = [], day, choice =
     const race = races.find(r => r.date === date) ?? null
     const bikes = bikeItems(workouts, date, skipId)
     const gym = (workouts[date] ?? []).some(i => i.type === 'gym')
+    const mobility = (workouts[date] ?? []).some(i => i.type === 'mobility')
 
     let label = null, sub = null, kind = null
     if (race) { label = race.name; kind = 'race' }
@@ -74,6 +75,7 @@ export function weekStrip({ workouts = {}, rides = [], races = [], day, choice =
       kind = actual.kind
       sub = minutesText(Math.round(actual.seconds / 60))
     } else if (gym) { label = 'Gym'; kind = 'gym' }
+    else if (mobility) { label = 'Mobility'; kind = 'gym' } // PT and mobility (CIQ-214), drawn like gym
     else if (past || planned) { label = 'Rest'; kind = 'rest' }
 
     return {

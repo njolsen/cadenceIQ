@@ -35,6 +35,11 @@ describe('weekStrip', () => {
     expect(w.nextWeek).toBe('Next week: 2 sessions, 210 planned TSS; the biggest is Long ride (3h 30m).')
   })
 
+  it('shows a PT and mobility day (CIQ-214)', () => {
+    const w = weekStrip({ workouts: { '2026-12-12': [{ id: 'm', type: 'mobility', name: 'Hips' }] }, rides: [], day: DAY })
+    expect(w.days[5]).toMatchObject({ label: 'Mobility', kind: 'gym' })
+  })
+
   it("today's pick replaces the plan, and its added workout isn't counted as planned", () => {
     const withPick = { ...workouts, [DAY]: [...workouts[DAY], bike('p', '2×12 threshold', 57, 56)] }
     const choice = { option: 'coach', kind: 'hard', label: '2×12 threshold', minutes: 57, workoutId: 'p' }

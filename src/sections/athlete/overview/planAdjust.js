@@ -5,7 +5,7 @@
 // like now, and every screen that reads the plan reads that. Undo = `undone` on the saved
 // record, and the plan is back as written.
 //
-//   off     no training: bike and gym sessions are cleared.
+//   off     no training: bike and gym sessions are cleared (PT and mobility stay, CIQ-214).
 //   easy    easy riding only: a bike session becomes an easy spin (60 min at most).
 //   steady  intensity coming back: a hard or long session becomes an endurance ride (90 min at most).
 //

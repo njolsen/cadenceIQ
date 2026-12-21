@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
 import { ITEM_TYPE_COLOR, durationSecs } from './calendarData'
 import SportIcon from './SportIcon'
+import DoneTick from './DoneTick'
+import { isCheckable } from './checkOff'
 import { toIsoDate } from '../../../lib/dates'
 import { formatTss } from '../../../lib/tss'
 import { PHASE_COLORS } from '../season/seasonPlan'
@@ -17,7 +19,7 @@ import { daySummary } from './calendarData'
 const garminAct = day => (day.all ?? [day.primary]).find(fromGarmin)
 
 // MonthView renders only the scrollable grid content — nav/headers live in WeeklyCalendar
-export default function MonthView({ todayDate, months, dividerRefs, todayRowRef, onDaySelect, onDayAdd, onDaySelectItem, onRemoveItem, onCopyItem, onPasteToDay, getDaySummary, userWorkouts, copiedItem, booked = {}, seasonWeeks = [], trainingPlan = null, timeOffNotes = {}, onActivitySelect }) {
+export default function MonthView({ todayDate, months, dividerRefs, todayRowRef, onDaySelect, onDayAdd, onDaySelectItem, onRemoveItem, onCopyItem, onPasteToDay, getDaySummary, userWorkouts, copiedItem, booked = {}, seasonWeeks = [], trainingPlan = null, timeOffNotes = {}, onActivitySelect, onToggleDone }) {
   const today = todayDate
   const seasonWeek = Object.fromEntries(seasonWeeks.map(w => [w.start, w])) // CIQ-36: by Monday
   const [contextMenu, setContextMenu] = useState(null)
@@ -169,14 +171,16 @@ export default function MonthView({ todayDate, months, dividerRefs, todayRowRef,
                               const easedTo = timeOffNotes[dateStr]?.eased[w.id]?.name
                               const color  = ITEM_TYPE_COLOR[w.type] ?? 'var(--color-blue)'
                               const bg     = w.type === 'gym'   ? 'rgb(var(--rgb-icon) / 0.08)'
+                                           : w.type === 'mobility' ? 'rgb(var(--rgb-faint) / 0.12)'
                                            : w.type === 'event' ? 'rgb(var(--rgb-pink) / 0.06)'
                                            : w.type === 'plan'  ? 'rgb(var(--rgb-faint) / 0.08)'
                                            : 'rgb(var(--rgb-blue) / 0.07)'
                               const border = w.type === 'gym'   ? 'rgb(var(--rgb-icon) / 0.25)'
+                                           : w.type === 'mobility' ? 'rgb(var(--rgb-faint) / 0.45)'
                                            : w.type === 'event' ? 'rgb(var(--rgb-pink) / 0.2)'
                                            : w.type === 'plan'  ? 'rgb(var(--rgb-faint) / 0.3)'
                                            : 'rgb(var(--rgb-blue) / 0.25)'
-                              const label = w.name || (w.type === 'gym' ? 'Gym' : w.type === 'event' ? 'Event' : w.type === 'plan' ? 'Life Event' : 'Ride')
+                              const label = w.name || (w.type === 'gym' ? 'Gym' : w.type === 'mobility' ? 'PT and mobility' : w.type === 'event' ? 'Event' : w.type === 'plan' ? 'Life Event' : 'Ride')
                               // CIQ-210: how the ride went against it; ridden, the card is the ride too
                               const entry = day.done[w.id]
                               const done = entry?.completion ?? null
@@ -201,7 +205,9 @@ export default function MonthView({ todayDate, months, dividerRefs, todayRowRef,
                                   onClick={e => { e.stopPropagation(); onDaySelectItem(dateStr, w.id) }}
                                   onContextMenu={menu}>
                                   <div className="flex items-center gap-1.5 min-w-0">
-                                    <SportIcon type={w.type} size={12} color={color} />
+                                    {isCheckable(w) && onToggleDone && !cleared
+                                      ? <DoneTick done={w.done} label={label} size={13} onToggle={() => onToggleDone(dateStr, w)} />
+                                      : <SportIcon type={w.type} size={12} color={color} />}
                                     <span className="text-xs font-medium truncate min-w-0" style={{ color, textDecoration: cleared ? 'line-through' : undefined }}>{label}</span>
                                     {w.planId && (
                                       <span className="ml-auto shrink-0 hidden sm:inline text-[11px] font-semibold px-1 rounded"
