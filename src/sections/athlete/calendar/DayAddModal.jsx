@@ -1,10 +1,13 @@
-import { Bike, CalendarDays, Dumbbell, Flag, MapPin, Pin } from 'lucide-react'
+import { Bike, CalendarDays, Dumbbell, Flag, MapPin, PersonStanding, Pin } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { RACE_EVENT_TYPES, RACE_PRIORITIES } from '../../../lib/races'
 import { ITEM_TYPE_COLOR } from './calendarData'
 import EventForm from './forms/EventForm'
 import GymForm, { GYM_ACCENT } from './forms/GymForm'
 import PlanForm from './forms/PlanForm'
+import MobilityForm from './forms/MobilityForm'
+import DoneTick from './DoneTick'
+import { checkLabel, isCheckable, toggleDone } from './checkOff'
 import WorkoutBuilder from './workout-builder/WorkoutBuilder'
 import RideItButton from '../../../components/ride/RideItButton'
 import { rideable, startRide } from '../../../lib/ride/ride'
@@ -13,7 +16,7 @@ import { isFtpTest } from '../../../lib/ftpTest'
 import { todayIso } from '../../../lib/dates'
 import { tint } from '../../../lib/colors'
 
-const ITEM_TYPE_ICON  = { bike: Bike, gym: Dumbbell, event: Flag, plan: CalendarDays }
+const ITEM_TYPE_ICON  = { bike: Bike, gym: Dumbbell, mobility: PersonStanding, event: Flag, plan: CalendarDays }
 
 function TypeIcon({ type }) {
   const Icon = ITEM_TYPE_ICON[type] ?? Pin
@@ -25,6 +28,7 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
   const [editDraft, setEditDraft] = useState(null)
   const [editBikeItem, setEditBikeItem] = useState(null)
   const [editGymItem, setEditGymItem] = useState(null)
+  const [editMobilityItem, setEditMobilityItem] = useState(null)
   const [modalContextMenu, setModalContextMenu] = useState(null)
 
   useEffect(() => {
@@ -41,7 +45,8 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
   const d = new Date(date + 'T00:00:00')
   const label = d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
   const isBike = mode === 'bike' || mode === 'edit_bike'
-  const isGym  = mode === 'gym' || mode === 'edit_gym'
+  const isGym  = mode === 'gym' || mode === 'edit_gym' || mode === 'mobility' || mode === 'edit_mobility'
+  const today = todayIso()
 
   return (
     <div
@@ -88,7 +93,7 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
                 <div className="space-y-2">
                   {dayWorkouts.filter(w => !selectedItemId || w.id === selectedItemId).map(w => {
                     const color = ITEM_TYPE_COLOR[w.type] ?? 'var(--color-text-muted)'
-                    const displayName = w.name || (w.type === 'bike' ? 'Bike workout' : w.type === 'gym' ? 'Gym or strength' : 'Event')
+                    const displayName = w.name || (w.type === 'bike' ? 'Bike workout' : w.type === 'gym' ? 'Gym or strength' : w.type === 'mobility' ? 'PT and mobility' : 'Event')
                     const isEditing = editingId === w.id
                     return (
                       <div key={w.id} className="rounded-xl overflow-hidden"
@@ -104,6 +109,14 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
                               <p className="text-[10px]" style={{ color: 'var(--color-text-muted)' }}>
                                 {w.duration ? `${w.duration} min` : ''}
                                 {w.blocks?.length > 0 && ` · ${w.blocks.length} block${w.blocks.length !== 1 ? 's' : ''}`}
+                                {` · ${checkLabel(w, date, today)}`}
+                              </p>
+                            )}
+                            {w.type === 'mobility' && !isEditing && (
+                              <p className="text-[10px]" style={{ color: 'var(--color-text-muted)' }}>
+                                {w.duration ? `${w.duration} min` : ''}
+                                {w.exercises?.length > 0 && ` · ${w.exercises.length} exercise${w.exercises.length !== 1 ? 's' : ''}`}
+                                {` · ${checkLabel(w, date, today)}`}
                               </p>
                             )}
                             {w.type === 'event' && w.eventType && !isEditing && <p className="text-[10px]" style={{ color: 'var(--color-text-muted)' }}>{w.eventType} · {w.priority}</p>}
@@ -111,11 +124,13 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
                           </div>
                           {!isEditing && (
                             <div className="flex items-center gap-2">
+                              {isCheckable(w) && <DoneTick done={w.done} label={displayName} size={18} onToggle={() => onUpdateWorkout(toggleDone(w))} />}
                               <button className="text-[10px] font-medium px-2 py-1 rounded-lg"
                                 style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }}
                                 onClick={() => {
                                   if (w.type === 'bike') { setEditBikeItem(w); onSetMode('edit_bike') }
                                   else if (w.type === 'gym') { setEditGymItem(w); onSetMode('edit_gym') }
+                                  else if (w.type === 'mobility') { setEditMobilityItem(w); onSetMode('edit_mobility') }
                                   else startEdit(w)
                                 }}>Edit</button>
                               <button className="text-[10px] font-medium px-2 py-1 rounded-lg"
@@ -126,7 +141,7 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
                         </div>
 
                         {/* Expanded detail view — shown when this specific item is selected */}
-                        {selectedItemId && !isEditing && (w.notes || w.location || w.type === 'bike') && (
+                        {selectedItemId && !isEditing && (w.notes || w.location || w.type === 'bike' || w.exercises?.length > 0) && (
                           <div className="px-3 pb-3" style={{ borderTop: '0.5px solid rgb(var(--rgb-ink) / 0.08)' }}>
                             {w.type === 'gym' && (
                               w.blocks?.length > 0 ? (
@@ -163,6 +178,17 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
                               ) : w.notes ? (
                                 <p className="text-xs mt-2 leading-relaxed" style={{ color: 'var(--color-text-muted)' }}>{w.notes}</p>
                               ) : null
+                            )}
+                            {w.type === 'mobility' && (
+                              <div className="mt-2 space-y-1">
+                                {(w.exercises ?? []).map((ex, xi) => (
+                                  <p key={ex.id ?? xi} className="text-[11px] flex justify-between gap-3">
+                                    <span style={{ color: 'var(--color-text)' }}>{ex.name}</span>
+                                    {ex.amount && <span className="data-value" style={{ color: 'var(--color-text-muted)' }}>{ex.amount}</span>}
+                                  </p>
+                                ))}
+                                {w.notes && <p className="text-xs pt-1 leading-relaxed" style={{ color: 'var(--color-text-muted)' }}>{w.notes}</p>}
+                              </div>
                             )}
                             {w.type === 'event' && (
                               <div className="mt-2 space-y-1">
@@ -277,6 +303,15 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
                       <p className="text-[11px] mt-0.5" style={{ color: 'var(--color-text-muted)' }}>Log a strength session</p>
                     </div>
                   </button>
+                  <button onClick={() => onSetMode('mobility')}
+                    className="w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-left"
+                    style={{ border: '1px solid var(--color-navy)', backgroundColor: 'var(--color-white)' }}>
+                    <PersonStanding size={18} className="shrink-0" style={{ color: 'var(--color-icon)' }} />
+                    <div>
+                      <p className="font-semibold text-sm">PT and mobility</p>
+                      <p className="text-[11px] mt-0.5" style={{ color: 'var(--color-text-muted)' }}>Stretching, mobility, physical therapy</p>
+                    </div>
+                  </button>
                   <button onClick={() => onSetMode('event')}
                     className="w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-left"
                     style={{ border: '1px solid var(--color-navy)', backgroundColor: 'var(--color-white)' }}>
@@ -359,6 +394,24 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
                 }}
                 onCancel={() => { setEditGymItem(null); onSetMode('pick') }}
               />
+            </div>
+          )
+        })()}
+
+        {/* PT and mobility (CIQ-214) — add new / edit existing */}
+        {mode === 'mobility' && (
+          <div className="p-5">
+            <MobilityForm onSave={onSave} onCancel={() => onSetMode('pick')} />
+          </div>
+        )}
+        {mode === 'edit_mobility' && (() => {
+          const item = editMobilityItem ?? dayWorkouts.find(w => w.id === selectedItemId)
+          if (!item) return null
+          return (
+            <div className="p-5">
+              <MobilityForm initial={item}
+                onSave={updated => { onUpdateWorkout({ ...item, ...updated, id: item.id }); setEditMobilityItem(null); onClose() }}
+                onCancel={() => { setEditMobilityItem(null); onSetMode('pick') }} />
             </div>
           )
         })()}

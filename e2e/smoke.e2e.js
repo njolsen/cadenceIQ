@@ -170,6 +170,31 @@ test.describe('signed in', () => {
     await expect(page.getByText('of the time in range')).toBeVisible()
   })
 
+  // CIQ-214: a PT and mobility session on the calendar, ticked off from its tile.
+  test('Calendar: tick off a PT and mobility session', async ({ page }) => {
+    const d = new Date()
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    await page.route(`${SUPABASE}/rest/v1/workouts**`, route => route.request().method() === 'GET'
+      ? route.fulfill({ json: [{ id: 'm1', date: today, kind: 'mobility', name: 'Hip mobility', plan_id: null, key_session: false,
+        structure: { duration: 20, exercises: [{ id: 1, name: 'Pigeon pose', amount: '2 × 60 s each side' }] } }] })
+      // The database answers an update with the whole row, id included.
+      : route.fulfill({ json: { id: 'm1', ...route.request().postDataJSON() } }))
+    const saved = []
+    page.on('request', r => { if (r.url().includes('/rest/v1/workouts') && r.method() !== 'GET') saved.push(r.postDataJSON()) })
+    await page.goto('/athlete')
+    await page.getByRole('tab', { name: /^(Training & Racing )?Calendar$/ }).click()
+    const tick = page.getByRole('checkbox', { name: 'Hip mobility: done' }).first()
+    await expect(tick).toHaveAttribute('aria-checked', 'false')
+    await tick.click()
+    await expect(tick).toHaveAttribute('aria-checked', 'true')
+    await expect.poll(() => saved.some(b => JSON.stringify(b).includes('"done":true'))).toBe(true)
+    await page.getByText('Hip mobility').first().click()
+    await expect(page.getByText('Pigeon pose')).toBeVisible()
+    await expect(page.getByText('· Done')).toBeVisible()
+    await page.getByRole('button', { name: 'Edit' }).click()
+    await expect(page.getByRole('textbox', { name: 'Exercise' })).toHaveValue('Pigeon pose')
+  })
+
   // CIQ-213: Remove plan in the Training plan box says what goes and what stays.
   test('Calendar: remove the training plan', async ({ page }) => {
     const iso = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }

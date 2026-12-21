@@ -124,6 +124,11 @@ describe('adjustPlan', () => {
     expect(easedSession(endurance('e'), 'steady')).toBeNull()
     expect(easedSession(endurance('e'), 'easy').totalMin).toBe(60)
   })
+  it('leaves PT and mobility sessions on an off day (CIQ-214)', () => {
+    const withPt = { ...workouts, '2026-12-15': [...workouts['2026-12-15'], { id: 'pt', type: 'mobility', name: 'Hip mobility' }] }
+    const res = adjustPlan({ workouts: withPt, episodes: episodesFrom(saved(sick)), today })
+    expect(res.workouts['2026-12-15'].map(i => i.id)).toEqual(['n', 'pt'])
+  })
   it('marks the calendar: cleared, eased and moved-in sessions', () => {
     const notes = calendarNotes(adjustPlan({ workouts, episodes: episodesFrom(saved(sick)), today }))
     expect(notes['2026-12-15']).toMatchObject({ status: 'off', cleared: ['k1', 'g'] })
