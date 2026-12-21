@@ -1,19 +1,29 @@
-import { useState } from 'react'
-import { FlaskConical, Plus } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Activity, FlaskConical, Plus } from 'lucide-react'
+import { useProfile } from '../../../context/ProfileContext'
 import { useLoad } from '../../../hooks/useLoad'
-import { loadLabTests, removeLabTest, saveLabTest, setRideTest, labFilesAvailable } from '../../../services/labTestsApi'
+import { LAB_CHANGED, loadLabTests, removeLabTest, saveLabTest, setRideTest, labFilesAvailable } from '../../../services/labTestsApi'
 import { sortTests } from '../../../lib/labTests'
 import LabTestForm from './LabTestForm'
 import LabTestCard from './LabTestCard'
+import LactateTestPanel from './LactateTestPanel'
 
 const muted = { color: 'var(--color-text-muted)' }
 
 // Analytics → My Lab (CIQ-215): the rider's lab tests (lactate, VO2max, RMR, DEXA, other), each
 // with the numbers typed in from the report and the report itself (PDF or Word, kept privately).
-// One lactate or VO2max test can be switched on for rides (CIQ-217 uses its thresholds).
+// One lactate or VO2max test can be switched on for rides (CIQ-217 uses its thresholds). Do a
+// lactate step test (CIQ-216) runs one on the trainer; its result is saved here.
 export default function MyLabTab({ userId, units, today }) {
   const tests = useLoad(`lab|${userId ?? 'local'}`, () => loadLabTests(userId))
   const [editing, setEditing] = useState(null)  // null | 'new' | test id
+  const [stepTest, setStepTest] = useState(false)
+  const { profile } = useProfile()
+  const { reload } = tests
+  useEffect(() => {
+    window.addEventListener(LAB_CHANGED, reload)
+    return () => window.removeEventListener(LAB_CHANGED, reload)
+  }, [reload])
   const [error, setError] = useState(null)
   const files = labFilesAvailable(userId)
 
@@ -63,12 +73,21 @@ export default function MyLabTab({ userId, units, today }) {
           Keep your lab results in one place: lactate, VO2max, RMR, DEXA or anything else. Type in the key numbers from the report
           {files ? ' and keep the report itself (PDF or Word, only you can open it)' : ''}. Switch a lactate or VO2max test on to use its thresholds in your rides.
         </p>
-        {editing !== 'new' && (
-          <button onClick={() => setEditing('new')} className="btn-primary inline-flex items-center gap-1.5">
-            <Plus size={15} strokeWidth={1.75} /> Add a lab test
-          </button>
-        )}
+        <span className="flex gap-2 flex-wrap">
+          {!stepTest && (
+            <button onClick={() => setStepTest(true)} className="btn-ghost inline-flex items-center gap-1.5">
+              <Activity size={15} strokeWidth={1.75} /> Do a lactate step test
+            </button>
+          )}
+          {editing !== 'new' && (
+            <button onClick={() => setEditing('new')} className="btn-primary inline-flex items-center gap-1.5">
+              <Plus size={15} strokeWidth={1.75} /> Add a lab test
+            </button>
+          )}
+        </span>
       </div>
+
+      {stepTest && <LactateTestPanel ftp={profile.ftp} onClose={() => setStepTest(false)} />}
 
       {error && <p className="text-sm" role="alert" style={{ color: 'var(--color-bad-text)' }}>{error}</p>}
 

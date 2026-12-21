@@ -27,8 +27,9 @@ const ctl = 'flex items-center justify-center gap-1.5 rounded-md px-3 py-2 text-
 const ctlStyle = { ...shade, color: 'var(--color-white)', border: '1px solid rgb(var(--rgb-white) / 0.14)' }
 
 // The ride itself (CIQ-199): the numbers that matter, where you are in the workout and the
-// controls. Drawn on navy, big enough to read from the saddle. zones = { power, hr } (CIQ-211); fuel = useFuel() (CIQ-212).
-export default function RideDashboard({ ride, ftp, zones, fuel }) {
+// controls. Drawn on navy, big enough to read from the saddle. zones = { power, hr } (CIQ-211); fuel = useFuel() (CIQ-212);
+// children = a test's own panel under the fuel reminder (the lactate step test, CIQ-216).
+export default function RideDashboard({ ride, ftp, zones, fuel, children }) {
   const { where, target, live, stats, steps, length, t } = ride
   const sum = rideSummary(stats, ftp)
   const cd = countdown(steps, t)
@@ -46,6 +47,7 @@ export default function RideDashboard({ ride, ftp, zones, fuel }) {
       </div>
 
       <FuelReminder fuel={fuel} />
+      {children}
 
       {ride.trainerLost && (
         <p role="status" className="rounded-md px-3 py-2 text-[13px]" style={{ backgroundColor: 'rgb(var(--rgb-medium) / 0.18)', color: 'var(--color-white)' }}>

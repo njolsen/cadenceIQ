@@ -115,6 +115,8 @@ export default function useRide(workout, ftp, zones = {}) {
       setS(p => ({ ...p, t: skipTo(steps, p.t), ...(record ? { record: p.record ?? record } : {}) }))
     },
     back: () => setS(p => ({ ...p, t: backTo(steps, p.t) })),
+    // To the start of step i (the lactate test's End test → the cool-down, CIQ-216).
+    toStep: i => setS(p => (steps[i] && steps[i].start > p.t ? { ...p, t: steps[i].start } : p)),
     easier: () => setS(p => ({ ...p, bias: clampBias(p.bias - RIDE.BIAS_STEP) })),
     harder: () => setS(p => ({ ...p, bias: clampBias(p.bias + RIDE.BIAS_STEP) })),
     toggleErg: () => setS(p => ({ ...p, ergOn: !p.ergOn })),
