@@ -128,7 +128,7 @@ export function loadContext(rides, day) {
 // Each option: { role, step, name, kind, minutes, tss, zones, blocks, why, note, capped,
 //   blocked, planned, tomorrowTsb, weekTss, workout: { type: 'bike', name, blocks, totalMin, tss } | null }.
 // scores: dayScores() (rec, availHours, adviceReadiness); load: loadContext();
-// planned: today's planned bike workout from the calendar (raw item) | null;
+// planned: today's planned bike workout from the calendar (raw item), else its Rest day (CIQ-222) | null;
 // race: nextRace(races, today) (days 0 = today) + { forecast: raceForecasts()[id] } on today (CIQ-142) | null; week: weekStrip() (doneTss, target) | null.
 // The middle choice is the planned workout ('plan', already on the calendar, so no `workout`
 // to add) or, with nothing planned, the advice ('pick'). Easier is a step down, Push yourself
@@ -150,8 +150,9 @@ export function todayOptions({ scores, load = null, planned = null, race = null,
   const form = hasLoad ? Math.round(load.ctl - load.atl) : null
   const usualWeek = hasLoad && load.ctl >= MIN_CTL_FOR_WEEK ? Math.round(load.ctl * 7) : null
 
-  // A planned workout saved without a TSS gets one from its blocks.
-  const plannedInfo = planned ? plannedWorkout(planned.tss == null && planned.blocks?.length ? { ...planned, tss: asWorkout('', planned.blocks).tss } : planned) : null
+  // A planned workout saved without a TSS gets one from its blocks; a planned Rest day (CIQ-222) is step 0.
+  const plannedInfo = planned?.type === 'rest' ? { minutes: 0, tss: 0, zones: [], kind: 'rest' }
+    : planned ? plannedWorkout(planned.tss == null && planned.blocks?.length ? { ...planned, tss: asWorkout('', planned.blocks).tss } : planned) : null
   const hasPlan = Boolean(plannedInfo?.kind)
   const base = (hasPlan ? plannedInfo.kind : scores.rec.kind) === 'long' ? 'long' : 'hard'
   const fits = step => template(step, base, avail) != null
@@ -188,7 +189,7 @@ export function todayOptions({ scores, load = null, planned = null, race = null,
     const overLimit = limit && (STEP_OF_KIND[plannedInfo.kind] > limit.max || (limit.minutes != null && plannedInfo.minutes > limit.minutes))
     const note = overLimit ? `More than today allows. ${limit.why}`
       : plannedInfo.minutes > window ? (window > 0 ? `Longer than your longest free window (${minutesText(window)}).` : 'No free window today.') : null
-    middle = build('plan', { step: mid, name, info: plannedInfo, blocks: planned.blocks, why: 'On your calendar for today.', note, planned: true })
+    middle = build('plan', { step: mid, name, info: plannedInfo, blocks: planned.blocks, why: planned.type === 'rest' ? 'A rest day in your plan.' : 'On your calendar for today.', note, planned: true })
   } else {
     middle = fromTemplate('pick', mid, base, limit && STEP_OF_KIND[scores.rec.kind] > limit.max ? limit.why : scores.rec.desc)
   }

@@ -7,7 +7,7 @@ import AllowanceMeter from '../../../../components/AllowanceMeter'
 import PlanCheck from './PlanCheck'
 import PlanAdd from './PlanAdd'
 import PlanSettings from './PlanSettings'
-import { NO_SETTINGS, adjustDraft, settingsSummary } from './planSettings'
+import { NO_SETTINGS, adjustDraft, defaultSettings, settingsSummary } from './planSettings'
 import Locked from '../../../../components/Locked'
 import { useFeature } from '../../../../hooks/useTier'
 import TargetCtlField from '../TargetCtlField'
@@ -45,7 +45,7 @@ export default function PlanUpload({ races, workouts, today, built, ctl, onSave,
   const [status, setStatus] = useState(built ? 'ready' : 'idle') // idle | reading | ready | error
   const [error, setError] = useState(null)
   const [draft, setDraft] = useState(built ?? null)
-  const [settings, setSettings] = useState(NO_SETTINGS) // the plan's big inputs, laid over the draft (CIQ-219)
+  const [settings, setSettings] = useState(() => (built ? defaultSettings(built) : NO_SETTINGS)) // the plan's big inputs, laid over the draft (CIQ-219)
   const [reads, setReads] = useState(0) // a new read starts Plan settings afresh
   const [ai, setAi] = useState({ on: false, message: null })
   const aiGate = useFeature('aiPlans')
@@ -80,7 +80,7 @@ export default function PlanUpload({ races, workouts, today, built, ctl, onSave,
       setFile({ name: f.name, buffer })
       const plan = readPlan(await readPlanFile(f.name, buffer), f.name)
       if (!plan.ok) { setStatus('error'); setError({ text: plan.reason, format: true }); return }
-      setDraft(plan); setStatus('ready')
+      setDraft(plan); setSettings(defaultSettings(plan)); setStatus('ready')
     } catch (e) {
       setStatus('error')
       setError({ text: e instanceof PlanFileError ? e.message : 'The file could not be read.', format: true })
@@ -94,7 +94,7 @@ export default function PlanUpload({ races, workouts, today, built, ctl, onSave,
       const csv = await aiReadPlan(await planText(file.name, file.buffer), file.name)
       const plan = readPlan(parseDelimited(csv), file.name)
       if (!plan.ok) { setStatus('error'); setError({ text: `The AI's version couldn't be read either: ${plan.reason}`, format: true, tried: true }); return }
-      setDraft({ ...plan, source: 'ai-read' }); setSettings(NO_SETTINGS); setReads(n => n + 1); setStatus('ready')
+      setDraft({ ...plan, source: 'ai-read' }); setSettings(defaultSettings(plan)); setReads(n => n + 1); setStatus('ready')
     } catch (e) {
       setStatus('error'); setError({ text: e.message, format: true })
     }

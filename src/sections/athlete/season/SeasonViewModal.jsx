@@ -5,13 +5,14 @@ import { todayIso } from '../../../lib/dates'
 import { RACE_EVENT_TYPES, RACE_PRIORITIES } from '../../../lib/races'
 import { BIKEREG_REGIONS, bikeRegTypeOptions, filterBikeRegEvents } from '../../../services/bikeregApi'
 import SeasonPlanTab from './SeasonPlanTab'
+import TrainingPlanTab from './TrainingPlanTab'
 import RaceForecast from './RaceForecast'
 import PastSeasons from './PastSeasons'
 
 // initialTab: 'my_races' | 'find_races' | 'plan'. usual: the rider's usual week (TSS) for the
 // Plan tab's suggestion; onSavePlan(plan) → true when saved. forecasts: raceForecasts() by race id.
 // pastSeasons: seasons that ended before this one (CIQ-144), listed under My races.
-export default function SeasonViewModal({ season, races, pastSeasons, forecasts = {}, initialTab = 'my_races', usual, today, onClose, onSaveDates, onAddRace, onRemoveRace, onUpdateRace, onSavePlan }) {
+export default function SeasonViewModal({ season, races, pastSeasons, forecasts = {}, initialTab = 'my_races', usual, today, trainingPlan, onSavePlanWeeks, onClose, onSaveDates, onAddRace, onRemoveRace, onUpdateRace, onSavePlan }) {
   const [activeTab, setActiveTab] = useState(initialTab)
   const [start, setStart] = useState(season?.start ?? '')
   const [end,   setEnd]   = useState(season?.end   ?? '')
@@ -143,9 +144,9 @@ export default function SeasonViewModal({ season, races, pastSeasons, forecasts 
           </div>
         </div>
 
-        {activeTab === 'plan' && (
-          <SeasonPlanTab season={season} races={races} usual={usual} today={today} onSave={onSavePlan} />
-        )}
+        {activeTab === 'plan' && (trainingPlan
+          ? <TrainingPlanTab plan={trainingPlan} races={races} today={today} onSave={onSavePlanWeeks} />
+          : <SeasonPlanTab season={season} races={races} usual={usual} today={today} onSave={onSavePlan} />)}
 
         {/* Find Races tab — BikeReg explorer */}
         {activeTab === 'find_races' && (

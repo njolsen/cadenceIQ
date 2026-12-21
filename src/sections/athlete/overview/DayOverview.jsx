@@ -63,7 +63,8 @@ export default function DayOverview({ children, day, readOnly, onSave, recapStat
 
   // Three options for today; past days only show what was advised and picked.
   // The planned bike workout: not the one an earlier pick added.
-  const plannedItem = dayItems.find(i => i.type === 'bike' && i.id !== day.choice?.workoutId) ?? null
+  const plannedItem = dayItems.find(i => i.type === 'bike' && i.id !== day.choice?.workoutId)
+    ?? dayItems.find(i => i.type === 'rest') ?? null // a plan's Rest day: Plan says rest (CIQ-222)
   // Today's next race carries its projected race-day form (CIQ-142); a past day's doesn't.
   const next = nextRace(races, day.date)
   const race = next && !readOnly && forecasts?.[next.id] ? { ...next, forecast: forecasts[next.id] } : next
@@ -78,7 +79,7 @@ export default function DayOverview({ children, day, readOnly, onSave, recapStat
   const why = readOnly ? null : { factors, changes: adviceChanges({ scores }) }
 
   // The story told at the top (CIQ-82): yesterday, then what it means for today.
-  const planned = plannedItem ? { ...plannedWorkout(plannedItem), name: plannedItem.name || 'Planned workout' } : null
+  const planned = plannedItem?.type === 'bike' ? { ...plannedWorkout(plannedItem), name: plannedItem.name || 'Planned workout' } : null
   const rulesStory = todayStory({ scores, options, choice: day.choice ?? null, planned, factors, race, saved: readOnly ? day.readiness : null, off: !readOnly && offStatus === 'off' })
   // The coach's take beside the choices (CIQ-83), from the same reasons and yesterday's ride.
   const rulesTake = options ? coachTake({ result: options, factors, yesterday: recapState.status === 'ready' ? recapState.recap.yesterday : null }) : null

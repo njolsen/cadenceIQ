@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { PLAN_DAYS } from '../../../../lib/planFormat'
-import { cleanPhases, cleanTarget, dayList, offBikeCounts, restClearedCount, rideDays, shortDay, startForRace, weekOfDate } from './planSettings'
+import { cleanPhases, cleanTarget, dayList, defaultRestDays, offBikeCounts, restClearedCount, rideDays, shortDay, startForRace, weekOfDate } from './planSettings'
 import { addDays, mondayOf } from './planRead'
 
 const muted = { color: 'var(--color-text-muted)' }
@@ -31,6 +31,8 @@ export default function PlanSettings({ draft, settings, onChange, startDate, onS
   const days = rideDays(draft)
   const restDays = settings.restDays ?? []
   const planRests = PLAN_DAYS.map((_, i) => i).filter(i => !days.includes(i))
+  const allRests = PLAN_DAYS.map((_, i) => i).filter(i => planRests.includes(i) || restDays.includes(i))
+  const startRest = defaultRestDays(draft)
   const cleared = restClearedCount(draft, restDays)
   const counts = offBikeCounts(draft)
   const start = draft.allDated ? draft.datedStart : mondayOf(startDate)
@@ -94,24 +96,33 @@ export default function PlanSettings({ draft, settings, onChange, startDate, onS
 
       {days.length > 0 && (
         <Part title="Training days">
-          <p className="text-[12px]" style={muted}>The days this plan has you riding. Untick a day you can&apos;t ride: it becomes a rest day every week.</p>
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Riding days">
-            {days.map(d => {
-              const on = !restDays.includes(d)
+          <p className="text-[12px]" style={muted}>Selected days are the days this plan has you riding. Unselect a day you can&apos;t ride. Days not selected are rest days: a Rest day goes on your calendar there every week.</p>
+          <div className="grid grid-cols-7 gap-1" role="group" aria-label="Riding days">
+            {PLAN_DAYS.map((name, d) => {
+              const rides = days.includes(d)
+              const on = rides && !restDays.includes(d)
               return (
-                <button key={d} type="button" onClick={() => toggleDay(d)} aria-pressed={on} aria-label={`Ride on ${PLAN_DAYS[d]}`}
-                  className="min-h-[36px] min-w-[52px] rounded px-2.5 text-[13px] font-semibold"
-                  style={on ? { backgroundColor: 'var(--color-blue-text)', color: 'var(--color-white)', border: '1px solid var(--color-blue-text)' }
-                    : { backgroundColor: 'var(--color-surface)', color: 'var(--color-text-muted)', border: 'var(--border)', textDecoration: 'line-through' }}>
-                  {PLAN_DAYS[d]}
+                <button key={name} type="button" onClick={() => toggleDay(d)} disabled={!rides} aria-pressed={on}
+                  aria-label={rides ? `Ride on ${name}` : `${name}: rest day in the plan`}
+                  className="min-h-[44px] rounded flex flex-col items-center justify-center text-[12px] font-semibold leading-tight disabled:cursor-default"
+                  style={on ? { backgroundColor: 'var(--color-blue)', color: 'var(--color-white)', border: '1px solid var(--color-blue)' }
+                    : { backgroundColor: 'var(--color-bg)', color: 'var(--color-text-muted)', border: rides ? '1px dashed var(--color-faint)' : '1px solid transparent' }}>
+                  {name}
+                  <span className="text-[10px] font-medium" style={{ color: on ? 'rgb(var(--rgb-white) / 0.8)' : 'var(--color-text-muted)' }}>{on ? 'Ride' : 'Rest'}</span>
                 </button>
               )
             })}
           </div>
-          {planRests.length > 0 && <p className="text-[12px]" style={muted}>The plan already rests on {dayList(planRests)}.</p>}
-          {restDays.length > 0 && (
-            <p className="text-[12px]" style={{ color: 'var(--color-medium-text)' }}>
-              {dayList(restDays)} {restDays.length === 1 ? 'is a rest day' : 'are rest days'}: <span className="data-value">{cleared}</span> ride{cleared === 1 ? '' : 's'} or strength session{cleared === 1 ? '' : 's'} left out, and a Rest day goes on your calendar each week. Mobility sessions stay.
+          <p className="text-[12px]" style={{ color: 'var(--color-icon)' }}>
+            Rest days: <span className="font-semibold" style={{ color: 'var(--color-text)' }}>{allRests.length ? dayList(allRests) : 'none'}</span>
+            {planRests.length > 0 && restDays.length > 0 && <span style={muted}> ({dayList(planRests)} from the plan, {dayList(restDays)} by you)</span>}
+          </p>
+          {startRest.length > 0 && restDays.includes(startRest[0]) && (
+            <p className="text-[12px]" style={muted}>The plan rides every day, so {PLAN_DAYS[startRest[0]]}, its lightest day, starts as a rest day. Select it to ride it.</p>
+          )}
+          {restDays.length > 0 && cleared > 0 && (
+            <p className="text-[12px]" style={muted}>
+              <span className="data-value">{cleared}</span> ride{cleared === 1 ? '' : 's'} or strength session{cleared === 1 ? '' : 's'} on {dayList(restDays)} {cleared === 1 ? 'is' : 'are'} left out. Mobility sessions stay.
             </p>
           )}
         </Part>

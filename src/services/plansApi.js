@@ -88,6 +88,20 @@ export async function removePlan(userId, planId, fromDate) {
 }
 
 // Sets (or, with null, clears) the plan's target CTL path (CIQ-184). → the saved path | null
+// The plan's week targets (CIQ-222), changed in the season's Plan tab: [{ week, tssTarget, note }].
+export async function savePlanWeeks(userId, planId, weeks) {
+  const clean = weeks.filter(w => Number.isInteger(w.week) && (w.tssTarget != null || w.note))
+    .map(w => ({ week: w.week, tssTarget: w.tssTarget == null ? null : Math.round(w.tssTarget), note: w.note ?? null }))
+  if (!inDb(userId)) {
+    const plan = readPlan()
+    if (plan?.id === planId) localStorage.setItem(LOCAL_KEY, JSON.stringify({ ...plan, weeks: clean }))
+    return clean
+  }
+  const { error } = await supabase.from('training_plans').update({ weeks: clean }).eq('id', planId)
+  if (error) throw new Error('Could not save the plan\'s week targets')
+  return clean
+}
+
 export async function saveCtlTarget(userId, planId, path) {
   const target = cleanPath(path)
   if (!inDb(userId)) {

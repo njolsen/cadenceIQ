@@ -27,7 +27,7 @@ export function plannedLoad({ workouts = {}, weeks = [], rides = [], day, end })
   for (const r of rides) if (r.date) ridden[r.date] = (ridden[r.date] || 0) + (Number(r.est_tss) || 0)
   const planned = date => {
     const items = (workouts[date] ?? []).filter(w => w.type === 'bike')
-    if (!items.length) return null
+    if (!items.length) return (workouts[date] ?? []).some(w => w.type === 'rest') ? 0 : null // a planned Rest day (CIQ-222)
     return items.reduce((s, w) => s + (sessionTss(w) ?? 0), 0)
   }
   const target = Object.fromEntries(weeks.filter(w => w.tss != null).map(w => [w.start, w.tss]))

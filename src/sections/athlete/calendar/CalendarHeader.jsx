@@ -19,8 +19,10 @@ const OPEN_KEY = 'ciq_calendar_header_open'
 const shortDate = iso => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 
 // The calendar's header (CIQ-101): one line on the season, this week, the plan and the next race,
-// over a thin strip of the season's weeks, so the calendar starts high on the screen.
-// Details opens the full season arc, season plan and plan bar (with Edit plan, forecasts; Remove plan is in the plan box);
+// over a thin strip of the season's weeks, so the calendar starts high on the screen. plan: the
+// season's weeks: the active training plan's (CIQ-222: planSeason()), else the season plan's.
+// Details opens the season arc, the one plan strip (Edit plan / Edit targets, forecasts) and the
+// target CTL; the plan's name, week, next key session and Remove plan are in the plan box;
 // the choice is remembered on this browser.
 // From 4 weeks before the season ends it offers Set up next season (CIQ-144: NextSeasonModal;
 // usual = usualWeek() for the proposal, onStartNextSeason(next) → true when saved).
@@ -51,17 +53,16 @@ export default function CalendarHeader({ seasonData, plan, forecasts, trainingPl
 
   const details = (
     <div className="flex flex-col gap-2.5 pt-3 mt-2.5" style={{ borderTop: 'var(--border)' }}>
-      <SeasonArc seasonData={seasonData} onEditDates={onOpenSeason} onSetupSeason={onOpenSeason} />
+      <SeasonArc seasonData={seasonData} onSetupSeason={onOpenSeason} />
       <SeasonPlanStrip plan={plan} target={target} forecasts={forecasts} activityByDate={activityByDate} today={today}
-        onEdit={onEditPlan} onOpenRaces={onOpenSeason} onNextSeason={offerNext} />
+        onEdit={onEditPlan} onOpenRaces={onOpenSeason} onNextSeason={offerNext} compact />
       {trainingPlan === null && (
         <p className="pt-2.5 text-[13px]" style={{ ...muted, borderTop: 'var(--border)' }}>
           Have a plan from a coach or an app? <button onClick={onPlanGuide} className="font-semibold" style={link}>How to make a plan file</button> shows the format, a prompt for any AI chat and a template.
         </p>
       )}
       {trainingPlan && (
-        <PlanBar plan={trainingPlan} workouts={workouts} activityByDate={activityByDate} races={seasonData.races ?? []} today={today}
-          ctl={ctl} onSaveCtlTarget={onSaveCtlTarget} />
+        <PlanBar plan={trainingPlan} races={seasonData.races ?? []} today={today} ctl={ctl} onSaveCtlTarget={onSaveCtlTarget} />
       )}
     </div>
   )

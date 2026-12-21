@@ -7,7 +7,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useStrava } from '../../context/StravaContext'
 import { loadSeason, saveSeasonDates, saveSeasonPlan, startNextSeason, addRace, updateRace, removeRace } from '../../services/seasonApi'
 import { loadWorkouts, addWorkout, updateWorkout, removeWorkout } from '../../services/workoutsApi'
-import { createPlan, loadActivePlan, removePlan, saveCtlTarget } from '../../services/plansApi'
+import { createPlan, loadActivePlan, removePlan, saveCtlTarget, savePlanWeeks } from '../../services/plansApi'
 import PlanFileGuide from './calendar/PlanFileGuide'
 import CalendarHeader from './calendar/CalendarHeader'
 import PlanUpload from './calendar/upload/PlanUpload'
@@ -33,6 +33,7 @@ import { useTimeOff } from './useTimeOff'
 import { calendarNotes } from './overview/planAdjust'
 import SeasonViewModal from './season/SeasonViewModal'
 import { seasonPlan, usualWeek } from './season/seasonPlan'
+import { planSeason } from './season/planSeason'
 import { raceForecasts } from './season/raceForecast'
 
 const TABS = ['Overview', 'Training & Racing Calendar', 'Analytics']
@@ -193,7 +194,8 @@ export default function AthleteSection() {
     const season = await saveSeasonDates(userId, seasonData.season, dates)
     setSeasonData(prev => ({ ...prev, season }))
   })
-  const plan = useMemo(() => seasonPlan(seasonData), [seasonData])
+  // An active training plan is the season's plan (CIQ-222); else the blocks laid back from A races (CIQ-36).
+  const plan = useMemo(() => (trainingPlan ? planSeason({ plan: trainingPlan, races: seasonData.races ?? [] }) : seasonPlan(seasonData)), [trainingPlan, seasonData])
   const rideLoads = useMemo(() => Object.entries(activityByDate).flatMap(([date, rides]) => rides.map(r => ({ date, est_tss: r.est_tss }))), [activityByDate])
   const usual = useMemo(() => usualWeek(rideLoads, todayDate), [rideLoads, todayDate])
   // Today's fitness, for the target CTL and its path (CIQ-184); null until the rides are in.
@@ -265,6 +267,11 @@ export default function AthleteSection() {
   const handleSaveCtlTarget = path => saveData(async () => {
     const ctlTarget = await saveCtlTarget(userId, trainingPlan.id, path)
     setTrainingPlan(p => ({ ...p, ctlTarget }))
+    return true
+  })
+  const handleSavePlanWeeks = weeks => saveData(async () => {
+    const saved = await savePlanWeeks(userId, trainingPlan.id, weeks)
+    setTrainingPlan(p => ({ ...p, weeks: saved }))
     return true
   })
   // Upload my plan (CIQ-87): the plan and its sessions are saved in one step, then shown on the
@@ -425,6 +432,7 @@ export default function AthleteSection() {
             usual={usual}
             today={todayDate}
             onSavePlan={handleSaveSeasonPlan}
+            trainingPlan={trainingPlan} onSavePlanWeeks={handleSavePlanWeeks}
             onClose={() => setShowSeasonDateModal(false)}
             onSaveDates={handleSaveSeasonDates}
             onAddRace={handleAddRace}

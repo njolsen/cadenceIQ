@@ -98,20 +98,24 @@ describe('placePlan', () => {
       { date: '2026-12-19', sessions: ['Long ride'], races: ['Cross race'], workouts: [], choice: 'skip' },
       { date: '2026-12-20', sessions: ['Spin'], races: [], workouts: ['Club ride'], choice: 'skip' },
     ])
-    expect(p.toAdd.map(a => a.date)).toEqual(['2026-12-09'])
-    expect(p.toAdd[0].item).toMatchObject({ type: 'bike', name: 'Threshold', keySession: true, totalMin: 60 })
+    const sessions = p.toAdd.filter(a => a.item.type !== 'rest')
+    expect(sessions.map(a => a.date)).toEqual(['2026-12-09'])
+    expect(sessions[0].item).toMatchObject({ type: 'bike', name: 'Threshold', keySession: true, totalMin: 60 })
     expect(p.weeksCount).toBe(2)
   })
   it('adds the plan\'s session on a clash day only when asked to, day by day', () => {
     const p = placePlan(plan, { startDate: '2026-12-07', today: '2026-12-07', races, workouts, resolve: { '2026-12-20': 'both' } })
-    expect(p.toAdd.map(a => a.date)).toEqual(['2026-12-07', '2026-12-09', '2026-12-20'])
+    expect(p.toAdd.filter(a => a.item.type !== 'rest').map(a => a.date)).toEqual(['2026-12-07', '2026-12-09', '2026-12-20'])
     expect(p.clashes.map(c => [c.date, c.choice])).toEqual([['2026-12-19', 'skip'], ['2026-12-20', 'both']])
   })
-  it('puts a Rest day on each rest weekday, not on past days or days holding something', () => {
-    const p = placePlan({ ...plan, restDays: [5] }, { startDate: '2026-12-07', today: '2026-12-08', races, workouts })
-    // Sat Dec 12 and Sat Dec 19 (the race) in weeks 1 and 2: only Dec 12 gets one.
-    expect(p.rest).toBe(1)
-    expect(p.toAdd.find(a => a.item.type === 'rest')).toEqual({ date: '2026-12-12', item: REST_DAY })
+  it('puts a Rest day on every plan day without a ride or strength, not on past days or days holding something', () => {
+    const p = placePlan(plan, { startDate: '2026-12-07', today: '2026-12-08', races, workouts })
+    // Dec 7–20: Dec 7 is past, Dec 9 has the threshold ride, Dec 19 the race, Dec 20 the club ride.
+    const rests = p.toAdd.filter(a => a.item.type === 'rest')
+    expect(p.rest).toBe(10)
+    expect(rests[0]).toEqual({ date: '2026-12-08', item: REST_DAY })
+    expect(rests.map(a => a.date)).not.toContain('2026-12-09')
+    expect(rests.map(a => a.date)).not.toContain('2026-12-19')
   })
 })
 

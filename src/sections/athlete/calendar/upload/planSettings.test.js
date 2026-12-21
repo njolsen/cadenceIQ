@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readPlan } from './planRead'
 import { placePlan } from './planRead'
-import { NO_SETTINGS, adjustDraft, cleanPhases, cleanTarget, dayList, offBikeCounts, rideDays, settingsSummary, startForRace, weekOfDate } from './planSettings'
+import { NO_SETTINGS, adjustDraft, defaultRestDays, defaultSettings, cleanPhases, cleanTarget, dayList, offBikeCounts, rideDays, settingsSummary, startForRace, weekOfDate } from './planSettings'
 
 const HEAD = ['type', 'week', 'day', 'date', 'title', 'sport', 'duration', 'structure', 'key', 'tss', 'notes']
 const row = o => HEAD.map(k => o[k] ?? '')
@@ -43,9 +43,17 @@ describe('Plan settings over an uploaded plan', () => {
     expect(dayList([0, 3, 5])).toBe('Mon, Thu and Sat')
     // Each plan week gets a Rest day on Thu and Fri (4 weeks from Mon 2027-01-04).
     const placed = placePlan(p, { startDate: '2027-01-04', today: '2027-01-04' })
-    expect(placed.rest).toBe(8)
+    expect(placed.rest).toBe(25) // 28 days less Tue and Sat of week 1 and the race (Sun, week 4)
     expect(placed.toAdd.filter(a => a.date === '2027-01-07').map(a => a.item.name)).toEqual(['Rest day'])
     expect(placed.toAdd.filter(a => a.date === '2027-01-15').map(a => a.item.name)).toEqual(['Hips', 'Rest day'])
+  })
+
+  it('a plan that rides every day starts with its lightest day as a rest day', () => {
+    const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+    const every = readPlan([HEAD, ...DAYS.map(day => row({ week: '1', day, title: `${day} ride`, duration: day === 'Fri' ? '0:30' : '1:00', structure: day === 'Fri' ? '30m Z1' : '60m Z2' }))])
+    expect(defaultRestDays(every)).toEqual([4]) // Fri, the shortest
+    expect(defaultSettings(every).restDays).toEqual([4])
+    expect(defaultRestDays(PLAN)).toEqual([]) // already rests on Mon
   })
 
   it('leaves out strength or mobility', () => {

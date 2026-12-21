@@ -1,6 +1,8 @@
 import { todayIso } from '../../../lib/dates'
 
-export default function SeasonArc({ seasonData, onEditDates, onSetupSeason }) {
+// The season from start to end with today and its races marked, in the calendar header's
+// details (the next race and Season and races are on the header's line, CIQ-222).
+export default function SeasonArc({ seasonData, onSetupSeason }) {
   if (!seasonData?.season) {
     return (
       <div className="flex items-center gap-3 mb-1">
@@ -27,24 +29,6 @@ export default function SeasonArc({ seasonData, onEditDates, onSetupSeason }) {
   function racePct(dateStr) {
     return Math.min(Math.max(((new Date(dateStr) - start) / totalMs) * 100, 0), 100)
   }
-
-  function daysUntil(dateStr) {
-    const d = new Date(dateStr)
-    return Math.ceil((d - today) / (1000 * 60 * 60 * 24))
-  }
-
-  const upcoming = (seasonData.races ?? [])
-    .map(r => ({ ...r, days: daysUntil(r.date) }))
-    .filter(r => r.days >= 0)
-    .sort((a, b) => a.days - b.days)
-
-  function countdownLabel(days) {
-    if (days === 0) return 'Today'
-    if (days === 1) return 'Tomorrow'
-    return `${days}d`
-  }
-
-  const next = upcoming[0] ?? null
 
   function fmtBarDate(dateStr) {
     return new Date(dateStr + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
@@ -75,7 +59,7 @@ export default function SeasonArc({ seasonData, onEditDates, onSetupSeason }) {
                   height: past ? size : (isA ? '10px' : '7px'),
                   borderRadius: '50%',
                   backgroundColor: past ? 'var(--color-pink)' : 'rgb(var(--rgb-ink) / 0.22)',
-                  border: `2px solid white`,
+                  border: '2px solid var(--color-surface)',
                   display: 'inline-block',
                   zIndex: 1,
                 }}
@@ -88,7 +72,7 @@ export default function SeasonArc({ seasonData, onEditDates, onSetupSeason }) {
             style={{
               left: `${pct}%`, marginLeft: '-4px',
               width: '8px', height: '8px', borderRadius: '50%',
-              backgroundColor: 'var(--color-pink)', border: '2px solid white',
+              backgroundColor: 'var(--color-pink)', border: '2px solid var(--color-surface)',
               display: 'inline-block', zIndex: 2,
             }}
           />
@@ -104,30 +88,6 @@ export default function SeasonArc({ seasonData, onEditDates, onSetupSeason }) {
         </div>
       </div>
 
-      <div className="flex items-center gap-2 ml-auto min-w-0 sm:ml-0 sm:shrink-0">
-        {next && (
-          <div className="flex items-center gap-1.5 min-w-0">
-            <span className="data-value text-xs font-semibold truncate max-w-[90px]" style={{ color: 'var(--color-pink-text)' }}>
-              {next.name}
-            </span>
-            <span
-              className="data-value text-[11px] px-1.5 py-0.5 rounded font-medium shrink-0"
-              style={{ backgroundColor: 'rgb(var(--rgb-pink) / 0.10)', color: 'var(--color-pink-text)' }}
-            >
-              {countdownLabel(next.days)}
-            </span>
-          </div>
-        )}
-        <button
-          onClick={onEditDates ?? onSetupSeason}
-          className="text-[11px] px-2.5 py-1 rounded font-medium transition-colors shrink-0"
-          style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.05)', color: 'var(--color-text-muted)', border: 'var(--border)' }}
-          aria-label="View season"
-        >
-          <span className="sm:hidden">View</span>
-          <span className="hidden sm:inline">View season</span>
-        </button>
-      </div>
     </div>
   )
 }
