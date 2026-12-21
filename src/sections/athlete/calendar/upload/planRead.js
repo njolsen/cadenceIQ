@@ -296,31 +296,50 @@ export function editSession(draft, ref, fields) {
   return { ...draft, sessions }
 }
 
+// A rest day from Plan settings (CIQ-221): a day of the plan the rider can't ride.
+export const REST_DAY = { type: 'rest', name: 'Rest day' }
+
 // Where the sessions go: week 1 is the week of `startDate` (or of the first dated session),
-// Monday to Sunday. Past days are skipped; days that already hold a race or a workout clash,
-// and with keepExisting the plan's session there is left out.
-// → { planStart, weeksCount, toAdd: [{ date, item }], past, clashes: [{ date, session, existing }], unplaced }
-export function placePlan(draft, { startDate, today, workouts = {}, races = [], keepExisting = true }) {
+// Monday to Sunday. Past days are skipped. A day that already holds a race or a workout is a
+// clash: the plan's sessions there are left out unless resolve[date] is 'both' (CIQ-221), so a
+// race day never gets a session unasked. draft.restDays (weekdays, from adjustDraft()) put a
+// Rest day on that weekday every plan week, except past days and days already holding something.
+// → { planStart, weeksCount, toAdd: [{ date, item }], past, rest (rest days added),
+//     clashes: [{ date, sessions: [titles], races: [names], workouts: [names], choice: 'skip' | 'both' }], unplaced }
+export function placePlan(draft, { startDate, today, workouts = {}, races = [], resolve = {} }) {
   const planStart = draft.allDated ? draft.datedStart : [monday(startDate), draft.datedStart].filter(Boolean).sort()[0]
-  const toAdd = [], clashes = []
-  let past = 0, unplaced = 0
+  const toAdd = [], byDate = {}
+  let past = 0, unplaced = 0, rest = 0
+  const existingOn = date => ({
+    races: races.filter(r => r.date === date).map(r => r.name),
+    workouts: (workouts[date] ?? []).map(w => w.name ?? (w.type === 'gym' ? 'Gym' : 'Workout')),
+  })
   for (const s of draft.sessions) {
     if (!s.placeable) { unplaced++; continue }
     const date = s.date ?? addDays(monday(startDate), (s.week - 1) * 7 + s.day)
     if (date < today) { past++; continue }
-    const existing = [
-      ...races.filter(r => r.date === date).map(r => r.name),
-      ...(workouts[date] ?? []).map(w => w.name ?? (w.type === 'gym' ? 'Gym' : 'Workout')),
-    ]
-    if (existing.length) {
-      clashes.push({ date, session: s.title, existing })
-      if (keepExisting) continue
+    const existing = existingOn(date)
+    if (existing.races.length || existing.workouts.length) {
+      const c = (byDate[date] ??= { date, sessions: [], ...existing, choice: resolve[date] === 'both' ? 'both' : 'skip' })
+      c.sessions.push(s.title)
+      if (c.choice === 'skip') continue
     }
     toAdd.push({ date, item: { ...s.item, ...(s.key && { keySession: true }) } })
   }
+  const base = draft.allDated ? draft.datedStart : monday(startDate)
+  for (const d of draft.restDays ?? []) {
+    for (let w = 0; w < draft.weeksCount; w++) {
+      const date = addDays(base, w * 7 + d)
+      const existing = existingOn(date)
+      if (date < today || existing.races.length || existing.workouts.length) continue
+      toAdd.push({ date, item: { ...REST_DAY } })
+      rest++
+    }
+  }
   toAdd.sort((a, b) => a.date.localeCompare(b.date))
   const lastWeek = toAdd.length ? Math.floor(daysBetween(planStart, toAdd[toAdd.length - 1].date) / 7) + 1 : 1
-  return { planStart, weeksCount: Math.max(draft.weeksCount, lastWeek), toAdd, past, clashes, unplaced }
+  const clashes = Object.values(byDate).sort((a, b) => a.date.localeCompare(b.date))
+  return { planStart, weeksCount: Math.max(draft.weeksCount, lastWeek), toAdd, past, rest, clashes, unplaced }
 }
 
 // --- FTP test (CIQ-138) ---------------------------------------------------------------

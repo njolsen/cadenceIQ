@@ -18,7 +18,7 @@ export function monthsAround(today, back = MONTHS_BACK, ahead = MONTHS_AHEAD) {
   return result
 }
 
-export const ITEM_TYPE_COLOR = { bike: 'var(--color-blue)', gym: 'var(--color-icon)', mobility: 'var(--color-text-muted)', event: 'var(--color-pink)', plan: 'var(--color-faint)' }
+export const ITEM_TYPE_COLOR = { bike: 'var(--color-blue)', gym: 'var(--color-icon)', mobility: 'var(--color-text-muted)', event: 'var(--color-pink)', plan: 'var(--color-faint)', rest: 'var(--color-text-muted)' }
 
 // '1h 30m' → seconds (a day's ride summary's totalDuration).
 export function durationSecs(str) {

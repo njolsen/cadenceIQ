@@ -68,7 +68,7 @@ export function planProgress({ plan, workouts = {}, rides = [], day }) {
 // rides): then tomorrow, so nothing completed is deleted.
 // → { from, upcoming: sessions that go, kept: sessions before `from` that stay }
 export function planRemoval({ plan, workouts = {}, activityByDate = {}, today }) {
-  const ofPlan = items => (items ?? []).filter(w => w.planId === plan.id)
+  const ofPlan = items => (items ?? []).filter(w => w.planId === plan.id && w.type !== 'rest') // rest days go too, but aren't sessions
   const todays = workouts[today] ?? []
   const riddenToday = ofPlan(todays).some(w => ridesFor(w, activityByDate[today] ?? [], todays).length > 0)
   const from = riddenToday ? addDays(today, 1) : today

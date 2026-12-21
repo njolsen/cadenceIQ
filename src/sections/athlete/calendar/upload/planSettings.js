@@ -1,37 +1,36 @@
 import { PLAN_DAYS } from '../../../../lib/planFormat'
 import { addDays, mondayOf } from './planRead'
 
-// An uploaded plan's big inputs, adjusted before anything is added (CIQ-219): its name, which
-// day each of the file's days lands on, which off-bike sessions come along, its phases and its
-// weekly TSS targets. The draft from readPlan() (and the rider's session edits) is never
+// An uploaded plan's big inputs, adjusted before anything is added (CIQ-219): its name, the
+// days it rides on (one the rider can't ride becomes a rest day, CIQ-221), which off-bike
+// sessions come along, its phases and its weekly TSS targets. The draft from readPlan() (and the rider's session edits) is never
 // changed: adjustDraft() lays the settings over it, so any setting can be put back.
 
-// settings: { name (null = the file's), dayMap: { fromDay: toDay } (0 = Mon), skip: ['gym' | 'mobility'],
-//   phases: [{ name, startWeek, endWeek, focus }] | null (the file's), targets: { week: tss | null } }
-export const NO_SETTINGS = { name: null, dayMap: {}, skip: [], phases: null, targets: {} }
+// settings: { name (null = the file's), restDays: [weekday] (0 = Mon: ride days the rider can't
+//   ride), skip: ['gym' | 'mobility'], phases: [{ name, startWeek, endWeek, focus }] | null (the
+//   file's), targets: { week: tss | null } }
+export const NO_SETTINGS = { name: null, restDays: [], skip: [], phases: null, targets: {} }
 
 const OFF_BIKE = ['gym', 'mobility']
+// What a rest day clears: rides and strength. Mobility stays (it suits a rest day).
+const CLEARED = ['bike', 'gym']
 const pad = n => String(n).padStart(2, '0')
 const weekday = iso => (new Date(`${iso}T12:00:00`).getDay() + 6) % 7
 const dayOf = s => (s.date ? weekday(s.date) : s.day)
 
-// The weekdays the file puts sessions on, Monday first.
-export function planDays(draft) {
-  return [...new Set(draft.sessions.map(dayOf).filter(d => d != null))].sort((a, b) => a - b)
+// The weekdays the file puts rides on, Monday first.
+export function rideDays(draft) {
+  return [...new Set(draft.sessions.filter(s => s.item.type === 'bike').map(dayOf).filter(d => d != null))].sort((a, b) => a - b)
 }
+
+// The sessions a rest day clears: rides and strength on one of the rest days.
+const restCleared = (s, restDays) => CLEARED.includes(s.item.type) && restDays.includes(dayOf(s))
 
 // Off-bike sessions in the file by kind: { gym: 12, mobility: 8 }.
 export function offBikeCounts(draft) {
   const out = {}
   for (const s of draft.sessions) if (OFF_BIKE.includes(s.item.type)) out[s.item.type] = (out[s.item.type] ?? 0) + 1
   return out
-}
-
-// Days the moves put two of the file's days on: [{ day, from: [days] }].
-export function doubledDays(draft, dayMap = {}) {
-  const into = {}
-  for (const d of planDays(draft)) (into[dayMap[d] ?? d] ??= []).push(d)
-  return Object.entries(into).filter(([, from]) => from.length > 1).map(([day, from]) => ({ day: Number(day), from }))
 }
 
 // Phases as typed → { phases, error }. Weeks are whole numbers inside the plan, start ≤ end,
@@ -60,18 +59,11 @@ export function cleanTarget(v) {
   return Number.isFinite(n) && n >= 0 && n <= 3000 ? n : undefined
 }
 
-// The draft with the settings laid over it. A moved session keeps its plan week; a dated one
-// moves within its own Monday-to-Sunday week.
+// The draft with the settings laid over it: rest days clear their rides and strength, and
+// travel with the plan as restDays, which placePlan() turns into a Rest day each week.
 export function adjustDraft(draft, settings = NO_SETTINGS) {
-  const { name, dayMap = {}, skip = [], phases, targets = {} } = settings
-  const sessions = draft.sessions
-    .filter(s => !skip.includes(s.item.type))
-    .map(s => {
-      const from = dayOf(s)
-      const to = dayMap[from]
-      if (to == null || to === from) return s
-      return s.date ? { ...s, date: addDays(mondayOf(s.date), to), moved: true } : { ...s, day: to, moved: true }
-    })
+  const { name, restDays = [], skip = [], phases, targets = {} } = settings
+  const sessions = draft.sessions.filter(s => !skip.includes(s.item.type) && !restCleared(s, restDays))
   const weeks = draft.weeks.map(w => (w.week in targets ? { ...w, tssTarget: targets[w.week] } : w))
   for (const [week, tss] of Object.entries(targets)) {
     if (tss != null && !weeks.some(w => w.week === Number(week))) weeks.push({ week: Number(week), tssTarget: tss, note: null })
@@ -81,6 +73,7 @@ export function adjustDraft(draft, settings = NO_SETTINGS) {
     ...draft,
     name: name?.trim() ? name.trim().slice(0, 120) : draft.name,
     sessions,
+    restDays: [...restDays].sort((a, b) => a - b),
     phases: phases ?? draft.phases,
     weeks: weeks.filter(w => w.tssTarget != null || w.note),
   }
@@ -98,14 +91,26 @@ export function weekOfDate(startDate, iso) {
   return days < 0 ? 0 : Math.floor(days / 7) + 1
 }
 
-// What changed, for the line above Add: ['Thu → Wed', '12 strength sessions left out', …].
+// Sessions the rest days clear, before strength / mobility are left out.
+export function restClearedCount(draft, restDays = []) {
+  return draft.sessions.filter(s => restCleared(s, restDays)).length
+}
+
+// 'Mon, Thu and Sat'.
+export function dayList(days) {
+  const names = days.map(d => PLAN_DAYS[d])
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0] ?? ''
+}
+
+// What changed, for the line above Add: ['Thu rest days: 8 sessions left out', '12 strength sessions left out', …].
 export function settingsSummary(draft, settings) {
   const out = []
-  for (const d of planDays(draft)) {
-    const to = settings.dayMap?.[d]
-    if (to != null && to !== d) out.push(`${PLAN_DAYS[d]} → ${PLAN_DAYS[to]}`)
+  const rest = settings.restDays ?? []
+  if (rest.length) {
+    const n = restClearedCount(draft, rest)
+    out.push(`${dayList(rest)} rest day${rest.length === 1 ? '' : 's'}: ${n} session${n === 1 ? '' : 's'} left out`)
   }
-  const counts = offBikeCounts(draft)
+  const counts = offBikeCounts({ ...draft, sessions: draft.sessions.filter(s => !restCleared(s, rest)) })
   for (const k of settings.skip ?? []) if (counts[k]) out.push(`${counts[k]} ${k === 'gym' ? 'strength' : 'mobility'} session${counts[k] === 1 ? '' : 's'} left out`)
   if (settings.phases) out.push('phases changed')
   const changed = Object.keys(settings.targets ?? {}).length

@@ -13,7 +13,7 @@ import { apiFetch } from './apiFetch'
 const LOCAL_KEY = 'ciq_user_workouts'
 const COLUMNS = 'id, date, kind, name, structure, plan_id, key_session'
 const KINDS = ['bike', 'gym', 'mobility', 'plan']
-const DEFAULT_NAME = { bike: 'Bike Workout', gym: 'Gym / Strength', mobility: 'PT and mobility', plan: 'Plan' }
+const DEFAULT_NAME = { bike: 'Bike Workout', gym: 'Gym / Strength', mobility: 'PT and mobility', plan: 'Plan', rest: 'Rest day' }
 
 const inDb = userId => Boolean(supabase && userId)
 

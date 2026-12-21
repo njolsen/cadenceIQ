@@ -1,4 +1,4 @@
-import { Bike, CalendarDays, Dumbbell, Flag, MapPin, PersonStanding, Pin } from 'lucide-react'
+import { Bike, CalendarDays, Dumbbell, Flag, MapPin, Moon, PersonStanding, Pin } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { RACE_EVENT_TYPES, RACE_PRIORITIES } from '../../../lib/races'
 import { ITEM_TYPE_COLOR } from './calendarData'
@@ -16,7 +16,7 @@ import { isFtpTest } from '../../../lib/ftpTest'
 import { todayIso } from '../../../lib/dates'
 import { tint } from '../../../lib/colors'
 
-const ITEM_TYPE_ICON  = { bike: Bike, gym: Dumbbell, mobility: PersonStanding, event: Flag, plan: CalendarDays }
+const ITEM_TYPE_ICON  = { bike: Bike, gym: Dumbbell, mobility: PersonStanding, event: Flag, plan: CalendarDays, rest: Moon }
 
 function TypeIcon({ type }) {
   const Icon = ITEM_TYPE_ICON[type] ?? Pin
@@ -93,7 +93,7 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
                 <div className="space-y-2">
                   {dayWorkouts.filter(w => !selectedItemId || w.id === selectedItemId).map(w => {
                     const color = ITEM_TYPE_COLOR[w.type] ?? 'var(--color-text-muted)'
-                    const displayName = w.name || (w.type === 'bike' ? 'Bike workout' : w.type === 'gym' ? 'Gym or strength' : w.type === 'mobility' ? 'PT and mobility' : 'Event')
+                    const displayName = w.name || (w.type === 'bike' ? 'Bike workout' : w.type === 'gym' ? 'Gym or strength' : w.type === 'mobility' ? 'PT and mobility' : w.type === 'rest' ? 'Rest day' : 'Event')
                     const isEditing = editingId === w.id
                     return (
                       <div key={w.id} className="rounded-xl overflow-hidden"
@@ -120,19 +120,20 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
                               </p>
                             )}
                             {w.type === 'event' && w.eventType && !isEditing && <p className="text-[10px]" style={{ color: 'var(--color-text-muted)' }}>{w.eventType} · {w.priority}</p>}
+                            {w.type === 'rest' && <p className="text-[10px]" style={{ color: 'var(--color-text-muted)' }}>No training planned. Delete it to train here.</p>}
                             {w.type === 'plan' && !isEditing && <p className="text-[10px]" style={{ color: 'var(--color-medium-text)' }}>Appears in today's schedule</p>}
                           </div>
                           {!isEditing && (
                             <div className="flex items-center gap-2">
                               {isCheckable(w) && <DoneTick done={w.done} label={displayName} size={18} onToggle={() => onUpdateWorkout(toggleDone(w))} />}
-                              <button className="text-[10px] font-medium px-2 py-1 rounded-lg"
+                              {w.type !== 'rest' && <button className="text-[10px] font-medium px-2 py-1 rounded-lg"
                                 style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }}
                                 onClick={() => {
                                   if (w.type === 'bike') { setEditBikeItem(w); onSetMode('edit_bike') }
                                   else if (w.type === 'gym') { setEditGymItem(w); onSetMode('edit_gym') }
                                   else if (w.type === 'mobility') { setEditMobilityItem(w); onSetMode('edit_mobility') }
                                   else startEdit(w)
-                                }}>Edit</button>
+                                }}>Edit</button>}
                               <button className="text-[10px] font-medium px-2 py-1 rounded-lg"
                                 style={{ backgroundColor: 'rgb(var(--rgb-bad) / 0.08)', color: 'var(--color-bad-text)' }}
                                 onClick={() => onRemoveWorkout(w.id)}>Delete</button>
