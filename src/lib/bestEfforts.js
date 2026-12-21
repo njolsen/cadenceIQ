@@ -1,12 +1,14 @@
-// Best efforts (CIQ-146): a ride's best 1, 5, 8 and 20-minute average power, and its two best
+// Best efforts (CIQ-146): a ride's best 5-second, 1, 5, 8, 20 and 60-minute average power (5 s and
+// 60 min since CIQ-201, for the power curve), and its two best
 // 8-minute efforts that don't overlap (for a 2 × 8 FTP test), from its power samples. Pure; the
 // server runs it on rides it reads samples for (.fit files, Garmin activity details), never on
 // Strava (no streams are read).
 //
-// Saved on the activities row as best_efforts: { 60: W, 300: W, 480: W, 1200: W, '480x2': [W, W] }
+// Saved on the activities row as best_efforts: { 5: W, 60: W, 300: W, 480: W, 1200: W, 3600: W, '480x2': [W, W] }
 // (a duration is left out when the ride is shorter).
 
-export const EFFORT_SECONDS = [60, 300, 480, 1200]
+export const EFFORT_SECONDS = [5, 60, 300, 480, 1200, 3600]
+const MIN_SECONDS = 60  // a ride under a minute has no efforts worth keeping
 const HOLD_MAX = 10       // a reading holds until the next one for up to 10 s (smart recording)
 const MAX_SECONDS = 86400 // a day; anything longer isn't one ride
 
@@ -51,7 +53,7 @@ function bestPair(avgs, secs) {
 
 // Per-second watts → best_efforts, or null when there's no power (all zero, or under a minute).
 export function bestEfforts(watts) {
-  if (!watts?.length || !watts.some(w => w > 0)) return null
+  if (!watts?.length || watts.length < MIN_SECONDS || !watts.some(w => w > 0)) return null
   const out = {}
   for (const secs of EFFORT_SECONDS) {
     const avgs = rolling(watts, secs)

@@ -8,7 +8,7 @@ import { addSecond, backTo, pedaling, clampBias, combine, emptyStats, RIDE, ride
 // The clock runs once a second while riding and only while the rider pedals (power above 0,
 // `pedaling()`): at 0 W the interval waits, and it stops when the trainer it started with drops
 // (it picks up again when the trainer is back or the pedals turn). Each second it runs is kept as
-// a sample ({ t, power, hr, cadence }) for saving the ride (CIQ-200: record()), and counted into
+// a sample ({ t, power, hr, cadence, step, target }) for saving the ride (CIQ-200: record()), and counted into
 // the rider's power and heart rate zones (CIQ-211: zones = { power, hr }, each [{ low, high }] or null).
 // → everything the ride view draws.
 export default function useRide(workout, ftp, zones = {}) {
@@ -46,13 +46,14 @@ export default function useRide(workout, ftp, zones = {}) {
     startMs: times.current.start,
     endMs: times.current.end ?? Date.now(),
     samples: samples.current.slice(),
+    steps: steps.map(x => ({ dur: x.dur, v: x.v })),
     devices: Object.values(devices).filter(d => d?.state === 'connected').map(d => d.name),
   })
   const tick = useEffectEvent(() => {
     const reading = readingAt(Date.now())
     if (!pedaling(reading)) return
     const at = Date.now()
-    samples.current.push({ t: at, power: reading.power ?? null, hr: reading.hr ?? null, cadence: reading.cadence ?? null })
+    samples.current.push({ t: at, power: reading.power ?? null, hr: reading.hr ?? null, cadence: reading.cadence ?? null, step: where.step?.index ?? null, target })
     const finished = s.t + 1 >= length
     if (finished) times.current.end = at
     setS(p => ({

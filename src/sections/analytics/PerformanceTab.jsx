@@ -5,9 +5,10 @@ import KpiTile from './KpiTile'
 import EmptyChart from './EmptyChart'
 import { AXIS_STYLE, GRID_PROPS } from './analyticsCharts'
 import { weeklyVolume } from './weeklyVolume'
+import PowerCurve from './PowerCurve'
 
-// FTP, W/kg, hours and rides, and weekly volume.
-export default function PerformanceTab({ activities, range, profile }) {
+// FTP, W/kg, hours and rides, the power curve (CIQ-201) and weekly volume.
+export default function PerformanceTab({ activities, range, profile, today }) {
   const [metric, setMetric] = useState('tss')
 
   const weeklyData = useMemo(() => weeklyVolume(activities, range.days), [activities, range.days])
@@ -29,6 +30,8 @@ export default function PerformanceTab({ activities, range, profile }) {
         <KpiTile label={`Hours, last ${range.long}`} value={totalHours} unit="h" />
         <KpiTile label={`Rides, last ${range.long}`} value={totalRides}       />
       </div>
+
+      <PowerCurve activities={activities} range={range} today={today} weight={weight} />
 
       {/* Weekly volume */}
       <div className="card p-5">

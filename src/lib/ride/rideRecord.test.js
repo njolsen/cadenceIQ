@@ -1,9 +1,11 @@
 import { describe, it, expect } from 'vitest'
 import { Buffer } from 'node:buffer'
 import FitParser from 'fit-file-parser'
+import { gzipSync, strToU8 } from 'fflate'
 import { fitCrc } from '../fit/fitEncode'
 import { RECORD, fitFileName, longEnough, packSamples, rideActivity, rideToFit, samplesPath, samplesSummary, unpackSamples } from './rideRecord'
-import { activityRow } from '../activityRows'
+import { activityRow, rowToActivity } from '../activityRows'
+import { resultFromRides } from '../ftpTest'
 
 const START = Date.UTC(2026, 11, 20, 15, 0, 0)
 // 20 minutes: 10 at 200 W, 10 at 300 W, HR and cadence throughout, a few missing readings.
@@ -24,8 +26,20 @@ describe('samples file', () => {
     const back = unpackSamples(packSamples(START, samples))
     expect(back.startMs).toBe(START)
     expect(back.samples).toHaveLength(1200)
-    expect(back.samples[700]).toEqual(samples[700])
+    expect(back.samples[700]).toEqual({ ...samples[700], step: null, target: null })
     expect(back.samples[5].hr).toBeNull()
+  })
+  it('keeps each second\'s step and target and the workout\'s steps (CIQ-201)', () => {
+    const withSteps = samples.map((x, i) => ({ ...x, step: i < 600 ? 0 : 1, target: i < 600 ? 200 : 300 }))
+    const back = unpackSamples(packSamples(START, withSteps, [{ dur: 600, v: 0.8 }, { dur: 600, v: 1.2, extra: 1 }, { dur: 0, v: 1 }]))
+    expect(back.samples[700]).toMatchObject({ step: 1, target: 300 })
+    expect(back.steps).toEqual([{ dur: 600, v: 0.8 }, { dur: 600, v: 1.2 }])
+  })
+  it('still reads a version-1 file (no steps)', () => {
+    const v1 = gzipSync(strToU8(JSON.stringify({ v: 1, start: START, t: [0, 1], power: [100, 110], hr: [null, 120], cadence: [90, 91] })))
+    const back = unpackSamples(v1)
+    expect(back.samples[1]).toEqual({ t: START + 1000, power: 110, hr: 120, cadence: 91, step: null, target: null })
+    expect(back.steps).toEqual([])
   })
   it('is small: well under 100 kB an hour', () => {
     const hour = Array.from({ length: 3600 }, (_, i) => ({ t: START + i * 1000, power: 180 + (i * 7) % 60, hr: 120 + (i % 30), cadence: 85 + (i % 10) }))
@@ -113,5 +127,23 @@ describe('the .fit file', () => {
   })
   it('gets a plain file name', () => {
     expect(fitFileName('Threshold 2 × 10', START)).toMatch(/^cadenceiq-2026-12-20-\d{4}-threshold-2-10\.fit$/)
+  })
+})
+
+describe('an FTP test ridden in CadenceIQ (CIQ-201)', () => {
+  // A ramp: a minute at each step from 150 W up 20 W a minute, then easy.
+  const ramp = Array.from({ length: 900 }, (_, i) => ({ t: START + i * 1000, power: i < 720 ? 150 + 20 * Math.floor(i / 60) : 100, hr: 150, cadence: 90 }))
+  // 2 × 8 min at 300 and 290 W with 10 minutes easy between.
+  const twoByEight = [...Array(480).fill(300), ...Array(600).fill(150), ...Array(480).fill(290)]
+    .map((power, i) => ({ t: START + i * 1000, power, hr: 150, cadence: 90 }))
+  const saved = s => rowToActivity({ ...activityRow('u1', rideActivity({ workout: { name: 'Ramp test' }, startMs: START, endMs: START + s.length * 1000, samples: s, ftp: 250 })), id: 'r1' }, 250)
+  it('fills in Enter your result from the saved ride: ramp = best minute, 2 × 8 = the pair', () => {
+    expect(resultFromRides('ramp', [saved(ramp)]).watts).toBe(370)
+    expect(resultFromRides('8min', [saved(twoByEight)]).watts).toBe(295)
+  })
+  it('keeps the best 5 seconds and hour for the power curve', () => {
+    const e = rideActivity({ startMs: START, endMs: START + 3600e3, samples: Array.from({ length: 3600 }, (_, i) => ({ t: START + i * 1000, power: i < 5 ? 800 : 200 })), ftp: 250 }).best_efforts
+    expect(e[5]).toBe(800)
+    expect(e[3600]).toBeGreaterThan(200)
   })
 })

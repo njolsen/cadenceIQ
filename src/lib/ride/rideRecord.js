@@ -6,13 +6,15 @@ import { normalizedPower } from '../trackFiles.js'
 import { INVALID, T, fitFile, fitTime } from '../fit/fitEncode.js'
 
 // A ride recorded in CadenceIQ (CIQ-200): what's saved and what can be downloaded. Pure.
-//   samples = one per second the clock ran: { t: Unix ms, power, hr, cadence } (null when missing).
+//   samples = one per second the clock ran: { t: Unix ms, power, hr, cadence, step, target } (null
+//   when missing; step = the workout step's index, target = its watts then, since CIQ-201).
+//   steps = the workout's steps ridden ([{ dur: s, v: share of FTP }], CIQ-201), kept with them.
 //   The summary goes to `activities` (source 'cadenceiq', external_id = the start in ms);
 //   the samples go, gzipped, to the private bucket `ride-samples` (services/indoorRideApi.js).
 
 export const RECORD = {
   MIN_SAVE_S: 60,        // a ride pedaled for less than this isn't saved (a tap on Start, a test)
-  SAMPLES_VERSION: 1,
+  SAMPLES_VERSION: 2,    // 2 adds step, target and the steps (CIQ-201); 1 is still read
   BUCKET: 'ride-samples',
 }
 
@@ -26,15 +28,27 @@ export const longEnough = samples => (samples?.length ?? 0) >= RECORD.MIN_SAVE_S
 export const samplesPath = (userId, startMs) => `${userId}/${startMs}.json.gz`
 
 // Samples → gzipped JSON (columns, times as seconds after the start) and back.
-export function packSamples(startMs, samples) {
+const cleanSteps = steps => (Array.isArray(steps) ? steps : [])
+  .map(x => ({ dur: Math.round(Number(x?.dur) || 0), v: Number(x?.v) || 0 })).filter(x => x.dur > 0)
+export function packSamples(startMs, samples, steps) {
   const col = k => samples.map(s => num(s[k]))
-  const body = { v: RECORD.SAMPLES_VERSION, start: startMs, t: samples.map(s => Math.round((s.t - startMs) / 1000)), power: col('power'), hr: col('hr'), cadence: col('cadence') }
+  const body = {
+    v: RECORD.SAMPLES_VERSION, start: startMs, t: samples.map(s => Math.round((s.t - startMs) / 1000)),
+    power: col('power'), hr: col('hr'), cadence: col('cadence'), step: col('step'), target: col('target'),
+    steps: cleanSteps(steps),
+  }
   return gzipSync(strToU8(JSON.stringify(body)))
 }
+// → { startMs, samples, steps } (a version-1 file has no step, target or steps: null / []).
 export function unpackSamples(bytes) {
   const body = JSON.parse(strFromU8(gunzipSync(bytes)))
-  if (body?.v !== RECORD.SAMPLES_VERSION || !Array.isArray(body.t)) throw new Error('Not a CadenceIQ ride file')
-  return { startMs: body.start, samples: body.t.map((t, i) => ({ t: body.start + t * 1000, power: body.power[i], hr: body.hr[i], cadence: body.cadence[i] })) }
+  if (![1, RECORD.SAMPLES_VERSION].includes(body?.v) || !Array.isArray(body.t)) throw new Error('Not a CadenceIQ ride file')
+  const at = (k, i) => num(body[k]?.[i])
+  return {
+    startMs: body.start,
+    samples: body.t.map((t, i) => ({ t: body.start + t * 1000, power: at('power', i), hr: at('hr', i), cadence: at('cadence', i), step: at('step', i), target: at('target', i) })),
+    steps: cleanSteps(body.steps),
+  }
 }
 
 // What the samples add up to: averages, maxima, NP, TSS at the rider's FTP (lib/tss.js).

@@ -21,6 +21,8 @@ const rides = Array.from({ length: 42 }, (_, i) => i + 1).filter(n => n % 7 !== 
   date: iso(daysAgo(n)), start_time: daysAgo(n).toISOString(),
   moving_time_s: 3600 + (n % 3) * 900, elapsed_time_s: 3700 + (n % 3) * 900, distance_m: 32000, elevation_gain_m: 250,
   avg_power: 190, normalized_power: n % 3 ? 200 : 245, avg_hr: 140, max_hr: 170,
+  // Best efforts on the threshold days, as rides read from .fit files have (CIQ-146 / CIQ-201).
+  ...(n % 3 ? {} : { best_efforts: { 5: 820 - n, 60: 420, 300: 330, 480: 310, 1200: 285, 3600: 240 } }),
 }))
 
 const DB = {
