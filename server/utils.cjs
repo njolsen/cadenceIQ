@@ -38,4 +38,25 @@ function upstreamError(label, status, bodyText) {
   return new Error(`${label} ${status}${typeof code === 'string' && code ? ` (${code.slice(0, 40)})` : ''}`)
 }
 
-module.exports = { fmtTime, metersToMiles, metersToFeet, loadTss, debugLog, upstreamError }
+// Best efforts (CIQ-146) come from src/lib/bestEfforts.js, loaded the same way.
+let effortsModule = null
+function loadEfforts() {
+  effortsModule ??= import('../src/lib/bestEfforts.js')
+  return effortsModule
+}
+
+// Indoor platforms (CIQ-172): which app recorded a ride.
+let platformsModule
+function loadPlatforms() {
+  platformsModule ??= import('../src/lib/indoorPlatforms.js')
+  return platformsModule
+}
+
+// GPX / TCX ride files (CIQ-148).
+let tracksModule
+function loadTracks() {
+  tracksModule ??= import('../src/lib/trackFiles.js')
+  return tracksModule
+}
+
+module.exports = { fmtTime, metersToMiles, metersToFeet, loadTss, loadEfforts, loadPlatforms, loadTracks, debugLog, upstreamError }

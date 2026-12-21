@@ -1,23 +1,27 @@
 import { useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import Logo from '../../components/Logo'
 import Avatar from '../../components/Avatar'
 import YourDataCard from '../../components/layout/YourDataCard'
+import PlanCompare from '../../components/PlanCompare'
 import { useAuth } from '../../context/AuthContext'
 import { useProfile } from '../../context/ProfileContext'
 import { useConnections } from '../../hooks/useConnections'
 import { SETTINGS_PARAM } from '../../lib/connections'
+import { tierLine, upcomingLine } from '../../lib/tiers'
+import { setViewAs } from '../../services/tierApi'
+import { useTier } from '../../hooks/useTier'
 import '../landing/landing.css'
 
 const muted = { color: 'var(--color-text-muted)' }
 const STATE_STYLE = {
   connected: { label: 'Connected', color: 'var(--color-good-text)', bg: 'rgb(var(--rgb-good) / 0.10)' },
-  via_strava: { label: 'Through Strava', color: 'var(--color-text-muted)', bg: 'var(--color-bg)' },
+  via: { label: 'Through other apps', color: 'var(--color-text-muted)', bg: 'var(--color-bg)' },
 }
 
-function Section({ title, children, action }) {
+function Section({ id, title, children, action }) {
   return (
-    <section className="rounded-2xl p-5" style={{ backgroundColor: 'var(--color-surface)', border: 'var(--border)' }} aria-label={title}>
+    <section id={id} className="rounded-2xl p-5 scroll-mt-4" style={{ backgroundColor: 'var(--color-surface)', border: 'var(--border)' }} aria-label={title}>
       <div className="flex items-center justify-between gap-3 mb-3">
         <h2 className="m-0 text-[18px]">{title}</h2>
         {action}
@@ -27,17 +31,64 @@ function Section({ title, children, action }) {
   )
 }
 
+// Your plan (CIQ-157): the tier from the rider's entitlements, never a made-up value while it loads
+// or when the read fails. Free, with no grant, still says the beta is free.
+function PlanBody({ tier }) {
+  if (tier.status === 'loading') return <p className="m-0 text-[15px]" style={muted}>Loading your plan…</p>
+  if (tier.status === 'error') {
+    return (
+      <p className="m-0 text-[15px]" style={muted}>
+        {tier.message}.{' '}
+        <button type="button" onClick={tier.retry} className="font-semibold" style={{ color: 'var(--color-blue-text)' }}>Retry</button>
+      </p>
+    )
+  }
+  const t = tier.tier
+  const line = tierLine(t)
+  const next = upcomingLine(t.next)
+  if (t.preview) {
+    return (
+      <p className="m-0 text-[15px]" style={muted}>
+        <span className="text-[16px] font-semibold" style={{ color: 'var(--color-text)' }}>{t.name}</span>{' '}
+        · you&apos;re viewing the app as {t.name} (owner&apos;s View as, this tab only).{' '}
+        <button type="button" onClick={() => setViewAs(null)} className="font-semibold" style={{ color: 'var(--color-blue-text)' }}>Back to my plan</button>
+      </p>
+    )
+  }
+  return (
+    <>
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <span className="text-[16px] font-semibold">{t.name}</span>
+        {t.tier === 'free' && <span className="text-[12px] font-semibold px-2 py-0.5 rounded" style={{ color: 'var(--color-good-text)', backgroundColor: 'rgb(var(--rgb-good) / 0.10)' }}>Beta</span>}
+        {line && <span className="text-[14px]" style={muted}>{line}</span>}
+      </div>
+      {next && <p className="mt-1 mb-0 text-[14px]" style={muted}>{next}.</p>}
+      <p className="mt-2 mb-0 text-[15px]" style={muted}>
+        {t.tier === 'free'
+          ? <>CadenceIQ is free while it&apos;s in beta. Nothing is billed and no card is on file. When paid plans start, your plan, trial and billing will show here, with a way to manage them.</>
+          : <>Nothing is billed and no card is on file. When a grant ends, your plan goes back to Free and everything you&apos;ve saved stays.</>}
+      </p>
+    </>
+  )
+}
+
 // The account home in the portal (CIQ-96): who you are, your plan, your apps, your data, and
 // the way into the app. Same site and session as the app, so Launch CadenceIQ needs no second
-// sign-in. Billing isn't built yet (CIQ-42): the plan says the beta is free.
+// sign-in. Billing isn't built yet (CIQ-42); the plan shows the rider's tier (CIQ-157).
 export default function AccountPage() {
   const { user, signOut } = useAuth()
   const { profile } = useProfile()
   const { rows } = useConnections()
+  const tier = useTier()
   useEffect(() => { document.title = 'Your account · CadenceIQ' }, [])
+  // Compare plans (a lock's link, CIQ-158) lands on /account#plans: bring the comparison into view.
+  const { hash } = useLocation()
+  useEffect(() => {
+    if (hash === '#plans') document.getElementById('plans')?.scrollIntoView({ block: 'start' })
+  }, [hash])
 
   const name = [profile.firstName, profile.lastName].filter(Boolean).join(' ')
-  const apps = rows.filter(r => r.kind === 'oauth' || r.kind === 'local')
+  const apps = rows.filter(r => r.kind === 'oauth' || r.kind === 'key' || r.kind === 'local')
   const launch = (
     <Link to="/athlete" className="landing-btn px-4 py-2 rounded-lg font-semibold no-underline whitespace-nowrap text-[15px]">Launch CadenceIQ</Link>
   )
@@ -59,16 +110,12 @@ export default function AccountPage() {
       </div>
 
       <main className="max-w-[880px] mx-auto px-5 py-8 grid gap-5">
-        <Section title="Your plan">
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <span className="text-[16px] font-semibold">Beta</span>
-            <span className="text-[12px] font-semibold px-2 py-0.5 rounded" style={{ color: 'var(--color-good-text)', backgroundColor: 'rgb(var(--rgb-good) / 0.10)' }}>Free</span>
-          </div>
-          <p className="mt-2 mb-0 text-[15px]" style={muted}>
-            CadenceIQ is free while it&apos;s in beta. Nothing is billed and no card is on file. When paid plans start,
-            your plan, trial and billing will show here, with a way to manage them.
-          </p>
-        </Section>
+        <Section id="your-plan" title="Your plan"><PlanBody tier={tier} /></Section>
+
+        <section id="plans" aria-label="Compare plans" className="scroll-mt-4">
+          <h2 className="m-0 mb-3 text-[18px]">Compare plans</h2>
+          <PlanCompare current={tier.status === 'ok' ? tier.tier.tier : null} />
+        </section>
 
         <Section title="Connected apps"
           action={<Link to={`/athlete?${SETTINGS_PARAM}=connections`} className="text-[15px] font-semibold whitespace-nowrap">Manage connections</Link>}>

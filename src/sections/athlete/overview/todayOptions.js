@@ -10,8 +10,9 @@
 
 import { stepLoad, pmcSeries, addDays } from '../../../lib/pmc'
 import { plannedWorkout, minutesText } from './todayPlan'
-import { SCORE_MEDIUM } from './readiness'
+import { SCORE_MEDIUM, bodyLimit } from './readiness'
 import { biggerPlan, trimmedPlan, asWorkout } from './planVariants'
+import { forecastOff } from '../season/raceForecast'
 
 // Choice keys saved in schedule_days.choice.option. 'conservative' / 'balanced' / 'ambitious'
 // are picks saved before CIQ-83; they still read as the closest new name.
@@ -26,6 +27,15 @@ const HEAVY_WEEK = 1.4       // last 7 days' TSS over this × the usual week (CT
 const MIN_CTL_FOR_WEEK = 20  // below this fitness, a "usual week" means too little to compare
 
 const floor15 = m => Math.floor(m / 15) * 15
+
+// The stricter of two limits ({ max step, minutes, why }), either of which may be null.
+export function mergeLimits(a, b) {
+  if (!a || !b) return a ?? b ?? null
+  const max = Math.min(a.max, b.max)
+  const minutes = [a.minutes, b.minutes].filter(m => m != null)
+  const strict = a.max < b.max || (a.max === b.max && (a.minutes ?? Infinity) <= (b.minutes ?? Infinity)) ? a : b
+  return { max, minutes: minutes.length ? Math.min(...minutes) : null, why: strict.why }
+}
 
 // Builder blocks, in the shape WorkoutBuilder saves (ids included).
 let blockSeq = 0
@@ -93,17 +103,23 @@ const PUSH_WHY = {
 
 // What the rider's recent load looks like, from their rides: yesterday's fitness and fatigue
 // (lib/pmc.js), the last 7 days' TSS and what today's rides have added so far.
-// → { ctl, atl, last7Tss, doneTss } (ctl / atl null without ride history).
+// → { ctl, atl, yesterdayTss (readiness' fresh score, CIQ-124), last7Tss, doneTss }
+// (ctl / atl null without ride history).
 export function loadContext(rides, day) {
   const series = pmcSeries(rides, addDays(day, -1))
   const last = series[series.length - 1] ?? null
   const weekStart = addDays(day, -7)
-  let last7 = 0, done = 0
+  const yesterday = addDays(day, -1)
+  let last7 = 0, done = 0, yTss = 0
   for (const r of rides) {
     if (r.date >= weekStart && r.date < day) last7 += r.est_tss || 0
     else if (r.date === day) done += r.est_tss || 0
+    if (r.date === yesterday) yTss += r.est_tss || 0
   }
-  return { ctl: last?.ctl ?? null, atl: last?.atl ?? null, last7Tss: Math.round(last7), doneTss: Math.round(done) }
+  return {
+    ctl: last?.ctl ?? null, atl: last?.atl ?? null, yesterdayTss: Math.round(yTss),
+    last7Tss: Math.round(last7), doneTss: Math.round(done),
+  }
 }
 
 // todayOptions({ scores, load, planned, race, week }) →
@@ -113,7 +129,7 @@ export function loadContext(rides, day) {
 //   blocked, planned, tomorrowTsb, weekTss, workout: { type: 'bike', name, blocks, totalMin, tss } | null }.
 // scores: dayScores() (rec, availHours, adviceReadiness); load: loadContext();
 // planned: today's planned bike workout from the calendar (raw item) | null;
-// race: nextRace(races, today) (days 0 = today) | null; week: weekStrip() (doneTss, plannedTss) | null.
+// race: nextRace(races, today) (days 0 = today) + { forecast: raceForecasts()[id] } on today (CIQ-142) | null; week: weekStrip() (doneTss, target) | null.
 // The middle choice is the planned workout ('plan', already on the calendar, so no `workout`
 // to add) or, with nothing planned, the advice ('pick'). Easier is a step down, Push yourself
 // a step up (the plan made bigger when there is one); Push yourself is `blocked`, with the
@@ -121,8 +137,14 @@ export function loadContext(rides, day) {
 // is heavy or the window is too short. coach: what the coach would ride: `matches` names the
 // choice it agrees with ('plan' / 'pick' / 'easier'), else `option` is its own version (the
 // plan trimmed, or the advice's workout) and `change` says what changed.
-export function todayOptions({ scores, load = null, planned = null, race = null, week = null }) {
-  const avail = Math.round((scores.availHours ?? 0) * 60)
+// limit: easing back after time off (CIQ-182, planAdjust.js choiceLimit()): { max step, why };
+// merged with what the body allows today (CIQ-188, bodyLimit(): injury, illness, the wearable's
+// recovery): { max step, minutes }. Nothing offered goes past it; a plan that does gets a note
+// and the coach's version keeps to it.
+export function todayOptions({ scores, load = null, planned = null, race = null, week = null, limit: timeOffLimit = null }) {
+  const limit = mergeLimits(timeOffLimit, bodyLimit(scores.body))
+  const window = Math.round((scores.availHours ?? 0) * 60)
+  const avail = limit?.minutes != null ? Math.min(window, limit.minutes) : window
   const readiness = scores.adviceReadiness
   const hasLoad = load?.ctl != null && load?.atl != null
   const form = hasLoad ? Math.round(load.ctl - load.atl) : null
@@ -137,7 +159,8 @@ export function todayOptions({ scores, load = null, planned = null, race = null,
   // The advice, stepped down until it fits the window.
   let advice = STEP_OF_KIND[scores.rec.kind] ?? 0
   while (advice > 0 && template(advice, scores.rec.kind === 'long' ? 'long' : 'hard', avail) == null) advice--
-  const mid = hasPlan ? STEP_OF_KIND[plannedInfo.kind] : advice
+  if (limit) advice = Math.min(advice, limit.max)
+  const mid = hasPlan ? Math.min(STEP_OF_KIND[plannedInfo.kind], limit?.max ?? 4) : advice
 
   function build(role, { step, name, info, blocks = null, why, note = null, planned: isPlanned = false }) {
     const tomorrow = hasLoad ? stepLoad(load, (load.doneTss ?? 0) + (info.tss ?? 0)).tsb : null
@@ -162,10 +185,12 @@ export function todayOptions({ scores, load = null, planned = null, race = null,
   let middle
   if (hasPlan) {
     const name = planned.name || 'Planned workout'
-    const note = plannedInfo.minutes > avail ? (avail > 0 ? `Longer than your longest free window (${minutesText(avail)}).` : 'No free window today.') : null
+    const overLimit = limit && (STEP_OF_KIND[plannedInfo.kind] > limit.max || (limit.minutes != null && plannedInfo.minutes > limit.minutes))
+    const note = overLimit ? `More than today allows. ${limit.why}`
+      : plannedInfo.minutes > window ? (window > 0 ? `Longer than your longest free window (${minutesText(window)}).` : 'No free window today.') : null
     middle = build('plan', { step: mid, name, info: plannedInfo, blocks: planned.blocks, why: 'On your calendar for today.', note, planned: true })
   } else {
-    middle = fromTemplate('pick', mid, base, scores.rec.desc)
+    middle = fromTemplate('pick', mid, base, limit && STEP_OF_KIND[scores.rec.kind] > limit.max ? limit.why : scores.rec.desc)
   }
 
   // Easier: a step down that fits.
@@ -183,6 +208,9 @@ export function todayOptions({ scores, load = null, planned = null, race = null,
   } else if (race && race.days <= 2) {
     max = advice
     capped = race.days === 0 ? `Race day (${race.name}): save it for the race.` : `${race.name} is in ${race.days} day${race.days === 1 ? '' : 's'}: nothing harder than the advice.`
+  } else if (race && race.days <= 14 && race.forecast?.status === 'fatigued' && forecastOff(race.forecast)) {
+    max = advice
+    capped = `${race.name} is in ${race.days} days and the plan already gets you there too tired (form ${race.forecast.tsb > 0 ? '+' : ''}${race.forecast.tsb} projected): not today.`
   } else if (form != null && form <= DEEP_FORM) {
     max = advice
     capped = `Form is already ${form}: going harder than the advice only digs deeper.`
@@ -190,17 +218,18 @@ export function todayOptions({ scores, load = null, planned = null, race = null,
     max = advice
     capped = `${load.last7Tss} TSS in the last 7 days is well above your usual week (${usualWeek}), so not today.`
   }
+  if (limit && limit.max < max) { max = limit.max; capped = limit.why }
   const up = mid + 1
   let push = null
   if (up <= max) {
-    const bigger = hasPlan && planned.blocks?.length ? biggerPlan(planned, avail) : null
+    const bigger = hasPlan && planned.blocks?.length && !(limit?.minutes != null && plannedInfo.minutes >= limit.minutes) ? biggerPlan(planned, avail) : null
     if (bigger) {
       push = build('push', { step: up, name: bigger.name, info: fromBlocks(bigger.name, bigger.blocks), blocks: bigger.blocks, why: `The plan with more: ${bigger.change}. Only if you feel genuinely fresh.` })
     } else {
       let p = up
       while (p > mid && !fits(p)) p--
       if (p > mid) push = fromTemplate('push', p, base, p <= 2 ? PUSH_WHY[p] : PUSH_WHY[`${base}${p}`])
-      else capped = avail > 0 ? `Capped by your longest free window (${minutesText(avail)}).` : 'No free window today.'
+      else capped = limit?.minutes != null && avail < window ? limit.why : avail > 0 ? `Capped by your longest free window (${minutesText(avail)}).` : 'No free window today.'
     }
   }
   if (!push) push = { ...build('push', { step: mid, name: 'Not today', info: {}, why: '' }), kind: null, tss: null, tomorrowTsb: null, weekTss: null, blocked: true }
@@ -208,7 +237,19 @@ export function todayOptions({ scores, load = null, planned = null, race = null,
 
   // The coach's version: agree with a choice, or trim the plan toward the advice.
   let coach = { matches: hasPlan ? 'plan' : 'pick', option: null, change: null }
-  if (hasPlan) {
+  const planOver = hasPlan && limit && (STEP_OF_KIND[plannedInfo.kind] > limit.max || (limit.minutes != null && plannedInfo.minutes > limit.minutes))
+  if (planOver) {
+    // The plan goes past what the body allows: trim it to the length when its kind is allowed,
+    // else the allowed step's own workout.
+    const trimmed = STEP_OF_KIND[plannedInfo.kind] <= limit.max && planned.blocks?.length ? trimmedPlan(planned, avail) : null
+    if (trimmed) {
+      coach = { matches: null, change: trimmed.change, option: build('coach', { step: mid, name: trimmed.name, info: fromBlocks(trimmed.name, trimmed.blocks), blocks: trimmed.blocks, why: `The plan, trimmed: ${trimmed.change}. ${limit.why}` }) }
+    } else {
+      const step = Math.min(advice, limit.max)
+      coach = step === easier.step ? { matches: 'easier', option: null, change: null }
+        : { matches: null, change: null, option: fromTemplate('coach', step, base, limit.why) }
+    }
+  } else if (hasPlan) {
     const tooLong = plannedInfo.minutes > avail
     if (advice < mid || tooLong) {
       const trimmed = planned.blocks?.length && (advice >= 2 || (tooLong && advice >= mid)) ? trimmedPlan(planned, avail, { lighter: advice < mid }) : null
@@ -229,6 +270,7 @@ export function todayOptions({ scores, load = null, planned = null, race = null,
     last7Tss: load?.last7Tss ?? null,
     usualWeek,
     week,
+    race,
   }
 }
 

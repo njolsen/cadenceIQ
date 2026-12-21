@@ -5,6 +5,7 @@
 import { isHardRide } from '../../lib/tss'
 import { addDays } from '../../lib/pmc'
 import { dayScores } from '../athlete/overview/readiness'
+import { STATUS_LABEL } from '../athlete/overview/planAdjust'
 
 export const JOURNAL_DAYS = 90
 
@@ -45,15 +46,16 @@ export function adherence(recKind, actualKind) {
   return diff === 0 ? 'followed' : diff < 0 ? 'easier' : 'harder'
 }
 
-// The day's readiness as the Overview showed it: the snapshot saved when it was logged, or,
-// for days logged before snapshots existed, recomputed from the saved inputs.
+// The day's readiness as the Overview showed it: the snapshot it saved, or, for days logged
+// before snapshots existed, recomputed from the saved inputs (this morning only: no training
+// load or plan, CIQ-123).
 function readinessFor(day, recovery) {
+  if (day?.readiness) return { ...day.readiness, source: 'saved' }
   if (!day?.loggedAt) return null
-  if (day.readiness) return { ...day.readiness, source: 'saved' }
   const scores = dayScores({
     wake: day.wake ?? recovery?.wakeTime ?? '06:00', bed: day.bed ?? '22:00',
-    blocks: day.blocks, stress: day.stress, injury: day.injury,
-    recovery: recovery?.recovery ?? null, loggedAt: day.loggedAt,
+    blocks: day.blocks, stress: day.stress, injury: day.injury, illness: day.illness,
+    recovery: recovery?.recovery ?? null,
   })
   return {
     score: scores.readiness, partial: scores.partial, recovery: recovery?.recovery ?? null,
@@ -62,7 +64,7 @@ function readinessFor(day, recovery) {
   }
 }
 
-// What a logged day is judged against: the choice picked on the Overview (CIQ-79 / CIQ-83:
+// What a day is judged against: the choice picked on the Overview (CIQ-79 / CIQ-83:
 // easier / plan / pick / push / coach, or a pre-CIQ-83 conservative / balanced / ambitious),
 // or the advice when nothing was picked. → { kind, label, option } | null
 export function dayTarget(readiness, choice) {
@@ -71,13 +73,35 @@ export function dayTarget(readiness, choice) {
   return { kind: readiness.rec.kind, label: readiness.rec.label, option: null }
 }
 
+const short = iso => new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+
+// The plan as written next to the plan as adjusted for time off (CIQ-182), by date:
+// { date: { status: 'off' | 'easy' | 'steady' | null, label, changes: ['Threshold 4×8 → Easy spin'] } }
+// timeOffPlan: adjustPlan() from the Athlete page (planAdjust.js).
+export function planNotes(timeOffPlan) {
+  if (!timeOffPlan) return {}
+  const out = {}
+  const at = d => (out[d] ??= { status: timeOffPlan.status[d] ?? null, label: STATUS_LABEL[timeOffPlan.status[d]] ?? null, changes: [] })
+  Object.keys(timeOffPlan.status).forEach(at)
+  for (const c of timeOffPlan.changes) {
+    const name = c.item.name || 'Session'
+    if (c.type === 'cleared') at(c.date).changes.push(`${name} cleared`)
+    if (c.type === 'eased') at(c.date).changes.push(`${name} → ${c.eased.name}`)
+    if (c.type === 'moved') { at(c.date).changes.push(`${name} moved to ${short(c.to)}`); at(c.to).changes.push(`${name} moved here from ${short(c.date)}`) }
+    if (c.type === 'dropped') at(c.date).changes.push(`${name} dropped`)
+  }
+  return out
+}
+
 // One row per day from end back to start that has anything to show (a logged day, a ride or
 // a Whoop recovery), newest first:
-//   { date, readiness | null, target | null, recovery | null, actual, adherence | null, nextRecovery | null }
+//   { date, readiness | null, target | null, timeOff | null, recovery | null, actual, adherence | null, nextRecovery | null }
+// timeOff: planNotes() for the day; a day off is judged against rest unless something was picked.
 // target: dayTarget(), what adherence compares with. nextRecovery is the following morning's
 // Whoop recovery, the outcome of the day's choice.
 // days: saved schedule days; recoveries: { date: Whoop day }; rides: activities (merged).
-export function buildJournal({ days = [], recoveries = {}, rides = [], start, end }) {
+export function buildJournal({ days = [], recoveries = {}, rides = [], start, end, timeOffPlan = null }) {
+  const plan = planNotes(timeOffPlan)
   const dayBy = Object.fromEntries(days.map(d => [d.date, d]))
   const ridesBy = {}
   for (const r of rides) if (r.date >= start && r.date <= end) (ridesBy[r.date] ??= []).push(r)
@@ -86,10 +110,12 @@ export function buildJournal({ days = [], recoveries = {}, rides = [], start, en
     const recovery = recoveries[date] ?? null
     const readiness = readinessFor(dayBy[date], recovery)
     const actual = actualDay(ridesBy[date])
-    if (!readiness && !recovery && !ridesBy[date]) continue
-    const target = dayTarget(readiness, dayBy[date]?.choice)
+    if (!readiness && !recovery && !ridesBy[date] && !plan[date]) continue
+    const timeOff = plan[date] ?? null
+    let target = dayTarget(readiness, dayBy[date]?.choice)
+    if (readiness && timeOff?.status === 'off' && !target?.option) target = { kind: 'rest', label: 'Time off', option: null }
     rows.push({
-      date, readiness, target, recovery: recovery?.recovery ?? null, actual,
+      date, readiness, target, timeOff, recovery: recovery?.recovery ?? null, actual,
       adherence: target ? adherence(target.kind, actual.kind) : null,
       nextRecovery: recoveries[addDays(date, 1)]?.recovery ?? null,
     })

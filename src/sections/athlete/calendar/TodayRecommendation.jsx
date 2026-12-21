@@ -1,19 +1,23 @@
-import { TODAY } from './calendarData'
 import { toIsoDate } from '../../../lib/dates'
 import { scoreColor, scoreDay, internalHealth } from '../overview/readiness'
-import { todayOptions, loadContext, coachCall, ROLE_LABEL } from '../overview/todayOptions'
+import { todayOptions, coachCall, ROLE_LABEL } from '../overview/todayOptions'
+import { readinessContext } from '../overview/readinessContext'
 import { minutesText } from '../overview/todayPlan'
 import { ZONE_LEGEND } from './workout-builder/workoutMath'
 import { tint } from '../../../lib/colors'
 import { nextRace } from '../../../lib/races'
+import { garminLabel, fromGarmin } from '../../../lib/garmin'
+import { choiceLimit } from '../overview/planAdjust'
 
 const KIND_COLOR = { rest: 'var(--color-faint)', easy: 'var(--zone-1)', endurance: 'var(--zone-2)', hard: 'var(--zone-4)', long: 'var(--zone-2)' }
 const ZONE_COLOR = Object.fromEntries(ZONE_LEGEND.map(([color, name]) => [name, color]))
 
 // Yesterday's training → today's advice, at the top of the calendar. today: today's saved
-// day (null until loaded); whoopLive: today's live Whoop values.
-export default function TodayRecommendation({ today, whoopLive, activityByDate, userWorkouts, seasonData }) {
-  const d = new Date(TODAY + 'T12:00:00')
+// day (null until loaded); whoopLive: today's live Whoop values; seasonWeeks, trainingPlan and
+// recoveryHistory: what readiness weighs beyond the day (CIQ-123, readinessContext());
+// timeOff: today's calendarNotes() entry (CIQ-182): a day off, or the eased session.
+export default function TodayRecommendation({ todayDate, today, whoopLive, activityByDate, userWorkouts, seasonData, seasonWeeks, trainingPlan, recoveryHistory, timeOff = null }) {
+  const d = new Date(todayDate + 'T12:00:00')
   d.setDate(d.getDate() - 1)
   const yesterdayStr = toIsoDate(d)
 
@@ -33,28 +37,35 @@ export default function TodayRecommendation({ today, whoopLive, activityByDate, 
     const h = Math.floor(mins / 60), m = mins % 60
     const durStr = h ? (m ? `${h}h ${m}m` : `${h}h`) : (m ? `${m}m` : '')
     const name = stravaYest[0]?.name || userYest.find(w => w.type !== 'event')?.name || 'Workout'
-    yesterdayLabel = [name, durStr && `· ${durStr}`, yesterdayTSS && `· ${yesterdayTSS} TSS`].filter(Boolean).join(' ')
+    const garmin = garminLabel(stravaYest.find(fromGarmin)) // Garmin's attribution (CIQ-114)
+    yesterdayLabel = [name, garmin && `· ${garmin}`, durStr && `· ${durStr}`, yesterdayTSS && `· ${yesterdayTSS} TSS`].filter(Boolean).join(' ')
   }
 
   // Today: the choice picked on the Overview, or the coach's call, from the same scores and
   // choices as the Overview (readiness.js scoreDay, overview/todayOptions.js).
   const whoop = internalHealth(whoopLive)
-  const scores = today ? scoreDay(today, whoop).scores : null
+  const rides = Object.values(activityByDate).flat()
+  const context = readinessContext({ day: todayDate, rides, trainingPlan, seasonWeeks, races: seasonData?.races ?? [], recoveries: recoveryHistory })
+  const { load } = context
+  const scores = today ? scoreDay(today, whoop, false, context).scores : null
   let shown = null
   if (today?.choice) {
     shown = { name: today.choice.label, minutes: today.choice.minutes, zones: today.choice.zones ?? [], why: `Picked on the Overview (${ROLE_LABEL[today.choice.option] ?? today.choice.option}).`, kind: today.choice.kind }
+  } else if (timeOff?.status === 'off') {
+    shown = { name: 'Time off: no training', minutes: 0, zones: [], why: 'Your plan is cleared for time off (see the Overview).', kind: 'rest' }
   } else if (scores) {
-    const rides = Object.values(activityByDate).flat()
+    const bike = (userWorkouts[todayDate] ?? []).find(w => w.type === 'bike') ?? null // no pick, so no picked workout to skip
     const result = todayOptions({
-      scores, load: loadContext(rides, TODAY),
-      planned: (userWorkouts[TODAY] ?? []).find(w => w.type === 'bike') ?? null, // no pick, so no picked workout to skip
-      race: nextRace(seasonData?.races, TODAY),
+      scores, load,
+      planned: bike && (timeOff?.eased[bike.id] ?? bike),
+      race: nextRace(seasonData?.races, todayDate),
+      limit: choiceLimit(timeOff?.status),
     })
     shown = coachCall(result)
   }
   const dot = shown ? KIND_COLOR[shown.kind] ?? 'var(--zone-2)' : 'var(--color-faint)'
 
-  // The ring: today's readiness once logged, else the morning's recovery.
+  // The ring: today's readiness (always scored since CIQ-122), else the morning's recovery.
   const ringValue = scores?.readiness ?? whoop.recovery
   const score  = ringValue != null ? scoreColor(ringValue) : null
   const rColor = score?.text ?? 'var(--color-text-muted)'

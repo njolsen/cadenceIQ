@@ -1,5 +1,7 @@
 # CIQ-18: every pull request (and every push to main) must pass lint, tests and build.
+# CIQ-133: and the browser smoke tests (e2e/), in a second job that runs alongside.
 # No secrets: the app builds and the tests run without Supabase keys.
+# Third-party actions are pinned to a commit (CIQ-107); Dependabot proposes updates weekly.
 name: CI
 
 on:
@@ -19,12 +21,35 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
+      # CIQ-107: fail on a known high / critical hole in anything that ships (dev tools left out).
+      - run: npm audit --omit=dev --audit-level=high
       - run: npm run lint
       - run: npm test
       - run: npm run build
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      # The Chromium that matches the installed @playwright/test, plus its system libraries.
+      - run: npx playwright install --with-deps chromium
+      # Every main screen at desktop and phone size, against a mocked Supabase and API (no secrets).
+      - run: npm run e2e
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-failures
+          path: test-results/
+          retention-days: 7

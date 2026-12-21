@@ -24,7 +24,7 @@ export default function Captcha({ siteKey, onToken, resetKey }) {
   const box = useRef(null)
   const [failed, setFailed] = useState(false)
   const tokenRef = useRef(onToken)
-  tokenRef.current = onToken
+  useEffect(() => { tokenRef.current = onToken })
 
   useEffect(() => {
     let id = null

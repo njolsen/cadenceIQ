@@ -68,7 +68,7 @@ export default function LocalBikeShops() {
       {state.status === 'idle' && (
         <div className="rounded-xl py-8 text-center" style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.03)', border: '0.5px dashed var(--color-border)' }}>
           <p className="text-sm font-medium mb-1">Find nearby shops</p>
-          <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>Click above to search for bike shops within 12 km</p>
+          <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>Click above to search for bike shops within 12 km. Your location goes to OpenStreetMap for the search and isn't saved.</p>
         </div>
       )}
       {state.status === 'denied' && (

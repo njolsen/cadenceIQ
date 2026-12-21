@@ -3,12 +3,14 @@ import { toIsoDate } from '../lib/dates'
 import { activityRow, rowToActivity, ACTIVITY_COLUMNS } from '../lib/activityRows'
 import { mergeActivities } from '../lib/mergeActivities'
 import { fetchActivities } from './activitiesApi'
+import { addDays } from '../lib/pmc'
+import { SUGGEST_DAYS } from '../lib/ftpEstimate'
 import { apiFetch } from './apiFetch'
 
 // Completed rides for the calendar, the Today strip and Analytics.
 //
 // Signed in: rides are read from the `activities` table. Strava fills it through
-// services/stravaApi.js and the nightly job (Garmin rides arrive through Strava); Zwift, Whoop and uploaded .fit rides
+// services/stravaApi.js and the nightly job (Strava history); Zwift, Whoop and uploaded .fit rides
 // only exist on the machine running the API, so syncLocalRides() saves them first
 // (upsert on (user_id, source, external_id), so repeats are safe). Every ride is scored
 // at the current FTP when read, and one ride recorded by several sources is merged
@@ -29,6 +31,37 @@ async function saveRows(rows) {
     const { error } = await supabase.from('activities')
       .upsert(rows.slice(i, i + CHUNK), { onConflict: 'user_id,source,external_id' })
     if (error) throw new Error("Couldn't save rides")
+  }
+}
+
+// The bike one ride was on (CIQ-118): rideIds = the merged ride's '<source>_<external_id>' ids
+// (its own and merged_ids), bikeId = a bike's id, or null to go back to the default bike.
+// Every copy gets it, so it holds whichever copy becomes the primary.
+export async function setRideBike(userId, rideIds, bikeId) {
+  if (!inDb(userId)) throw new Error('Choosing a bike needs sign-in')
+  for (const id of rideIds) {
+    const cut = id.indexOf('_')
+    const { error } = await supabase.from('activities').update({ bike_id: bikeId })
+      .eq('source', id.slice(0, cut)).eq('external_id', id.slice(cut + 1))
+    if (error) throw new Error("Couldn't save the ride's bike")
+  }
+}
+
+// The rides list changed outside the Athlete page's own loads (a history import, CIQ-148):
+// the page and Analytics reload.
+export const RIDES_CHANGED = 'ciq:rides-changed'
+export const ridesChanged = () => window.dispatchEvent(new Event(RIDES_CHANGED))
+
+// External ids of the rider's saved uploads (start time in ms), so an import skips them.
+export async function loadUploadIds(userId) {
+  const ids = new Set()
+  if (!inDb(userId)) return ids
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase.from('activities').select('external_id')
+      .eq('user_id', userId).eq('source', 'upload').range(from, from + PAGE - 1)
+    if (error) throw new Error("Couldn't check your saved rides")
+    for (const r of data ?? []) ids.add(String(r.external_id))
+    if ((data?.length ?? 0) < PAGE) return ids
   }
 }
 
@@ -98,4 +131,19 @@ export async function loadRides(userId, start, end, ftp) {
   const rows = await readRows(start, end)
   const rides = mergeActivities(rows.map(r => rowToActivity(r, ftp)))
   return { byDate: byDate(rides), ftp: ftp ?? null, status: synced ? 'ready' : 'saved' }
+}
+
+// The last 8 weeks of rides with power, for the FTP suggestion (CIQ-143): only what it needs.
+// null in local-only mode (no saved rides to read).
+export async function loadPowerRides(userId, today) {
+  if (!inDb(userId)) return null
+  const { data, error } = await supabase.from('activities')
+    .select('id, source, name, sport, sport_type, date, moving_time_s, normalized_power, avg_power, best_efforts')
+    .eq('user_id', userId)
+    .gte('date', addDays(today, -(SUGGEST_DAYS - 1))).lte('date', today)
+    .or('normalized_power.gt.0,avg_power.gt.0,best_efforts.not.is.null')
+    .order('date', { ascending: false })
+    .limit(PAGE)
+  if (error) throw new Error("Couldn't load your rides")
+  return data
 }

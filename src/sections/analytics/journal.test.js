@@ -67,12 +67,14 @@ describe('buildJournal', () => {
     expect(row.nextRecovery).toBe(81)
   })
   it('recomputes a day logged before snapshots, with that day\'s Whoop recovery', () => {
-    // 16 free hours → external 100; recovery 40 → readiness 70; ≥3h window, < 75 → endurance 2–3h
+    // recovery 40 against a typical 60 → recovery score 55; 55 × 60% + life 100 × 40% = 73
+    // (no training load or plan saved with it);
+    // ≥3h window, < 75 → endurance 2–3h
     const [row] = buildJournal({
       days: [logged('2026-12-02')], recoveries: { '2026-12-02': { recovery: 40 } },
       rides: [], start, end: '2026-12-02',
     })
-    expect(row.readiness).toMatchObject({ score: 70, external: 100, recovery: 40, partial: false, source: 'recomputed' })
+    expect(row.readiness).toMatchObject({ score: 73, external: 100, recovery: 40, partial: false, source: 'recomputed' })
     expect(row.readiness.rec.kind).toBe('endurance')
     expect(row.adherence).toBe('easier')
   })
@@ -86,7 +88,12 @@ describe('buildJournal', () => {
     expect(dec3.target).toEqual({ kind: 'endurance', label: 'endurance', option: null })
     expect(dec3.adherence).toBe('followed')
   })
-  it('an unlogged day has no readiness or adherence', () => {
+  it('a saved snapshot counts without a log (CIQ-122)', () => {
+    const [row] = buildJournal({ days: [{ ...logged('2026-12-02', snap('endurance')), loggedAt: null }], rides: [ride('2026-12-02', 90)], start, end: '2026-12-02' })
+    expect(row.readiness).toMatchObject({ score: 70, source: 'saved' })
+    expect(row.adherence).toBe('followed')
+  })
+  it('a day with no snapshot and no log has no readiness or adherence', () => {
     const [row] = buildJournal({ days: [], rides: [ride('2026-12-02', 60)], start, end: '2026-12-02' })
     expect(row).toMatchObject({ readiness: null, target: null, adherence: null })
   })
@@ -118,5 +125,30 @@ describe('dayTarget', () => {
     expect(dayTarget(readiness, { option: 'conservative', kind: 'endurance', label: 'Endurance ride' })).toMatchObject({ kind: 'endurance', option: 'conservative' })
     expect(dayTarget(readiness, null)).toEqual({ kind: 'hard', label: 'hard', option: null })
     expect(dayTarget(null, { option: 'push', kind: 'hard' })).toBeNull()
+  })
+})
+
+describe('planNotes (CIQ-182)', () => {
+  it('shows the plan as written next to the plan as adjusted, and judges a day off against rest', async () => {
+    const { planNotes } = await import('./journal')
+    const item = { id: 'k', type: 'bike', name: 'Threshold', keySession: true }
+    const timeOffPlan = {
+      status: { '2026-12-02': 'off', '2026-12-03': 'easy' },
+      changes: [
+        { date: '2026-12-02', type: 'cleared', item },
+        { date: '2026-12-02', type: 'moved', item, to: '2026-12-06' },
+        { date: '2026-12-03', type: 'eased', item: { ...item, name: 'VO2' }, eased: { name: 'Easy spin' } },
+      ],
+    }
+    const notes = planNotes(timeOffPlan)
+    expect(notes['2026-12-02']).toEqual({ status: 'off', label: 'Time off', changes: ['Threshold cleared', 'Threshold moved to Dec 6'] })
+    expect(notes['2026-12-06'].changes).toEqual(['Threshold moved here from Dec 2'])
+    expect(notes['2026-12-03'].changes).toEqual(['VO2 → Easy spin'])
+    const rows = buildJournal({ days: [], rides: [], start: '2026-12-01', end: '2026-12-03', timeOffPlan })
+    expect(rows.find(r => r.date === '2026-12-02').timeOff.label).toBe('Time off')
+    expect(rows.find(r => r.date === '2026-12-02')).toMatchObject({ target: null, adherence: null }) // not scored: nothing to judge
+    const snap = { score: 20, rec: { kind: 'hard', label: 'Threshold' } }
+    const [scored] = buildJournal({ days: [{ date: '2026-12-02', readiness: snap }], rides: [], start: '2026-12-02', end: '2026-12-02', timeOffPlan })
+    expect(scored).toMatchObject({ target: { kind: 'rest', label: 'Time off' }, adherence: 'followed' })
   })
 })

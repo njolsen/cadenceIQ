@@ -30,6 +30,7 @@ function fakeDb(tables) {
       select: (_c, o = {}) => { opts = o; return b },
       eq: (k, v) => { filters.push(r => r[k] === v); return b },
       neq: (k, v) => { filters.push(r => r[k] !== v); return b },
+      in: (k, vs) => { filters.push(r => vs.includes(r[k])); return b },
       gte: (k, v) => { filters.push(r => r[k] >= v); return b },
       lte: (k, v) => { filters.push(r => r[k] <= v); return b },
       order: () => b,
@@ -123,7 +124,7 @@ describe("the coach's weekly review (CIQ-74)", () => {
   })
 
   it('needs a rider and a finished Monday-to-Sunday week', async () => {
-    expect((await ask(thisMonday)).status).toBe(400) // not over yet
+    expect((await ask(addDays(thisMonday, 7))).status).toBe(400) // not over yet (this week can be over by Sunday in UTC+14)
     expect((await ask(day(1))).status).toBe(400)     // not a Monday
     expect((await ask(addDays(WEEK, -7 * 9))).status).toBe(400) // too long ago
     userId = undefined
@@ -137,7 +138,7 @@ describe("the coach's weekly review (CIQ-74)", () => {
     expect(tables.coach_reviews).toHaveLength(1)
     expect(tables.coach_reviews[0]).toMatchObject({ user_id: ME, week_start: WEEK, ...REVIEW })
     expect(tables.coach_usage).toHaveLength(1)
-    expect(tables.coach_usage[0]).toMatchObject({ user_id: ME, lookups: ['review'] })
+    expect(tables.coach_usage[0]).toMatchObject({ user_id: ME, job: 'review', lookups: ['review'] })
     tables.app_settings[0].coach_daily_cap = 1
     const again = await (await ask()).json()
     expect(again).toMatchObject({ saved: true, review: { week_start: WEEK, summary: REVIEW.summary } })
@@ -147,7 +148,8 @@ describe("the coach's weekly review (CIQ-74)", () => {
   it("sends Claude the week from the lookups: never Strava's rides, names, titles or schedule blocks", async () => {
     await ask()
     const req = client.requests[0]
-    expect(req).toMatchObject({ model: 'claude-opus-5-5', thinking: { type: 'adaptive' } })
+    expect(req).toMatchObject({ model: 'claude-opus-5-5', thinking: { type: 'adaptive' }, output_config: { effort: 'medium' } })
+    expect(req.cache_control).toBeUndefined() // one call, nothing to read back
     const facts = JSON.parse(req.messages[0].content)
     expect(facts.week).toEqual({ start: WEEK, end: day(6) })
     expect(facts.rides.map(r => [r.date, r.source])).toEqual([[day(1), 'zwift'], [day(5), 'upload']])
@@ -175,6 +177,17 @@ describe("the coach's weekly review (CIQ-74)", () => {
     expect((await ask()).status).toBe(502)
     expect(tables.coach_reviews).toHaveLength(0)
     expect(tables.coach_usage).toHaveLength(2)
+  })
+
+  it('waits for a review being written overnight instead of paying twice (CIQ-154)', async () => {
+    tables.coach_batch_items = [{ id: 1, batch_id: 'b1', custom_id: 'r-1', user_id: ME, week_start: WEEK, status: 'pending' }]
+    const res = await ask()
+    expect(res.status).toBe(409)
+    expect(await res.json()).toMatchObject({ pending: true, error: 'Your review is being written overnight' })
+    expect(client.requests).toHaveLength(0)
+    tables.coach_batch_items[0].status = 'failed' // the overnight one failed: the rider can ask
+    expect((await ask()).status).toBe(200)
+    expect(client.requests).toHaveLength(1)
   })
 
   it('keeps the first review when two are written at once', async () => {

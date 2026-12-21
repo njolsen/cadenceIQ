@@ -76,7 +76,7 @@ const restart = async () => { server.close(); await start() }
 beforeEach(async () => {
   tables = {
     app_settings: [{ id: true, coach_enabled: true, coach_daily_cap: 5, coach_monthly_limit_usd: 5 }],
-    schedule_days: [{ user_id: ME, date: TODAY, logged_at: new Date().toISOString(), ai_story: null }],
+    schedule_days: [{ user_id: ME, date: TODAY, readiness: { score: 70 }, ai_story: null }],
     coach_usage: [],
   }
   db = fakeDb(tables)
@@ -104,7 +104,7 @@ describe("the coach's wording for the Overview (CIQ-71)", () => {
 
   it('needs a rider, today and a logged day', async () => {
     expect((await ask({ date: '2020-01-01', facts: FACTS })).status).toBe(400)
-    tables.schedule_days[0].logged_at = null
+    tables.schedule_days[0].readiness = null
     expect((await ask()).status).toBe(409)
     userId = undefined
     expect((await ask()).status).toBe(401)
@@ -119,7 +119,7 @@ describe("the coach's wording for the Overview (CIQ-71)", () => {
     // The browser's facts are already in the cleaned shape, so the keys match.
     expect(factsKey(saved.facts)).toBe(factsKey(FACTS))
     expect(tables.coach_usage).toHaveLength(1)
-    expect(tables.coach_usage[0]).toMatchObject({ user_id: ME, lookups: ['story'] })
+    expect(tables.coach_usage[0]).toMatchObject({ user_id: ME, job: 'story', lookups: ['story'] })
     const again = await (await ask()).json()
     expect(again).toMatchObject({ saved: true, story: STORY })
     expect(client.requests).toHaveLength(1)
@@ -139,7 +139,8 @@ describe("the coach's wording for the Overview (CIQ-71)", () => {
   it('sends Claude only the known facts, nothing from rides', async () => {
     await ask({ date: TODAY, facts: { ...FACTS, rides: [{ source: 'strava', tss: 120, name: 'Morning ride' }], yesterday: 'Hard Strava ride', ctl: 80 } })
     const req = client.requests[0]
-    expect(req).toMatchObject({ model: 'claude-opus-5-5', thinking: { type: 'adaptive' } })
+    expect(req).toMatchObject({ model: 'claude-opus-5-5', thinking: { type: 'adaptive' }, output_config: { effort: 'low' } })
+    expect(req.cache_control).toBeUndefined() // one call, nothing to read back
     const sent = JSON.parse(req.messages[0].content)
     expect(Object.keys(sent)).toEqual(['call', 'body', 'planned', 'window', 'race', 'coach'])
     const text = JSON.stringify(req)

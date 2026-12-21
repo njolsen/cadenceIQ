@@ -1,18 +1,21 @@
 import { useState, useRef, useEffect } from 'react'
-import { Link, NavLink } from 'react-router-dom'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { useProfile } from '../../context/ProfileContext'
 import Avatar from '../Avatar'
 import Logo from '../Logo'
 import ProfileModal, { OPEN_PROFILE } from './ProfileModal'
-import TestersCard from './TestersCard'
-import FeedbackInbox from './FeedbackInbox'
+import AdminSection from './AdminSection'
 import YourDataCard from './YourDataCard'
 import InstallCard from './InstallCard'
 import CoachMemoryCard from './CoachMemoryCard'
+import AiAllowanceCard from './AiAllowanceCard'
 import { useAuth } from '../../context/AuthContext'
 import ConnectionsList from '../connections/ConnectionsList'
+import CalendarLinks from '../connections/CalendarLinks'
 import { useConnections } from '../../hooks/useConnections'
 import { OPEN_SETTINGS, SETTINGS_PARAM } from '../../lib/connections'
+import { HOME_PATH, HOME_LABEL, goOverview } from '../../lib/nav'
+import { startTour } from '../../lib/tour'
 
 const NAV_ITEMS = [
   { to: '/athlete',   label: 'Athlete' },
@@ -24,6 +27,7 @@ const NAV_ITEMS = [
 
 // section: 'connections' scrolls to Connections (the Getting started checklist opens it so).
 function SettingsModal({ section, onClose }) {
+  const { enabled: authEnabled } = useAuth()
   const connections = useConnections()
   const connectionsRef = useRef(null)
   useEffect(() => {
@@ -53,23 +57,23 @@ function SettingsModal({ section, onClose }) {
         </div>
 
         <div className="px-5 py-5 space-y-4 overflow-y-auto">
-          <TestersCard />
-          <FeedbackInbox />
-
           {/* Every app CadenceIQ connects to, in one place (CIQ-94) */}
           <section ref={connectionsRef} aria-label="Connections" className="space-y-2.5 scroll-mt-4">
             <div>
               <p className="section-title">Connections</p>
               <p className="text-[11px] mt-0.5" style={{ color: 'var(--color-text-muted)' }}>Where your rides, recovery and schedule come from.</p>
             </div>
-            <ConnectionsList connections={connections} manage />
+            <ConnectionsList connections={connections} manage calendarLinks={authEnabled ? <CalendarLinks /> : null} />
           </section>
 
+          <AiAllowanceCard />
           <CoachMemoryCard />
 
           <YourDataCard />
 
           <InstallCard />
+
+          <AdminSection />
 
           <LegalLinks />
         </div>
@@ -97,9 +101,13 @@ function LegalLinks() {
 export default function TopNav() {
   const { profile } = useProfile()
   const { user, signOut } = useAuth()
+  const navigate = useNavigate()
   const [dropOpen, setDropOpen] = useState(false)
-  const [panel, setPanel]       = useState(null) // 'profile' | 'settings' | null
-  const [section, setSection]   = useState(null) // the Settings section to open at
+  // Sent here from another page (the account page's Manage connections): ?settings=<section>
+  // opens Settings there; the effect below tidies the address.
+  const [fromUrl] = useState(() => new URLSearchParams(window.location.search).has(SETTINGS_PARAM))
+  const [panel, setPanel]       = useState(fromUrl ? 'settings' : null) // 'profile' | 'settings' | null
+  const [section, setSection]   = useState(() => (fromUrl ? new URLSearchParams(window.location.search).get(SETTINGS_PARAM) || null : null)) // the Settings section to open at
   const dropRef = useRef(null)
 
   useEffect(() => {
@@ -115,17 +123,29 @@ export default function TopNav() {
     const openSettings = e => { setSection(e.detail ?? null); setPanel('settings') }
     window.addEventListener(OPEN_PROFILE, open)
     window.addEventListener(OPEN_SETTINGS, openSettings)
-    // Sent here from another page (the account page's Manage connections): open, then tidy the address.
     const params = new URLSearchParams(window.location.search)
     if (params.has(SETTINGS_PARAM)) {
-      setSection(params.get(SETTINGS_PARAM) || null)
-      setPanel('settings')
       params.delete(SETTINGS_PARAM)
       const rest = params.toString()
       window.history.replaceState(window.history.state, '', `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash}`)
     }
     return () => { window.removeEventListener(OPEN_PROFILE, open); window.removeEventListener(OPEN_SETTINGS, openSettings) }
   }, [])
+
+  // Already on the Athlete page: back to the Overview tab and today, at the top.
+  // Take the tour (CIQ-191): back to today's Overview, then the tour runs over it.
+  function takeTour() {
+    setDropOpen(false)
+    navigate(HOME_PATH)
+    goOverview()
+    startTour()
+  }
+
+  function goHome() {
+    setDropOpen(false)
+    goOverview()
+    document.querySelector('main')?.scrollTo({ top: 0 })
+  }
 
   function openPanel(name) {
     setSection(null)
@@ -138,9 +158,13 @@ export default function TopNav() {
       className="h-14 px-3 sm:px-6 gap-2 flex items-center justify-between shrink-0"
       style={{ backgroundColor: 'var(--color-navy)', borderBottom: '0.5px solid rgb(var(--rgb-white) / 0.08)' }}
     >
-      {/* Logo: the mark alone on a phone */}
-      <Logo onDark markOnly height={28} className="sm:hidden" />
-      <Logo onDark height={24} className="hidden sm:block" />
+      {/* Logo: home to the Overview from anywhere (CIQ-187); the mark alone on a phone */}
+      <Link to={HOME_PATH} aria-label={HOME_LABEL} title="Your Overview" onClick={goHome}
+        className="shrink-0 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+        style={{ outlineColor: 'var(--color-blue)' }}>
+        <Logo onDark markOnly height={28} className="sm:hidden" />
+        <Logo onDark height={24} className="hidden sm:block" />
+      </Link>
 
       {/* Primary nav */}
       <nav className="flex items-stretch self-stretch gap-1 sm:gap-4">
@@ -163,6 +187,7 @@ export default function TopNav() {
       <div ref={dropRef} className="relative flex items-center shrink-0">
         <button
           onClick={() => setDropOpen(o => !o)}
+          aria-label="Your menu" aria-expanded={dropOpen}
           className="rounded-full transition-all"
           style={{ outline: dropOpen ? '2px solid rgb(var(--rgb-white) / 0.50)' : '2px solid rgb(var(--rgb-white) / 0.22)', outlineOffset: 2 }}
         >
@@ -194,6 +219,11 @@ export default function TopNav() {
                 {item.label}
               </button>
             ))}
+            <button onClick={takeTour}
+              className="w-full text-left px-4 py-2.5 text-sm font-medium transition-colors hover:bg-black/[0.04]"
+              style={{ color: 'var(--color-text)' }}>
+              Take the tour
+            </button>
             {user && (
               <div style={{ borderTop: 'var(--border)' }} className="mt-1 pt-1">
                 <p className="px-4 pt-1.5 text-[11px] truncate" style={{ color: 'var(--color-text-muted)' }}>{user.email}</p>

@@ -2,6 +2,7 @@ import { strToU8, zipSync } from 'fflate'
 import { supabase } from './supabase'
 import { toCsv } from '../lib/csv'
 import { todayIso } from '../lib/dates'
+import { exportRow } from '../lib/garmin'
 
 // Download my data (CIQ-35): everything CadenceIQ keeps about the signed-in rider, read in the
 // browser with their own session (row-level security limits it to their rows; the filter on
@@ -9,7 +10,7 @@ import { todayIso } from '../lib/dates'
 //   data.json        every table, as stored
 //   csv/<table>.csv  the same rows, one spreadsheet per table
 //   files/<bucket>/  bike photos, fit reports and feedback screenshots
-// Left out: app tokens (never readable from the browser) and admin rights.
+// Left out: app tokens and calendar links (never readable from the browser) and admin rights.
 
 const PAGE = 1000
 
@@ -29,21 +30,33 @@ export const EXPORT_TABLES = [
   { table: 'components', order: ['id'] },
   { table: 'bike_fits', order: ['id'] },
   { table: 'bike_builds', order: ['id'] },
+  { table: 'upgrade_tests', order: ['id'] },  // CIQ-195
   { table: 'parts', order: ['id'] },
   { table: 'feedback', order: ['id'] },
   { table: 'sync_runs', order: ['id'] },
+  { table: 'entitlements', order: ['id'] },
   { table: 'coach_usage', order: ['id'] },
   { table: 'coach_messages', order: ['id'] },
   { table: 'coach_memory', order: ['id'] },
   { table: 'coach_feedback', order: ['id'] },
   { table: 'coach_reviews', order: ['id'] },
+  { table: 'coach_batch_items', order: ['id'] },
+  // The link itself is a secret only the server reads (CIQ-81): its name and host are exported.
+  { table: 'calendar_feeds', columns: 'id, user_id, name, host, created_at', order: ['id'] },
+  // Social (CIQ-55): groups the rider owns, their memberships, events they posted, their answers.
+  { table: 'groups', order: ['id'] },
+  { table: 'group_members', order: ['group_id'] },
+  { table: 'group_events', order: ['id'] },
+  { table: 'group_event_rsvps', order: ['event_id'] },
+  // The feed's reactions the rider gave (CIQ-194).
+  { table: 'group_feed_reactions', order: ['group_id', 'item_key'] },
 ]
-const BUCKETS = ['bike-photos', 'fit-reports', 'feedback']
+const BUCKETS = ['bike-photos', 'fit-reports', 'feedback', 'ride-samples']
 
-async function readTable(userId, { table, own = 'user_id', order }) {
+async function readTable(userId, { table, own = 'user_id', columns = '*', order }) {
   const rows = []
   for (let from = 0; ; from += PAGE) {
-    let q = supabase.from(table).select('*').eq(own, userId)
+    let q = supabase.from(table).select(columns).eq(own, userId)
     for (const col of order) q = q.order(col)
     const { data, error } = await q.range(from, from + PAGE - 1)
     if (error) throw new Error(`Couldn't read your ${table.replace(/_/g, ' ')}`)
@@ -73,6 +86,7 @@ data.json        everything CadenceIQ keeps about you, one key per table, as sto
 csv/             the same rows as spreadsheets, one per table (lists and settings as JSON)
 files/           your bike photos, bike-fit reports and feedback screenshots
 
+Rides from Garmin carry an attribution column naming the Garmin device that recorded them.
 Units are metric (metres, kilograms, seconds). Times are UTC unless a column is a local date.
 Not included: the keys for your connected apps (Strava, Whoop, Google), which are encrypted
 and never leave the server.
@@ -99,7 +113,9 @@ export async function exportMyData(userId, onProgress = () => {}) {
   let done = 0
   const tables = {}
   for (const t of EXPORT_TABLES) {
-    tables[t.table] = await readTable(userId, t)
+    const rows = await readTable(userId, t)
+    // Garmin's brand rules (CIQ-114): a Garmin ride keeps 'Garmin <device>' beside it.
+    tables[t.table] = t.table === 'activities' ? rows.map(exportRow) : rows
     onProgress(++done, total)
   }
   const files = {}

@@ -1,8 +1,11 @@
 import { ZONE_LEGEND } from '../calendar/workout-builder/workoutMath'
+import { targetWords } from '../season/weekTarget'
 import { minutesText } from './todayPlan'
 import { ROLE_LABEL } from './todayOptions'
 import WorkoutShape from './WorkoutShape'
-import CoachTakePanel from './CoachTakePanel'
+import RideItButton from '../../../components/ride/RideItButton'
+import { rideable, startRide } from '../../../lib/ride/ride'
+import { todayIso } from '../../../lib/dates'
 
 const ZONE_COLOR = Object.fromEntries(ZONE_LEGEND.map(([color, name]) => [name, color]))
 const muted = { color: 'var(--color-text-muted)' }
@@ -22,7 +25,7 @@ function formTone(tomorrow, today) {
 
 function OptionTile({ option, form, week, usualWeek, picked, otherPicked, busy, onPick, onUndo }) {
   const middle = option.role === 'plan' || option.role === 'pick'
-  const weekOf = week?.plannedTss ? `of ${week.plannedTss} planned` : usualWeek ? `(usual ${usualWeek})` : null
+  const weekOf = week?.target ? `of ${week.target.tss} ${targetWords(week.target)}` : usualWeek ? `(usual ${usualWeek})` : null
   // A column of the panel: the middle choice (or the picked one) carries a blue rule on top.
   const rule = picked ? 'var(--color-blue)' : middle ? 'rgb(var(--rgb-blue) / 0.5)' : 'transparent'
   return (
@@ -84,6 +87,7 @@ function OptionTile({ option, form, week, usualWeek, picked, otherPicked, busy, 
                 {otherPicked ? 'Switch to this' : 'Do this'}
               </button>
             )}
+            {rideable(option) && <RideItButton compact onClick={() => startRide({ name: option.name, blocks: option.blocks, tss: option.tss, date: todayIso() })} />}
           </div>
         </>
       )}
@@ -91,39 +95,38 @@ function OptionTile({ option, form, week, usualWeek, picked, otherPicked, busy, 
   )
 }
 
-// Today's choices (CIQ-79, CIQ-83): Easier / Plan says (or the coach's pick) / Push yourself,
-// each with its shape, what it costs tomorrow and where it takes the week, and the coach's
-// take beside them (below on a phone). "Do this" adds the workout to today's calendar and
-// saves the pick with the day. A past day shows the advice and the pick saved with it.
-export default function TodayOptions({ result, take, saved, choice, readOnly, busy, onPick, onUndo }) {
+// Today's choices (CIQ-79, CIQ-83): the day's timeline first (CIQ-193: yesterday → this morning
+// → the coach's call), then Easier / Plan says (or the coach's pick) / Push yourself, each with
+// its shape, what it costs tomorrow and where it takes the week. "Do this" adds the workout to
+// today's calendar and saves the pick with the day. A past day shows the timeline, then the
+// advice and the pick saved with it. timeline: the <DayTimeline> for the day.
+export default function TodayOptions({ timeline, result, saved, choice, readOnly, busy, onPick, onUndo }) {
   if (readOnly) {
     return (
-      <div className="card px-5 py-3.5">
-        <p className="section-title mb-1">Advice that day</p>
-        {saved
-          ? <p className="text-sm font-semibold">{saved.rec.label}</p>
-          : <p className="text-sm" style={muted}>No advice was saved for this day.</p>}
-        {choice && (
-          <p className="text-xs mt-1" style={muted}>
-            Picked <span className="font-semibold" style={{ color: 'var(--color-text)' }}>{ROLE_LABEL[choice.option] ?? choice.option}</span>: {choice.label}{choice.minutes ? ` · ${minutesText(choice.minutes)}` : ''}
-          </p>
-        )}
+      <div className="card px-5 sm:px-7 pt-4 pb-3.5">
+        <p className="section-title mb-3">That day</p>
+        {timeline}
+        <div className="pt-3" style={{ borderTop: 'var(--border)' }}>
+          <p className="text-[13px] font-semibold mb-0.5" style={muted}>Advice that day</p>
+          {saved
+            ? <p className="text-sm font-semibold">{saved.rec.label}</p>
+            : <p className="text-sm" style={muted}>No advice was saved for this day.</p>}
+          {choice && (
+            <p className="text-xs mt-1" style={muted}>
+              Picked <span className="font-semibold" style={{ color: 'var(--color-text)' }}>{ROLE_LABEL[choice.option] ?? choice.option}</span>: {choice.label}{choice.minutes ? ` · ${minutesText(choice.minutes)}` : ''}
+            </p>
+          )}
+        </div>
       </div>
     )
   }
-  const { options, form, last7Tss, usualWeek, week } = result
+  const { options, form, usualWeek, week } = result
   return (
     <div className="card px-5 sm:px-7 pt-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 mb-3">
-        <p className="section-title">Today's choices</p>
-        <p className="text-[12px]" style={muted}>
-          {form != null && <>Form this morning <span className="data-value font-semibold" style={{ color: 'var(--color-text)' }}>{signed(form)}</span> · </>}
-          <span className="data-value">{last7Tss ?? 0}</span> TSS last 7 days
-          {usualWeek != null && <> (usual week <span className="data-value">{usualWeek}</span>)</>}
-        </p>
-      </div>
-      <CoachTakePanel take={take} picked={choice?.option === 'coach'} busy={busy} onPick={onPick} onUndo={onUndo} />
-      <div className="grid sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x" style={{ borderColor: 'var(--color-border)' }}>
+      {/* The last 7 days against the usual week is the coach's reason now (CIQ-193), said once. */}
+      <p className="section-title mb-3">Today</p>
+      {timeline}
+      <div data-tour="choices" className="grid sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x" style={{ borderTop: 'var(--border)', borderColor: 'var(--color-border)' }}>
         {options.map(o => {
           const picked = isPicked(choice, o)
           return (

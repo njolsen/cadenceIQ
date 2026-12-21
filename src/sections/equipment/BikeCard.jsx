@@ -1,4 +1,7 @@
 import { useState } from 'react'
+import Locked from '../../components/Locked'
+import { useProfile } from '../../context/ProfileContext'
+import { distanceUnit, distanceToDisplay, distanceFromDisplay, formatDistance } from '../../lib/units'
 import { todayIso } from '../../lib/dates'
 import { BIKE_TYPES, GROUPSET_BRANDS, GROUPSET_GROUPS, GROUPSET_ACTUATION, isAgeBased, deriveStatus, deriveAgeStatus, computeOwned, componentWear } from './garageData'
 import ComponentRow from './ComponentRow'
@@ -6,7 +9,7 @@ import BikeDiagram from './BikeDiagram'
 import BikeFitPanel from './BikeFitPanel'
 import BikeThumb from './BikeThumb'
 import BikePhotoPanel from './BikePhotoPanel'
-import GearLink from './GearLink'
+import BikeRides from './BikeRides'
 
 const fieldStyle = { border: 'var(--border)', backgroundColor: 'rgb(var(--rgb-ink) / 0.03)', color: 'var(--color-text)' }
 const rowStyle = { borderTop: '0.5px solid rgb(var(--rgb-ink) / 0.08)', backgroundColor: 'var(--color-white)' }
@@ -25,7 +28,9 @@ function BlurInput({ value, onSave, type = 'text', className, style, placeholder
 // One bike or piece of equipment: header with wear summary, details, groupset/wheelset,
 // components and (bikes only) photo and fits. Every edit is saved through the on… props;
 // photo = { url, available, onAttach, onRemove } (CIQ-65).
-export default function BikeCard({ bike, components, fits, weightKg, photo, open, onToggle, onUpdateBike, onRetire, onAddComponent, onUpdateComponent, onRetireComponent, onSaveFit, fitReports, gear }) {
+export default function BikeCard({ bike, components, fits, weightKg, photo, open, onToggle, onUpdateBike, onDefault, onRetire, onAddComponent, onUpdateComponent, onRetireComponent, onSaveFit, fitReports, gear, readOnly = false }) {
+  const { profile: { units } } = useProfile()
+  const unit = distanceUnit(units)
   const [openComp, setOpenComp] = useState(null)
   const [confirmRetire, setConfirmRetire] = useState(false)
   const [newComp, setNewComp] = useState(null) // { name, limit } while adding
@@ -40,7 +45,7 @@ export default function BikeCard({ bike, components, fits, weightKg, photo, open
   const chip = { backgroundColor: open ? 'rgb(var(--rgb-white) / 0.12)' : 'rgb(var(--rgb-ink) / 0.07)', color: open ? 'rgb(var(--rgb-white) / 0.70)' : 'var(--color-text-muted)' }
 
   async function addComponent() {
-    if (await onAddComponent({ name: newComp.name.trim(), limit: newComp.limit === '' ? null : Number(newComp.limit), miles: 0, lastReplaced: todayIso() })) setNewComp(null)
+    if (await onAddComponent({ name: newComp.name.trim(), limit: newComp.limit === '' ? null : distanceFromDisplay(newComp.limit, units) || null, miles: 0, lastReplaced: todayIso() })) setNewComp(null)
   }
 
   return (
@@ -54,7 +59,7 @@ export default function BikeCard({ bike, components, fits, weightKg, photo, open
         {isBike && <BikeThumb url={photo.url} name={bike.name} width={56} height={36} dark={open} />}
         <span className="font-semibold text-sm min-w-0 truncate shrink-0 max-w-[50%]" style={{ color: open ? 'var(--color-white)' : 'var(--color-text)' }}>{bike.name}</span>
         <span className="hidden sm:inline data-value text-[11px] whitespace-nowrap" style={{ color: open ? 'rgb(var(--rgb-white) / 0.40)' : 'var(--color-text-muted)' }}>
-          {bike.type} · {bike.miles.toLocaleString()} mi
+          {bike.type} · {formatDistance(bike.miles, units)}
         </span>
         {isBike && (gs.brand || ws.brand) && (
           <div className="hidden md:flex items-center gap-1.5 min-w-0">
@@ -89,7 +94,12 @@ export default function BikeCard({ bike, components, fits, weightKg, photo, open
         </svg>
       </div>
 
-      {open && <>
+      {open && <fieldset disabled={readOnly} className="contents">
+        {readOnly && (
+          <div className="px-5 py-3" style={rowStyle}>
+            <Locked feature="garage" note="Free keeps 2 bikes to edit. This one stays here with its history, read-only; retire a bike or move to Base to edit it." />
+          </div>
+        )}
         {/* ── Details: name, odometer, purchase date ── */}
         <div className="px-5 py-3 grid grid-cols-2 sm:grid-cols-3 gap-4 items-end" style={rowStyle}>
           <label className="block col-span-2 sm:col-span-1">
@@ -98,8 +108,8 @@ export default function BikeCard({ bike, components, fits, weightKg, photo, open
               className="w-full text-xs rounded-lg px-2 py-1.5 outline-none" style={fieldStyle} />
           </label>
           <label className="block">
-            <span className="section-title mb-1.5 block">Odometer (mi)</span>
-            <BlurInput type="number" value={String(bike.miles)} onSave={v => onUpdateBike({ miles: Number(v) || 0 })}
+            <span className="section-title mb-1.5 block">Odometer ({unit})</span>
+            <BlurInput type="number" value={String(distanceToDisplay(bike.miles, units))} onSave={v => onUpdateBike({ miles: distanceFromDisplay(v, units) || 0 })}
               className="w-full text-xs rounded-lg px-2 py-1.5 outline-none data-value" style={fieldStyle} />
           </label>
           <label className="block">
@@ -113,7 +123,7 @@ export default function BikeCard({ bike, components, fits, weightKg, photo, open
         </div>
 
         {isBike && <BikePhotoPanel bike={bike} photo={photo} />}
-        {isBike && <GearLink bike={bike} gear={gear} onLink={id => onUpdateBike({ stravaGearId: id })} />}
+        {isBike && <BikeRides bike={bike} gear={gear} onLink={id => onUpdateBike({ stravaGearId: id })} onDefault={onDefault} />}
 
         {/* ── Groupset + wheelset (bikes only) ── */}
         {isBike && (
@@ -172,7 +182,7 @@ export default function BikeCard({ bike, components, fits, weightKg, photo, open
                 <input autoFocus aria-label="Component name" placeholder="Component (e.g. Chain)" value={newComp.name}
                   onChange={e => setNewComp(n => ({ ...n, name: e.target.value }))}
                   className="flex-1 text-xs rounded-lg px-2 py-1.5 outline-none" style={fieldStyle} />
-                <input type="number" min="0" aria-label="Mile limit" placeholder="Mile limit" value={newComp.limit}
+                <input type="number" min="0" aria-label={`Limit (${unit})`} placeholder={`Limit (${unit})`} value={newComp.limit}
                   onChange={e => setNewComp(n => ({ ...n, limit: e.target.value }))}
                   className="w-28 text-xs rounded-lg px-2 py-1.5 outline-none data-value" style={fieldStyle} />
                 <button onClick={() => setNewComp(null)} className="text-[11px] px-2.5 py-1 rounded-lg"
@@ -188,7 +198,7 @@ export default function BikeCard({ bike, components, fits, weightKg, photo, open
         )}
 
         {isBike && <BikeFitPanel fits={fits} weightKg={weightKg} onSave={onSaveFit} reports={fitReports} />}
-      </>}
+      </fieldset>}
     </div>
   )
 }

@@ -41,6 +41,24 @@ describe('profile setup state (CIQ-61)', () => {
     expect(again.weight).toBe(70.31)
   })
 
+  it('keeps the health source only when it is a wearable (CIQ-166)', async () => {
+    const p = await loadProfile(null)
+    expect(p.healthSource).toBeNull()
+    await saveProfile(null, { ...p, healthSource: 'oura' })
+    expect((await loadProfile(null)).healthSource).toBe('oura')
+    await saveProfile(null, { ...p, healthSource: 'strava' })
+    expect((await loadProfile(null)).healthSource).toBeNull()
+  })
+
+  it('keeps threshold and max heart rate, cleaned (CIQ-211)', async () => {
+    const p = await loadProfile(null)
+    expect(p.thresholdHr).toBeNull()
+    await saveProfile(null, { ...p, thresholdHr: '168', maxHr: 400 })
+    const again = await loadProfile(null)
+    expect(again.thresholdHr).toBe(168)
+    expect(again.maxHr).toBeNull()
+  })
+
   it('keeps racing categories and the license, cleaned', async () => {
     const p = await loadProfile(null)
     await saveProfile(null, { ...p, raceCategories: { road: '1', cx: '', bmx: '2' }, usacLicense: '12-345' })
@@ -83,6 +101,11 @@ describe('the first-sign-in plan step (CIQ-102)', () => {
     await saveProfile(null, { ...p, onboarding: { ...p.onboarding, planSeenAt: '2026-12-12T10:00:00.000Z', planStart: 'build' } })
     let again = await loadProfile(null)
     expect(again.onboarding.planSeenAt).toBe('2026-12-12T10:00:00.000Z')
+    expect(again.onboarding.tourSeenAt).toBeNull()
+    await saveProfile(null, { ...again, onboarding: { ...again.onboarding, tourSeenAt: '2026-12-19T09:00:00.000Z' } })
+    expect((await loadProfile(null)).onboarding.tourSeenAt).toBe('2026-12-19T09:00:00.000Z')
+    await saveProfile(null, { ...again, onboarding: { ...again.onboarding, stravaWaitlistAt: '2026-12-19T09:00:00.000Z' } })
+    expect((await loadProfile(null)).onboarding.stravaWaitlistAt).toBe('2026-12-19T09:00:00.000Z')
     expect(again.onboarding.planStart).toBe('build')
     await saveProfile(null, { ...again, onboarding: { ...again.onboarding, planStart: 'buy' } })
     again = await loadProfile(null)

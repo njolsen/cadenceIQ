@@ -1,15 +1,24 @@
 import { useState, useEffect } from 'react'
-import { TODAY, TRAINING_PLAN, MONTHS_RANGE, ITEM_TYPE_COLOR, parsePlanSecs } from './calendarData'
+import { ITEM_TYPE_COLOR, durationSecs } from './calendarData'
 import SportIcon from './SportIcon'
 import { toIsoDate } from '../../../lib/dates'
 import { formatTss } from '../../../lib/tss'
-import { tint } from '../../../lib/colors'
 import { PHASE_COLORS } from '../season/seasonPlan'
 import SeasonWeekTag from './SeasonWeekTag'
+import { weekTarget } from '../season/weekTarget'
+import { garminLabel, fromGarmin } from '../../../lib/garmin'
+import { STATUS_LABEL } from '../overview/planAdjust'
+import { dayPlan, COMPLETION_LABEL, COMPLETION_TONE } from './planCompletion'
+import PlanCompletion from './PlanCompletion'
+import CompletedPlanCard from './CompletedPlanCard'
+import { daySummary } from './calendarData'
+
+// The day's ride recorded by a Garmin device, for Garmin's attribution (CIQ-114).
+const garminAct = day => (day.all ?? [day.primary]).find(fromGarmin)
 
 // MonthView renders only the scrollable grid content — nav/headers live in WeeklyCalendar
-export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDayAdd, onDaySelectItem, onRemoveItem, onCopyItem, onSkipSession, onPasteToDay, getDaySummary, userWorkouts, sessionOverrides, copiedItem, scheduleBlocks = [], seasonWeeks = [], onActivitySelect }) {
-  const today = TODAY
+export default function MonthView({ todayDate, months, dividerRefs, todayRowRef, onDaySelect, onDayAdd, onDaySelectItem, onRemoveItem, onCopyItem, onPasteToDay, getDaySummary, userWorkouts, copiedItem, booked = {}, seasonWeeks = [], trainingPlan = null, timeOffNotes = {}, onActivitySelect }) {
+  const today = todayDate
   const seasonWeek = Object.fromEntries(seasonWeeks.map(w => [w.start, w])) // CIQ-36: by Monday
   const [contextMenu, setContextMenu] = useState(null)
 
@@ -20,10 +29,10 @@ export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDay
     return () => document.removeEventListener('click', close)
   }, [contextMenu])
 
-  // Generate all complete Mon–Sun weeks covering the full MONTHS_RANGE
+  // Generate all complete Mon–Sun weeks covering the months shown (monthsAround(today))
   const allWeeks = (() => {
-    const first = MONTHS_RANGE[0]
-    const last  = MONTHS_RANGE[MONTHS_RANGE.length - 1]
+    const first = months[0]
+    const last  = months[months.length - 1]
     const start = new Date(first.year, first.month, 1)
     // rewind to the Monday of that week
     start.setDate(start.getDate() - ((start.getDay() + 6) % 7))
@@ -48,19 +57,19 @@ export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDay
             const wos = userWorkouts[toIsoDate(d)] ?? []
             return s + wos.filter(w => w.type === 'bike').reduce((t, w) => t + (w.totalMin ?? 0), 0)
           }, 0)
-          const userWorkoutTSS = weekDays.reduce((s, d) => {
+          const planTSS = weekDays.reduce((s, d) => {
             const wos = userWorkouts[toIsoDate(d)] ?? []
             return s + wos.reduce((t, w) => t + (w.tss ?? 0), 0)
           }, 0)
-          const planTSS  = weekDays.reduce((s, d) => { const ses = TRAINING_PLAN[toIsoDate(d)]; return s + (ses?.tss ?? 0) }, 0) + userWorkoutTSS
-          const planSecs = userBikeMins > 0 ? userBikeMins * 60 : weekDays.reduce((s, d) => { const ses = TRAINING_PLAN[toIsoDate(d)]; return s + (ses ? parsePlanSecs(ses.duration) : 0) }, 0)
+          const planSecs = userBikeMins * 60
           const actTSS   = weekDays.reduce((s, d) => { const a = getDaySummary(toIsoDate(d)); return s + (a?.totalTSS ?? 0) }, 0)
-          const stravaActSecs = weekDays.reduce((s, d) => { const a = getDaySummary(toIsoDate(d)); return s + (a ? parsePlanSecs(a.totalDuration) : 0) }, 0)
-          const actSecs  = stravaActSecs  // recorded rides only: planned minutes are not "actual"
+          const actSecs  = weekDays.reduce((s, d) => { const a = getDaySummary(toIsoDate(d)); return s + (a ? durationSecs(a.totalDuration) : 0) }, 0)  // recorded rides only
           const actMiles = weekDays.reduce((s, d) => { const a = getDaySummary(toIsoDate(d)); return s + parseFloat(a?.totalDist ?? 0) }, 0)
 
           const isThisWeek = weekDays.some(d => toIsoDate(d) === today)
           const season = seasonWeek[toIsoDate(weekDays[0])] ?? null
+          // The week's one target (CIQ-141): an uploaded plan's replaces the season's.
+          const target = weekTarget({ monday: toIsoDate(weekDays[0]), seasonWeeks, trainingPlan })
           // Primary month = month of Wednesday (middle of week)
           const primaryMonth = weekDays[2].getMonth()
           const primaryYear  = weekDays[2].getFullYear()
@@ -76,12 +85,16 @@ export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDay
                 style={{ borderBottom: '1px solid rgb(var(--rgb-ink) / 0.20)', borderTop: wi === 0 ? '1px solid rgb(var(--rgb-ink) / 0.20)' : 'none' }}>
                 {/* The season plan's block, as a thin stripe (also on a phone, where Total is hidden) */}
                 <div className="shrink-0" style={{ width: 3, backgroundColor: season ? PHASE_COLORS[season.phase] : 'transparent' }}
-                  title={season ? `${season.label} ${season.blockWeek}${season.tss != null ? ` · ${season.tss} TSS target` : ''}` : undefined} />
+                  title={season ? `${season.label} ${season.blockWeek}${target ? ` · ${target.tss} TSS target${target.source === 'plan' ? ' (plan)' : ''}` : ''}` : undefined} />
                 <div className="grid flex-1" style={{ gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' }}>
                 {weekDays.map((date) => {
                   const dateStr = toIsoDate(date)
-                  const session = TRAINING_PLAN[dateStr]
                   const actDay  = getDaySummary(dateStr)
+                  // CIQ-210: a ridden planned workout and its ride are one item; other rides stay on their own
+                  const notes = timeOffNotes[dateStr]
+                  const planned = (userWorkouts[dateStr] ?? []).filter(w => !notes?.cleared.includes(w.id) && !notes?.eased[w.id])
+                  const day = dayPlan(planned, actDay?.all ?? [], { past: dateStr < today })
+                  const looseDay = daySummary(day.loose)
                   const isToday = dateStr === today
                   const isSecondaryMonth = date.getMonth() !== primaryMonth || date.getFullYear() !== primaryYear
                   return (
@@ -102,66 +115,58 @@ export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDay
                                 style={{ backgroundColor: isToday ? 'var(--color-pink)' : 'transparent', color: isToday ? 'var(--color-white)' : 'var(--color-text-muted)' }}>
                                 {date.getDate()}
                               </span>
-                              {actDay && (
-                                <span className="text-[10px] font-bold" style={{ color: 'var(--color-good-text)' }}>✓</span>
-                              )}
+                              <span className="flex items-center gap-1.5">
+                                {booked[dateStr] > 0 && (
+                                  <span className="data-value text-[10px]" title={`${booked[dateStr]} h booked on your schedule`} style={{ color: 'var(--color-text-muted)' }}>
+                                    {booked[dateStr]}<span className="hidden sm:inline"> h booked</span><span className="sm:hidden">h</span>
+                                  </span>
+                                )}
+                                {actDay && (
+                                  <span className="text-[10px] font-bold" style={{ color: 'var(--color-good-text)' }}>✓</span>
+                                )}
+                              </span>
                             </div>
 
 
                             {/* Completed activity — mini-box */}
-                            {actDay && (
+                            {looseDay && (
                               <div
                                 className="rounded-lg px-1 sm:px-2 py-1.5 flex-1 flex flex-col justify-between cursor-pointer min-w-0"
                                 style={{ backgroundColor: 'rgb(var(--rgb-blue) / 0.07)', border: '0.5px solid rgb(var(--rgb-good) / 0.2)' }}
-                                onClick={e => { e.stopPropagation(); onActivitySelect?.(actDay) }}
+                                onClick={e => { e.stopPropagation(); onActivitySelect?.(looseDay) }}
                               >
                                 <p className="text-xs font-semibold leading-tight flex items-center gap-1 min-w-0" style={{ color: 'var(--color-text)' }}>
-                                  <SportIcon sport={actDay.primary.sport} size={12} color="var(--color-text)" />
-                                  <span className="hidden sm:inline truncate">{actDay.primary.sport}</span>
+                                  <SportIcon sport={looseDay.primary.sport} size={12} color="var(--color-text)" />
+                                  <span className="hidden sm:inline truncate">{looseDay.primary.sport}</span>
                                 </p>
-                                {actDay.totalDuration && (
-                                  <p className="data-value text-[11px] sm:text-sm font-bold leading-tight sm:leading-none mt-1" style={{ color: 'var(--color-text)' }}>{actDay.totalDuration}</p>
+                                {garminAct(looseDay) && (
+                                  <p className="text-[9px] sm:text-[10px] leading-tight truncate mt-0.5" style={{ color: 'var(--color-text-muted)' }}>{garminLabel(garminAct(looseDay))}</p>
+                                )}
+                                {looseDay.totalDuration && (
+                                  <p className="data-value text-[11px] sm:text-sm font-bold leading-tight sm:leading-none mt-1" style={{ color: 'var(--color-text)' }}>{looseDay.totalDuration}</p>
                                 )}
                                 <div className="flex items-center gap-1 mt-1 flex-wrap">
-                                  {actDay.totalDist > 0 && (
-                                    <span className="data-value text-[10px] hidden sm:inline" style={{ color: 'var(--color-text-muted)' }}>{parseFloat(actDay.totalDist).toFixed(1)} mi</span>
+                                  {looseDay.totalDist > 0 && (
+                                    <span className="data-value text-[10px] hidden sm:inline" style={{ color: 'var(--color-text-muted)' }}>{parseFloat(looseDay.totalDist).toFixed(1)} mi</span>
                                   )}
                                   <span className="data-value text-[10px] font-semibold" style={{ color: 'var(--color-good-text)' }}
-                                    title={actDay.tssEstimated ? 'Estimated from duration (no power data)' : undefined}>{formatTss(actDay.totalTSS, actDay.tssEstimated)}<span className="hidden sm:inline"> TSS</span></span>
+                                    title={looseDay.tssEstimated ? 'Estimated from duration (no power data)' : undefined}>{formatTss(looseDay.totalTSS, looseDay.tssEstimated)}<span className="hidden sm:inline"> TSS</span></span>
                                 </div>
                               </div>
                             )}
 
-                            {/* Planned — compact 1-line so user items fit below */}
-                            {!actDay && session && !sessionOverrides?.[dateStr]?.skipped && (
-                              <div className="rounded-lg px-2 py-1.5 flex items-center justify-between gap-1 cursor-pointer" style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.03)', border: '0.5px solid rgb(var(--rgb-ink) / 0.12)' }}
-                                onClick={e => { e.stopPropagation(); onDaySelect(dateStr) }}
-                                onContextMenu={e => { e.preventDefault(); e.stopPropagation(); setContextMenu({ dateStr, itemId: '__planned__', label: session.type, x: e.clientX, y: e.clientY }) }}>
-                                <p className="text-xs font-semibold leading-none truncate" style={{ color: 'var(--color-text)' }}>{session.type}</p>
-                                <div className="flex items-center gap-1.5 shrink-0">
-                                  <span className="data-value text-[10px]" style={{ color: 'var(--color-text-muted)' }}>{session.duration}</span>
-                                  {session?.adjusted && <span className="w-1.5 h-1.5 rounded-full" title="Adjusted" style={{ backgroundColor: 'var(--color-medium)' }} />}
-                                </div>
-                              </div>
-                            )}
-
-                            {/* Today's schedule blocks (work/family/etc from Overview) */}
-                            {isToday && scheduleBlocks.length > 0 && (
-                              <div className="flex flex-wrap gap-1 mb-1">
-                                {scheduleBlocks.map(blk => {
-                                  const blkColor = { work: 'var(--color-blue)', family: 'var(--color-faint)', school: 'var(--color-blue)', social: 'var(--color-faint)', commitment: 'var(--color-faint)' }[blk.type] ?? 'var(--color-text-muted)'
-                                  return (
-                                    <span key={blk.id} className="text-[9px] font-medium px-1.5 py-0.5 rounded"
-                                      style={{ backgroundColor: tint(blkColor, 14), color: 'var(--color-text)' }}>
-                                      {blk.label || blk.type}
-                                    </span>
-                                  )
-                                })}
+                            {/* Time off (CIQ-182): the plan stays as written here, with what changed marked */}
+                            {timeOffNotes[dateStr] && (timeOffNotes[dateStr].status || timeOffNotes[dateStr].movedIn.length > 0) && (
+                              <div className="mt-1 text-[10px] leading-tight" style={{ color: 'var(--color-text-muted)' }}>
+                                {timeOffNotes[dateStr].status && <span className="font-semibold px-1 rounded" style={{ backgroundColor: 'rgb(var(--rgb-bad) / 0.08)', color: 'var(--color-bad-text)' }}>{STATUS_LABEL[timeOffNotes[dateStr].status]}</span>}
+                                {timeOffNotes[dateStr].movedIn.map(n => <span key={n} className="block truncate" title={`${n}: moved here after time off`}>★ Moved here: {n}</span>)}
                               </div>
                             )}
 
                             {/* User-added items — each in its own mini-box */}
                             {(userWorkouts[dateStr] ?? []).map((w, wi2) => {
+                              const cleared = timeOffNotes[dateStr]?.cleared.includes(w.id)
+                              const easedTo = timeOffNotes[dateStr]?.eased[w.id]?.name
                               const color  = ITEM_TYPE_COLOR[w.type] ?? 'var(--color-blue)'
                               const bg     = w.type === 'gym'   ? 'rgb(var(--rgb-icon) / 0.08)'
                                            : w.type === 'event' ? 'rgb(var(--rgb-pink) / 0.06)'
@@ -172,14 +177,32 @@ export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDay
                                            : w.type === 'plan'  ? 'rgb(var(--rgb-faint) / 0.3)'
                                            : 'rgb(var(--rgb-blue) / 0.25)'
                               const label = w.name || (w.type === 'gym' ? 'Gym' : w.type === 'event' ? 'Event' : w.type === 'plan' ? 'Life Event' : 'Ride')
+                              // CIQ-210: how the ride went against it; ridden, the card is the ride too
+                              const entry = day.done[w.id]
+                              const done = entry?.completion ?? null
+                              const tone = done && COMPLETION_TONE[done.level]
+                              const menu = e => { e.preventDefault(); e.stopPropagation(); setContextMenu({ dateStr, itemId: w.id, item: w, label, x: e.clientX, y: e.clientY }) }
+                              if (entry?.rides.length) {
+                                return (
+                                  <CompletedPlanCard key={wi2} workout={w} label={label} ride={daySummary(entry.rides)} completion={done}
+                                    onContextMenu={menu}
+                                    onOpen={() => onActivitySelect?.({ ...daySummary(entry.rides), planned: { workout: w, completion: done, edit: () => onDaySelectItem(dateStr, w.id) } })} />
+                                )
+                              }
                               return (
                                 <div key={wi2} className="rounded-lg px-1 sm:px-2 py-1.5 mt-1 cursor-pointer min-w-0"
-                                  style={{ backgroundColor: bg, border: `0.5px solid ${border}` }}
+                                  style={{
+                                    backgroundColor: tone ? `rgb(var(--rgb-${tone}) / 0.08)` : bg,
+                                    border: tone ? `0.5px ${done.level === 'missed' ? 'dashed' : 'solid'} rgb(var(--rgb-${tone}) / 0.45)` : `0.5px solid ${border}`,
+                                    opacity: cleared ? 0.5 : 1,
+                                  }}
+                                  aria-label={done ? `${label}: ${COMPLETION_LABEL[done.level]}` : undefined}
+                                  title={cleared ? 'Cleared for time off' : easedTo ? `Eased for time off: ${easedTo}` : undefined}
                                   onClick={e => { e.stopPropagation(); onDaySelectItem(dateStr, w.id) }}
-                                  onContextMenu={e => { e.preventDefault(); e.stopPropagation(); setContextMenu({ dateStr, itemId: w.id, item: w, label, x: e.clientX, y: e.clientY }) }}>
+                                  onContextMenu={menu}>
                                   <div className="flex items-center gap-1.5 min-w-0">
                                     <SportIcon type={w.type} size={12} color={color} />
-                                    <span className="text-xs font-medium truncate min-w-0" style={{ color }}>{label}</span>
+                                    <span className="text-xs font-medium truncate min-w-0" style={{ color, textDecoration: cleared ? 'line-through' : undefined }}>{label}</span>
                                     {w.planId && (
                                       <span className="ml-auto shrink-0 hidden sm:inline text-[11px] font-semibold px-1 rounded"
                                         style={{ color: 'var(--color-text-muted)', backgroundColor: 'rgb(var(--rgb-ink) / 0.06)' }}
@@ -188,9 +211,11 @@ export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDay
                                       </span>
                                     )}
                                   </div>
-                                  {w.tss > 0 && (
+                                  {easedTo && <p className="text-[10px] mt-0.5 truncate" style={{ color: 'var(--color-text-muted)' }}>→ {easedTo}</p>}
+                                  {w.tss > 0 && !cleared && !easedTo && (
                                     <p className="data-value text-[10px] font-semibold mt-0.5" style={{ color }}>~{w.tss}<span className="hidden sm:inline"> TSS</span></p>
                                   )}
+                                  {done && <PlanCompletion completion={done} />}
                                 </div>
                               )
                             })}
@@ -213,7 +238,7 @@ export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDay
 
                       {/* Week total (hidden on a phone, where the seven days need the width) */}
                       <div className="hidden sm:flex flex-col justify-center gap-3" style={{ width: 112, paddingLeft: 12, backgroundColor: 'rgb(var(--rgb-ink) / 0.09)' }}>
-                        {season && <SeasonWeekTag week={season} />}
+                        {(season || target) && <SeasonWeekTag week={season} target={target} />}
                         {(planTSS > 0 || actTSS > 0 || userBikeMins > 0) && (
                           <>
                             <div>
@@ -284,24 +309,18 @@ export default function MonthView({ dividerRefs, todayRowRef, onDaySelect, onDay
           <div className="px-3 py-2" style={{ borderBottom: 'var(--border)' }}>
             <p className="text-[11px] font-semibold" style={{ color: 'var(--color-text-muted)' }}>{contextMenu.label}</p>
           </div>
-          {contextMenu.itemId !== '__planned__' && (
-            <button
-              className="w-full text-left px-3 py-2.5 text-xs font-medium flex items-center gap-2"
-              style={{ color: 'var(--color-text)' }}
-              onClick={() => { onCopyItem(contextMenu.item); setContextMenu(null) }}
-            >
-              ⎘ Copy to another day
-            </button>
-          )}
           <button
             className="w-full text-left px-3 py-2.5 text-xs font-medium flex items-center gap-2"
-            style={{ color: 'var(--color-bad-text)', borderTop: contextMenu.itemId !== '__planned__' ? 'var(--border)' : 'none' }}
+            style={{ color: 'var(--color-text)' }}
+            onClick={() => { onCopyItem(contextMenu.item); setContextMenu(null) }}
+          >
+            ⎘ Copy to another day
+          </button>
+          <button
+            className="w-full text-left px-3 py-2.5 text-xs font-medium flex items-center gap-2"
+            style={{ color: 'var(--color-bad-text)', borderTop: 'var(--border)' }}
             onClick={() => {
-              if (contextMenu.itemId === '__planned__') {
-                onSkipSession(contextMenu.dateStr)
-              } else {
-                onRemoveItem(contextMenu.dateStr, contextMenu.itemId)
-              }
+              onRemoveItem(contextMenu.dateStr, contextMenu.itemId)
               setContextMenu(null)
             }}
           >

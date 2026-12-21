@@ -69,3 +69,40 @@ export async function importStravaHistory(userId, ftp) {
   }
   return { saved: rows.length, summary: await stravaImportSummary(userId) }
 }
+
+// A Strava ride's notable segment efforts (CIQ-117): { status: 'ok' | 'old' | 'limited' | 'gone', efforts, … }.
+// The server asks Strava once per ride and keeps the answer on the ride's Strava row.
+export async function loadSegments(stravaId) {
+  const r = await apiFetch(`/api/strava/segments/${encodeURIComponent(stravaId)}`)
+  if (r.status === 404) return { status: 'none' } // not a saved Strava ride of this rider
+  if (r.status === 409) return { status: 'disconnected' }
+  if (!r.ok) throw new Error("Couldn't load Strava segments")
+  return r.json()
+}
+
+// A ride done in CadenceIQ to the rider's Strava (CIQ-208): the FIT file goes to the server, which
+// checks it's the rider's own ride and uploads it; Strava then reads it in the background, so this
+// asks again every POLL_MS until there's an activity (or gives up after POLL_TRIES: it's still
+// on its way, and the ride's Strava copy shows up with the next import).
+// → { state: 'sent', activityId } | { state: 'processing' } | { state: 'failed', error } | { state: 'scope' }
+const POLL_MS = 3000
+const POLL_TRIES = 8
+
+async function uploadAnswer(r) {
+  const body = await r.json().catch(() => ({}))
+  if (r.status === 403 && body.code === 'scope') return { state: 'scope' }
+  if (!r.ok) return { state: 'failed', error: body.error || "Couldn't reach Strava" }
+  return body
+}
+
+export async function sendRideToStrava(externalId, fitBytes, { wait = ms => new Promise(res => setTimeout(res, ms)) } = {}) {
+  const id = encodeURIComponent(externalId)
+  let answer = await uploadAnswer(await apiFetch(`/api/strava/upload/${id}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: fitBytes,
+  }))
+  for (let i = 0; answer.state === 'processing' && i < POLL_TRIES; i++) {
+    await wait(POLL_MS)
+    answer = await uploadAnswer(await apiFetch(`/api/strava/upload/${id}?upload=${encodeURIComponent(answer.uploadId)}`))
+  }
+  return answer
+}

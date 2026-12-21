@@ -1,8 +1,8 @@
 'use strict'
 
-// Nightly sync (CIQ-14): for every rider with Whoop or Strava tokens in integration_tokens,
+// Nightly sync (CIQ-14): for every rider with Whoop, Oura or Strava tokens in integration_tokens,
 // fetch what's new since the last successful run and save it (Strava → activities,
-// Whoop → recovery_days). Each provider run is logged to sync_runs. Then (CIQ-15) every
+// Whoop and Oura → recovery_days). Each provider run is logged to sync_runs. Then (CIQ-15) every
 // rider's fitness / fatigue / form is recomputed from their saved rides into daily_metrics,
 // with the same code the app uses (src/lib/pmc.js).
 //
@@ -14,7 +14,8 @@
 // Connections row.
 //
 //   node server/jobs/sync.cjs
-// Needs SUPABASE_URL, SUPABASE_SECRET_KEY and the Whoop / Strava client id + secret.
+// Needs SUPABASE_URL, SUPABASE_SECRET_KEY and the Whoop / Oura / Strava client id + secret;
+// ANTHROPIC_API_KEY (optional) for the weekly reviews written overnight (CIQ-154).
 //
 // The repo is public and so are Actions logs: log providers and outcomes only, never
 // user ids, names, counts of personal data, tokens or upstream bodies.
@@ -22,12 +23,14 @@
 require('dotenv').config({ quiet: true })
 const strava = require('../strava.cjs')
 const whoop  = require('../whoop.cjs')
+const oura   = require('../oura.cjs')
 const { getAdmin } = require('../supabaseAdmin.cjs')
 const { asRider } = require('../riderState.cjs')
+const { runReviewBatches } = require('../reviewBatch.cjs')
 
 const HISTORY_DAYS = 21                      // sync_runs read back for the failure streaks
 const OVERLAP_DAYS = 3                       // re-fetch a few days: late uploads, edits, today's strain
-const BACKFILL     = { strava: 730, whoop: 180 } // days, when nothing has been synced yet
+const BACKFILL     = { strava: 730, whoop: 180, oura: 180 } // days, when nothing has been synced yet
 const CHUNK        = 500
 
 const DAY_MS = 86400000
@@ -45,7 +48,7 @@ async function sinceFor(db, userId, provider) {
   if (from == null) {
     const newest = provider === 'strava'
       ? await db.from('activities').select('start_time').eq('user_id', userId).eq('source', 'strava').order('start_time', { ascending: false }).limit(1)
-      : await db.from('recovery_days').select('date').eq('user_id', userId).eq('source', 'whoop').order('date', { ascending: false }).limit(1)
+      : await db.from('recovery_days').select('date').eq('user_id', userId).eq('source', provider).order('date', { ascending: false }).limit(1)
     if (newest.error) throw new Error('Could not read saved data')
     const row = newest.data[0]
     if (row) from = new Date(row.start_time ?? `${row.date}T12:00:00Z`).getTime()
@@ -86,13 +89,14 @@ async function syncWhoop(db, userId, since) {
 // The rider revoked CadenceIQ at Strava (CIQ-40): Strava's terms say its data goes too, so
 // delete their Strava rides and the dead tokens. They reconnect from Settings to bring it back.
 async function forgetStrava(db, userId) {
-  await strava.deleteStravaRides(db, userId)
-  const { error } = await db.from('integration_tokens').delete().eq('user_id', userId).eq('provider', 'strava')
-  if (error) throw new Error('Could not remove strava tokens')
+  await strava.forgetStravaRider(db, userId)
   throw new Error('Strava access was revoked by the rider; their Strava rides were deleted')
 }
 
-const SYNC = { strava: syncStrava, whoop: syncWhoop }
+// Oura (CIQ-170): readiness, sleep and calories → recovery_days, source 'oura'.
+const syncOura = (db, userId, since) => asRider(userId, () => oura.saveOuraDays(db, userId, since))
+
+const SYNC = { strava: syncStrava, whoop: syncWhoop, oura: syncOura }
 
 const PAGE = 1000
 
@@ -157,6 +161,20 @@ async function failingConnections(db, connections, now = Date.now()) {
   return byProvider
 }
 
+// Weekly reviews overnight (CIQ-154): collect finished batches, and on Mondays send the next.
+// Off without ANTHROPIC_API_KEY or with the coach switched off; logs outcomes only.
+async function reviewBatches(db, run = runReviewBatches) {
+  try {
+    const r = await run({ db })
+    if (r.off) return 0
+    console.log(`reviews: ok${r.collected ? ', collected' : ''}${r.submitted ? ', sent' : ''}${r.waiting ? ', waiting' : ''}`)
+    return 0
+  } catch (err) {
+    console.error(`reviews: failed: ${String(err.message).slice(0, 200)}`)
+    return 1
+  }
+}
+
 async function main() {
   const db = getAdmin()
   if (!db) throw new Error('SUPABASE_URL and SUPABASE_SECRET_KEY are required')
@@ -164,7 +182,7 @@ async function main() {
   // Only providers with something to sync (Google Calendar is read live by the app, CIQ-20).
   const { data: connections, error } = await db.from('integration_tokens').select('user_id, provider').in('provider', Object.keys(SYNC))
   if (error) throw new Error('Could not read integration_tokens')
-  if (!connections.length) console.log('No Whoop or Strava connections to sync.')
+  if (!connections.length) console.log('No Whoop, Oura or Strava connections to sync.')
 
   let failures = 0 // what the job itself needs; a provider's failed night is in sync_runs
   for (const { user_id: userId, provider } of connections) {
@@ -186,6 +204,7 @@ async function main() {
   // After the syncs, so today's new rides count. The job runs mid-morning in the Americas
   // (12:23 UTC), when the UTC date is the riders' local date.
   failures += await refreshAllMetrics(db, isoDay(Date.now()))
+  failures += await reviewBatches(db)
 
   const failing = await failingConnections(db, connections)
   for (const [provider, f] of Object.entries(failing)) {
@@ -200,4 +219,4 @@ if (require.main === module) {
     .catch(err => { console.error(`Sync failed: ${err.message}`); process.exitCode = 1 })
 }
 
-module.exports = { main, sinceFor, refreshMetrics, failingConnections, forgetStrava }
+module.exports = { main, sinceFor, refreshMetrics, failingConnections, forgetStrava, reviewBatches }

@@ -46,7 +46,15 @@ function takeState(provider, state, nonce) {
   let v
   try { v = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) } catch { return null }
   if (v.p !== provider || !(v.e > Date.now()) || !sameText(v.n, nonce)) return null
-  return { userId: v.u }
+  return { userId: v.u, nonce: v.n }
 }
 
-module.exports = { createState, takeState }
+// The PKCE code verifier for a login (Garmin, CIQ-39), derived from its nonce: the browser
+// holds the nonce in an HttpOnly cookie and only the server can turn it into the verifier,
+// so nothing is stored between /connect and the callback. 43 characters, as PKCE requires.
+function pkceVerifier(nonce) {
+  if (!nonce) throw new Error('No login to finish')
+  return crypto.createHmac('sha256', secret()).update(`pkce:${nonce}`).digest('base64url')
+}
+
+module.exports = { createState, takeState, pkceVerifier }

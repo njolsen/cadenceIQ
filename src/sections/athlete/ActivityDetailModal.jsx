@@ -1,20 +1,16 @@
 import { createPortal } from 'react-dom'
 import { formatTss } from '../../lib/tss'
-import { stravaActivityUrl, VIEW_ON_STRAVA } from '../../lib/strava'
-
-function sourceLabel(src) {
-  if (src === 'zwift')  return 'Zwift'
-  if (src === 'garmin') return 'Garmin'
-  if (src === 'whoop')  return 'Whoop'
-  if (src === 'strava') return 'Strava'
-  if (src === 'upload') return 'Uploaded .fit'
-  return src ?? 'Unknown'
-}
-
-// Every source that recorded this ride, e.g. "Zwift + Garmin + Whoop" (merged by the API).
-function sourcesLabel(act) {
-  return (act?.sources ?? [act?.source]).map(sourceLabel).join(' + ')
-}
+import { stravaActivityId, stravaActivityUrl, VIEW_ON_STRAVA } from '../../lib/strava'
+import { sourcesLabel } from '../../lib/garmin'
+import { supabase } from '../../services/supabase'
+import RideBike from './RideBike'
+import StravaSegments from './StravaSegments'
+import RideFitDownload from './RideFitDownload'
+import RideSteps from './RideSteps'
+import WorkoutShape from './overview/WorkoutShape'
+import { plannedWorkout, minutesText } from './overview/todayPlan'
+import PlanCompletion from './calendar/PlanCompletion'
+import { completionText } from './calendar/planCompletion'
 
 function StatRow({ label, value, unit }) {
   if (value == null || value === 0 || value === '') return null
@@ -40,7 +36,37 @@ function StravaLink({ act }) {
   )
 }
 
-export default function ActivityDetailModal({ day, ftp, onClose }) {
+// The planned workout a ride was ridden against (CIQ-210): how it went, its shape, plan vs ridden.
+function PlannedPart({ planned, day, onClose }) {
+  const plan = plannedWorkout(planned.workout)
+  return (
+    <div className="px-5 py-3 space-y-2" style={{ borderBottom: 'var(--border)' }}>
+      <div className="flex items-center justify-between gap-2">
+        <p className="label">Planned</p>
+        <PlanCompletion completion={planned.completion} />
+      </div>
+      <WorkoutShape blocks={planned.workout.blocks} height={34} />
+      <div className="grid grid-cols-2 gap-2 text-[13px]">
+        <div>
+          <p className="label">Plan</p>
+          <p className="data-value font-semibold">{plan.minutes ? minutesText(plan.minutes) : '—'}{plan.tss != null ? ` · ${plan.tss} TSS` : ''}</p>
+        </div>
+        <div>
+          <p className="label">Ridden</p>
+          <p className="data-value font-semibold">{day.totalDuration} · {formatTss(day.totalTSS, day.tssEstimated)} TSS</p>
+        </div>
+      </div>
+      <p className="text-[12px]" style={{ color: 'var(--color-text-muted)' }}>{completionText(planned.completion)}</p>
+      {planned.edit && (
+        <button onClick={() => { onClose(); planned.edit() }} className="btn-ghost text-[12px] px-2.5 py-1">Open the planned workout</button>
+      )}
+    </div>
+  )
+}
+
+// onBikeChange(): a ride's bike was changed (CIQ-118), so the rides reload.
+// day.planned (CIQ-210): { workout, completion, edit() } when the ride was a planned workout.
+export default function ActivityDetailModal({ day, ftp, onClose, onBikeChange }) {
   const acts = day.all ?? [day.primary]
   const fmtDate = d => {
     if (!d) return ''
@@ -64,7 +90,7 @@ export default function ActivityDetailModal({ day, ftp, onClose }) {
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="font-semibold text-base leading-tight" style={{ color: 'var(--color-text)' }}>
-                {acts[0]?.name ?? 'Activity'}
+                {day.planned?.workout.name || acts[0]?.name || 'Activity'}
               </p>
               <p className="text-xs mt-0.5" style={{ color: 'var(--color-text-muted)' }}>
                 {fmtDate(acts[0]?.date)}{acts.length === 1 ? ` · ${sourcesLabel(acts[0])}` : ''}
@@ -95,6 +121,8 @@ export default function ActivityDetailModal({ day, ftp, onClose }) {
           </div>
         </div>
 
+        {day.planned && <PlannedPart planned={day.planned} day={day} onClose={onClose} />}
+
         {/* Stats */}
         <div className="px-5 py-1">
           {acts.map((act, i) => (
@@ -116,8 +144,12 @@ export default function ActivityDetailModal({ day, ftp, onClose }) {
               <StatRow label="Avg Heart Rate"    value={act.heart_rate || null} unit=" bpm" />
               <StatRow label="Max Heart Rate"    value={act.max_hr || null} unit=" bpm" />
               <StatRow label="Avg Cadence"       value={act.cadence || null} unit=" rpm" />
-              <StatRow label="Calories"          value={act.calories || null} unit=" kcal" />
+              <StatRow label={act.sources?.includes('whoop') ? 'Calories (Whoop)' : 'Calories'} value={act.calories || null} unit=" kcal" />
               <StatRow label="Whoop Strain"      value={act.strain || null} />
+              {supabase && act.sport === 'cycling' && <RideBike act={act} onSaved={onBikeChange} />}
+              {act.sport === 'cycling' && stravaActivityId(act) && <StravaSegments stravaId={stravaActivityId(act)} />}
+              {act.source === 'cadenceiq' && act.samples_path && <RideSteps act={act} blocks={day.planned?.workout.blocks} />}
+              {act.source === 'cadenceiq' && act.samples_path && <RideFitDownload act={act} />}
               <StravaLink act={act} />
             </div>
           ))}

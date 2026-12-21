@@ -1,0 +1,115 @@
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { openDevice, connectError } from './bluetooth'
+import { simBluetooth } from './simBluetooth'
+import { GATT, RETRIES } from '../lib/ble/devices'
+
+afterEach(() => vi.useRealTimers())
+
+const watch = () => {
+  const states = []
+  const readings = []
+  const features = []
+  return { states, readings, features, handlers: { onState: s => states.push(s), onReading: r => readings.push(r), onFeatures: f => features.push(f) } }
+}
+
+describe('openDevice', () => {
+  it('connects a trainer, reads it and what it can hold', async () => {
+    vi.useFakeTimers()
+    const device = await simBluetooth().requestDevice({ filters: [{ services: [GATT.ftms] }] })
+    const w = watch()
+    const handle = openDevice(device, 'trainer', w.handlers)
+    await vi.advanceTimersByTimeAsync(2100)
+    expect(w.states).toEqual(['connecting', 'connected'])
+    expect(w.readings.length).toBeGreaterThanOrEqual(2)
+    expect(w.readings[0]).toMatchObject({ cadence: 90, speedKmh: 32.4 })
+    expect(w.features[0]).toMatchObject({ erg: true, power: true })
+    handle.close()
+    expect(device.gatt.connected).toBe(false)
+  })
+
+  it('ERG: asks for control once, then holds the watts; release lets go', async () => {
+    vi.useFakeTimers()
+    const device = await simBluetooth().requestDevice({ filters: [{ services: [GATT.ftms] }] })
+    const controls = []
+    const handle = openDevice(device, 'trainer', { ...watch().handlers, onControl: c => controls.push(c) })
+    await vi.advanceTimersByTimeAsync(10)
+    expect(controls).toEqual([true])
+    expect(await handle.targetPower(240)).toBe(true)
+    expect(device.state).toMatchObject({ target: 240, commands: 3 }) // request control, start, 240 W
+    expect(await handle.targetPower(180)).toBe(true)
+    expect(device.state).toMatchObject({ target: 180, commands: 4 })
+    expect(await handle.release()).toBe(true)
+    expect(device.state.target).toBeNull()
+    handle.close()
+    expect(await handle.targetPower(200)).toBe(false)
+  })
+
+  it('ERG: says when the trainer turns control down, and asks again on the next send', async () => {
+    vi.useFakeTimers()
+    const device = await simBluetooth().requestDevice({ filters: [{ services: [GATT.ftms] }] })
+    const ergs = []
+    const handle = openDevice(device, 'trainer', { ...watch().handlers, onErg: e => ergs.push(e) })
+    await vi.advanceTimersByTimeAsync(10)
+    device.state.refuse = true
+    expect(await handle.targetPower(200)).toBe(false)
+    expect(ergs.at(-1)).toEqual({ ok: false, reason: 'not permitted' })
+    expect(device.state.target).toBeUndefined()
+    device.state.refuse = false
+    expect(await handle.targetPower(200)).toBe(true)
+    expect(ergs.at(-1)).toEqual({ ok: true, watts: 200 })
+    expect(device.state.target).toBe(200)
+    handle.close()
+  })
+
+  it('reconnects by itself after a drop', async () => {
+    vi.useFakeTimers()
+    const device = await simBluetooth().requestDevice({ filters: [{ services: [GATT.heartRate] }] })
+    const w = watch()
+    const handle = openDevice(device, 'hr', w.handlers)
+    await vi.advanceTimersByTimeAsync(10)
+    device.gatt.disconnect()
+    expect(w.states.at(-1)).toBe('reconnecting')
+    await vi.advanceTimersByTimeAsync(1100)
+    expect(w.states.slice(-2)).toEqual(['reconnecting', 'connected'])
+    const before = w.readings.length
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(w.readings.length).toBeGreaterThan(before)
+    expect(w.readings.at(-1).hr).toBeGreaterThan(100)
+    handle.close()
+  })
+
+  it('gives up after RETRIES tries, and tries again on retry()', async () => {
+    vi.useFakeTimers()
+    const device = await simBluetooth().requestDevice({ filters: [{ services: [GATT.power] }] })
+    const connect = device.gatt.connect.bind(device.gatt)
+    device.gatt.connect = () => Promise.reject(new Error('out of range'))
+    const w = watch()
+    const handle = openDevice(device, 'power', w.handlers)
+    await vi.advanceTimersByTimeAsync(5 * 60 * 1000)
+    expect(w.states.at(-1)).toBe('lost')
+    expect(w.states.filter(s => s === 'reconnecting').length).toBeGreaterThanOrEqual(RETRIES)
+    device.gatt.connect = connect
+    handle.retry()
+    await vi.advanceTimersByTimeAsync(10)
+    expect(w.states.at(-1)).toBe('connected')
+    handle.close()
+  })
+
+  it('stops for good on close(), with no reconnecting', async () => {
+    vi.useFakeTimers()
+    const device = await simBluetooth().requestDevice({ filters: [{ services: [GATT.csc] }] })
+    const w = watch()
+    openDevice(device, 'cadence', w.handlers).close()
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(w.states).not.toContain('reconnecting')
+    expect(device.gatt.connected).toBe(false)
+  })
+})
+
+describe('connectError', () => {
+  it('says what to do', () => {
+    expect(connectError({ name: 'NotFoundError' })).toMatch(/switched off/)
+    expect(connectError({ name: 'SecurityError' })).toMatch(/site settings/)
+    expect(connectError(new Error('x'))).toMatch(/other apps/)
+  })
+})

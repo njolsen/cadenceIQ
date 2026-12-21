@@ -15,7 +15,8 @@
 
 const express = require('express')
 const { getAdmin } = require('./supabaseAdmin.cjs')
-const { COACH_OFF, DEFAULT_MODEL, coachGate, recordUsage } = require('./coachLimits.cjs')
+const { COACH_OFF, JOBS, jobModel, coachGate, recordUsage } = require('./coachLimits.cjs')
+const { tierOf } = require('./tierGate.cjs')
 const { LOOKUPS } = require('./coachData.cjs')
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
@@ -31,6 +32,8 @@ Reply with only a JSON object, no code fence:
  "went_well": "one sentence, or null",
  "watch": "one sentence on what to watch, or null",
  "next_week": "1-2 sentences: how to adjust the coming week (and a race coming up, if any)"}`
+
+const OVERNIGHT = 'Your review is being written overnight'
 
 const text = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '')
 
@@ -84,10 +87,37 @@ async function weekFacts(ctx, week) {
   }
 }
 
+// The one request for a review, here and overnight in a batch (reviewBatch.cjs, CIQ-154).
+// One call per review, so no cache marker: a cache write costs more and nothing reads it back.
+function reviewParams(model, facts) {
+  return {
+    model, max_tokens: MAX_TOKENS, thinking: { type: 'adaptive' },
+    output_config: { effort: JOBS.review.effort },
+    system: SYSTEM,
+    messages: [{ role: 'user', content: JSON.stringify(facts) }],
+  }
+}
+
+// A finished message → the review, or null.
+function reviewFromMessage(message) {
+  if (message?.stop_reason !== 'end_turn') return null
+  return parseReview((message.content ?? []).filter(b => b.type === 'text').map(b => b.text).join(''))
+}
+
+// A review being written overnight (CIQ-154): asking for it now would pay twice.
+async function pendingOvernight(db, userId, week) {
+  const { data, error } = await db.from('coach_batch_items').select('id')
+    .eq('user_id', userId).eq('week_start', week).eq('status', 'pending').maybeSingle()
+  if (error) throw new Error(error.message)
+  return Boolean(data)
+}
+
+// model: one model for every tier (tests); unset, each tier's (REVIEW_MODEL, Peak's
+// PEAK_REVIEW_MODEL, CIQ-160).
 function reviewRouter({
   getDb = getAdmin,
   apiKey = process.env.ANTHROPIC_API_KEY,
-  model = process.env.COACH_MODEL || DEFAULT_MODEL,
+  model: fixedModel = null,
   makeClient = key => { const Anthropic = require('@anthropic-ai/sdk'); return new Anthropic({ apiKey: key }) },
 } = {}) {
   const router = express.Router()
@@ -96,8 +126,10 @@ function reviewRouter({
   router.post('/', async (req, res) => {
     if (!req.userId) return res.status(401).json({ error: 'Sign in to CadenceIQ first' })
     const db = getDb()
-    let g
+    let g, tier, model
     try {
+      tier = await tierOf(req, db)
+      model = fixedModel ?? jobModel('review', process.env, tier)
       g = await coachGate({ db, apiKey, model, userId: req.userId })
     } catch (err) {
       console.error('Coach review check failed:', err.message)
@@ -110,6 +142,12 @@ function reviewRouter({
     const saved = await db.from('coach_reviews').select(COLUMNS).eq('user_id', req.userId).eq('week_start', week).maybeSingle()
     if (saved.error) { console.error('Coach review read failed:', saved.error.message); return res.status(502).json({ error: "Couldn't read your reviews" }) }
     if (saved.data) return res.json({ review: saved.data, saved: true })
+    try {
+      if (await pendingOvernight(db, req.userId, week)) return res.status(409).json({ error: OVERNIGHT, pending: true })
+    } catch (err) {
+      console.error('Coach review batch check failed:', err.message)
+      return res.status(502).json({ error: "Couldn't read your reviews" })
+    }
     if (!g.on) return res.status(429).json({ error: 'The coach has reached its limit for now', off: true, reason: g.reason })
 
     let facts
@@ -125,18 +163,14 @@ function reviewRouter({
     const usage = {}
     let review = null
     try {
-      const reply = await client.messages.create({
-        model, max_tokens: MAX_TOKENS, thinking: { type: 'adaptive' },
-        system: SYSTEM,
-        messages: [{ role: 'user', content: JSON.stringify(facts) }],
-      })
+      const reply = await client.messages.create(reviewParams(model, facts))
       Object.assign(usage, reply.usage)
-      if (reply.stop_reason === 'end_turn') review = parseReview(reply.content.filter(b => b.type === 'text').map(b => b.text).join(''))
+      review = reviewFromMessage(reply)
     } catch (err) {
       console.error('Coach review failed:', err.status ?? '', err.name)
     }
     try {
-      await recordUsage(db, { userId: req.userId, model, usage, lookups: ['review'] })
+      await recordUsage(db, { userId: req.userId, job: 'review', model, usage, lookups: ['review'], tier })
     } catch (err) {
       console.error('Coach review usage not saved:', err.message)
     }
@@ -156,4 +190,4 @@ function reviewRouter({
   return router
 }
 
-module.exports = { reviewRouter, reviewableWeek, parseReview, weekFacts, REVIEW_WEEKS }
+module.exports = { reviewRouter, reviewableWeek, parseReview, weekFacts, reviewParams, reviewFromMessage, addDays, COLUMNS, OVERNIGHT, REVIEW_WEEKS }

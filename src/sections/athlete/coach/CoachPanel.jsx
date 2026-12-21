@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { useCoachChat } from './useCoachChat'
 import CoachMessage from './CoachMessage'
 import CoachOff from './CoachOff'
+import AllowanceMeter from '../../../components/AllowanceMeter'
 import { STARTERS } from './coachText'
 
 const MAX_QUESTION = 2000 // the server's limit
@@ -45,6 +46,7 @@ export default function CoachPanel({ open, onClose, onGo }) {
           <div>
             <h2 id="coach-title" className="font-semibold text-base">Ask the coach</h2>
             <p className="text-[12px]" style={{ color: 'var(--color-text-muted)' }}>About your rides, recovery, journal and races</p>
+            {on && chat.status?.allowance && <div className="mt-2 max-w-[260px]"><AllowanceMeter allowance={chat.status.allowance} tier={chat.status.tier} /></div>}
           </div>
           <div className="flex items-center gap-2">
             {chat.messages.length > 0 && !confirmClear && (

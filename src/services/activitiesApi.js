@@ -1,4 +1,4 @@
-import { apiFetch } from './apiFetch'
+import { apiFetch, retryAfterSeconds } from './apiFetch'
 // Requests go through the Vite dev-server proxy → Express on :3001
 // In production, set up a real reverse proxy (nginx, etc.)
 
@@ -12,14 +12,22 @@ export async function fetchActivities(startDate, endDate, ftp) {
 }
 
 // Sends one .fit file as the raw body. → { activity, duplicate }; throws with a message to show.
-export async function uploadFitFile(file, ftp) {
-  const r = await apiFetch(`/api/activities/upload?${new URLSearchParams(ftp ? { ftp } : {})}`, {
+export const uploadFitFile = (file, ftp) => uploadRideFile(file, ftp)
+
+// One ride file (.fit, .gpx or .tcx, gzipped or not; CIQ-148) as the raw body. timezone: the
+// rider's, for files with only UTC times. → { activity, duplicate }; throws with a message to show
+// (and code 'no_ride' when the file holds no ride).
+export async function uploadRideFile(body, ftp, timezone = null) {
+  const params = new URLSearchParams(ftp ? { ftp } : {})
+  if (timezone) params.set('tz', timezone)
+  const r = await apiFetch(`/api/activities/upload?${params}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/octet-stream' },
-    body: file,
+    body,
   })
   const data = await r.json().catch(() => ({}))
-  if (!r.ok) throw new Error(data.error || "Upload failed. Is the CadenceIQ server running?")
+  if (!r.ok) throw Object.assign(new Error(data.error || "Upload failed. Is the CadenceIQ server running?"),
+    { code: data.code, retryAfter: r.status === 429 ? retryAfterSeconds(r) : undefined })
   return data
 }
 

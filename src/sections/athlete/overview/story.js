@@ -9,11 +9,12 @@ import { formLabel } from './recap'
 import { toLabel } from './dayTime'
 import { minutesText } from './todayPlan'
 import { coachCall } from './todayOptions'
+import { forecastLine } from '../season/raceForecast'
 
 const LEVEL = { rest: 0, easy: 1, endurance: 2, hard: 3, long: 3 }
 const durationText = s => minutesText(Math.round(s / 60))
 // 'Only 6.2 h…' → 'only 6.2 h…', but 'HRV …' stays.
-export const lowerFirst = s => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s)
+export const lowerFirst = s => (/^[A-Z]([a-z]| [a-z])/.test(s) ? s[0].toLowerCase() + s.slice(1) : s) // 'A minor injury' too
 export const signed = v => (v > 0 ? `+${v}` : `${v}`)
 
 // ', as advised' / ', harder than your pick (Rest day)' …, from recap's yesterday.
@@ -40,17 +41,19 @@ function comment(kind, intensityFactor, isToday) {
   return null
 }
 
-// yesterdayStory(y, isToday) → { text, adherence, stats: [{ label, value }] }
+// yesterdayStory(y, isToday) → { text, adherence, stats: [{ label, value }], garmin }
+// garmin: Garmin's attribution for rides a Garmin device recorded ('Garmin Edge 840'), or null (CIQ-114).
 // y: recap().yesterday; isToday: false when the Overview shows an earlier day. The ride is described from our own numbers (TSS, IF, NP, average HR),
 // whichever source recorded it. stats skip what wasn't measured (no IF / NP without power).
 export function yesterdayStory(y, isToday = true) {
   const rides = y.rides ?? []
+  const garmin = [...new Set(rides.map(r => r.garmin).filter(Boolean))].join(', ') || null
   const seconds = rides.reduce((s, r) => s + r.seconds, 0)
   if (!rides.length || y.actual.kind === 'rest') {
     const text = rides.length
       ? `Only ${durationText(seconds)} on the bike: a rest day${versus(y)}.`
       : `A rest day${versus(y)}.`
-    return { text, adherence: y.adherence, stats: y.recovery != null ? [{ label: 'recovery', value: `${y.recovery}%` }] : [] }
+    return { text, adherence: y.adherence, stats: y.recovery != null ? [{ label: 'recovery', value: `${y.recovery}%` }] : [], garmin }
   }
   const main = rides.reduce((a, b) => (b.tss > a.tss ? b : a))
   const kind = y.actual.kind
@@ -62,26 +65,28 @@ export function yesterdayStory(y, isToday = true) {
   if (main.intensityFactor != null) stats.push({ label: 'IF', value: main.intensityFactor.toFixed(2) })
   if (main.np != null) stats.push({ label: 'NP', value: `${main.np} W` })
   if (main.hr != null) stats.push({ label: 'avg HR', value: `${main.hr}` })
-  return { text, adherence: y.adherence, stats }
+  return { text, adherence: y.adherence, stats, garmin }
 }
 
 const VERB = { rest: 'Take a rest day', easy: 'Keep it easy', endurance: 'Ride steady', hard: 'A good day to go hard', long: 'Go long' }
 
-// todayStory({ scores, options, choice, planned, factors, race, logged, saved }) →
-//   { headline, lines: [string], kinds: [string], chips: [{ label, value, tone }] }
-// kinds: what each line is about, body | form | plan | time | race (form comes from rides).
+// todayStory({ scores, options, choice, planned, factors, race, saved }) →
+//   { headline, lines: [string], kinds: [string] }
+// kinds: what each line is about, body | form | plan | time | race | raceForm (form and
+// raceForm come from rides: raceForm is the race line with its projected form, CIQ-142).
 // scores: dayScores(); options: todayOptions() | null; choice: today's saved pick | null;
 // planned: { name, minutes, tss, kind } (plannedWorkout of today's bike workout) | null;
-// factors: adviceFactors() (strongest first); race: nextRace() | null; logged: day logged;
+// factors: adviceFactors() (strongest first); race: nextRace() + { forecast } (today only) | null;
 // saved: the readiness snapshot saved with a past day (its advice wins over a recompute).
-// tone is 'good' | 'medium' | 'bad' | 'neutral' (only what hurts gets a colour).
-export function todayStory({ scores, options = null, choice = null, planned = null, factors = [], race = null, logged = false, saved = null }) {
+// off: a day off for time off (CIQ-182), whatever the advice says.
+export function todayStory({ scores, options = null, choice = null, planned = null, factors = [], race = null, saved = null, off = false }) {
   const best = scores.windows?.[0] ?? null
   const call = coachCall(options)
 
   // The call: the pick when there is one, else the advice.
   let headline
   if (choice) headline = choice.kind === 'rest' ? 'Rest day today, as you picked' : `Today: ${choice.label}, your pick`
+  else if (off) headline = 'Time off: no training today'
   else if (!call || call.kind === 'rest') {
     const rec = saved?.rec ?? scores.rec
     headline = rec.kind === 'rest' ? `${VERB.rest} today` : rec.label
@@ -90,7 +95,7 @@ export function todayStory({ scores, options = null, choice = null, planned = nu
   else if (planned && call.role === 'coach' && LEVEL[planned.kind] === LEVEL[call.kind]) headline = `Trim your plan: ${call.name}`
   else if (planned && LEVEL[planned.kind] > LEVEL[call.kind]) headline = `Ease off: ${lowerFirst(call.name)} instead of ${planned.name}`
   else headline = `${VERB[call.kind]}: ${lowerFirst(call.name)}`
-  if (!choice && call && call.kind !== 'rest' && logged && best && !headline.startsWith('Ease off')) headline += ` from ${toLabel(best.start)}`
+  if (!choice && call && call.kind !== 'rest' && best && !headline.startsWith('Ease off')) headline += ` from ${toLabel(best.start)}`
 
   const lines = [], kinds = []
   const add = (kind, line) => { lines.push(line); kinds.push(kind) }
@@ -112,14 +117,15 @@ export function todayStory({ scores, options = null, choice = null, planned = nu
     else if (call?.role === 'coach') add('plan', `Your calendar has ${what}; today calls for a trimmed version.`)
     else add('plan', `Your calendar has ${what}.`)
   }
-  // Time, once the day is planned (until then the header's subline asks for that, CIQ-100).
-  if (logged && best) add('time', `Your longest free window is ${minutesText(Math.round(best.duration * 60))}, ${toLabel(best.start)}–${toLabel(best.end)}.`)
-  else if (logged) add('time', 'No free window today.')
-  if (race && race.days <= 14) add('race', race.days === 0 ? `Race day: ${race.name}.` : `${race.name} is in ${race.days} day${race.days === 1 ? '' : 's'}.`)
+  // Time: the calendar's free window.
+  if (best) add('time', `Your longest free window is ${minutesText(Math.round(best.duration * 60))}, ${toLabel(best.start)}–${toLabel(best.end)}.`)
+  else add('time', 'No free window today.')
+  if (race && race.days <= 14) {
+    const projected = race.days > 0 ? forecastLine(race.forecast) : null
+    if (race.days === 0) add('race', `Race day: ${race.name}.`)
+    else if (projected) add('raceForm', `${race.name} is in ${race.days} day${race.days === 1 ? '' : 's'}: ${projected}.`)
+    else add('race', `${race.name} is in ${race.days} day${race.days === 1 ? '' : 's'}.`)
+  }
 
-  // The numbers that drive it.
-  const chips = []
-  if (options?.form != null) chips.push({ label: 'form', value: signed(options.form), tone: options.form <= -30 ? 'bad' : options.form <= -10 ? 'medium' : 'neutral' })
-  if (logged && best) chips.push({ label: 'free', value: `${toLabel(best.start)}–${toLabel(best.end)}`, tone: 'neutral' })
-  return { headline, lines, kinds, chips }
+  return { headline, lines, kinds }
 }

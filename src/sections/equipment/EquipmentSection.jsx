@@ -1,11 +1,13 @@
 import { useState, useEffect, useMemo } from 'react'
+import { distanceInText } from '../../lib/units'
 import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { useProfile } from '../../context/ProfileContext'
-import { loadGarage, addBike, updateBike, addComponent, updateComponent, retireComponent, saveFit } from '../../services/garageApi'
+import { loadGarage, addBike, updateBike, setDefaultBike, addComponent, updateComponent, retireComponent, saveFit } from '../../services/garageApi'
 import { photosAvailable, attachPhoto, removePhoto, photoUrls } from '../../services/bikePhotosApi'
 import { attachReport, removeReport, reportsAvailable } from '../../services/fitReportsApi'
 import { todayIso } from '../../lib/dates'
+import { assignRides, ridesByBike, bikeLinked } from '../../lib/rideBikes'
 import { BIKE_TYPES, EQUIPMENT_TYPES, defaultComponents, EXAMPLE_GARAGE, gearRides } from './garageData'
 import AddBikeModal from './AddBikeModal'
 import BikeCard from './BikeCard'
@@ -15,6 +17,8 @@ import LocalBikeShops from './LocalBikeShops'
 import DIYMaintenance from './DIYMaintenance'
 import ServiceReminders from '../../components/ServiceReminders'
 import { serviceReminders } from './serviceReminders'
+import Locked from '../../components/Locked'
+import { useFeature } from '../../hooks/useTier'
 
 const GROUPS = [
   { label: 'Bikes', types: BIKE_TYPES, add: '+ Add bike' },
@@ -26,9 +30,11 @@ const monthYear = iso => new Date(iso + 'T12:00:00').toLocaleDateString('en-US',
 // first (services/garageApi.js), then shown; a failed save shows a banner and changes nothing.
 export default function EquipmentSection() {
   const { user } = useAuth()
+  // Free keeps 2 bikes (CIQ-158): past that, Add bike is locked and the extra bikes stay, read-only.
+  const bikeGate = useFeature('garage')
   const userId = user?.id ?? null
   const { profile } = useProfile()
-  const [garage, setGarage] = useState({ bikes: [], components: {}, fits: {}, gearRows: [] })
+  const [garage, setGarage] = useState({ bikes: [], components: {}, fits: {}, rideRows: [] })
   const [status, setStatus] = useState('loading') // 'loading' | 'ready' | 'error'
   const [reload, setReload] = useState(0)
   const [error, setError] = useState(null)
@@ -40,7 +46,6 @@ export default function EquipmentSection() {
 
   useEffect(() => {
     let current = true
-    setStatus('loading')
     loadGarage(userId)
       .then(data => { if (current) { setGarage(data); setStatus('ready') } })
       .catch(() => { if (current) setStatus('error') })
@@ -71,11 +76,15 @@ export default function EquipmentSection() {
   const setComps = (bikeId, fn) => setGarage(g => ({ ...g, components: { ...g.components, [bikeId]: fn(g.components[bikeId] ?? []) } }))
 
   const handleAddBike = bike => save(async () => {
-    const saved = await addBike(userId, bike, defaultComponents(bike.type).map(c => ({ ...c, miles: 0, installedWithBike: true })))
+    const saved = await addBike(userId, bike, defaultComponents(bike.type).map(c => ({ ...c, note: distanceInText(c.note, profile.units), miles: 0, installedWithBike: true })))
     addSaved(saved)
     setOpenBike(saved.bike.id)
   })
   const handleUpdateBike = (id, patch) => save(async () => setBike(await updateBike(userId, id, patch)))
+  const handleDefaultBike = (id, kind, on) => save(async () => {
+    const changed = await setDefaultBike(userId, id, kind, on)
+    setGarage(g => ({ ...g, bikes: g.bikes.map(b => changed.find(c => c.id === b.id) ?? b) }))
+  })
   const handleRetireBike = id => save(async () => {
     setBike(await updateBike(userId, id, { retiredOn: todayIso() }))
     if (openBike === id) setOpenBike(null)
@@ -115,7 +124,7 @@ export default function EquipmentSection() {
   async function handleAddExample() {
     setAddingExample(true)
     await save(async () => {
-      for (const { bike, components, fit } of EXAMPLE_GARAGE) addSaved(await addBike(userId, bike, components, fit))
+      for (const { bike, components, fit } of EXAMPLE_GARAGE) addSaved(await addBike(userId, bike, components.map(c => ({ ...c, note: distanceInText(c.note, profile.units) })), fit))
     })
     setAddingExample(false)
   }
@@ -132,9 +141,11 @@ export default function EquipmentSection() {
     requestAnimationFrame(() => document.getElementById(`bike-${r.bikeId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
   }
 
-  // A bike linked to a Strava bike carries its rides, so componentWear() counts real miles (CIQ-22).
-  const { byGear, summary } = useMemo(() => gearRides(garage.gearRows), [garage.gearRows])
-  const bikesWithRides = garage.bikes.map(b => (b.stravaGearId ? { ...b, rides: byGear[b.stravaGearId] ?? [] } : b))
+  // A bike whose rides are counted (Strava gear, CIQ-22, or a default bike, CIQ-118) carries
+  // them, so componentWear() counts real miles; each ride is on one bike (lib/rideBikes.js).
+  const { summary } = useMemo(() => gearRides(garage.rideRows), [garage.rideRows])
+  const byBike = useMemo(() => ridesByBike(assignRides(garage.rideRows, garage.bikes)), [garage.rideRows, garage.bikes])
+  const bikesWithRides = garage.bikes.map(b => (bikeLinked(b) ? { ...b, rides: byBike[b.id] ?? [] } : b))
   const gearFor = bike => summary.map(g => {
     const other = garage.bikes.find(b => b.stravaGearId === g.id && b.id !== bike.id)
     return other ? { ...g, linkedTo: other.name } : g
@@ -168,7 +179,7 @@ export default function EquipmentSection() {
         <div className="card px-5 py-8 text-center text-sm" style={{ color: 'var(--color-text-muted)' }}>
           {status === 'error' ? (
             <>Couldn't load your garage.{' '}
-              <button onClick={() => setReload(n => n + 1)} className="font-semibold underline" style={{ color: 'var(--color-blue-text)' }}>Retry</button>
+              <button onClick={() => { setStatus('loading'); setReload(n => n + 1) }} className="font-semibold underline" style={{ color: 'var(--color-blue-text)' }}>Retry</button>
             </>
           ) : 'Loading your garage…'}
         </div>
@@ -189,20 +200,27 @@ export default function EquipmentSection() {
           {GROUPS.map(group => {
             const bikes = active.filter(b => group.types.includes(b.type))
             const gone = retired.filter(b => group.types.includes(b.type))
+            const limit = group.types === BIKE_TYPES && bikeGate.ready ? bikeGate.limit : null
+            const atLimit = limit != null && bikes.length >= limit
             return (
               <div key={group.label}>
                 <div className="flex items-center justify-between mb-2">
                   <p className="section-title">{group.label}</p>
-                  <button onClick={() => setAddingTo(group.label)} className="text-[11px] font-medium px-3 py-1 rounded transition-colors"
-                    style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }}>{group.add}</button>
+                  {group.types === BIKE_TYPES && !bikeGate.ready ? null : atLimit ? (
+                    <Locked compact feature="garage" note={`Free keeps ${limit} bikes`} />
+                  ) : (
+                    <button onClick={() => setAddingTo(group.label)} className="text-[11px] font-medium px-3 py-1 rounded transition-colors"
+                      style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }}>{group.add}</button>
+                  )}
                 </div>
                 <div className="space-y-2">
-                  {bikes.map(bike => (
-                    <BikeCard key={bike.id} bike={bike} components={garage.components[bike.id] ?? []} fits={garage.fits[bike.id] ?? []}
+                  {bikes.map((bike, i) => (
+                    <BikeCard key={bike.id} readOnly={limit != null && i >= limit} bike={bike} components={garage.components[bike.id] ?? []} fits={garage.fits[bike.id] ?? []}
                       weightKg={profile.weight} open={openBike === bike.id}
                       photo={{ url: photos[bike.photoPath] ?? null, available: photosAvailable(userId), onAttach: handleAttachPhoto(bike), onRemove: handleRemovePhoto(bike) }}
                       onToggle={() => setOpenBike(prev => (prev === bike.id ? null : bike.id))}
                       onUpdateBike={patch => handleUpdateBike(bike.id, patch)}
+                      onDefault={(kind, on) => handleDefaultBike(bike.id, kind, on)}
                       onRetire={() => handleRetireBike(bike.id)}
                       onAddComponent={comp => handleAddComponent(bike.id, comp)}
                       onUpdateComponent={(id, patch) => handleUpdateComponent(bike.id, id, patch)}
@@ -221,7 +239,8 @@ export default function EquipmentSection() {
                     {gone.map(b => (
                       <span key={b.id}>
                         {b.name} <span className="data-value">· {monthYear(b.retiredOn)}</span>{' '}
-                        <button onClick={() => handleRestoreBike(b.id)} className="font-semibold" style={{ color: 'var(--color-blue-text)' }}>Restore</button>
+                        <button onClick={() => handleRestoreBike(b.id)} disabled={atLimit} title={atLimit ? `Free keeps ${limit} bikes: retire one first` : undefined}
+                          className="font-semibold disabled:opacity-50" style={{ color: 'var(--color-blue-text)' }}>Restore</button>
                       </span>
                     ))}
                   </div>

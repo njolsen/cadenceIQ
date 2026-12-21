@@ -1,18 +1,19 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useMemo } from 'react'
+import { useLoad } from '../../../hooks/useLoad'
 import { useAuth } from '../../../context/AuthContext'
 import { loadDay } from '../../../services/scheduleApi'
-import { loadRecoveryDay, loadRecoveryDays } from '../../../services/recoveryApi'
+import { loadRecoveryDay } from '../../../services/recoveryApi'
 import { toIsoDate } from '../../../lib/dates'
 import DayOverview from './DayOverview'
 import WeekStrip from './WeekStrip'
 import GarageReminders from './GarageReminders'
 import RidesStatus from '../../../components/RidesStatus'
+import GarminNotice from '../../../components/GarminNotice'
 import DayNav from './DayNav'
 import useRecap from './useRecap'
-import { loadContext } from './todayOptions'
+import { readinessContext } from './readinessContext'
 import { weekStrip } from './weekStrip'
 import { recoveryBaseline } from './adviceWhy'
-import { addDays } from '../../../lib/pmc'
 
 const shiftDate = (iso, days) => {
   const d = new Date(iso + 'T12:00:00')
@@ -21,50 +22,48 @@ const shiftDate = (iso, days) => {
 }
 
 // Today is editable; earlier days are shown as they were saved and can't be changed.
-export default function OverviewTab({ todayDate, today, todayStatus, onRetryToday, onSaveToday, calendarSync, workouts, activityByDate, races, onOpenCalendar, onOpenAnalytics, onAddWorkout, onRemoveWorkout, ridesStatus, onRetryRides, whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop, onConnectWhoop }) {
+export default function OverviewTab({ homeTick = 0, todayDate, today, todayStatus, onRetryToday, onSaveToday, calendarSync, booked, workouts, activityByDate, races, forecasts, trainingPlan, seasonWeeks, recoveryHistory, onOpenCalendar, onOpenAnalytics, onAddWorkout, onRemoveWorkout, timeOff = null, ridesStatus, onRetryRides, whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop }) {
   const { user } = useAuth()
   const userId = user?.id ?? null
   const [viewDate, setViewDate] = useState(todayDate)
-  const [past, setPast] = useState({ status: 'idle', day: null, recovery: null }) // the past day being viewed
-  const [pastReload, setPastReload] = useState(0)
+  // At midnight (CIQ-134) a rider looking at today moves on to the new today; one looking at
+  // an earlier day stays there.
+  const [shownToday, setShownToday] = useState(todayDate)
+  if (shownToday !== todayDate) {
+    setShownToday(todayDate)
+    if (viewDate === shownToday) setViewDate(todayDate)
+  }
+  // The nav logo (CIQ-187) brings an earlier day back to today.
+  const [seenHome, setSeenHome] = useState(homeTick)
+  if (seenHome !== homeTick) {
+    setSeenHome(homeTick)
+    setViewDate(todayDate)
+  }
   const isToday = viewDate === todayDate
-
-  useEffect(() => {
-    if (isToday) return
-    let current = true
-    setPast({ status: 'loading', day: null, recovery: null })
-    // Saved Whoop recovery is optional: without it the day shows external load only.
+  // The past day being viewed. Saved Whoop recovery is optional: without it the day shows external load only.
+  const pastLoad = useLoad(isToday ? null : `${userId}|${viewDate}`, () =>
     Promise.all([loadDay(userId, viewDate), loadRecoveryDay(userId, viewDate).catch(() => null)])
-      .then(([day, recovery]) => {
-        if (current) setPast({ status: 'ready', day, recovery: recovery && { ...recovery, recoveryDate: recovery.date } })
-      })
-      .catch(() => { if (current) setPast({ status: 'error', day: null, recovery: null }) })
-    return () => { current = false }
-  }, [userId, viewDate, isToday, pastReload])
+      .then(([day, recovery]) => ({ day, recovery: recovery && { ...recovery, recoveryDate: recovery.date } })))
+  const past = { status: pastLoad.status, day: null, recovery: null, ...pastLoad.value }
 
-  // The week's saved Whoop days, so today's HRV / resting HR / sleep can be read against the
-  // rider's usual (CIQ-21). Optional: without it the reasons fall back to Whoop's own trend.
-  const [baseline, setBaseline] = useState(null)
-  useEffect(() => {
-    let current = true
-    loadRecoveryDays(userId, addDays(todayDate, -7), addDays(todayDate, -1))
-      .then(days => { if (current) setBaseline(recoveryBaseline(days, todayDate)) })
-      .catch(() => {})
-    return () => { current = false }
-  }, [userId, todayDate])
+  // Today's HRV / resting HR / sleep against the rider's last 7 saved days (CIQ-21).
+  // Optional: without it the reasons fall back to Whoop's own trend.
+  const baseline = useMemo(() => (recoveryHistory ? recoveryBaseline(recoveryHistory, todayDate) : null), [recoveryHistory, todayDate])
 
   const status = isToday ? todayStatus : past.status
   const day = isToday ? today : past.day
-  const retry = isToday ? onRetryToday : () => setPastReload(n => n + 1)
+  const retry = isToday ? onRetryToday : pastLoad.reload
   // The day's non-training commitments (travel, vacation…) from the calendar.
   const planEvents = (workouts[viewDate] ?? []).filter(w => w.type === 'plan')
 
   const rides = useMemo(() => Object.values(activityByDate).flat(), [activityByDate])
-  // Fitness / fatigue going into today and the last 7 days' load, for today's options.
-  const load = useMemo(() => (isToday ? loadContext(rides, todayDate) : null), [isToday, rides, todayDate])
+  // What readiness weighs beyond the day itself (CIQ-123): the training load going into the
+  // day shown (also today's options), where the plan is, and the rider's usual recovery.
+  const context = useMemo(() => readinessContext({ day: viewDate, rides, trainingPlan, seasonWeeks, races, recoveries: recoveryHistory }),
+    [viewDate, rides, trainingPlan, seasonWeeks, races, recoveryHistory])
   // The week around the day shown (CIQ-84): the strip, and for today the choices' week line.
   const choice = day?.choice ?? null
-  const strip = useMemo(() => weekStrip({ workouts, rides, races, day: viewDate, choice }), [workouts, rides, races, viewDate, choice])
+  const strip = useMemo(() => weekStrip({ workouts, rides, races, day: viewDate, choice, seasonWeeks, trainingPlan }), [workouts, rides, races, viewDate, choice, seasonWeeks, trainingPlan])
   // Today's live Whoop values fill in until the day is saved; early in the morning Whoop may
   // still be showing yesterday's recovery, which isn't today's.
   const liveRecovery = isToday && whoopLive && (!whoopLive.recoveryDate || whoopLive.recoveryDate === todayDate) ? whoopLive : null
@@ -91,21 +90,24 @@ export default function OverviewTab({ todayDate, today, todayStatus, onRetryToda
           calendarSync={isToday ? calendarSync : null}
           planEvents={planEvents}
           dayItems={workouts[viewDate] ?? []}
+          dayRides={activityByDate[viewDate] ?? []}
           races={races}
-          load={load}
+          forecasts={isToday ? forecasts : null}
+          context={context}
           week={isToday ? strip : null}
           baseline={isToday ? baseline : null}
           onAddWorkout={onAddWorkout}
           onRemoveWorkout={onRemoveWorkout}
+          timeOff={timeOff}
           whoopStatus={whoopStatus}
           whoopLive={isToday ? whoopLive : past.recovery}
           whoopLoadFailed={whoopLoadFailed}
           onRetryWhoop={onRetryWhoop}
-          onConnectWhoop={onConnectWhoop}
         >
-          <WeekStrip strip={strip} onOpenCalendar={onOpenCalendar} />
+          <WeekStrip strip={strip} booked={booked} onOpenCalendar={onOpenCalendar} />
           {ridesStatus !== 'ready' && <RidesStatus status={ridesStatus} onRetry={onRetryRides} />}
           {isToday && <GarageReminders />}
+          <GarminNotice rides={rides} className="px-1" />
           {/* The detail that used to live on the Overview (Recap, Internal Health, External Load) */}
           <p className="text-[12px] px-1" style={{ color: 'var(--color-text-muted)' }}>
             More detail:{' '}

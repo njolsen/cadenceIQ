@@ -1,8 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useAuth } from '../../context/AuthContext'
 import SignupSettings from './SignupSettings'
 import SyncHealth from './SyncHealth'
-import { isAdmin, loadTesters, inviteTester, removeTester, restoreTester } from '../../services/testersApi'
+import AiSpend from './AiSpend'
+import StravaCapacity from './StravaCapacity'
+import StravaLiveUpdates from './StravaLiveUpdates'
+import GarminPushUrls from './GarminPushUrls'
+import TesterTier from './TesterTier'
+import ViewAsPicker from './ViewAsPicker'
+import { loadTesters, inviteTester, removeTester, restoreTester } from '../../services/testersApi'
 
 const pill = {
   blue: { backgroundColor: 'rgb(var(--rgb-blue) / 0.10)', color: 'var(--color-blue-text)', border: '0.5px solid rgb(var(--rgb-blue) / 0.25)' },
@@ -11,6 +16,9 @@ const pill = {
 }
 const btn = 'text-[11px] px-2.5 py-1 rounded-full font-medium shrink-0 disabled:opacity-50'
 const day = iso => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+
+// What helps the owner judge a tester's tier (CIQ-159): counts only, never their data.
+const involvement = t => `${t.activeDays ?? 0} day${t.activeDays === 1 ? '' : 's'} opened · ${t.feedback ?? 0} feedback in 30 days`
 
 function statusLine(t) {
   if (t.admin) return 'Owner'
@@ -21,11 +29,9 @@ function statusLine(t) {
 }
 
 // Settings card for the owner (CIQ-28): the sign-up switch (CIQ-95), the nightly sync's health
-// (CIQ-33), the beta's testers,
-// invite by email or link, remove / restore. Shown only to admins (app_admins); everyone else never sees it.
+// (CIQ-33), the owner's View as (CIQ-159), the beta's testers with their tier and involvement (CIQ-159),
+// invite by email or link, remove / restore. Rendered only inside the Admin section (CIQ-190).
 export default function TestersCard() {
-  const { user } = useAuth()
-  const [admin, setAdmin] = useState(false)
   const [state, setState] = useState({ status: 'loading', testers: [], max: 10, error: null })
   const [email, setEmail] = useState('')
   const [busy, setBusy] = useState(null) // 'send' | 'link' | tester id
@@ -33,21 +39,20 @@ export default function TestersCard() {
   const [link, setLink] = useState(null)
   const [confirm, setConfirm] = useState(null) // tester id waiting for "Remove?"
 
-  useEffect(() => { isAdmin(user?.id).then(setAdmin).catch(() => setAdmin(false)) }, [user?.id])
-
   const reload = useCallback(() => loadTesters()
     .then(r => setState({ status: 'ready', testers: r.testers, max: r.max, error: null }))
     .catch(err => setState(s => ({ ...s, status: 'error', error: err.message }))), [])
-  useEffect(() => { if (admin) reload() }, [admin, reload])
-
-  if (!admin) return null
+  useEffect(() => { reload() }, [reload])
 
   async function invite(send) {
     setBusy(send ? 'send' : 'link'); setNote(null); setLink(null)
     try {
       const r = await inviteTester(email, send)
       if (r.link) setLink(r.link)
-      setNote({ ok: true, text: send ? `Invite sent to ${email.trim()}` : 'Copy this link and send it to them: it signs them in once' })
+      const sent = send ? `Invite sent to ${email.trim()}` : 'Copy this link and send it to them: it signs them in once'
+      setNote(r.grantFailed
+        ? { ok: false, text: `${sent}. Their Base beta grant didn't save: set their tier in the list below` }
+        : { ok: true, text: sent })
       setEmail('')
       reload()
     } catch (err) {
@@ -83,6 +88,11 @@ export default function TestersCard() {
       </p>
       <SignupSettings onSaved={reload} />
       <SyncHealth testers={state.testers} />
+      <AiSpend />
+      <StravaCapacity />
+      <StravaLiveUpdates />
+      <GarminPushUrls />
+      <ViewAsPicker />
 
       <p className="text-[12px] font-semibold mt-3 pt-3" style={{ borderTop: 'var(--border)' }}>Invite a rider</p>
       <form className="flex gap-2 mt-1.5" onSubmit={e => { e.preventDefault(); if (valid) invite(true) }}>
@@ -117,10 +127,12 @@ export default function TestersCard() {
           <p className="text-[11px] py-1" style={{ color: 'var(--color-text-muted)' }}>No testers yet.</p>
         )}
         {testers.map(t => (
-          <div key={t.id} className="flex items-center gap-2 py-1.5">
+          <div key={t.id} className="flex items-start gap-2 py-1.5">
             <div className="flex-1 min-w-0">
               <p className="text-[12px] font-medium truncate" style={{ color: t.removed ? 'var(--color-faint)' : 'var(--color-text)' }}>{t.name || t.email}</p>
               <p className="text-[10px] truncate" style={{ color: 'var(--color-text-muted)' }}>{t.name ? `${t.email} · ` : ''}{statusLine(t)}</p>
+              {!t.removed && <p className="text-[10px] truncate" style={{ color: 'var(--color-text-muted)' }}>{involvement(t)}</p>}
+              {!t.removed && <TesterTier key={`${t.grant?.tier}-${t.grant?.endsOn}`} tester={t} onSaved={reload} />}
             </div>
             {t.removed ? (
               <button className={btn} style={pill.blue} disabled={busy === t.id} onClick={() => setRemoved(t, false)}>Restore</button>

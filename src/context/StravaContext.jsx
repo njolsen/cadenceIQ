@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useEffect, useCallback, useRef } f
 import { getStravaStatus, connectStrava, disconnectStrava, importStravaHistory, stravaImportSummary } from '../services/stravaApi'
 import { useAuth } from './AuthContext'
 import { useProfile } from './ProfileContext'
+import { sendMissedRides } from '../services/indoorRideApi'
 
 const StravaContext = createContext(null)
 
@@ -18,16 +19,18 @@ export function StravaProvider({ children }) {
   const { profile } = useProfile()
   const ftp = profile?.ftp ?? null
 
+  // A failed Strava login comes back as ?strava_error=… (read once; the effect tidies the address).
+  const [oauthError] = useState(() => new URLSearchParams(window.location.search).get('strava_error'))
   const [status, setStatus] = useState(undefined)
-  const [sync, setSync] = useState({ state: 'idle', message: null, saved: null, summary: null })
+  const [sync, setSync] = useState(() => ({ state: oauthError ? 'error' : 'idle', message: oauthError, saved: null, summary: null }))
   const running = useRef(null)
 
   const runSync = useCallback(() => {
     if (running.current) return running.current
     setSync(s => ({ ...s, state: 'syncing', message: null }))
     running.current = importStravaHistory(userId, ftp)
-      .then(({ saved, summary }) => setSync({ state: 'idle', message: null, saved, summary }))
-      .catch(err => setSync(s => ({ ...s, state: 'error', message: err.message })))
+      .then(({ saved, summary }) => { setSync({ state: 'idle', message: null, saved, summary }); return true })
+      .catch(err => { setSync(s => ({ ...s, state: 'error', message: err.message })); return false })
       .finally(() => { running.current = null })
     return running.current
   }, [userId, ftp])
@@ -39,15 +42,12 @@ export function StravaProvider({ children }) {
     started.current = true
 
     const params = new URLSearchParams(window.location.search)
-    const oauthError = params.get('strava_error')
-    if (oauthError || params.get('strava')) {
+    if (params.get('strava_error') || params.get('strava')) {
       params.delete('strava_error')
       params.delete('strava')
       const rest = params.toString()
       window.history.replaceState({}, '', window.location.pathname + (rest ? `?${rest}` : ''))
     }
-    if (oauthError) setSync(s => ({ ...s, state: 'error', message: oauthError }))
-
     // A sync reports the saved count itself; otherwise just read it.
     const readSummary = () => {
       if (userId) stravaImportSummary(userId).then(summary => setSync(s => ({ ...s, summary }))).catch(() => {})
@@ -55,11 +55,15 @@ export function StravaProvider({ children }) {
     getStravaStatus()
       .then(st => {
         setStatus(st)
-        if (st.connected && userId && !oauthError) runSync()
+        if (st.connected && userId && !oauthError) {
+          // Then rides done in CadenceIQ that missed Strava go (CIQ-210), after the import, so one
+          // Strava already has from another device is seen and not sent twice.
+          runSync().then(ok => (ok && st.canUpload ? sendMissedRides(userId, ftp) : 0)).catch(() => {})
+        }
         else readSummary()
       })
       .catch(() => { setStatus(null); readSummary() })
-  }, [userId, runSync])
+  }, [userId, runSync, oauthError, ftp])
 
   function connect() {
     return connectStrava().catch(err => setSync(s => ({ ...s, state: 'error', message: err.message })))

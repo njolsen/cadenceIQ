@@ -5,6 +5,7 @@
 
 import { addDays } from '../../../lib/pmc'
 import { actualDay, buildJournal } from '../../analytics/journal'
+import { garminLabel } from '../../../lib/garmin'
 
 // Monday of the week `iso` falls in.
 export function weekStart(iso) {
@@ -50,6 +51,7 @@ export function recap({ rides = [], days = [], recoveries = {}, day, liveRecover
       intensityFactor: !r.tss_estimated && r.intensity_factor ? r.intensity_factor : null,
       np: !r.tss_estimated && r.normalized_power ? Math.round(r.normalized_power) : null,
       hr: r.heart_rate ? Math.round(r.heart_rate) : null,
+      garmin: garminLabel(r), // Garmin's attribution (CIQ-114), or null
     })),
     actual: actualDay(yRides),
     advice: yRow?.target?.label ?? null,     // the option picked, else the advice

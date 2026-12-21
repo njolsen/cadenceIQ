@@ -1,49 +1,111 @@
 // Every app CadenceIQ connects to or will (CIQ-94), defined once: the first-sign-in Connect your
 // apps step, Settings → Connections, the Getting started checklist and the landing page's
-// "Connects to" (CIQ-41) all read this list.
+// "Connects to" (CIQ-41) all read this list. Ride sources come first, device first (CIQ-116):
+// rides straight from where they're recorded; Strava adds extras and history; an export file brings history too (CIQ-148). One source of truth
+// per kind of data (CIQ-120, lib/mergeActivities.js): outdoor rides from the device, indoor rides
+// from the indoor platform (Zwift, MyWhoosh, Rouvy), health (recovery, sleep, calories, strain) from the wearable.
 //
 // kind: 'oauth'  connect through the provider's login (status from /api/<key>/status)
 //       'local'  read from the computer that runs the API (Zwift's folder)
 //       'upload' always there: a file the rider uploads
+//       'synced' no API of its own: its rides come through another source (via says which), and
+//                CadenceIQ recognises them (lib/indoorPlatforms.js, CIQ-172)
 //       'soon'   not available yet; story = the backlog story that brings it
+// bucket: what the source is the record for (CIQ-166, the owner's rule): 'bike' bike computers
+//        (outdoor rides), 'indoor' indoor platforms (indoor rides), 'wearable' wearables (health:
+//        recovery, HRV, sleep, calories; one counts, healthSource()), 'calendar' calendars (CIQ-127:
+//        listed with the calendars added by link and merged into one schedule), 'extra' extras.
 // short: a few words for the landing page; note: more about it (Settings); leaving: what Disconnect does, shown before it's confirmed.
 import { streakAlert } from './syncHealth'
 
 export const SOURCES = [
-  { key: 'strava', short: 'Rides, with Garmin and Zwift ones', name: 'Strava', icon: 'activity', kind: 'oauth', brings: 'Your rides: the last 2 years, then every new one. Garmin and Zwift rides come with them.',
-    note: 'Garmin and Zwift both upload to Strava, so one connection brings in every ride. A ride also read from Zwift or Garmin counts once.',
-    leaving: 'CadenceIQ stops reading Strava, gives up its access there and deletes the rides it saved from Strava (Strava\'s terms). Zwift, Whoop and uploaded rides stay.' },
-  { key: 'whoop', short: 'Recovery, sleep and strain', name: 'Whoop', icon: 'heart-pulse', kind: 'oauth', brings: 'Recovery, HRV, sleep and strain, for your daily readiness.',
+  { key: 'garmin', bucket: 'bike', short: 'Rides direct from your Garmin', name: 'Garmin Connect', icon: 'watch', kind: 'oauth', brings: 'Every new ride from your Garmin, sent by Garmin Connect as soon as it syncs.',
+    note: 'Your outdoor rides come from Garmin from the first one it sends; Garmin doesn\'t send history, so bring older rides in from Garmin Connect\'s export (Ride files, below) or through Strava; from then on Strava\'s copies of outdoor rides aren\'t counted. Turn off activity sharing in Garmin Connect and new rides stop.',
+    leaving: 'CadenceIQ ends its access at Garmin Connect and deletes the rides it saved from Garmin. Rides from Strava, Zwift and uploads stay.' },
+  { key: 'zwift', bucket: 'indoor', short: 'Indoor rides', name: 'Zwift', icon: 'bike', kind: 'local', brings: 'Your Zwift rides, with Zwift\'s numbers: through Garmin Connect online, as .fit files you upload (many at once), or from the Zwift folder when CadenceIQ runs on your computer.',
+    note: 'Zwift is the record for its indoor rides. It has no public API, so: in Zwift, open Settings → Connections and connect Garmin Connect; with Garmin Connect connected here, each Zwift ride then arrives as an indoor ride, counted as Zwift. For older rides, download the .fit files from your activities on zwift.com and upload them all at once with ↑ Upload .fit on the calendar. A Garmin or Strava copy of the same ride counts once, with Zwift\'s numbers.' },
+  { key: 'upload', bucket: 'extra', short: 'Any ride file, or your whole history', name: 'Ride files', icon: 'upload', kind: 'upload', brings: 'A ride file from any device (↑ Upload .fit on the calendar), or your whole ride history from Garmin Connect\'s or Strava\'s export.' },
+  { key: 'strava', bucket: 'extra', short: 'Gear mileage, segments and your ride history', name: 'Strava', icon: 'activity', kind: 'oauth', brings: 'Extras only Strava has: your bikes\' mileage and your ride history (the last 2 years), plus rides from devices CadenceIQ doesn\'t connect to yet. Rides you do in CadenceIQ\'s ride view go to your Strava by themselves.',
+    note: 'Rides come from the device that recorded them (Garmin outdoors, Zwift indoors). Strava fills in your outdoor history until your first outdoor Garmin ride; after that, outdoor rides come from Garmin only. Zwift rides can come through Garmin Connect instead.',
+    leaving: 'CadenceIQ stops reading Strava, gives up its access there and deletes the rides it saved from Strava (Strava\'s terms). Garmin, Zwift, Whoop and uploaded rides stay, and rides already sent to Strava stay there.' },
+  { key: 'whoop', bucket: 'wearable', short: 'Recovery, sleep and strain', name: 'Whoop', icon: 'heart-pulse', kind: 'oauth', brings: 'Recovery, HRV, sleep and strain, for your daily readiness, plus the calories and strain of each ride.',
+    note: 'Whoop is the record for health: recovery, sleep, calories and strain. Its workouts don\'t show as rides; the ride comes from your Garmin or Zwift.',
     leaving: 'CadenceIQ stops reading Whoop. Recovery days already saved stay.' },
-  { key: 'google', short: 'Your busy times, read only', name: 'Google Calendar', icon: 'calendar', kind: 'oauth', brings: 'Your busy times, so the free time for riding is worked out. Read only.',
-    note: 'Today\'s meetings and events become blocks in Plan my day; edit or remove any of them. All-day events, declined invites and events marked free are left out. CadenceIQ never changes your calendar.',
-    leaving: 'CadenceIQ stops reading your calendar and gives up its access. Blocks already on today\'s schedule stay until you remove them.' },
-  { key: 'zwift', short: 'Indoor rides', name: 'Zwift', icon: 'bike', kind: 'local', brings: 'Your Zwift rides: through Strava online, or from the Zwift folder when CadenceIQ runs on your computer.',
-    note: 'Zwift has no public API. Online, connect Zwift to Strava (Zwift settings → Connections) and your rides come in with the Strava sync.' },
-  { key: 'upload', short: 'Any ride file', name: '.fit upload', icon: 'upload', kind: 'upload', brings: 'A ride file from any device: ↑ Upload .fit on the calendar.' },
-  { key: 'garmin', short: 'Direct from your Garmin', name: 'Garmin Connect', icon: 'watch', kind: 'soon', story: 'CIQ-39', brings: 'Direct from Garmin. Until then, Garmin rides come through Strava.' },
-  { key: 'wahoo', short: 'Rides and workouts', name: 'Wahoo', icon: 'navigation', kind: 'soon', story: 'CIQ-56', brings: 'Rides and workouts sent to your head unit.' },
-  { key: 'oura', short: 'Sleep and readiness', name: 'Oura Ring', icon: 'circle-dot', kind: 'soon', brings: 'Sleep and readiness from your ring.' },
-  { key: 'apple', short: 'Workouts and heart rate', name: 'Apple Watch', icon: 'watch', kind: 'soon', brings: 'Workouts, heart rate and sleep from Apple Health.' },
+  { key: 'oura', bucket: 'wearable', short: 'Readiness, sleep and HRV', name: 'Oura Ring', icon: 'circle-dot', kind: 'oauth', brings: 'Oura\'s readiness score, HRV, resting heart rate, sleep and the day\'s calories, for your daily readiness.',
+    note: 'Oura is the record for health while it\'s your wearable: its readiness is used as your recovery, with HRV, resting heart rate and sleep from your main sleep. Days are read when you open CadenceIQ and each night (the last 180 days the first time). CadenceIQ only reads Oura, and Oura data is never sent to the AI coach. Until Oura approves CadenceIQ, only 10 riders can connect.',
+    leaving: 'CadenceIQ stops reading Oura and gives up its access there. Days already saved stay.' },
+  { key: 'apple', bucket: 'wearable', short: 'Sleep, HRV and heart rate', name: 'Apple Watch', icon: 'watch', kind: 'key', brings: 'Last night\'s sleep, HRV and resting heart rate, and yesterday\'s calories, from Apple Health each morning.',
+    note: 'Apple Health has no web connection, so a Shortcut on your iPhone sends the day each morning with your own key. Apple gives no recovery score yet, so readiness reads the rest; HRV is Apple\'s (SDNN), compared only with your own days.',
+    leaving: 'Your key stops working, so the Shortcut can\'t send days any more. Days already saved stay.' },
+  { key: 'google', bucket: 'calendar', short: 'Your busy times, read only', name: 'Google Calendar', icon: 'calendar', kind: 'oauth', brings: 'Your busy times, so the free time for riding is worked out. Read only.',
+    note: 'Meetings and events for today and the next 7 days become blocks in each day\'s schedule, together with any calendar added by link below (a meeting on both counts once). Today\'s count toward readiness on the Overview, where you can edit or remove any of them; the calendar and the week strip show the hours booked each day. All-day events, declined invites and events marked free are left out. CadenceIQ never changes your calendar.',
+    leaving: 'CadenceIQ stops reading your calendar and gives up its access. Blocks it added to today and the coming days go the next time your calendars are read; ones you edited stay.' },
+  { key: 'wahoo', bucket: 'bike', short: 'Rides and workouts', name: 'Wahoo', icon: 'navigation', kind: 'soon', story: 'CIQ-56', brings: 'Rides and workouts sent to your head unit.' },
+  { key: 'mywhoosh', bucket: 'indoor', short: 'Indoor rides', name: 'MyWhoosh', icon: 'bike', kind: 'synced', via: 'Comes through Strava or a .fit upload', brings: 'Your MyWhoosh rides as indoor rides, with MyWhoosh\'s numbers.',
+    note: 'MyWhoosh has no public API. Connect MyWhoosh to Strava (in MyWhoosh\'s connected apps) and its rides come in with the Strava sync, or export a ride\'s .fit file from MyWhoosh and upload it on the calendar. CadenceIQ recognises MyWhoosh\'s rides and counts each once, as an indoor ride with MyWhoosh\'s numbers, even when your Garmin or Strava has a copy too.' },
+  { key: 'rouvy', bucket: 'indoor', short: 'Indoor rides', name: 'Rouvy', icon: 'bike', kind: 'synced', via: 'Comes through Garmin Connect, Strava or a .fit upload', brings: 'Your Rouvy rides as indoor rides, with Rouvy\'s numbers.',
+    note: 'Rouvy has no public API. Turn on Rouvy\'s Garmin Connect or Strava sync (in Rouvy\'s connected apps) and its rides come in with those, or export a ride\'s .fit file and upload it on the calendar. CadenceIQ recognises Rouvy\'s rides and counts each once, as an indoor ride with Rouvy\'s numbers, even when another source has a copy too.' },
+  { key: 'fitbit', bucket: 'wearable', short: 'Sleep, HRV and heart rate', name: 'Fitbit', icon: 'watch', kind: 'soon', story: 'CIQ-171', brings: 'Sleep, HRV, resting heart rate and calories from your Fitbit.' },
 ]
 
-const fmtDate = iso => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+// The buckets, in the order they're shown, with what each is the record for (CIQ-166).
+export const BUCKETS = [
+  { key: 'bike', title: 'Bike computers', role: 'Your outdoor rides come from here.' },
+  { key: 'indoor', title: 'Indoor platforms', role: 'Your indoor rides come from here.' },
+  { key: 'wearable', title: 'Wearables', role: 'Recovery, HRV, sleep and calories come only from your wearable. It\'s optional: without one, readiness works from your riding and your day, and nothing counts against you.' },
+  { key: 'calendar', title: 'Calendars', role: 'Every calendar you add counts as one: busy time for today and the next 7 days goes on each day\'s schedule, and a meeting on two calendars counts once.' },
+  { key: 'extra', title: 'Extras', role: 'Not a source of rides or health: a file from any device, and what only Strava has.' },
+]
 
-// Each source with what to show. statuses: { strava, whoop, google } as their /status endpoints
+// Rows (or sources) by bucket, in BUCKETS order: [{ ...bucket, rows }], empty buckets left out.
+export function byBucket(rows) {
+  return BUCKETS.map(b => ({ ...b, rows: rows.filter(r => r.bucket === b.key) })).filter(b => b.rows.length)
+}
+
+// Wearables that can be the health source.
+export const WEARABLES = SOURCES.filter(s => s.bucket === 'wearable').map(s => s.key)
+
+// The one wearable whose health data counts (CIQ-166): the rider's choice while it's connected,
+// else the first connected wearable in SOURCES order, else null (no wearable: health isn't read).
+// rows: connectionRows(); chosen: profiles.health_source.
+export function healthSource(rows, chosen) {
+  const connected = rows.filter(r => r.bucket === 'wearable' && r.state === 'connected').map(r => r.key)
+  return connected.includes(chosen) ? chosen : connected[0] ?? null
+}
+
+const fmtDate = iso => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+const fmtDay = day => fmtDate(`${day}T12:00:00`) // a 'YYYY-MM-DD' date, never shifted by time zone
+
+// Strava's athlete limit (CIQ-140): a new Strava app lets only a few riders connect until Strava
+// reviews it (CIQ-139). Full → no Connect, these words and the other ways to bring rides in.
+export const STRAVA_FULL = 'Strava isn\'t taking new riders for CadenceIQ yet'
+export const STRAVA_INSTEAD = 'Your rides can come in without it: connect Garmin Connect (Zwift can send its rides to Garmin Connect too), or upload a .fit file from any device on the calendar.'
+export const STRAVA_WAITING = 'Saved: this row will say when Strava has room'
+export const STRAVA_RECONNECT = 'Reconnect to let CadenceIQ add the rides you do in its ride view to your Strava.'
+export const STRAVA_OPEN = 'Strava has room now: connect when you\'re ready'
+// No limit set on the server: Connect shows, with a word on what to do if Strava says no.
+export const STRAVA_LIMIT_HINT = 'If Strava says "Limit of connected athletes exceeded", come back here and use Garmin or a .fit upload.'
+
+// Each source with what to show. statuses: { strava, whoop, google, garmin, apple, oura } as their /status endpoints
 // give them (undefined while checking, null when the server can't be reached) and zwift
-// (getZwiftStatus()); stravaSync: StravaContext's sync; lastRuns: { provider: sync_runs row }.
+// (getZwiftStatus()); stravaSync: StravaContext's sync; lastRuns: { provider: sync_runs row };
+// stravaWaiting: the rider asked to be told when Strava has room (CIQ-140).
 // → [{ ...source, state, line, canConnect, canDisconnect, detail, alert }] where alert = the nightly
 // sync failed ALERT_NIGHTS+ runs in a row (CIQ-33), and state is
-// checking | unreachable | connected | available | not_set_up | via_strava | soon.
-export function connectionRows({ strava, whoop, google, zwift }, { stravaSync, lastRuns = {} } = {}) {
-  const status = { strava, whoop, google }
+// checking | unreachable | connected | available | full | not_set_up | via | soon.
+// Where Zwift's rides come from on the hosted app (CIQ-128): Zwift syncs to Garmin Connect; files can be uploaded.
+export const ZWIFT_VIA = 'Comes through Garmin Connect or a .fit upload'
+
+export function connectionRows({ strava, whoop, google, zwift, garmin, apple, oura }, { stravaSync, lastRuns = {}, stravaWaiting = false } = {}) {
+  const status = { strava, whoop, google, garmin, apple, oura }
   return SOURCES.map(s => {
     if (s.kind === 'soon') return { ...s, state: 'soon', line: 'Coming soon' }
     if (s.kind === 'upload') return { ...s, state: 'available', line: 'Always available' }
+    if (s.kind === 'synced') return { ...s, state: 'via', line: s.via }
     if (s.kind === 'local') {
       if (zwift === undefined) return { ...s, state: 'checking', line: 'Checking…' }
       if (zwift === null) return { ...s, state: 'unreachable', line: 'Can\'t reach the CadenceIQ server' }
-      if (zwift.hosted) return { ...s, state: 'via_strava', line: 'Comes through Strava' }
+      if (zwift.hosted) return { ...s, state: 'via', line: ZWIFT_VIA } // CIQ-128
       if (zwift.found) return { ...s, state: 'connected', line: `Reading ${zwift.count} ride file${zwift.count === 1 ? '' : 's'} from Documents/Zwift/Activities` }
       return { ...s, state: 'not_set_up', line: 'No Zwift folder on the computer running CadenceIQ' }
     }
@@ -52,16 +114,25 @@ export function connectionRows({ strava, whoop, google, zwift }, { stravaSync, l
     if (st === null) return { ...s, state: 'unreachable', line: 'Can\'t reach the CadenceIQ server' }
     if (st.connected) {
       const since = st.connectedAt ? ` · since ${fmtDate(st.connectedAt)}` : ''
-      return { ...s, state: 'connected', line: st.name ? `Connected as ${st.name}${since}` : `Connected${since}`, canDisconnect: true, detail: detailFor(s.key, stravaSync, lastRuns[s.key]), alert: streakAlert(lastRuns[s.key]?.failedNights, s.key === 'strava') }
+      // Connected before Strava was asked for write access (CIQ-208): Reconnect lets rides go there.
+      const reconnect = s.key === 'strava' && st.canUpload === false
+      return { ...s, state: 'connected', line: st.name ? `Connected as ${st.name}${since}` : `Connected${since}`, canDisconnect: true, detail: detailFor(s.key, stravaSync, lastRuns[s.key], st), alert: streakAlert(lastRuns[s.key]?.failedNights, s.key === 'strava'),
+        ...(reconnect ? { reconnect: true, hint: STRAVA_RECONNECT } : {}) }
     }
     if (st.configured === false) return { ...s, state: 'not_set_up', line: 'Not set up on this server yet' }
-    return { ...s, state: 'available', line: 'Not connected', canConnect: true }
+    if (s.key === 'strava' && st.full) return { ...s, state: 'full', line: STRAVA_FULL, instead: STRAVA_INSTEAD, waiting: Boolean(stravaWaiting) }
+    const hint = s.key === 'strava' && st.limit == null ? STRAVA_LIMIT_HINT : null
+    // A rider who asked to be told (CIQ-140) hears it here, the next time they look.
+    const line = s.key === 'strava' && stravaWaiting ? STRAVA_OPEN : 'Not connected'
+    return { ...s, state: 'available', line, canConnect: true, hint }
   })
 }
 
 // The line under a connected source: Strava's saved rides (or its import), else the nightly
 // job's last run.
-function detailFor(key, stravaSync, run) {
+function detailFor(key, stravaSync, run, st) {
+  if (key === 'apple') return st?.lastDay ? `Last day received ${fmtDay(st.lastDay)}` : 'Waiting for the first day from your Shortcut'
+  if (key === 'garmin') return st?.activities === false ? 'Activity sharing is off in Garmin Connect: new rides won\'t arrive' : 'New rides arrive when your Garmin syncs'
   if (key === 'strava' && stravaSync) {
     if (stravaSync.state === 'syncing') return stravaSync.summary?.count ? `Syncing… ${stravaSync.summary.count} rides saved so far` : 'Importing the last 2 years of rides…'
     if (stravaSync.summary?.count) return `${stravaSync.summary.count} activities saved · newest ${fmtDate(stravaSync.summary.newest)}`
@@ -71,13 +142,14 @@ function detailFor(key, stravaSync, run) {
   return null
 }
 
-// How many sources the rider has connected (oauth ones), for the first-sign-in step.
-export const connectedCount = rows => rows.filter(r => r.kind === 'oauth' && r.state === 'connected').length
+// How many sources the rider has connected (oauth ones and the Apple Health key), for the first-sign-in step.
+export const connectedCount = rows => rows.filter(r => (r.kind === 'oauth' || r.kind === 'key') && r.state === 'connected').length
 
 // Opens Settings from anywhere: window.dispatchEvent(new CustomEvent(OPEN_SETTINGS, { detail: 'connections' })).
 export const OPEN_SETTINGS = 'ciq:open-settings'
 // …or from another page: /athlete?settings=connections (the account page, CIQ-96).
 export const SETTINGS_PARAM = 'settings'
 
-// The landing page's word for a source (CIQ-41): hosted, Zwift rides arrive through Strava.
-export const landingStatus = s => (s.kind === 'soon' ? 'Coming soon' : s.kind === 'local' ? 'Through Strava' : 'Available')
+// The landing page's word for a source (CIQ-41): hosted, Zwift rides arrive through Garmin Connect or uploads (CIQ-128);
+// MyWhoosh and Rouvy through what they sync to (CIQ-172).
+export const landingStatus = s => (s.kind === 'soon' ? 'Coming soon' : s.kind === 'local' ? ZWIFT_VIA : s.kind === 'synced' ? s.via : 'Available')

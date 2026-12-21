@@ -25,6 +25,7 @@ export default function PlanSetup({ onChoose }) {
       <div className="w-full max-w-lg rounded-xl p-6 sm:p-7 flex flex-col gap-5" style={{ backgroundColor: 'var(--color-surface)' }}>
         <Logo height={30} />
         <div>
+          <p className="label">Step 2 of 3 · then a short tour</p>
           <h1 className="font-semibold text-lg">Your training plan</h1>
           <p className="text-sm mt-1" style={muted}>
             The Overview and calendar work from your plan: today's session, its easier and harder versions, and where the week is heading.

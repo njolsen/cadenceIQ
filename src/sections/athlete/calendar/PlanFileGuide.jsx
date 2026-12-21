@@ -90,8 +90,9 @@ export default function PlanFileGuide({ onClose, onBuildPlan }) {
               )}
             </Step>
             <Step n={2} title="Paste it into an AI chat with your plan">
-              Attach your plan (PDF, photo, Word file or spreadsheet) or paste its text after the prompt. Check the reply
-              against your plan: every session there, on the right days.
+              Attach your plan (PDF, photo, Word file or spreadsheet) or paste its text after the prompt. Don&apos;t know
+              your FTP? Add &quot;I don&apos;t know my FTP&quot; after the prompt: it adds an FTP test to the first week, so
+              every % of FTP session has a real number behind it. Check the reply against your plan: every session there, on the right days.
             </Step>
             <Step n={3} title="Save the reply as a file">
               Download the plan.csv it makes. If it only shows text, paste that into a plain text file named

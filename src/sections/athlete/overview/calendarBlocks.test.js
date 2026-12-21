@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { eventBlock, mergeCalendarBlocks, applyBlockEdits, localDayRange } from './calendarBlocks'
+import { eventBlock, mergeCalendarBlocks, applyBlockEdits, localDayRange, datesFrom, uniqueEvents, syncDays, bookedHours, SYNC_DAYS } from './calendarBlocks'
 
 const DAY = '2026-12-09'
 // ISO instants for local clock times, so the tests pass in any time zone.
@@ -66,5 +66,86 @@ describe('localDayRange', () => {
     const { timeMin, timeMax } = localDayRange(DAY)
     expect(new Date(timeMax) - new Date(timeMin)).toBeGreaterThanOrEqual(23 * 3600000)
     expect(new Date(timeMin).getHours()).toBe(0)
+  })
+})
+
+describe('calendars added by ICS link (CIQ-81)', () => {
+  const ics = (id, title, h1, h2, feedId = 'f1', calName = 'Work') => ({ ...ev(id, title, h1, h2), source: 'ics', feedId, calName })
+
+  it('an ICS event becomes a block that names its calendar', () => {
+    expect(eventBlock(ics('i1', 'Review', 14, 15), DAY)).toEqual({
+      id: 'ics-i1', type: 'other', label: 'Review', start: '14:00', end: '15:00', source: 'ics', cal: 'ics:f1', calName: 'Work', eventId: 'i1',
+    })
+  })
+  it('folds Google and ICS events in together, in time order', () => {
+    const { blocks } = mergeCalendarBlocks([own], [ev('g1', 'Dentist', 16, 17), ics('i1', 'Review', 14, 15)], DAY)
+    expect(blocks.map(b => b.label)).toEqual(['Work', 'Review', 'Dentist'])
+  })
+  it('keeps the blocks of a calendar that could not be read this time', () => {
+    const first = mergeCalendarBlocks([], [ev('g1', 'Dentist', 16, 17), ics('i1', 'Review', 14, 15), ics('h1', 'School run', 8, 9, 'f2', 'Home')], DAY).blocks
+    // Home failed to load, and Work's meeting was cancelled.
+    expect(mergeCalendarBlocks(first, [ev('g1', 'Dentist', 16, 17)], DAY, [], ['ics:f2']).blocks.map(b => b.label)).toEqual(['School run', 'Dentist'])
+    // The server couldn't read any link: every ICS block stays.
+    expect(mergeCalendarBlocks(first, [ev('g1', 'Dentist', 16, 17)], DAY, [], ['ics']).blocks.map(b => b.label)).toEqual(['School run', 'Review', 'Dentist'])
+    // Google failed: its block stays.
+    expect(mergeCalendarBlocks(first, [], DAY, [], ['google']).blocks.map(b => b.label)).toEqual(['Dentist'])
+  })
+  it('editing or removing an ICS block works like a Google one', () => {
+    const prev = mergeCalendarBlocks([], [ics('i1', 'Review', 14, 15), ics('i2', 'Sync', 15, 16)], DAY).blocks
+    const next = [{ ...prev[0], end: '14:30' }]
+    const { blocks, calendar } = applyBlockEdits(prev, next, null)
+    expect(blocks[0].edited).toBe(true)
+    expect(calendar.ignored).toEqual(['i2'])
+  })
+})
+
+describe('the next 7 days (CIQ-127)', () => {
+  const at = (date, hm) => new Date(`${date}T${hm}:00`).toISOString()
+  const ev = (id, date, s, e, title = 'Meeting') => ({ id, title, start: at(date, s), end: at(date, e) })
+
+  it('localDayRange spans several local days', () => {
+    const r = localDayRange('2026-12-14', 8)
+    expect(new Date(r.timeMax) - new Date(r.timeMin)).toBeGreaterThanOrEqual(8 * 86400000 - 3600000)
+    expect(new Date(r.timeMin)).toEqual(new Date('2026-12-14T00:00:00'))
+  })
+  it('datesFrom lists today and the days after', () => {
+    expect(datesFrom('2026-12-30', 3)).toEqual(['2026-12-30', '2026-12-31', '2027-01-01'])
+    expect(SYNC_DAYS).toBe(8)
+  })
+  it('uniqueEvents keeps one copy of the same meeting', () => {
+    const a = ev('g1', '2026-12-15', '09:00', '10:00')
+    expect(uniqueEvents([a, { ...a, id: 'ics1', source: 'ics' }, ev('g2', '2026-12-15', '11:00', '12:00')])).toHaveLength(2)
+  })
+  it('syncDays puts each event on its own day and skips untouched days', () => {
+    const events = [ev('a', '2026-12-15', '09:00', '10:30'), ev('b', '2026-12-17', '14:00', '15:00')]
+    const out = syncDays({}, events, ['2026-12-15', '2026-12-16', '2026-12-17'], [], 'now')
+    expect(out.map(d => d.date)).toEqual(['2026-12-15', '2026-12-17'])
+    expect(out[0].blocks).toEqual([expect.objectContaining({ start: '09:00', end: '10:30', source: 'google', eventId: 'a' })])
+    expect(out[0].calendar).toEqual({ syncedAt: 'now' })
+  })
+  it('an event over midnight shows on both days', () => {
+    const late = { id: 'n', title: 'Flight', start: at('2026-12-15', '22:00'), end: at('2026-12-16', '02:00') }
+    const out = syncDays({}, [late], ['2026-12-15', '2026-12-16'], [], 'now')
+    expect(out.map(d => [d.date, d.blocks[0].start, d.blocks[0].end])).toEqual([['2026-12-15', '22:00', '23:59'], ['2026-12-16', '00:00', '02:00']])
+  })
+  it('syncDays respects ignored events and edited blocks on saved days', () => {
+    const saved = {
+      '2026-12-15': { blocks: [{ id: 'gcal-a', type: 'other', label: 'Mine now', start: '08:00', end: '09:00', source: 'google', eventId: 'a', edited: true }], calendar: { ignored: ['b'] } },
+    }
+    const out = syncDays(saved, [ev('a', '2026-12-15', '09:00', '10:00'), ev('b', '2026-12-15', '12:00', '13:00')], ['2026-12-15'], [], 'now')
+    expect(out).toEqual([])
+  })
+  it('a deleted event leaves its future day', () => {
+    const saved = { '2026-12-16': { blocks: [{ id: 'gcal-x', type: 'other', label: 'Gone', start: '09:00', end: '10:00', source: 'google', eventId: 'x' }], calendar: null } }
+    expect(syncDays(saved, [], ['2026-12-16'], [], 'now')).toEqual([{ date: '2026-12-16', blocks: [], calendar: { syncedAt: 'now' } }])
+    // …unless Google couldn't be read just now
+    expect(syncDays(saved, [], ['2026-12-16'], ['google'], 'now')).toEqual([])
+  })
+  it('bookedHours counts overlaps once and stays inside wake → bed', () => {
+    const b = (start, end) => ({ start, end })
+    expect(bookedHours([b('09:00', '11:00'), b('10:00', '12:30'), b('14:00', '15:00')])).toBe(4.5)
+    expect(bookedHours([b('05:00', '08:00')], '06:30', '22:00')).toBe(1.5)
+    expect(bookedHours([])).toBe(0)
+    expect(bookedHours([b('10:00', '09:00')])).toBe(0)
   })
 })

@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import { MAX_FACT, MAX_MEMORIES } from '../../lib/coachMemory'
+import Locked from '../Locked'
+import { useFeature } from '../../hooks/useTier'
 import { addMemory, loadMemories, removeMemory, updateMemory } from '../../services/coachMemoryApi'
 
 const dayLabel = iso => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
@@ -18,12 +20,11 @@ export default function CoachMemoryCard() {
   const [confirmId, setConfirmId] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
+  const gate = useFeature('coachMemory') // adding is Base; what's kept stays readable and deletable
 
-  const load = () => {
-    setLoadError(null)
-    loadMemories(userId).then(setMemories, err => setLoadError(err.message))
-  }
-  useEffect(load, [userId])
+  const read = useCallback(() => loadMemories(userId).then(setMemories, err => setLoadError(err.message)), [userId])
+  useEffect(() => { read() }, [read])
+  const retry = () => { setLoadError(null); read() }
 
   if (!userId) return null
 
@@ -48,7 +49,7 @@ export default function CoachMemoryCard() {
 
       {loadError ? (
         <p className="text-[12px] mt-3" style={{ color: 'var(--color-bad-text)' }}>
-          {loadError}. <button onClick={load} className="font-semibold underline" style={{ color: 'var(--color-blue-text)' }}>Retry</button>
+          {loadError}. <button onClick={retry} className="font-semibold underline" style={{ color: 'var(--color-blue-text)' }}>Retry</button>
         </p>
       ) : memories === null ? (
         <p className="text-[12px] mt-3" style={muted}>Loading…</p>
@@ -87,7 +88,9 @@ export default function CoachMemoryCard() {
               </li>
             ))}
           </ul>
-          {full ? (
+          {!gate.ready ? null : !gate.can ? (
+            <div className="mt-3"><Locked feature="coachMemory" note={memories.length ? 'What you added stays here, and you can still delete it. Adding more is part of Base.' : undefined} /></div>
+          ) : full ? (
             <p className="text-[12px] mt-3" style={muted}>That&rsquo;s {MAX_MEMORIES}, the most the coach reads. Delete one to add another.</p>
           ) : (
             <form className="flex items-center gap-2 mt-3" onSubmit={e => { e.preventDefault(); add() }}>

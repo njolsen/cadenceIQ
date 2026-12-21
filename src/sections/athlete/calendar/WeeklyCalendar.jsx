@@ -1,13 +1,17 @@
 import { useState, useRef, useEffect, useMemo } from 'react'
-import { TRAINING_PLAN, MONTH_NAMES, DAY_NAMES, MONTHS_RANGE } from './calendarData'
+import { MONTH_NAMES, DAY_NAMES, monthsAround, daySummary } from './calendarData'
 import DayAddModal from './DayAddModal'
 import FitUpload from './FitUpload'
 import MonthView from './MonthView'
 import TodayRecommendation from './TodayRecommendation'
 
+// todayDate: today's date, which moves on at midnight (useToday(), CIQ-134); today: today's saved day.
 export default function WeeklyCalendar({
+  todayDate,
   seasonData,
   seasonWeeks = [],
+  trainingPlan = null,
+  recoveryHistory = null,
   activityByDate = {},
   athleteFtp,
   today,
@@ -16,16 +20,19 @@ export default function WeeklyCalendar({
   onUpdateRace,
   onRemoveRace,
   workouts = {},
+  timeOffNotes = {},
   onAddWorkout,
   onUpdateWorkout,
   onRemoveWorkout,
-  scheduleBlocks = [],
+  booked = {},
   onActivitySelect,
   onActivitiesChanged,
 }) {
   const [dayModal, setDayModal] = useState(null)   // null | { date, mode: 'pick'|'bike'|'gym'|'event'|'plan' }
-  const [sessionOverrides, setSessionOverrides] = useState({}) // { dateStr: { ...override fields } }
   const [copiedItem, setCopiedItem] = useState(null) // item copied for paste to another day
+  const months = useMemo(() => monthsAround(todayDate), [todayDate])
+  const monthsRef = useRef(months)
+  useEffect(() => { monthsRef.current = months }, [months])
 
   // Everything shown on a day: planned workouts plus the races on that date (as 'event' items).
   const races = useMemo(() => seasonData?.races ?? [], [seasonData])
@@ -35,10 +42,6 @@ export default function WeeklyCalendar({
     return out
   }, [workouts, races])
   const isRace = id => races.some(r => r.id === id)
-
-  function handleUpdateSession(dateStr, updates) {
-    setSessionOverrides(prev => ({ ...prev, [dateStr]: { ...(prev[dateStr] ?? {}), ...updates } }))
-  }
 
   function handleSaveWorkout(dateStr, workout) {
     if (workout.type === 'event') {
@@ -91,8 +94,8 @@ export default function WeeklyCalendar({
       let current = { year: now.getFullYear(), month: now.getMonth() }
       if (Math.abs(scroller.scrollTop - openTop) > 4) {
         const bandBottom = scroller.getBoundingClientRect().top + scroller.clientHeight * 0.12
-        current = MONTHS_RANGE[0]
-        for (const r of MONTHS_RANGE) {
+        current = monthsRef.current[0]
+        for (const r of monthsRef.current) {
           const el = dividerRefs.current[r.key]
           if (el && el.getBoundingClientRect().top <= bandBottom) current = r
         }
@@ -111,40 +114,19 @@ export default function WeeklyCalendar({
   }, [])
 
   const jumpMonth = dir => {
-    const idx  = MONTHS_RANGE.findIndex(r => r.year === displayYear && r.month === displayMonth)
-    const next = MONTHS_RANGE[Math.max(0, Math.min(MONTHS_RANGE.length - 1, idx + dir))]
+    const idx  = months.findIndex(r => r.year === displayYear && r.month === displayMonth)
+    const next = months[Math.max(0, Math.min(months.length - 1, idx + dir))]
     const el   = dividerRefs.current[next.key]
     if (el && scrollRef.current) scrollRef.current.scrollTo({ top: getRelativeTop(el) - 4, behavior: 'smooth' })
   }
 
-  function fmtSecs(s) {
-    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60)
-    return h ? `${h}h ${m}m` : `${m}m`
-  }
-
   function getDaySummary(dateStr) {
-    const acts = activityByDate[dateStr]
-    if (!acts?.length) return null
-    const sorted = [...acts].sort((a, b) => b.moving_time_s - a.moving_time_s)
-    const totalTSS  = acts.reduce((s, a) => s + (a.est_tss || 0), 0)
-    const totalSecs = acts.reduce((s, a) => s + (a.moving_time_s || 0), 0)
-    const totalDist = acts.reduce((s, a) => s + parseFloat(a.distance_mi || 0), 0)
-    return {
-      count: acts.length,
-      totalTSS: Math.round(totalTSS),
-      tssEstimated: acts.some(a => a.tss_estimated), // any ride scored without power → show as "~"
-      totalDuration: fmtSecs(totalSecs),
-      totalDist: totalDist.toFixed(1),
-      primary: sorted[0],
-      all: sorted,
-    }
+    return daySummary(activityByDate[dateStr])
   }
 
 
   function handleDaySelect(dateStr) {
-    const hasUserItems = (items[dateStr]?.length ?? 0) > 0
-    const hasPlanned = !!TRAINING_PLAN[dateStr] && !sessionOverrides[dateStr]?.skipped
-    if (!hasUserItems && !hasPlanned) return
+    if (!items[dateStr]?.length) return
     setDayModal({ date: dateStr, mode: 'pick', addMode: false })
   }
 
@@ -176,6 +158,11 @@ export default function WeeklyCalendar({
             activityByDate={activityByDate}
             userWorkouts={items}
             seasonData={seasonData}
+            seasonWeeks={seasonWeeks}
+            trainingPlan={trainingPlan}
+            recoveryHistory={recoveryHistory}
+            todayDate={todayDate}
+            timeOff={timeOffNotes[todayDate] ?? null}
           />
         </div>
 
@@ -212,6 +199,8 @@ export default function WeeklyCalendar({
       {/* ── SCROLLABLE: month grids ── */}
       <div ref={scrollRef} className="flex-1 overflow-y-auto">
         <MonthView
+          todayDate={todayDate}
+          months={months}
           dividerRefs={dividerRefs}
           todayRowRef={todayRowRef}
           onDaySelect={handleDaySelect}
@@ -219,7 +208,6 @@ export default function WeeklyCalendar({
           onDaySelectItem={handleDaySelectItem}
           onRemoveItem={handleRemoveWorkout}
           onCopyItem={item => setCopiedItem(item)}
-          onSkipSession={dateStr => handleUpdateSession(dateStr, { skipped: true })}
           onPasteToDay={dateStr => {
             if (!copiedItem) return
             // A pasted copy is the rider's own workout, not a plan session.
@@ -230,9 +218,10 @@ export default function WeeklyCalendar({
           copiedItem={copiedItem}
           getDaySummary={getDaySummary}
           userWorkouts={items}
-          sessionOverrides={sessionOverrides}
-          scheduleBlocks={scheduleBlocks}
+          booked={booked}
           seasonWeeks={seasonWeeks}
+          trainingPlan={trainingPlan}
+          timeOffNotes={timeOffNotes}
           onActivitySelect={onActivitySelect}
         />
       </div>
@@ -249,13 +238,11 @@ export default function WeeklyCalendar({
           dayWorkouts={items[dayModal.date] ?? []}
           onRemoveWorkout={id => handleRemoveWorkout(dayModal.date, id)}
           onUpdateWorkout={w => handleUpdateWorkout(dayModal.date, w)}
-          plannedSession={TRAINING_PLAN[dayModal.date] ?? null}
-          sessionOverride={sessionOverrides[dayModal.date] ?? null}
-          onUpdateSession={updates => handleUpdateSession(dayModal.date, updates)}
           addMode={dayModal.addMode ?? true}
           selectedItemId={dayModal.selectedItemId ?? null}
           onCopyItem={item => setCopiedItem(item)}
           seasonRaces={races}
+          dayRides={activityByDate[dayModal.date] ?? []}
         />
       )}
 

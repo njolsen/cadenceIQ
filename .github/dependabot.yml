@@ -1,0 +1,36 @@
+# CIQ-107: weekly dependency updates. Security updates come regardless (repo Settings →
+# Code security → Dependabot security updates). Majors of the build tools are upgraded on
+# purpose, together, never by a bot: Vite + @vitejs/plugin-react + Vitest (Vite 8 / Vitest 5
+# since CIQ-136), and Tailwind 3 (Tailwind 4 is a rewrite). ESLint stays on 9 until
+# eslint-plugin-react supports 10 (its peer range stops at ^9.7).
+# The library majors that needed code changes (React 19, node-fetch → built-in fetch,
+# pdfjs-dist 6, fit-file-parser 6) were done in CIQ-137, so Dependabot proposes their next
+# majors again: check a server library against real inputs before merging (tests mock fetch).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: vite
+        update-types: [version-update:semver-major]
+      - dependency-name: "@vitejs/plugin-react"
+        update-types: [version-update:semver-major]
+      - dependency-name: tailwindcss
+        update-types: [version-update:semver-major]
+      - dependency-name: vitest
+        update-types: [version-update:semver-major]
+      - dependency-name: eslint
+        update-types: [version-update:semver-major]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday

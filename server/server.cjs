@@ -6,26 +6,36 @@ const fs        = require('fs')
 const path      = require('path')
 const express   = require('express')
 const cors      = require('cors')
-const fetch     = require('node-fetch')
 const { getZwiftActivities, getZwiftStatus }                                        = require('./zwift.cjs')
 const { saveUpload, getUploadedActivities }                                        = require('./uploads.cjs')
 const { getAuthUrl, connectWhoop, getWhoopStatus, disconnectWhoop,
         getLatestRecovery, getLatestSleep, getWhoopActivities,
-        getWhoopHistory, getWhoopDays }                                              = require('./whoop.cjs')
+        getWhoopDays }                                              = require('./whoop.cjs')
 const { getAuthUrl: getStravaAuthUrl, connectStrava, getStravaStatus, disconnectStrava,
         getStravaActivities, getStravaHistory }                                      = require('./strava.cjs')
 const { getAuthUrl: getGoogleAuthUrl, connectGoogle, getGoogleStatus, disconnectGoogle,
         getBusyEvents }                                                              = require('./google.cjs')
+const { getAuthUrl: getGarminAuthUrl, connectGarmin, getGarminStatus, disconnectGarmin } = require('./garmin.cjs')
+const { getAuthUrl: getOuraAuthUrl, connectOura, disconnectOura, ouraRouter } = require('./oura.cjs')
+const { pushRouter: garminPushRouter }                                              = require('./garminPush.cjs')
 const { createState, takeState }                                                    = require('./oauthState.cjs')
 const { getAdmin, userFromRequest }                                                 = require('./supabaseAdmin.cjs')
 const { accountRouter }                                                             = require('./account.cjs')
 const { asRider }                                                                   = require('./riderState.cjs')
 const { adminRouter }                                                               = require('./admin.cjs')
+const { calendarFeedsRouter }                                                       = require('./calendarFeeds.cjs')
 const { signupRouter }                                                              = require('./signup.cjs')
+const { getSegments }                                                               = require('./stravaSegments.cjs')
+const { sendRide, uploadStatus, sendError, MAX_BYTES: STRAVA_UPLOAD_MAX }           = require('./stravaUpload.cjs')
+const { STRAVA_FULL }                                                              = require('./stravaCapacity.cjs')
+const { webhookRouter }                                                             = require('./stravaWebhook.cjs')
+const { appleHealthRouter, appleRouter }                                            = require('./appleHealth.cjs')
 const { coachRouter }                                                               = require('./coach.cjs')
 const { storyRouter }                                                               = require('./coachStory.cjs')
 const { reviewRouter }                                                              = require('./coachReview.cjs')
 const { planAiRouter }                                                              = require('./planAi.cjs')
+const { requireFeature }                                                            = require('./tierGate.cjs')
+const { rateLimit }                                                                 = require('./rateLimit.cjs')
 const { debugLog }                                                                  = require('./utils.cjs')
 
 const app  = express()
@@ -50,10 +60,26 @@ const PORT = 3001
 const FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN || 'http://localhost:5173'
 
 app.use(cors({ origin: FRONTEND_ORIGIN }))
+// Garmin pushes (CIQ-39): public (Garmin has no session) and before the app's body parser,
+// since activity details can be larger than its limit. Behind a secret path; see garminPush.cjs.
+app.use('/api/garmin/push', garminPushRouter())
 app.use(express.json({ limit: '512kb' })) // a plan file's text for /api/plan-ai/read (CIQ-88)
 
+// Strava webhook events (CIQ-97): public too (Strava has no session); each event is checked
+// with Strava before anything is deleted. Like Garmin's pushes, it comes from the provider's
+// servers in bursts, so it's mounted before the rate limits.
+app.use('/api/strava/webhook', webhookRouter())
+
+// Rate limits (CIQ-135, server/rateLimit.cjs): every request by address, then stricter rules
+// on the public routes below and, after the sign-in check, per rider.
+app.use(['/api', '/auth'], rateLimit('ip'))
 // Sign up from the landing page (CIQ-95): public, so it comes before the sign-in check below.
+app.post('/api/signup', rateLimit('signup'))
 app.use('/api/signup', signupRouter({ frontendOrigin: FRONTEND_ORIGIN }))
+// Apple Health days from the rider's iPhone Shortcut (CIQ-168): public too (a Shortcut has no
+// session); the rider's own key in the Authorization header is the proof.
+app.post('/api/apple/health', rateLimit('apple'))
+app.use('/api/apple/health', appleHealthRouter())
 
 // Who is asking: the rider behind "Authorization: Bearer <Supabase session>", as req.userId.
 // Hosted, every /api route needs one (BikeReg too, so it isn't an open proxy); the OAuth
@@ -68,9 +94,25 @@ app.use('/api', async (req, res, next) => {
   if (HOSTED && !req.userId) return res.status(401).json({ error: 'Sign in to CadenceIQ first' })
   asRider(req.userId, next) // Whoop / Strava calls below use this rider's tokens
 })
+app.use('/api', rateLimit('rider'))
+// Stricter per-rider rules: AI (on top of the coach's own caps), ride files, anything that
+// calls a provider on demand, and BikeReg.
+const POST_ONLY = mw => (req, res, next) => (req.method === 'POST' ? mw(req, res, next) : next())
+app.use(['/api/coach/ask', '/api/coach/story', '/api/coach/review', '/api/plan-ai/read', '/api/plan-ai/build'], POST_ONLY(rateLimit('ai')))
+// What the rider's tier includes (CIQ-158, lib/tiers.js FEATURES): enforced here, before the AI runs.
+app.use('/api/coach/ask', POST_ONLY(requireFeature('coachChat')))
+app.use('/api/coach/story', POST_ONLY(requireFeature('aiStory')))
+app.use('/api/coach/review', POST_ONLY(requireFeature('weeklyReview')))
+app.use(['/api/plan-ai/read', '/api/plan-ai/build'], POST_ONLY(requireFeature('aiPlans')))
+app.post(['/api/activities/upload', '/api/strava/upload/:externalId'], rateLimit('upload'))
+app.post(['/api/strava/connect', '/api/garmin/connect', '/api/oura/connect', '/api/google/connect', '/api/whoop/connect',
+  '/api/oura/sync', '/api/apple/key', '/api/admin/invite'], rateLimit('connect'))
+app.get('/api/bikereg/search', rateLimit('bikereg'))
 
 // The owner's Testers card (CIQ-28): invite, list, remove / restore testers.
 app.use('/api/admin', adminRouter({ frontendOrigin: FRONTEND_ORIGIN }))
+app.use('/api/calendars', calendarFeedsRouter()) // calendars added by ICS link (CIQ-81)
+app.use('/api/apple', appleRouter()) // the rider's Apple Health key: status, make one, disconnect (CIQ-168)
 
 // The AI coach (CIQ-70): off unless ANTHROPIC_API_KEY is set and the owner switched it on.
 app.use('/api/coach/story', storyRouter()) // the Overview's wording (CIQ-71)
@@ -80,7 +122,7 @@ app.use('/api/coach', coachRouter())
 app.use('/api/plan-ai', planAiRouter())
 
 // Delete my account (CIQ-35): disconnect apps, delete files, delete the account (rows cascade).
-app.use('/api/account', accountRouter({ disconnects: [disconnectStrava, disconnectGoogle, disconnectWhoop] }))
+app.use('/api/account', accountRouter({ disconnects: [disconnectStrava, disconnectGoogle, disconnectWhoop, disconnectGarmin, disconnectOura] }))
 
 
 // ─── Merge helpers ─────────────────────────────────────────────────────────────
@@ -107,7 +149,7 @@ const activityInFlight = new Map()  // key → shared Promise while a parse is r
 
 // Every source's activities for a date range, unmerged. A failing Whoop or Strava leaves the
 // other sources showing. Strava is optional: the app imports it on its own (CIQ-12). The
-// hosted server has no Zwift folder or uploads (Zwift rides come through Strava there).
+// hosted server has no Zwift folder or uploads (Zwift rides come through Garmin Connect or uploads there, CIQ-128).
 const NO_FILES = { activities: [] }
 async function fetchSources(start, end, ftp, { strava = true } = {}) {
   const soft = name => err => {
@@ -182,17 +224,18 @@ app.get('/api/activities/local', async (req, res) => {
   }
 })
 
-// A .fit file sent as the raw request body, scored with the shared formula. Locally it's
+// A .fit file sent as the raw request body (or, since CIQ-148, a .gpx / .tcx, either gzipped), scored with the shared formula; tz = the rider's timezone for files without local time. Locally it's
 // kept in data/uploads/ and the activity cache is cleared so the next load includes it;
 // hosted it's only read (Vercel takes request bodies up to about 4.5 MB).
 app.post('/api/activities/upload', express.raw({ type: '*/*', limit: '25mb' }), async (req, res) => {
   const ftp = parseInt(req.query.ftp, 10) || null
+  const timezone = typeof req.query.tz === 'string' && /^[A-Za-z_]+(\/[A-Za-z0-9_+-]+){0,2}$/.test(req.query.tz) ? req.query.tz : null
   try {
-    const result = await saveUpload(req.body, ftp, { keep: !HOSTED })
+    const result = await saveUpload(req.body, ftp, { keep: !HOSTED, timezone })
     if (!result.duplicate) activityCache = null
     res.json(result)
   } catch (err) {
-    res.status(400).json({ error: err.message })
+    res.status(400).json({ error: err.message, ...(err.code === 'no_ride' ? { code: 'no_ride' } : {}) })
   }
 })
 
@@ -211,10 +254,11 @@ function startOAuth(provider, authUrlFor, req, res) {
   try {
     if (getAdmin() && !req.userId) return res.status(401).json({ error: 'Sign in to CadenceIQ first' })
     const { state, nonce } = createState(provider, req.userId)
+    const url = authUrlFor(state, nonce) // Garmin derives its PKCE challenge from the nonce
     res.cookie(nonceCookie(provider), nonce, {
       httpOnly: true, sameSite: 'lax', secure: HOSTED, maxAge: 10 * 60 * 1000, path: `/auth/${provider}`,
     })
-    res.json({ url: authUrlFor(state) })
+    res.json({ url })
   } catch (err) {
     res.status(500).json({ error: err.message })
   }
@@ -228,7 +272,16 @@ function finishOAuth(provider, req, res) {
   return takeState(provider, req.query.state, nonce)
 }
 
-app.post('/api/strava/connect', (req, res) => startOAuth('strava', getStravaAuthUrl, req, res))
+// Refused while Strava's athlete limit is reached (CIQ-140): Strava would only show its own error page.
+app.post('/api/strava/connect', async (req, res) => {
+  try {
+    const st = await getStravaStatus()
+    if (!st.connected && st.full) return res.status(409).json({ error: STRAVA_FULL, full: true })
+  } catch (err) {
+    debugLog('[Strava] capacity not checked:', err.message)
+  }
+  startOAuth('strava', getStravaAuthUrl, req, res)
+})
 
 // Strava redirects back with ?code, ?state and the granted ?scope (or ?error=access_denied).
 app.get('/auth/strava/callback', async (req, res) => {
@@ -279,6 +332,100 @@ app.get('/api/strava/history', async (req, res) => {
     res.status(502).json({ error: err.message })
   }
 })
+
+// A ride done in CadenceIQ goes to the rider's Strava (CIQ-208): the FIT file as the body; then
+// GET with ?upload= until Strava has made the activity. See server/stravaUpload.cjs.
+app.post('/api/strava/upload/:externalId', express.raw({ type: '*/*', limit: STRAVA_UPLOAD_MAX }), async (req, res) => {
+  try {
+    res.json(await sendRide(req.params.externalId, Buffer.isBuffer(req.body) ? req.body : null))
+  } catch (err) {
+    sendError(res, err)
+  }
+})
+
+app.get('/api/strava/upload/:externalId', async (req, res) => {
+  try {
+    res.json(await uploadStatus(req.params.externalId, req.query.upload))
+  } catch (err) {
+    sendError(res, err)
+  }
+})
+
+// A Strava ride's notable segment efforts (CIQ-117), fetched once when its detail is opened.
+app.get('/api/strava/segments/:id', async (req, res) => {
+  if (!/^\d{1,20}$/.test(req.params.id)) return res.status(400).json({ error: 'Strava activity id required' })
+  try {
+    res.json(await getSegments(req.params.id))
+  } catch (err) {
+    if (err.status === 404 || err.status === 409) return res.status(err.status).json({ error: err.message })
+    console.error('/api/strava/segments error:', err.message)
+    res.status(502).json({ error: err.message })
+  }
+})
+
+// ─── Garmin Connect (official API, CIQ-39) ─────────────────────────────────────
+
+app.post('/api/garmin/connect', (req, res) => startOAuth('garmin', getGarminAuthUrl, req, res))
+
+// Garmin redirects back with ?code and ?state (or ?error). The PKCE verifier comes from the
+// login's nonce cookie, so only the browser that started the login can finish it.
+app.get('/auth/garmin/callback', async (req, res) => {
+  const { code, error } = req.query
+  debugLog('[Garmin callback] code received:', Boolean(code), 'error:', error || 'none')
+  const fail = msg => res.redirect(`${FRONTEND_ORIGIN}/athlete?garmin_error=${encodeURIComponent(msg)}`)
+  if (error || !code) return fail(error === 'access_denied' ? 'Garmin Connect access was declined' : 'Garmin Connect login failed')
+  const started = finishOAuth('garmin', req, res)
+  if (!started) return fail('Garmin Connect login expired or was not started here. Try again')
+  try {
+    await asRider(started.userId, () => connectGarmin(code, started.nonce))
+    res.redirect(`${FRONTEND_ORIGIN}/athlete?garmin=connected`)
+  } catch (err) {
+    console.error('/auth/garmin/callback error:', err.message)
+    fail(err.message)
+  }
+})
+
+app.get('/api/garmin/status', async (_req, res) => {
+  try {
+    res.json(await getGarminStatus())
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// Deletes the registration at Garmin, then the rides saved from Garmin, then the tokens.
+app.post('/api/garmin/disconnect', async (_req, res) => {
+  try {
+    await disconnectGarmin()
+    res.json({ success: true })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// ─── Oura Ring (CIQ-170) ───────────────────────────────────────────────────────
+
+app.post('/api/oura/connect', (req, res) => startOAuth('oura', getOuraAuthUrl, req, res))
+
+// Oura redirects back with ?code and ?state (or ?error).
+app.get('/auth/oura/callback', async (req, res) => {
+  const { code, error } = req.query
+  debugLog('[Oura callback] code received:', Boolean(code), 'error:', error || 'none')
+  const fail = msg => res.redirect(`${FRONTEND_ORIGIN}/athlete?oura_error=${encodeURIComponent(msg)}`)
+  if (error || !code) return fail(error === 'access_denied' ? 'Oura access was declined' : 'Oura login failed')
+  const started = finishOAuth('oura', req, res)
+  if (!started) return fail('Oura login expired or was not started here. Try again')
+  try {
+    await asRider(started.userId, () => connectOura(code))
+    res.redirect(`${FRONTEND_ORIGIN}/athlete?oura=connected`)
+  } catch (err) {
+    console.error('/auth/oura/callback error:', err.message)
+    fail(err.message)
+  }
+})
+
+// status, sync (saves new days to recovery_days), disconnect
+app.use('/api/oura', ouraRouter())
 
 // ─── Google Calendar (read-only, CIQ-20) ───────────────────────────────────────
 
@@ -402,16 +549,6 @@ app.get('/api/whoop/days', async (req, res) => {
   } catch (err) {
     console.error('/api/whoop/days error:', err.message)
     res.status(502).json({ error: err.message })
-  }
-})
-
-app.get('/api/whoop/history', async (req, res) => {
-  const days = parseInt(req.query.days || '180', 10)
-  try {
-    res.json(await getWhoopHistory(days))
-  } catch (err) {
-    console.error('/api/whoop/history error:', err.message)
-    res.json({ recovery: [], sleep: [] })
   }
 })
 

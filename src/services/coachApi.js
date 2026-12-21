@@ -4,15 +4,21 @@ import { supabase } from './supabase'
 // The AI coach (CIQ-70) from the browser, through the server only. Off (no key, switched off,
 // local-only or unreachable) reads as { on: false } and the app keeps its rules wording.
 
-// → { on, reason, message }
+// → { on, reason, message, tier, allowance, plans, failed }: allowance = questions this month,
+// plans = AI plans this season (CIQ-160, see lib/aiAllowance.js); null when not read. failed:
+// the server couldn't be reached or answered with an error.
+const NO_STATUS = { on: false, reason: 'off', message: null, tier: null, allowance: null, plans: null }
 export async function loadCoachStatus() {
   try {
     const res = await apiFetch('/api/coach/status')
-    if (!res.ok) return { on: false, reason: 'off', message: null }
+    if (!res.ok) return { ...NO_STATUS, failed: true }
     const json = await res.json()
-    return { on: json.on === true, reason: json.reason ?? null, message: json.message ?? null }
+    return {
+      on: json.on === true, reason: json.reason ?? null, message: json.message ?? null,
+      tier: json.tier ?? null, allowance: json.allowance ?? null, plans: json.plans ?? null, failed: false,
+    }
   } catch {
-    return { on: false, reason: 'off', message: null }
+    return { ...NO_STATUS, failed: true }
   }
 }
 
@@ -47,8 +53,9 @@ export async function clearMessages(userId) {
   if (error) throw new Error("Couldn't clear the conversation")
 }
 
-// A question → { answer, seen, stopped, ids: { question, answer } | null }. Throws with the server's reason; err.off when the
-// coach is off or at a limit.
+// A question → { answer, seen, stopped, ids: { question, answer } | null, allowance }. Throws with
+// the server's reason; err.off when the coach is off or at a limit (err.reason 'allowance': the
+// rider's own questions this month are used up, CIQ-160).
 export async function askCoach(question) {
   let res
   try {
@@ -60,9 +67,11 @@ export async function askCoach(question) {
   if (!res.ok || typeof json.answer !== 'string') {
     const err = new Error(json.error || "The coach couldn't answer just now. Try again in a minute.")
     err.off = Boolean(json.off)
+    err.pending = Boolean(json.pending)
+    err.reason = json.reason ?? null
     throw err
   }
-  return { answer: json.answer, seen: Array.isArray(json.seen) ? json.seen : [], stopped: json.stopped ?? null, ids: json.ids ?? null }
+  return { answer: json.answer, seen: Array.isArray(json.seen) ? json.seen : [], stopped: json.stopped ?? null, ids: json.ids ?? null, allowance: json.allowance ?? null }
 }
 
 // CIQ-74: the coach's weekly reviews. Saved ones are read through RLS (they stay readable
@@ -78,8 +87,19 @@ export async function loadReviews(userId) {
   return Object.fromEntries(data.map(r => [r.week_start, fromReview(r)]))
 }
 
+// Weeks whose review is being written overnight (CIQ-154): coach_batch_items through RLS, the
+// rider's own rows → Set of Mondays still pending. A failed one isn't listed, so the button
+// comes back.
+export async function loadPendingReviews(userId) {
+  if (!supabase || !userId) return new Set()
+  const { data, error } = await supabase.from('coach_batch_items').select('week_start')
+    .eq('status', 'pending').order('week_start', { ascending: false }).limit(20)
+  if (error) throw new Error("Couldn't load the coach's reviews")
+  return new Set(data.map(r => r.week_start))
+}
+
 // A finished week's Monday → its review. Throws with the server's reason (err.off when the
-// coach is off or at a limit).
+// coach is off or at a limit, err.pending while it's being written overnight).
 export async function requestReview(week) {
   let res
   try {
@@ -91,6 +111,7 @@ export async function requestReview(week) {
   if (!res.ok || !json.review?.summary) {
     const err = new Error(json.error || "The coach couldn't write this review just now. Try again later.")
     err.off = Boolean(json.off)
+    err.pending = Boolean(json.pending)
     throw err
   }
   return fromReview(json.review)

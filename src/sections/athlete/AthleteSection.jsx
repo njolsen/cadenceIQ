@@ -1,34 +1,43 @@
-import { useState, useEffect, useRef, useMemo } from 'react'
-import Avatar from '../../components/Avatar'
+import { useState, useEffect, useEffectEvent, useRef, useMemo } from 'react'
+import { useLoad } from '../../hooks/useLoad'
 import RaceCategoryBadges from '../../components/RaceCategoryBadges'
 import RidesStatus from '../../components/RidesStatus'
 import { useProfile } from '../../context/ProfileContext'
 import { useAuth } from '../../context/AuthContext'
 import { useStrava } from '../../context/StravaContext'
-import { loadSeason, saveSeasonDates, saveSeasonPlan, addRace, updateRace, removeRace } from '../../services/seasonApi'
+import { loadSeason, saveSeasonDates, saveSeasonPlan, startNextSeason, addRace, updateRace, removeRace } from '../../services/seasonApi'
 import { loadWorkouts, addWorkout, updateWorkout, removeWorkout } from '../../services/workoutsApi'
-import { createPlan, loadActivePlan, removePlan } from '../../services/plansApi'
+import { createPlan, loadActivePlan, removePlan, saveCtlTarget } from '../../services/plansApi'
 import PlanFileGuide from './calendar/PlanFileGuide'
 import CalendarHeader from './calendar/CalendarHeader'
 import PlanUpload from './calendar/upload/PlanUpload'
 import BuildMyPlan from './calendar/build/BuildMyPlan'
+import { planRemoval } from './calendar/planProgress'
 import { loadDay, saveDay } from '../../services/scheduleApi'
-import { loadRides } from '../../services/ridesApi'
-import { toIsoDate, todayIso } from '../../lib/dates'
-import { getWhoopStatus, getWhoopRecovery, connectWhoop, WHOOP_DISCONNECTED } from '../../services/whoopApi'
-import { syncWhoopDays } from '../../services/recoveryApi'
+import { loadRides, RIDES_CHANGED } from '../../services/ridesApi'
+import { toIsoDate } from '../../lib/dates'
+import { useToday } from '../../hooks/useToday'
+import { loadRecoveryDays } from '../../services/recoveryApi'
+import { useWearable } from './useWearable'
 import AnalyticsSection from '../analytics/AnalyticsSection'
 import ActivityDetailModal from './ActivityDetailModal'
 import WeeklyCalendar from './calendar/WeeklyCalendar'
 import OverviewTab from './overview/OverviewTab'
+import { BASELINE_DAYS } from './overview/readiness'
+import { addDays, pmcSeries } from '../../lib/pmc'
+import { GO_OVERVIEW } from '../../lib/nav'
 import CoachPanel from './coach/CoachPanel'
 import GettingStarted from './GettingStarted'
-import { useGoogleCalendar } from './useGoogleCalendar'
+import { useCalendars } from './useCalendars'
+import { useTimeOff } from './useTimeOff'
+import { calendarNotes } from './overview/planAdjust'
 import SeasonViewModal from './season/SeasonViewModal'
 import { seasonPlan, usualWeek } from './season/seasonPlan'
 import { raceForecasts } from './season/raceForecast'
 
 const TABS = ['Overview', 'Training & Racing Calendar', 'Analytics']
+// The tabs the first-sign-in tour points at (CIQ-191, lib/tour.js).
+const TOUR_TARGET = { 'Training & Racing Calendar': 'tab-calendar', Analytics: 'tab-analytics' }
 
 export default function AthleteSection() {
   const { profile, updateProfile } = useProfile()
@@ -37,6 +46,12 @@ export default function AthleteSection() {
   const [activeTab, setActiveTab]       = useState('Overview')
   const [analyticsTab, setAnalyticsTab] = useState('Load')     // the Analytics tab to open on
   const [coachOpen, setCoachOpen]       = useState(false)      // the coach chat (CIQ-72)
+  const [homeTick, setHomeTick]         = useState(0)          // the nav logo was clicked here (CIQ-187)
+  useEffect(() => {
+    const home = () => { setActiveTab('Overview'); setAnalyticsTab('Load'); setHomeTick(n => n + 1) }
+    window.addEventListener(GO_OVERVIEW, home)
+    return () => window.removeEventListener(GO_OVERVIEW, home)
+  }, [])
   const [seasonData, setSeasonData]     = useState({ season: null, races: [] }) // season: { id, start, end } | null
   const [dataError, setDataError]   = useState(null)
   const [showSeasonDateModal, setShowSeasonDateModal] = useState(false) // false | the tab to open on
@@ -44,11 +59,9 @@ export default function AthleteSection() {
   const [ridesStatus, setRidesStatus]   = useState('loading') // 'loading' | 'ready' | 'saved' | 'error'
   const [ridesFtp, setRidesFtp]         = useState(null)      // the FTP the loaded rides were scored with
   const ridesRequest = useRef(0)
-  const [todayDate]                     = useState(todayIso) // fixed for the session (see Known gaps)
-  const [today, setToday]               = useState(null)    // today's schedule day; null until loaded
-  const [todayStatus, setTodayStatus]   = useState('loading') // 'loading' | 'ready' | 'error'
-  const [todayReload, setTodayReload]   = useState(0)
+  const todayDate                       = useToday() // moves on at midnight (CIQ-134)
   const todayRef  = useRef(null)
+  const todayLoads = useRef(0)
   const daySaves  = useRef(Promise.resolve())
   const [workouts, setWorkouts]         = useState({}) // planned bike / gym / plan items by date
   const [trainingPlan, setTrainingPlan] = useState(undefined) // the active training plan (CIQ-85) | null (none) | undefined (loading)
@@ -60,54 +73,14 @@ export default function AthleteSection() {
   const [legacyEvents, setLegacyEvents] = useState([]) // races found in the old workouts file
   const [activityModal, setActivityModal] = useState(null) // { all: [...], primary: {...}, ... }
 
-  // Whoop live data — null = not connected / not yet fetched
-  const [whoopStatus, setWhoopStatus] = useState({ connected: false, checked: false })
-  const [whoopLive,   setWhoopLive]   = useState(null)
-  const [whoopError,  setWhoopError]  = useState(null)
-  const [whoopLoadFailed, setWhoopLoadFailed] = useState(false)
-
-  // On mount: check for OAuth redirect (?whoop=connected or ?whoop_error=...) + fetch status
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search)
-    const oauthError = params.get('whoop_error')
-    if (oauthError) {
-      setWhoopError(decodeURIComponent(oauthError))
-      window.history.replaceState({}, '', window.location.pathname)
-    } else if (params.get('whoop') === 'connected') {
-      window.history.replaceState({}, '', window.location.pathname)
-    }
-    getWhoopStatus().then(status => {
-      setWhoopStatus(status)
-      if (!status.connected) return
-      fetchWhoopRecovery()
-      // Save recent days to recovery_days (180 days the first time) so past days keep their
-      // recovery. Background work: a failure only means past days stay as last saved.
-      syncWhoopDays(userId).catch(err => console.warn('Whoop days not saved:', err.message))
-    }).catch(() => setWhoopStatus({ connected: false }))
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Disconnected here or from Settings.
-  useEffect(() => {
-    function onDisconnected() {
-      setWhoopStatus({ connected: false })
-      setWhoopLive(null)
-      setWhoopLoadFailed(false)
-    }
-    window.addEventListener(WHOOP_DISCONNECTED, onDisconnected)
-    return () => window.removeEventListener(WHOOP_DISCONNECTED, onDisconnected)
-  }, [])
-
-  function fetchWhoopRecovery() {
-    setWhoopLoadFailed(false)
-    getWhoopRecovery()
-      .then(data => setWhoopLive(data))
-      .catch(() => setWhoopLoadFailed(true))
-  }
+  // This morning's wearable values (Whoop live, or the Apple Health Shortcut's day, CIQ-168).
+  const { whoopStatus, whoopLive, whoopLoadFailed, whoopError, setWhoopError, fetchWhoopRecovery } = useWearable(userId, todayDate, profile.healthSource)
 
   // TSS is scored with the athlete's FTP, so a new FTP means rescoring every ride.
+  // A new day (CIQ-134) reads up to the new today.
   useEffect(() => {
     refreshActivities()
-  }, [profile.ftp]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [profile.ftp, todayDate]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Strava rides are read from the database, so reload once a Strava import finishes.
   // A disconnect deletes the rides saved from Strava (CIQ-40), so reload then too.
@@ -120,6 +93,12 @@ export default function AthleteSection() {
   useEffect(() => {
     if (stravaRemovedAt) refreshActivities()
   }, [stravaRemovedAt]) // eslint-disable-line react-hooks/exhaustive-deps
+  // A history import (CIQ-148) saved rides: read them again.
+  useEffect(() => {
+    const reload = () => refreshActivities()
+    window.addEventListener(RIDES_CHANGED, reload)
+    return () => window.removeEventListener(RIDES_CHANGED, reload)
+  }, [userId, profile.ftp]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function refreshActivities() {
     const today = new Date()
@@ -142,7 +121,6 @@ export default function AthleteSection() {
 
   // Season and races are saved first, then shown; a failed save shows a banner and changes nothing.
   useEffect(() => {
-    setDataError(null)
     let current = true
     loadSeason(userId)
       .then(data => { if (current) { setSeasonData(data); setSeasonLoaded(true) } })
@@ -151,43 +129,60 @@ export default function AthleteSection() {
       .then(data => { if (current) { setWorkouts(data.workouts); setLegacyEvents(data.legacyEvents) } })
       .catch(err => { if (current) setDataError(err.message) })
     loadActivePlan(userId)
-      .then(plan => { if (current) setTrainingPlan(plan) })
+      .then(plan => { if (current) { setTrainingPlan(plan); openPlanStart(plan) } })
       .catch(err => { if (current) setDataError(err.message) })
     return () => { current = false }
   }, [userId])
 
-  // Today's schedule, bedtime and modifiers.
+  // The last 30 days of saved wearable recovery: readiness reads this morning's recovery
+  // against the rider's own usual (CIQ-123), Why? reads HRV / resting HR / sleep against it.
+  // Optional: without it the wearable is read against a typical recovery.
+  const [recoveryHistory, setRecoveryHistory] = useState(null)
   useEffect(() => {
     let current = true
-    setTodayStatus('loading')
-    loadDay(userId, todayDate)
-      .then(day => { if (current) { todayRef.current = day; setToday(day); setTodayStatus('ready') } })
-      .catch(() => { if (current) setTodayStatus('error') })
+    loadRecoveryDays(userId, addDays(todayDate, -BASELINE_DAYS), addDays(todayDate, -1), profile.healthSource)
+      .then(days => { if (current) setRecoveryHistory(days) })
+      .catch(() => {})
     return () => { current = false }
-  }, [userId, todayDate, todayReload])
+  }, [userId, todayDate, profile.healthSource])
+
+  // Today's schedule, bedtime and modifiers. Nothing saves until the day is loaded (a new day
+  // at midnight, CIQ-134); the day before stays on screen meanwhile.
+  const todayLoad = useLoad(`${userId}|${todayDate}`, () => {
+    const load = ++todayLoads.current
+    todayRef.current = null
+    return loadDay(userId, todayDate).then(day => {
+      if (load === todayLoads.current) todayRef.current = day
+      return day
+    })
+  }, { keep: true })
+  const today = todayLoad.value ?? null // today's schedule day; null until loaded
+  const todayStatus = todayLoad.status === 'idle' ? 'loading' : todayLoad.status // 'loading' | 'ready' | 'error'
 
   // Saves run one after another, each on top of the last saved day, so quick edits can't
   // overwrite each other. A failed save shows the banner and leaves the day as it was.
   // patch may be a function of the latest saved day (→ patch, or null to save nothing).
   const handleSaveToday = patch => {
     daySaves.current = daySaves.current.then(() => saveData(async () => {
+      if (!todayRef.current) return // still loading: never saved onto the day before
       const p = typeof patch === 'function' ? patch(todayRef.current) : patch
       if (!p) return
       const saved = await saveDay(userId, { ...todayRef.current, ...p })
       todayRef.current = saved
-      setToday(saved)
+      todayLoad.set(saved)
     }))
     return daySaves.current
   }
 
-  const gcal = useGoogleCalendar({ todayDate, todayReady: todayStatus === 'ready', saveToday: handleSaveToday })
+  const calendars = useCalendars({ userId, todayDate, today, todayReady: todayStatus === 'ready', saveToday: handleSaveToday, timezone: profile?.timezone })
 
   // Races from the old workouts file join the race list once, unless already there.
+  const legacyAdded = useRef(false)
   useEffect(() => {
-    if (!seasonLoaded || !legacyEvents.length) return
+    if (!seasonLoaded || !legacyEvents.length || legacyAdded.current) return
+    legacyAdded.current = true
     const have = new Set(seasonData.races.map(r => `${r.date}|${r.name.trim().toLowerCase()}`))
     for (const e of legacyEvents) if (!have.has(`${e.date}|${e.name.trim().toLowerCase()}`)) handleAddRace(e)
-    setLegacyEvents([])
   }, [seasonLoaded, legacyEvents]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function saveData(action) {
@@ -201,14 +196,27 @@ export default function AthleteSection() {
   const plan = useMemo(() => seasonPlan(seasonData), [seasonData])
   const rideLoads = useMemo(() => Object.entries(activityByDate).flatMap(([date, rides]) => rides.map(r => ({ date, est_tss: r.est_tss }))), [activityByDate])
   const usual = useMemo(() => usualWeek(rideLoads, todayDate), [rideLoads, todayDate])
+  // Today's fitness, for the target CTL and its path (CIQ-184); null until the rides are in.
+  const todayCtl = useMemo(() => (['ready', 'saved'].includes(ridesStatus) ? pmcSeries(rideLoads, todayDate).at(-1)?.ctl ?? null : null), [ridesStatus, rideLoads, todayDate])
   // Race-day form for each upcoming race (CIQ-37), from today's fitness and the planned load.
-  const forecasts = useMemo(() => raceForecasts({ races: seasonData.races, workouts, weeks: plan.weeks, rides: rideLoads, day: todayDate }),
-    [seasonData.races, workouts, plan, rideLoads, todayDate])
+  // The plan around time off (CIQ-182): what every screen reads as planned (the calendar shows the
+  // plan as written, with the changes marked).
+  const timeOff = useTimeOff({ userId, todayDate, today, saveToday: handleSaveToday, workouts, races: seasonData.races, trainingPlan })
+  const planned = timeOff.plan.workouts
+  const updateTimeOff = (ep, change) => saveData(() => timeOff.update(ep, change))
+  const timeOffNotes = useMemo(() => calendarNotes(timeOff.plan), [timeOff.plan])
+  const forecasts = useMemo(() => raceForecasts({ races: seasonData.races, workouts: planned, weeks: plan.weeks, rides: rideLoads, day: todayDate }),
+    [seasonData.races, planned, plan, rideLoads, todayDate])
   // The season plan (CIQ-36) is computed from the season and races, so it re-plans whenever
   // they change; only its settings and week edits are saved. → true when saved.
   const handleSaveSeasonPlan = plan => saveData(async () => {
     const season = await saveSeasonPlan(userId, seasonData.season, plan)
     setSeasonData(prev => ({ ...prev, season }))
+    return true
+  }).then(ok => ok === true)
+  const handleStartNextSeason = next => saveData(async () => { // CIQ-144: the old season stays, as past
+    const season = await startNextSeason(userId, next)
+    setSeasonData(prev => ({ ...prev, season, pastSeasons: [...(prev.pastSeasons ?? []), prev.season].filter(Boolean) }))
     return true
   }).then(ok => ok === true)
   const handleAddRace = race => saveData(async () => {
@@ -243,12 +251,20 @@ export default function AthleteSection() {
     setWorkouts(prev => ({ ...prev, [date]: (prev[date] ?? []).filter(w => w.id !== id) }))
     return true
   })
-  // Remove plan (CIQ-85): its sessions from today on go, earlier ones stay. → true | undefined
+  // Remove plan (CIQ-85, CIQ-213): its sessions from today on go (from tomorrow once today's is
+  // ridden, planRemoval()), earlier ones stay. → true | undefined
   const handleRemovePlan = () => saveData(async () => {
     const planId = trainingPlan.id
-    await removePlan(userId, planId, todayDate)
-    setWorkouts(prev => Object.fromEntries(Object.entries(prev).map(([d, items]) => [d, d < todayDate ? items : items.filter(w => w.planId !== planId)])))
+    const { from } = planRemoval({ plan: trainingPlan, workouts, activityByDate, today: todayDate })
+    await removePlan(userId, planId, from)
+    setWorkouts(prev => Object.fromEntries(Object.entries(prev).map(([d, items]) => [d, d < from ? items : items.filter(w => w.planId !== planId)])))
     setTrainingPlan(null)
+    return true
+  })
+  // The plan's target CTL path (CIQ-184), set or cleared from the plan bar. → true when saved.
+  const handleSaveCtlTarget = path => saveData(async () => {
+    const ctlTarget = await saveCtlTarget(userId, trainingPlan.id, path)
+    setTrainingPlan(p => ({ ...p, ctlTarget }))
     return true
   })
   // Upload my plan (CIQ-87): the plan and its sessions are saved in one step, then shown on the
@@ -276,18 +292,16 @@ export default function AthleteSection() {
 
   // The flow the rider picked at first sign-in (CIQ-102: Build my plan / Upload my plan), opened
   // once the plan has loaded and there isn't one, then cleared so it doesn't open again.
-  const planStart = profile.onboarding?.planStart ?? null
-  const planStartHandled = useRef(false)
-  useEffect(() => {
-    if (!planStart || trainingPlan === undefined || planStartHandled.current) return
-    planStartHandled.current = true
-    if (trainingPlan === null) {
+  const openPlanStart = useEffectEvent(plan => {
+    const planStart = profile.onboarding?.planStart ?? null
+    if (!planStart) return
+    if (plan === null) {
       setActiveTab('Training & Racing Calendar')
       if (planStart === 'build') setShowBuildPlan(true)
       else setShowPlanUpload(true)
     }
     updateProfile({ onboarding: { ...profile.onboarding, planStart: null } }).catch(() => {})
-  }, [planStart, trainingPlan, profile.onboarding, updateProfile])
+  })
   const planOverlays = (
     <>
       {showBuildPlan && (
@@ -296,7 +310,7 @@ export default function AthleteSection() {
           onBuilt={draft => { setShowBuildPlan(false); setBuiltPlan(draft); setShowPlanUpload(true) }} />
       )}
       {showPlanUpload && (
-        <PlanUpload races={seasonData.races ?? []} workouts={workouts} today={todayDate} built={builtPlan} onSave={handleCreatePlan}
+        <PlanUpload races={seasonData.races ?? []} workouts={workouts} today={todayDate} built={builtPlan} ctl={todayCtl} onSave={handleCreatePlan}
           onClose={() => { setShowPlanUpload(false); setBuiltPlan(null) }} onOpenGuide={() => setShowPlanGuide(true)} onBuildPlan={openBuildPlan} />
       )}
       {showPlanGuide && <PlanFileGuide onClose={() => setShowPlanGuide(false)} onBuildPlan={openBuildPlan} />}
@@ -305,25 +319,11 @@ export default function AthleteSection() {
 
   const coachButton = (
     <>
-      <button onClick={() => setCoachOpen(true)} className="shrink-0 rounded px-3 sm:px-3.5 py-1.5 text-sm font-semibold" aria-label="Ask the coach"
+      <button onClick={() => setCoachOpen(true)} data-tour="coach" className="shrink-0 rounded px-3 sm:px-3.5 py-1.5 text-sm font-semibold" aria-label="Ask the coach"
         style={{ border: '1px solid rgb(var(--rgb-blue) / 0.4)', color: 'var(--color-blue-text)', backgroundColor: 'var(--color-surface)' }}><span className="sm:hidden">Coach</span><span className="hidden sm:inline">Ask the coach</span></button>
       <CoachPanel open={coachOpen} onClose={() => setCoachOpen(false)}
         onGo={key => (key === 'overview' ? setActiveTab('Overview') : key === 'calendar' ? setActiveTab('Training & Racing Calendar') : (setAnalyticsTab(key), setActiveTab('Analytics')))} />
     </>
-  )
-
-  const pageHeader = (
-    <div className="flex items-end justify-between mb-6">
-      <div className="flex items-center gap-3">
-        <Avatar firstName={profile.firstName} lastName={profile.lastName} avatarUrl={profile.avatarUrl} size={52} />
-        <div>
-          <p className="section-title mb-1">Athlete</p>
-          <h1 className="text-2xl font-semibold">{`${profile.firstName} ${profile.lastName}`.trim() || 'Your profile'}</h1>
-          <RaceCategoryBadges categories={profile.raceCategories} />
-        </div>
-      </div>
-      {coachButton}
-    </div>
   )
 
   const tabButtons = (
@@ -333,6 +333,7 @@ export default function AthleteSection() {
           key={tab}
           role="tab"
           aria-selected={activeTab === tab}
+          data-tour={TOUR_TARGET[tab]}
           onClick={() => { setActiveTab(tab); setAnalyticsTab('Load') }}
           className={`tab-pill whitespace-nowrap -mb-px ${activeTab === tab ? 'active' : ''}`}
         >
@@ -342,17 +343,15 @@ export default function AthleteSection() {
     </>
   )
 
-  const subTabs = (
-    <div className="flex items-center gap-6 mb-6 overflow-x-auto" style={{ borderBottom: 'var(--border)' }} role="tablist">
-      {tabButtons}
-    </div>
-  )
-
-  // On the calendar the page top is one row (tabs + Ask the coach), so the calendar starts high (CIQ-101).
-  const calendarTop = (
-    <div className="flex items-end justify-between gap-4 mb-3" style={{ borderBottom: 'var(--border)' }}>
+  // The page top is one row on every tab (tabs, the rider's race categories, Ask the coach), in the
+  // same place, so switching tabs never moves the tabs (CIQ-121); the calendar starts high (CIQ-101).
+  const pageTop = (
+    <div className="flex items-end justify-between gap-4 mb-4" style={{ borderBottom: 'var(--border)' }}>
       <div className="flex items-center gap-6 overflow-x-auto" role="tablist">{tabButtons}</div>
-      <div className="pb-1.5 shrink-0">{coachButton}</div>
+      <div className="pb-1.5 shrink-0 flex items-center gap-3">
+        <RaceCategoryBadges categories={profile.raceCategories} className="hidden md:flex" />
+        {coachButton}
+      </div>
     </div>
   )
 
@@ -368,10 +367,9 @@ export default function AthleteSection() {
 
   if (activeTab === 'Analytics') {
     return (
-      <div className="max-w-6xl w-full mx-auto px-6 pt-6">
-        {pageHeader}
-        {subTabs}
-        <AnalyticsSection key={analyticsTab} embedded initialTab={analyticsTab} />
+      <div className="max-w-6xl w-full mx-auto px-6 pt-4">
+        {pageTop}
+        <AnalyticsSection key={analyticsTab} embedded initialTab={analyticsTab} timeOffPlan={timeOff.plan} ctlTarget={trainingPlan?.ctlTarget ?? null} />
       </div>
     )
   }
@@ -381,22 +379,26 @@ export default function AthleteSection() {
       <div className="sm:h-full flex flex-col sm:overflow-hidden">
         {/* Static: header + tabs + season arc — constrained width (on a phone the page scrolls past them) */}
         <div className="shrink-0 max-w-6xl w-full mx-auto px-6 pt-4">
-          {calendarTop}
+          {pageTop}
           {seasonBanner}
           {ridesStatus !== 'ready' && (
             <div className="mb-4"><RidesStatus status={ridesStatus} onRetry={refreshActivities} /></div>
           )}
           <CalendarHeader seasonData={seasonData} plan={plan} forecasts={forecasts} trainingPlan={trainingPlan}
-            workouts={workouts} activityByDate={activityByDate} today={todayDate}
+            workouts={workouts} activityByDate={activityByDate} today={todayDate} usual={usual} onStartNextSeason={handleStartNextSeason}
             onOpenSeason={() => setShowSeasonDateModal('my_races')} onEditPlan={() => setShowSeasonDateModal('plan')}
+            ctl={todayCtl} onSaveCtlTarget={handleSaveCtlTarget}
             onRemovePlan={handleRemovePlan} onBuildPlan={openBuildPlan} onUploadPlan={() => setShowPlanUpload(true)}
             onPlanGuide={() => setShowPlanGuide(true)} />
         </div>
         {/* Calendar fills the remaining height, full width; on a phone it's one screen tall below the nav */}
         <div className="h-[calc(100dvh-56px)] shrink-0 sm:h-auto sm:flex-1 sm:shrink overflow-hidden px-4 pb-4">
           <WeeklyCalendar
+            todayDate={todayDate}
             seasonData={seasonData}
             seasonWeeks={plan.weeks}
+            trainingPlan={trainingPlan}
+            recoveryHistory={recoveryHistory}
             activityByDate={activityByDate}
             athleteFtp={profile.ftp}
             today={today}
@@ -405,10 +407,11 @@ export default function AthleteSection() {
             onUpdateRace={handleUpdateRace}
             onRemoveRace={handleRemoveRace}
             workouts={workouts}
+            timeOffNotes={timeOffNotes}
             onAddWorkout={handleAddWorkout}
             onUpdateWorkout={handleUpdateWorkout}
             onRemoveWorkout={handleRemoveWorkout}
-            scheduleBlocks={today?.blocks ?? []}
+            booked={calendars.booked}
             onActivitySelect={day => setActivityModal(day)}
             onActivitiesChanged={refreshActivities}
           />
@@ -416,7 +419,7 @@ export default function AthleteSection() {
         {showSeasonDateModal && (
           <SeasonViewModal
             season={seasonData.season}
-            races={seasonData.races ?? []}
+            races={seasonData.races ?? []} pastSeasons={seasonData.pastSeasons}
             initialTab={showSeasonDateModal}
             forecasts={forecasts}
             usual={usual}
@@ -431,24 +434,23 @@ export default function AthleteSection() {
         )}
         {planOverlays}
         {activityModal && (
-          <ActivityDetailModal day={activityModal} ftp={ridesFtp} onClose={() => setActivityModal(null)} />
+          <ActivityDetailModal day={activityModal} ftp={ridesFtp} onClose={() => setActivityModal(null)} onBikeChange={refreshActivities} />
         )}
       </div>
     )
   }
 
   return (
-    <div className="max-w-6xl mx-auto px-6 py-6">
-      {pageHeader}
-      {subTabs}
+    <div className="max-w-6xl w-full mx-auto px-6 pt-4 pb-6">
+      {pageTop}
       {seasonBanner}
-      {gcal.connectError && (
+      {calendars.connectError && (
         <div
           className="mb-4 px-4 py-3 rounded-xl text-sm flex items-center justify-between"
           style={{ backgroundColor: 'rgb(var(--rgb-bad) / 0.1)', color: 'var(--color-bad-text)', border: '0.5px solid rgb(var(--rgb-bad) / 0.25)' }}
         >
-          <span><strong>Google Calendar connection failed:</strong> {gcal.connectError}</span>
-          <button onClick={gcal.clearConnectError} className="ml-4 opacity-60 hover:opacity-100">✕</button>
+          <span><strong>Google Calendar connection failed:</strong> {calendars.connectError}</span>
+          <button onClick={calendars.clearConnectError} className="ml-4 opacity-60 hover:opacity-100">✕</button>
         </div>
       )}
       {whoopError && (
@@ -471,15 +473,22 @@ export default function AthleteSection() {
       )}
       {activeTab === 'Overview' && (
         <OverviewTab
+          homeTick={homeTick}
           todayDate={todayDate}
           today={today}
           todayStatus={todayStatus}
-          onRetryToday={() => setTodayReload(n => n + 1)}
+          onRetryToday={todayLoad.reload}
           onSaveToday={handleSaveToday}
-          calendarSync={gcal.connected ? gcal : null}
-          workouts={workouts}
+          calendarSync={calendars.connected ? calendars : null}
+          booked={calendars.booked}
+          workouts={planned}
+          timeOff={{ ...timeOff, update: updateTimeOff }}
           activityByDate={activityByDate}
           races={seasonData.races ?? []}
+          forecasts={forecasts}
+          trainingPlan={trainingPlan}
+          seasonWeeks={plan.weeks}
+          recoveryHistory={recoveryHistory}
           onOpenCalendar={() => setActiveTab('Training & Racing Calendar')}
           onOpenAnalytics={tab => { setAnalyticsTab(tab); setActiveTab('Analytics') }}
           onAddWorkout={handleAddWorkout}
@@ -490,7 +499,6 @@ export default function AthleteSection() {
           whoopLive={whoopLive}
           whoopLoadFailed={whoopLoadFailed}
           onRetryWhoop={fetchWhoopRecovery}
-          onConnectWhoop={() => connectWhoop().catch(err => setWhoopError(err.message))}
         />
       )}
       {planOverlays}

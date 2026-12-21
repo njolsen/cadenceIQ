@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useAuth } from '../../context/AuthContext'
-import { isAdmin, loadTesters } from '../../services/testersApi'
+import { loadTesters } from '../../services/testersApi'
 import { loadFeedback, setFeedbackStatus } from '../../services/feedbackApi'
 
 const when = iso => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
@@ -10,12 +9,8 @@ const pill = { backgroundColor: 'rgb(var(--rgb-ink) / 0.05)', color: 'var(--colo
 // picture and where it was sent from; Mark done keeps the list to what's still open.
 // Admins only (app_admins). The same rows are what Claude reads in the weekly review.
 export default function FeedbackInbox() {
-  const { user } = useAuth()
-  const [admin, setAdmin] = useState(false)
   const [state, setState] = useState({ status: 'loading', items: [], names: {}, error: null })
   const [showDone, setShowDone] = useState(false)
-
-  useEffect(() => { isAdmin(user?.id).then(setAdmin).catch(() => setAdmin(false)) }, [user?.id])
 
   const reload = useCallback(async () => {
     try {
@@ -26,9 +21,7 @@ export default function FeedbackInbox() {
       setState(s => ({ ...s, status: 'error', error: err.message }))
     }
   }, [])
-  useEffect(() => { if (admin) reload() }, [admin, reload])
-
-  if (!admin) return null
+  useEffect(() => { reload() }, [reload])
 
   async function mark(item, status) {
     try {
@@ -69,7 +62,7 @@ export default function FeedbackInbox() {
               <div className="flex-1 min-w-0">
                 <p className="text-[12px] whitespace-pre-wrap break-words">{f.note}</p>
                 <p className="text-[10px] mt-1" style={{ color: 'var(--color-text-muted)' }}>
-                  {state.names[f.user_id] ?? 'A rider'} · {when(f.created_at)} · {f.page || '/'} · {f.viewport}{f.app_version ? ` · ${f.app_version}` : ''}
+                  {state.names[f.user_id] ?? 'A rider'} · {when(f.created_at)} · {f.page || '/'} · {f.viewport}{f.app_version ? ` · ${f.app_version}` : ''}{f.tier ? ` · ${f.tier[0].toUpperCase()}${f.tier.slice(1)}` : ''}
                 </p>
               </div>
             </div>

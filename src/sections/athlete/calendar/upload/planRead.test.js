@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { editSession, parseDate, parseDuration, parseStructure, placePlan, readPlan } from './planRead'
+import { addFtpTest, editSession, missingFtpTest, parseDate, parseDuration, parseStructure, placePlan, readPlan } from './planRead'
 
 const HEAD = ['type', 'week', 'day', 'date', 'title', 'sport', 'duration', 'structure', 'key', 'tss', 'notes']
 const row = o => HEAD.map(h => o[h] ?? '')
@@ -106,5 +106,31 @@ describe('placePlan', () => {
     const p = placePlan(plan, { startDate: '2026-12-14', today: '2026-12-09', races, workouts, keepExisting: false })
     expect(p.toAdd.map(a => a.date)).toEqual(['2026-12-14', '2026-12-16', '2026-12-26', '2026-12-27'])
     expect(p.clashes).toEqual([])
+  })
+})
+
+describe('FTP test (CIQ-138)', () => {
+  const plan = rows => readPlan([HEAD, ...rows.map(row)])
+  const easy = (week, day) => ({ week, day, title: 'Easy spin', duration: '1:00', structure: '60m Z1' })
+
+  it('is missing only without an FTP and without a test in the first 2 weeks', () => {
+    const none = plan([easy('1', 'Mon'), easy('3', 'Tue'), { ...easy('3', 'Wed'), title: 'FTP test' }])
+    expect(missingFtpTest(none, null)).toBe(true)
+    expect(missingFtpTest(none, 250)).toBe(false)
+    const wk2 = plan([easy('1', 'Mon'), { ...easy('2', 'Wed'), title: 'Ramp test' }])
+    expect(missingFtpTest(wk2, null)).toBe(false)
+  })
+  it('adds a key ramp test on the first free day of week 1', () => {
+    const draft = addFtpTest(plan([easy('1', 'Mon'), easy('1', 'Tue'), easy('2', 'Wed')]))
+    const test = draft.sessions.at(-1)
+    expect(test).toMatchObject({ week: 1, day: 2, planWeek: 1, key: true, minutes: 40, issues: [], ftpTest: true })
+    expect(test.ref).toBe(Math.max(...draft.sessions.slice(0, -1).map(s => s.ref)) + 1)
+    expect(missingFtpTest(draft, null)).toBe(false)
+    const placed = placePlan(draft, { startDate: '2026-12-14', today: '2026-12-14' })
+    expect(placed.toAdd.find(a => a.date === '2026-12-16').item).toMatchObject({ keySession: true })
+  })
+  it('uses the file\'s dates in a dated plan', () => {
+    const draft = addFtpTest(readPlan([['date', 'title', 'duration', 'structure', 'notes'], ['2026-12-14', 'Easy', '1:00', '60m Z1', '']]))
+    expect(draft.sessions.at(-1)).toMatchObject({ date: '2026-12-15', planWeek: 1, key: true })
   })
 })

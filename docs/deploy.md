@@ -36,20 +36,30 @@ Supabase key with that prefix is the publishable one.
 | `SUPABASE_SECRET_KEY` | Supabase → API Keys → **Secret** key | API only: never a `VITE_` variable |
 | `WHOOP_CLIENT_ID`, `WHOOP_CLIENT_SECRET` | developer.whoop.com app | API |
 | `WHOOP_REDIRECT_URI` | `https://<your-domain>/auth/whoop/callback` | API |
+| `OURA_CLIENT_ID`, `OURA_CLIENT_SECRET`, `OURA_REDIRECT_URI` | the Oura API app (CIQ-170, see Oura Ring below); redirect `https://<your-domain>/auth/oura/callback` | API |
 | `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` | strava.com/settings/api | API |
 | `STRAVA_REDIRECT_URI` | `https://<your-domain>/auth/strava/callback` | API |
+| `STRAVA_ATHLETE_LIMIT` (optional, not secret) | the athlete capacity on strava.com/settings/api ("My API Application"; 1 until Strava reviews the app, CIQ-139). Once that many riders are connected, the others see Garmin / .fit upload instead of Connect (CIQ-140). Unset: Connect always shows, with a note on Strava's limit. Raise it when Strava raises the capacity | API |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google Cloud OAuth client (see "Google Calendar" below) | API |
 | `GOOGLE_REDIRECT_URI` | `https://<your-domain>/auth/google/callback` | API |
+| `GARMIN_CLIENT_ID`, `GARMIN_CLIENT_SECRET` | Garmin developer portal → Apps (see "Garmin Connect" below); Sensitive, Production only | API |
+| `GARMIN_REDIRECT_URI` | `https://<your-domain>/auth/garmin/callback` | API |
 | `FRONTEND_ORIGIN` | `https://<your-domain>` | API: where OAuth callbacks send the rider back |
 | `OAUTH_STATE_SECRET` | 32+ random characters (`openssl rand -hex 32`) | API: signs the OAuth state |
 | `TOKEN_ENCRYPTION_KEY` | 64 hex characters (`openssl rand -hex 32`), **the same** in `.env` and the GitHub Actions secret | API + nightly job: encrypts OAuth tokens in the database (see below) |
 | `VITE_CONTACT_EMAIL` | `privacy@<your-domain>` (CIQ-104): the address shown on /privacy and /terms for questions and data requests (without it they point to the Feedback button) | frontend |
-| `MAX_TESTERS` | optional, default `10` | API: the rider limit before the sign-up switch is first saved (CIQ-28; after that, Settings → Beta testers) |
+| `MAX_TESTERS` | optional, default `10` | API: the rider limit before the sign-up switch is first saved (CIQ-28; after that, Settings → Admin → Beta testers) |
 | `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile widget's **secret key** (see "Sign-up from the landing page") | API only: checks the robot test; without it sign-up stays closed |
 | `VITE_TURNSTILE_SITE_KEY` | the same widget's **site key** | browser (build time): shows the robot test |
 | `ANTHROPIC_API_KEY` | leave unset until the owner approves AI spending (CIQ-75; see "The AI coach") | API only, **Sensitive**: the coach's key to Claude. Never a `VITE_` variable |
-| `COACH_MODEL` | optional, default `claude-opus-5-5` (also `claude-sonnet-5-5`, `claude-haiku-5-5`) | API: the coach's model; one the server has no price for keeps the coach off |
-| `PLAN_MODEL` | optional, default `claude-sonnet-5-5` | API: the model that reads plan files and builds plans (CIQ-88 / CIQ-93) |
+| `STORY_MODEL` | optional, default `claude-haiku-5-5` (low effort) | API: the Overview's wording (CIQ-71, CIQ-151) |
+| `CHAT_MODEL` | optional, default `claude-sonnet-5-5` (low effort) | API: the coach chat's bigger model, for questions handed over (CIQ-72, CIQ-151, CIQ-153) |
+| `CHAT_FIRST_MODEL` | optional, default `claude-haiku-5-5` (low effort) | API: where every chat question starts (CIQ-153); it hands over to `CHAT_MODEL` for long stretches of data, plan changes, race strategy or when it asks to. The same as `CHAT_MODEL` = one model |
+| `REVIEW_MODEL` | optional, default `claude-sonnet-5-5` (medium effort) | API: the weekly review (CIQ-74, CIQ-151) |
+| `PLAN_MODEL` | optional, default `claude-sonnet-5-5` (medium effort) | API: reading plan files and building plans (CIQ-88 / CIQ-93) |
+| `PEAK_CHAT_MODEL` / `PEAK_REVIEW_MODEL` / `PEAK_PLAN_MODEL` | optional, default `claude-opus-5-5` (same efforts) | API: Peak riders' bigger chat model, weekly review and plans (CIQ-160, `TIER_JOBS`). Free and Base use the settings above; every chat question still starts on `CHAT_FIRST_MODEL`. The nightly workflow doesn't pass it, so overnight Peak reviews use the default |
+
+Each AI job has its own model (CIQ-151, `JOBS` in `server/coachLimits.cjs`, which also sets each job's effort); a model the server has no price for keeps that job off. `COACH_MODEL` is gone. Settings → Admin → Beta testers → AI spend this month shows each job's calls, cost and how much of its prompt came from the cache.
 
 `<your-domain>` is the app's own address (ours: `cadenceiqcycling.com`, see "Custom domain"
 below); before a domain exists it's the project's `.vercel.app` address. Set them for
@@ -62,6 +72,15 @@ variable needs a redeploy (it's baked into the build).
   `https://<your-domain>/auth/whoop/callback` (keep the localhost one for local work).
 - **Strava** (strava.com/settings/api): set **Authorization Callback Domain** to
   `<your-domain>`. Strava always allows `localhost` too, so local work keeps working.
+  Then, signed in on the hosted site as the owner, **Settings → Admin → Beta testers → Strava live
+  updates → Turn on** (CIQ-97): it makes the Strava app's one webhook subscription, pointed at
+  `https://<your-domain>/api/strava/webhook`, so a ride deleted in Strava or access removed
+  there leaves CadenceIQ within minutes. No new secret: the verify token is derived from
+  `OAUTH_STATE_SECRET`. Each event is checked with Strava before anything is deleted (events
+  aren't signed). Moving to a new domain: delete the subscription at Strava
+  (`DELETE /push_subscriptions/<id>` with the app's client id and secret) and turn it on again
+  from the new address. Connections made before CIQ-97 get their Strava athlete id on the next
+  Strava sync (one extra request, once).
 - **Google** (Google Cloud → APIs & Services → Credentials → your OAuth client → Authorized
   redirect URIs): add `https://<your-domain>/auth/google/callback` next to the localhost one.
 
@@ -142,20 +161,30 @@ address bounces instead of collecting spam. Enabling it adds Cloudflare's three 
 (`route1/2/3.mx.cloudflare.net`) and a DKIM key for forwarded mail; its SPF include is folded into
 the one SPF record below (a domain may have only one).
 
-**Sending: Resend: not set up yet (CIQ-111, before beta)**; until then Supabase's built-in sender
-handles auth email. The plan: Resend (free tier: 100 emails a day, 3,000 a month), used by Supabase Auth as custom
-SMTP for sign-in links, invites and sign-up emails. Resend's domain setup adds, all DNS only:
-`resend._domainkey` (TXT, its DKIM key: a named selector, so it wins over the `*._domainkey` null
-record) and, on the `send` subdomain, an MX and an SPF record for bounces. Nothing changes at the
-apex for Resend.
+**Sending: Resend (CIQ-111, set up 2026-12-20).** Supabase Auth sends sign-in links, invites and
+sign-up emails through Resend as custom SMTP (free tier: 100 emails a day, 3,000 a month), from
+`no-reply@cadenceiqcycling.com`. Resend's domain (region us-east-1) adds three records, all DNS
+only, added by hand (not Resend's "Auto configure", which would give Resend ongoing access to the
+DNS):
+
+| Record | Name | Value |
+|---|---|---|
+| TXT | `resend._domainkey` | Resend's DKIM key (`p=MIGf…QIDAQAB`): a named selector, so it wins over the `*._domainkey` null record |
+| CNAME | `send` | `send.forge.rmta.net` (bounces; SPF for the return path) |
+| CNAME | `rsend` | `rsend.forge.rmta.net` |
+
+Nothing changes at the apex for Resend. In Resend the domain has **open and click tracking off**
+(tracking rewrites sign-in links and isn't in the privacy policy), **TLS Enforced**, and
+**receiving off** (Cloudflare Email Routing receives). Don't use Resend's "Connect to Supabase"
+integration either: it would give Resend management access to the Supabase account.
 
 | Record | Value after CIQ-104 |
 |---|---|
 | TXT `@` (SPF) | `v=spf1 include:_spf.mx.cloudflare.net -all` (Email Routing's include, still hard fail) |
-| TXT `_dmarc` | `v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s; rua=mailto:<Cloudflare's report address>` |
+| TXT `_dmarc` | `v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s;` (a `rua` report address comes with Cloudflare's DMARC Management, below) |
 
 DMARC stays at `reject`: Resend signs with the domain's own DKIM key, so its mail passes with strict
-alignment, and anything else claiming to be the domain should be refused. Reports (CIQ-111) go to
+alignment (SPF passes for `send.` but isn't aligned under `aspf=s`; DKIM carries DMARC), and anything else claiming to be the domain should be refused. Reports (optional, not on yet) go to
 Cloudflare's **DMARC Management** (Email → DMARC Management), which adds its own address to `rua`
 and shows who sends as the domain; check it after the first emails and monthly (section 9 of
 `docs/security.md`).
@@ -165,11 +194,58 @@ port `465`, username `resend`, password = a Resend API key with **Sending access
 cadenceiqcycling.com** (typed straight into Supabase, kept nowhere else; to rotate, make a new key,
 paste it in Supabase, delete the old one in Resend); sender `no-reply@cadenceiqcycling.com`, name
 `CadenceIQ`. Then Authentication → Rate limits: emails per hour can rise above the built-in
-sender's few (keep it well under Resend's 100 a day).
+sender's few: set to 30 an hour (well under Resend's 100 a day).
 
 **Test after any change:** a sign-in link, a tester invite and (with sign-up on) a landing-page
 sign-up, each to an outside inbox (Gmail is strict): it arrives, isn't in spam, and the message's
 "show original" says SPF, DKIM and DMARC **pass**.
+
+## Garmin Connect (CIQ-39)
+
+The official Garmin Connect Developer Program API (Starter access: up to 1,000 riders, push
+only, no history). Garmin's developer documents are confidential: keep them out of the repo.
+
+1. **Developer portal → Apps**: the app's client ID and secret. Put them straight into Vercel
+   (Production, **Sensitive**) as `GARMIN_CLIENT_ID` / `GARMIN_CLIENT_SECRET`, plus
+   `GARMIN_REDIRECT_URI` = `https://<your-domain>/auth/garmin/callback`. Locally the same in
+   `.env` (redirect defaults to `http://localhost:3001/auth/garmin/callback`). Never in chat, the
+   repo or a `VITE_` variable. Redeploy.
+2. **Redirect URI** in the app's settings: the same `GARMIN_REDIRECT_URI`.
+3. **Endpoint configuration** (apis.garmin.com/tools/endpoints): Settings → Admin → Beta testers →
+   Garmin push addresses → Show addresses. Enter each address for its data type (Activities,
+   Activity details, Deregistrations, User permissions change), set to **push**; leave the rest
+   off. A new domain gets Garmin's security review (24–48 h) before pushes arrive.
+4. Settings → Connections → **Connect** on Garmin Connect, then record a ride and sync the device.
+
+How it works: `server/garmin.cjs` (OAuth 2.0 with PKCE; the verifier is derived from the login's
+nonce cookie, nothing stored), `server/garminPush.cjs` (the pushes; the address holds a key
+derived from `OAUTH_STATE_SECRET`, so changing that secret changes the addresses: re-enter them).
+Disconnect and Delete my account deregister the rider at Garmin, then delete their Garmin rides
+and tokens. Rides show "Garmin <device model>" under the title (Garmin's brand rules).
+
+## Oura Ring (CIQ-170)
+
+Oura's API is free. Until Oura reviews the app, at most 10 riders can connect it.
+
+1. **Register an app** at cloud.ouraring.com → API Applications (signed in with an Oura
+   account): name "CadenceIQ", the privacy and terms links (`https://<your-domain>/privacy`,
+   `/terms`), Redirect URI `https://<your-domain>/auth/oura/callback` (and
+   `http://localhost:3001/auth/oura/callback` for local work). Scope: **daily** only.
+2. Put the client ID and secret into Vercel (Production, **Sensitive** for the secret) as
+   `OURA_CLIENT_ID` / `OURA_CLIENT_SECRET`, plus `OURA_REDIRECT_URI` =
+   `https://<your-domain>/auth/oura/callback`; the same two as **Actions secrets** for the
+   nightly sync; locally in `.env`. Never in chat, the repo or a `VITE_` variable. Redeploy.
+3. Settings → Connections → **Connect** on Oura Ring. The first sync saves the last 180 days.
+4. Log steps 1–2 in `docs/security.md` section 8.
+
+How it works: `server/oura.cjs` (OAuth 2.0, `daily` scope, rotating refresh tokens kept in
+`integration_tokens` like Whoop's). On each Athlete page load the app asks the server to save new
+days (`POST /api/oura/sync`), and the nightly job does the same. Each day = daily readiness
+(→ recovery score), the main sleep (HRV, lowest heart rate, sleep time, efficiency, wake time)
+and daily activity (calories) in `recovery_days` with `source = 'oura'`. Oura's API agreement
+bars using its data for AI, so the coach never reads Oura days (`server/coachData.cjs`) and the
+Overview never sends Oura readings to it (`adviceFactors()`). Disconnect revokes at Oura and
+deletes the tokens; saved days stay until the rider deletes their account.
 
 ## Google Calendar (CIQ-20)
 
@@ -193,7 +269,7 @@ Free, and nothing to verify while you're the only user. One-time, in the Google 
 
 While the app is in Testing, Google shows an "unverified app" warning on the consent screen
 (continue past it) and **expires the connection after 7 days**: reconnect from Settings when
-the Plan my day line says access expired. Publishing the app for beta riders needs Google's
+the Overview's Schedule says access expired. Publishing the app for beta riders needs Google's
 verification of the calendar scope (free, takes a while); that's a beta-phase step.
 
 ## Encrypting the saved tokens (CIQ-29)
@@ -217,7 +293,7 @@ Don't change or remove the key afterwards. If it's lost, delete the `integration
 
 Supabase's own public sign-up stays off (Supabase → Authentication → Sign In / Up): riders get
 in by invite, or by signing up on the landing page while the owner switches that on (next
-section). Both count against one limit, set in Settings → Beta testers.
+section). Both count against one limit, set in Settings → Admin → Beta testers.
 
 1. **Make yourself the admin, once.** Supabase → SQL editor:
    `insert into public.app_admins (user_id) select id from auth.users where email = '<your email>';`
@@ -258,7 +334,7 @@ Screenshots are in Storage → `feedback`, one folder per rider. Only admins see
   its results. A single failed night shows only as a warning in the run: providers have bad
   nights, and the next run picks up from the last good one. The log says which provider and how
   many connections (`::error::strava: 1 connection failing 3 runs in a row`), never who.
-- **Who.** Settings → Beta testers → **Nightly sync**: when it last ran and each rider whose
+- **Who.** Settings → Admin → Beta testers → **Nightly sync**: when it last ran and each rider whose
   sync keeps failing, with the last error. That rider also sees a red note on the app's row in
   Settings → Connections telling them to reconnect (an expired or revoked token is the usual cause).
 - **Not running at all.** GitHub turns scheduled workflows off after 60 days without a push to
@@ -294,8 +370,10 @@ The function sets `VERCEL`, which turns on hosted mode in `server/server.cjs`:
   (`server/riderState.cjs`). BikeReg search is behind sign-in too, so it isn't an open proxy.
 - **OAuth state is signed, not stored** (`server/oauthState.cjs`), so the callback can land on
   any function instance; a cookie set when the login starts ties it to the same browser.
-- **No Zwift folder.** Connect Zwift to Strava (Zwift → Settings → Connections) and Zwift rides
-  arrive with the Strava sync. Settings → Connections says so.
+- **No Zwift folder.** Connect Zwift to Garmin Connect (Zwift → Settings → Connections) and, with
+  Garmin Connect connected in CadenceIQ, Zwift rides arrive with the Garmin push as indoor rides
+  counted as Zwift (CIQ-128); older rides are uploaded as .fit files, many at once. Strava still
+  carries them for riders who connect it. Settings → Connections says so.
 - **Uploaded .fit files are read, not kept on disk**; the app saves the ride to the database as
   before. Vercel accepts request bodies up to 4.5 MB, so larger files fail there.
 - The one-time import of the old Mac workouts file only runs locally.
@@ -325,7 +403,7 @@ consent, the profile and the apps, as for an invited tester.
    then redeploy). Without both, the switch has no effect and Settings says so.
 2. **Email.** Supabase's built-in sender is meant for testing: it sends only a few emails an hour
    to anyone, and its sender looks generic. For more than a trickle of sign-ups, set up custom
-   SMTP: Resend, CIQ-111 (see "Email on the domain"). When a limit is hit, the page tells
+   SMTP: done with Resend, CIQ-111 (see "Email on the domain"). When a limit is hit, the page tells
    the rider to try again later.
 3. Payment isn't part of sign-up yet (CIQ-42).
 
@@ -355,8 +433,13 @@ a rider who uses only Strava. A test (`server/coach.test.js`) checks this.
 | `coach_daily_cap` | `20` | questions per rider per day (UTC) |
 | `coach_monthly_limit_usd` | `0` | what all riders' questions may cost per calendar month; `0` = nothing, so the coach stays shut even when switched on |
 
-Each question is logged in `coach_usage` (tokens, cost in US$ from the model's price, lookup names;
-never the question or answer). A question that fails half-way still counts what it used.
+Each question is logged in `coach_usage` (tokens, cost in US$ from the model's price, lookup names,
+the rider's tier; never the question or answer). A question that fails half-way still counts what it used.
+
+On top of these, each rider has their plan's allowance (CIQ-160, `docs/tiers.md`): questions a month
+(Free 3, Base 100, Peak 150) and AI plans a season (Base 2, Peak no limit), from `FEATURES` in
+`src/lib/tiers.js`. A rider at their allowance gets 429 with when it comes back; the overall daily
+cap and monthly limit still apply to everyone.
 
 **Switching it on (CIQ-75, only once the owner approves the spend):**
 
@@ -367,9 +450,25 @@ never the question or answer). A question that fails half-way still counts what 
 3. In `app_settings` set `coach_monthly_limit_usd` (for example 5), `coach_daily_cap`, then
    `coach_enabled = true`.
 4. Before riders use it: update the privacy policy (Anthropic becomes a service that receives
-   riders' training and health data) and bump `POLICY_VERSION`, so everyone agrees again.
+   riders' training and health data, and on Mondays it writes each rider's weekly review
+   overnight without being asked, CIQ-154) and bump `POLICY_VERSION`, so everyone agrees again.
+5. For the overnight reviews: GitHub → Settings → Secrets and variables → Actions → add
+   `ANTHROPIC_API_KEY` (the same key, or a second one with its own spend limit). Without it the
+   nightly job skips them and riders still have Write this week's review.
 
 To switch it off, set `coach_enabled = false` (immediate) or remove the key.
+
+**Weekly reviews overnight (CIQ-154)** use the same switch and limits from the nightly job
+(`server/reviewBatch.cjs`, called by `server/jobs/sync.cjs`): on Mondays (UTC) it sends one Batch
+API request per rider for the week that just ended (riders within their limits, with rides the
+coach may read, and no review yet), at half the price of asking by day; the next night's run
+saves the results to `coach_reviews` and records each in `coach_usage` with `batch = true`
+(those rows don't count against the rider's daily cap). Whoop is left out of these facts (WHOOP's
+terms allow its data only to answer the rider's own question). Batches are listed in
+`coach_batches` (id, week, when collected) and each rider's request in `coach_batch_items`
+(pending / done / failed): while one is pending the rider's Journal says it's being written and
+`POST /api/coach/review` answers 409; a failed one gives the button back. The monthly limit is
+checked per rider before sending; a batch's cost lands when it's collected.
 
 **Plans (CIQ-88, CIQ-93)** use the same switch, caps and log (`server/planAi.cjs`, `/api/plan-ai`):
 Upload my plan offers **Let AI read it** for a file not in the plan format (the browser sends the
@@ -400,7 +499,7 @@ limit; roughly 3–5 cents a review on Opus 5.5. The privacy update at switch-on
 saved reviews.
 
 **The Overview's wording (CIQ-71)** uses the same switch, caps and log (`server/coachStory.cjs`,
-`POST /api/coach/story`, `COACH_MODEL`): once today is logged, Claude rewrites 'So today' and the
+`POST /api/coach/story`, `STORY_MODEL`): once today is logged, Claude rewrites 'So today' and the
 Coach's take from the facts the rules already show that don't come from rides (today's call, the
 body's reasons, the planned session, the free window, a race within 2 weeks, the coach's
 sentence). Lines built from rides (form, yesterday's ride, the week's TSS) keep the rules wording,

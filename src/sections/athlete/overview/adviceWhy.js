@@ -1,13 +1,12 @@
 // Why today's advice is what it is (CIQ-21): the inputs that drove it, strongest first, and
 // what would change it. Pure; TodayOptions.jsx shows both under the options.
 
-import { trainingRec, STRESS_PENALTY, INJURY_PENALTY, SCORE_GOOD, SCORE_MEDIUM } from './readiness'
+import { trainingRec, partText, lifeText, ORDINARY_DAY, SCORE_GOOD, SCORE_MEDIUM, bodyLimit } from './readiness'
 import { minutesText } from './todayPlan'
 import { addDays } from '../../../lib/pmc'
 
 const READINESS_CUTS = [45, 75]          // where trainingRec changes with readiness
 const WINDOW_CUTS = [0.75, 1.25, 2, 3]   // …and with the best window (hours)
-const ASSUMED = 60                       // trainingRec's moderate guess without a reading
 const BASELINE_DAYS = 7
 const MIN_BASELINE_DAYS = 3
 
@@ -25,18 +24,29 @@ export function recoveryBaseline(recoveries, day) {
 const tone = score => (score >= SCORE_GOOD ? 'good' : score >= SCORE_MEDIUM ? 'medium' : 'bad')
 const level = kind => ({ rest: 0, easy: 1, endurance: 2, hard: 3, long: 3 }[kind])
 
-// adviceFactors({ scores, day, whoop, baseline }) → up to 3 of [{ text, tone: 'good' |
-// 'medium' | 'bad' | 'neutral' }], the inputs that weighed most on today's advice.
-// scores: dayScores(); day: the saved day (its stress / injury); whoop: internalHealth();
-// baseline: recoveryBaseline() | null.
-export function adviceFactors({ scores, day = {}, whoop = {}, baseline = null, limit = 3 }) {
+// adviceFactors({ scores, whoop, baseline }) → up to 3 of [{ text, tone: 'good' |
+// 'medium' | 'bad' | 'neutral', ride? }], the inputs that weighed most on today's advice.
+// ride: true when the text holds numbers from rides (the past's parts: fresh and form, or a
+// readiness that counts them) or from Oura (CIQ-170: its readings, a recovery part or cap from
+// them, and a readiness that counts them): those never go to the AI coach (storyFacts()), so no
+// Strava, Garmin or Oura data does.
+// scores: dayScores() (its parts: past fresh / form, present recovery / life with its items;
+// its outlook);
+// whoop: internalHealth(); baseline: recoveryBaseline() | null.
+export function adviceFactors({ scores, whoop = {}, baseline = null, limit = 3 }) {
   const out = []
-  const add = (weight, text, t) => out.push({ weight, text, tone: t })
+  const add = (weight, text, t, ride = false) => out.push({ weight, text, tone: t, ride })
   const r = scores.adviceReadiness
-  const logged = scores.readiness != null
+  const parts = scores.parts ?? []
+  const oura = whoop.source === 'oura'
+  const noAi = p => p.group === 'past' || (oura && p.key === 'recovery')
 
-  if (r == null) add(100, 'No recovery reading: the advice assumes moderate readiness', 'neutral')
-  else add(80, logged ? `Readiness ${r}${scores.partial ? ' (external load only)' : ''}` : `Recovery ${r}%`, tone(r))
+  add(80, `Readiness ${r}`, tone(r), parts.some(noAi))
+
+  // What the body allows today (CIQ-188): it shapes every choice, so it comes right after the score.
+  const body = bodyLimit(scores.body)
+  // No training at all already reads in the cap's line, so it isn't said twice.
+  if (body && (body.max > 0 || !scores.cap)) add(78, body.why.replace(/\.$/, ''), 'bad', oura && scores.body?.recovery != null)
 
   // The window: limiting when more time would have meant a bigger day.
   const avail = scores.availHours ?? 0
@@ -51,51 +61,59 @@ export function adviceFactors({ scores, day = {}, whoop = {}, baseline = null, l
   if (whoop.recovery != null) {
     if (whoop.hrv != null && baseline?.hrv) {
       const pct = Math.round(((whoop.hrv - baseline.hrv) / baseline.hrv) * 100)
-      if (Math.abs(pct) >= 5) add(50 + Math.abs(pct), `HRV ${pct < 0 ? 'down' : 'up'} ${Math.abs(pct)}% on your 7-day average`, pct < 0 ? 'bad' : 'good')
+      if (Math.abs(pct) >= 5) add(50 + Math.abs(pct), `HRV ${pct < 0 ? 'down' : 'up'} ${Math.abs(pct)}% on your 7-day average`, pct < 0 ? 'bad' : 'good', oura)
     } else if (whoop.hrvTrend === 'down' || whoop.hrvTrend === 'up') {
-      add(35, `HRV ${whoop.hrvTrend} since yesterday`, whoop.hrvTrend === 'down' ? 'bad' : 'good')
+      add(35, `HRV ${whoop.hrvTrend} since yesterday`, whoop.hrvTrend === 'down' ? 'bad' : 'good', oura)
     }
     if (whoop.rhr != null && baseline?.rhr) {
       const diff = Math.round(whoop.rhr - baseline.rhr)
-      if (Math.abs(diff) >= 3) add(45 + Math.abs(diff) * 3, `Resting HR ${diff > 0 ? 'up' : 'down'} ${Math.abs(diff)} bpm on your average`, diff > 0 ? 'bad' : 'good')
+      if (Math.abs(diff) >= 3) add(45 + Math.abs(diff) * 3, `Resting HR ${diff > 0 ? 'up' : 'down'} ${Math.abs(diff)} bpm on your average`, diff > 0 ? 'bad' : 'good', oura)
     }
     if (whoop.sleep != null) {
       const h = Math.round(whoop.sleep * 10) / 10
-      if (h < 7) add(50 + (7 - h) * 20, `Only ${h} h of sleep`, 'bad')
-      else if (h >= 8) add(35, `${h} h of sleep`, 'good')
+      if (h < 7) add(50 + (7 - h) * 20, `Only ${h} h of sleep`, 'bad', oura)
+      else if (h >= 8) add(35, `${h} h of sleep`, 'good', oura)
     }
   }
 
-  // The day's own load, once logged.
-  if (logged) {
-    if (scores.externalScore < SCORE_MEDIUM) add(55, `A full day: external load ${scores.externalScore}`, 'bad')
-    if (STRESS_PENALTY[day.stress]) add(40 + STRESS_PENALTY[day.stress], `${cap(day.stress)} stress (−${STRESS_PENALTY[day.stress]})`, 'bad')
-    if (INJURY_PENALTY[day.injury]) add(40 + INJURY_PENALTY[day.injury], `${cap(day.injury)} injury (−${INJURY_PENALTY[day.injury]})`, 'bad')
+  // What moved the score: each part well above or below an ordinary day (70), and each thing
+  // that took the life score down.
+  for (const p of parts) {
+    if (p.key === 'life') {
+      for (const i of p.items) add(40 + (-i.points * p.weight), `${lifeText(i)}: life −${-i.points}`, 'bad')
+      continue
+    }
+    const off = p.score - ORDINARY_DAY
+    if (Math.abs(off) < 10) continue
+    add(40 + Math.abs(off) * p.weight, `${partText(p, scores.outlook)}: ${p.score}/100`, off > 0 ? 'good' : 'bad', noAi(p))
   }
+  // What it was judged against: the phase and a race close by (from the plan, not from rides).
+  const o = scores.outlook
+  if (o?.race && o.race.days <= 14) add(70, `${o.label}: an ${o.race.priority[0]} race in ${o.race.days} ${o.race.days === 1 ? 'day' : 'days'}`, 'neutral')
+  else if (o && o.phase !== 'none') add(30, `${o.label} phase`, 'neutral')
+  const CAP = { illness: 'Sick', injury: 'A minor injury', recovery: 'A red recovery', noData: 'Only your day to go on (no rides yet, no wearable)' }
+  const SEVERE_CAP = { illness: 'Very sick', injury: 'A major injury (can\'t train)' }
+  const capText = cap => (cap.level === 'severe' && SEVERE_CAP[cap.key]) || CAP[cap.key]
+  if (scores.cap) add(95, `${capText(scores.cap)}: readiness capped at ${scores.cap.max}`, 'bad', oura && scores.cap.key === 'recovery')
 
-  return out.sort((a, b) => b.weight - a.weight).slice(0, limit).map(({ text, tone: t }) => ({ text, tone: t }))
+  return out.sort((a, b) => b.weight - a.weight).slice(0, limit).map(({ text, tone: t, ride }) => (ride ? { text, tone: t, ride } : { text, tone: t }))
 }
-
-const cap = s => s[0].toUpperCase() + s.slice(1)
 
 // adviceChanges({ scores }) → [text]: the nearest changes in readiness or free time that would
 // change today's advice, e.g. 'Readiness 75+ (now 68): Threshold / tempo · 90–120 min'.
 export function adviceChanges({ scores }) {
   const out = []
   const r = scores.adviceReadiness
-  const used = r ?? ASSUMED
   const avail = scores.availHours ?? 0
-  const label = scores.readiness != null ? 'Readiness' : 'Recovery'
   const rec = scores.rec
-  if (r == null) out.push(`A recovery reading: today assumes ${ASSUMED}, so a real score could move the advice either way`)
 
-  const up = READINESS_CUTS.find(c => c > used && trainingRec(avail, c).label !== rec.label)
-  if (up != null && r != null) out.push(`${label} ${up}+ (now ${r}): ${trainingRec(avail, up).label}`)
+  const up = READINESS_CUTS.find(c => c > r && trainingRec(avail, c).label !== rec.label)
+  if (up != null) out.push(`Readiness ${up}+ (now ${r}): ${trainingRec(avail, up).label}`)
 
-  const wider = WINDOW_CUTS.find(c => c > avail && trainingRec(c, used).label !== rec.label)
-  if (wider != null) out.push(`A ${minutesText(wider * 60)} window (now ${minutesText(Math.round(avail * 60))}): ${trainingRec(wider, used).label}`)
+  const wider = WINDOW_CUTS.find(c => c > avail && trainingRec(c, r).label !== rec.label)
+  if (wider != null) out.push(`A ${minutesText(wider * 60)} window (now ${minutesText(Math.round(avail * 60))}): ${trainingRec(wider, r).label}`)
 
-  const down = [...READINESS_CUTS].reverse().find(c => c <= used && trainingRec(avail, c - 1).label !== rec.label)
-  if (down != null && r != null) out.push(`${label} under ${down}: ${trainingRec(avail, down - 1).label}`)
+  const down = [...READINESS_CUTS].reverse().find(c => c <= r && trainingRec(avail, c - 1).label !== rec.label)
+  if (down != null) out.push(`Readiness under ${down}: ${trainingRec(avail, down - 1).label}`)
   return out
 }

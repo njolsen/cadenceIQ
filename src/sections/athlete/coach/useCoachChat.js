@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAuth } from '../../../context/AuthContext'
 import { askCoach, clearMessages, loadCoachStatus, loadMessages } from '../../../services/coachApi'
 
@@ -8,14 +8,13 @@ import { askCoach, clearMessages, loadCoachStatus, loadMessages } from '../../..
 export function useCoachChat(open) {
   const { user } = useAuth()
   const userId = user?.id ?? null
-  const [status, setStatus] = useState(null)          // { on, reason, message } | null while checking
+  const [status, setStatus] = useState(null)          // loadCoachStatus() | null while checking
   const [messages, setMessages] = useState([])
   const [loadState, setLoadState] = useState('idle')  // idle | loading | ready | error
   const [pending, setPending] = useState(null)        // the question being answered
   const [error, setError] = useState(null)
 
-  const load = useCallback(async () => {
-    setLoadState('loading')
+  const fetchChat = useCallback(async () => {
     const [s, m] = await Promise.all([loadCoachStatus(), loadMessages(userId).then(x => ({ ok: x }), () => ({ failed: true }))])
     setStatus(s)
     if (m.failed) return setLoadState('error')
@@ -23,7 +22,14 @@ export function useCoachChat(open) {
     setLoadState('ready')
   }, [userId])
 
-  useEffect(() => { if (open && loadState === 'idle') load() }, [open, loadState, load])
+  // Loaded once, the first time the panel opens ('idle' reads as loading until then).
+  const started = useRef(false)
+  useEffect(() => {
+    if (!open || started.current) return
+    started.current = true
+    fetchChat()
+  }, [open, fetchChat])
+  const retry = () => { setLoadState('loading'); fetchChat() }
 
   // → true once answered (the box can be emptied), false on failure.
   async function ask(question) {
@@ -36,6 +42,9 @@ export function useCoachChat(open) {
       const at = new Date().toISOString()
       // The saved ids when the server has them (thumbs need the answer's), else temporary ones.
       setMessages(ms => [...ms, { id: a.ids?.question ?? `q-${at}`, at, role: 'rider', body: q, seen: [], stopped: null }, { id: a.ids?.answer ?? `a-${at}`, at, role: 'coach', body: a.answer, seen: a.seen, stopped: a.stopped }])
+      // What's left after this one (CIQ-160); the last one used shows the limit at once.
+      if (a.allowance) setStatus(st => (st ? { ...st, allowance: a.allowance } : st))
+      if (a.allowance?.limit != null && a.allowance.left <= 0) loadCoachStatus().then(setStatus)
       return true
     } catch (err) {
       setError(err.message)
@@ -58,5 +67,5 @@ export function useCoachChat(open) {
     }
   }
 
-  return { status, messages, loadState, pending, error, ask, clear, retry: load }
+  return { status, messages, loadState, pending, error, ask, clear, retry }
 }

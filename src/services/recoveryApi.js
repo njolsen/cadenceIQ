@@ -1,20 +1,30 @@
 import { supabase } from './supabase'
 import { toIsoDate } from '../lib/dates'
 import { apiFetch } from './apiFetch'
+import { healthDays } from '../lib/healthDays'
+import { withEstimates, BASELINE_DAYS } from '../lib/recoveryEstimate'
+import { syncOuraDaysNow } from './ouraApi'
 
-// Whoop recovery, HRV, resting HR, sleep and strain saved per day: `recovery_days`
+// Wearable days (Whoop; Apple Watch since CIQ-168; Oura since CIQ-170): recovery, HRV, resting HR, sleep, strain saved per day: `recovery_days`
 // (one row per user, date and source), or localStorage when the app runs local-only.
 // The server builds the rows from Whoop (GET /api/whoop/days); this file saves and reads
 // them, so past days keep their recovery even when Whoop is slow or down.
 //
 // App shape (what readiness reads, same names as the live /api/whoop/recovery):
-//   { date, recovery, hrv, rhr, sleep, sleepEfficiency, sleepPerformance, strain, wakeTime: 'HH:MM' | null }
+//   { date, source, recovery, hrv, rhr, sleep, sleepEfficiency, sleepPerformance, strain, calories,
+//     wakeTime: 'HH:MM' | null }
+// Analytics → Health reads every source with loadHealthDays() (CIQ-131).
+// A day without the wearable's own recovery score (Apple Watch) gets one worked out from its
+// HRV, resting HR and sleep against the 30 days before (lib/recoveryEstimate.js, CIQ-169):
+// recovery is then that, with recoveryEstimated: true. So every read here loads those 30 days too.
 
 const LOCAL_KEY    = 'ciq_recovery'
 const SOURCE       = 'whoop'
 const BACKFILL_DAYS = 180
 const OVERLAP_DAYS  = 3   // re-fetch the last few days: today's strain grows, late scores land
-const COLUMNS = 'date, recovery_score, hrv_ms, resting_hr, sleep_hours, sleep_efficiency, sleep_performance, strain, wake_time'
+// The wearables readiness reads (CIQ-168): one per date, the rider's pick first, else this order.
+const WEARABLE_SOURCES = ['whoop', 'oura', 'apple']
+const COLUMNS = 'date, source, recovery_score, hrv_ms, resting_hr, sleep_hours, sleep_efficiency, sleep_performance, strain, calories, wake_time'
 
 const inDb = userId => Boolean(supabase && userId)
 
@@ -38,6 +48,7 @@ function wakeClock(iso) {
 function fromRow(r) {
   return {
     date:             r.date,
+    source:           r.source ?? SOURCE,
     recovery:         r.recovery_score,
     hrv:              r.hrv_ms,
     rhr:              r.resting_hr,
@@ -45,31 +56,63 @@ function fromRow(r) {
     sleepEfficiency:  r.sleep_efficiency,
     sleepPerformance: r.sleep_performance,
     strain:           r.strain != null ? Number(r.strain) : null,
+    calories:         r.calories ?? null,
     wakeTime:         wakeClock(r.wake_time),
   }
 }
 
-// The saved day for a date, or null when nothing was saved for it.
-export async function loadRecoveryDay(userId, date) {
+// The saved wearable day for a date (Whoop or Apple Watch, one source: `preferred` first), or
+// null when nothing was saved for it.
+export async function loadRecoveryDay(userId, date, preferred = null) {
   if (!inDb(userId)) {
     const row = readLocal()[date]
     return row ? fromRow(row) : null
   }
   const { data, error } = await supabase.from('recovery_days').select(COLUMNS)
-    .eq('source', SOURCE).eq('date', date).maybeSingle()
+    .in('source', WEARABLE_SOURCES).eq('date', date)
   if (error) throw new Error("Couldn't load saved recovery")
-  return data ? fromRow(data) : null
+  const day = healthDays(data.map(fromRow), preferred)[0] ?? null
+  if (!day || day.recovery != null) return day
+  const { data: before, error: e2 } = await supabase.from('recovery_days').select(COLUMNS)
+    .eq('source', day.source).gte('date', shift(date, -BASELINE_DAYS)).lt('date', date)
+  if (e2) return day   // the score is a bonus: the day still counts without it
+  return withEstimates([...before.map(fromRow), day]).at(-1)
 }
 
-// Saved days from start to end (inclusive) → { date: day }.
-export async function loadRecoveryDays(userId, start, end) {
+// Saved wearable days from start to end (inclusive) → { date: day }, one source per date.
+export async function loadRecoveryDays(userId, start, end, preferred = null) {
   if (!inDb(userId)) {
     return Object.fromEntries(Object.entries(readLocal()).filter(([d]) => d >= start && d <= end).map(([d, r]) => [d, fromRow(r)]))
   }
   const { data, error } = await supabase.from('recovery_days').select(COLUMNS)
-    .eq('source', SOURCE).gte('date', start).lte('date', end)
+    .in('source', WEARABLE_SOURCES).gte('date', shift(start, -BASELINE_DAYS)).lte('date', end)
   if (error) throw new Error("Couldn't load saved recovery")
-  return Object.fromEntries(data.map(r => [r.date, fromRow(r)]))
+  const days = withEstimates(data.map(fromRow)).filter(d => d.date >= start)
+  return Object.fromEntries(healthDays(days, preferred).map(d => [d.date, d]))
+}
+
+// Every source's saved days from start to end (Analytics → Health, CIQ-131) → [day], oldest
+// first; lib/healthDays.js picks one source per date.
+export async function loadHealthDays(userId, start, end) {
+  if (!inDb(userId)) return Object.values(await loadRecoveryDays(userId, start, end))
+  const rows = []
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase.from('recovery_days').select(COLUMNS)
+      .gte('date', shift(start, -BASELINE_DAYS)).lte('date', end).order('date').order('source').range(from, from + 999)
+    if (error) throw new Error("Couldn't load your saved health data")
+    rows.push(...data)
+    if (data.length < 1000) return withEstimates(rows.map(fromRow)).filter(d => d.date >= start)
+  }
+}
+
+// Days saved before calories were kept (CIQ-131) have none: until one has, sync re-reads the
+// whole backfill once instead of only the last few days.
+async function hasCalories(userId) {
+  if (!inDb(userId)) return true
+  const { data, error } = await supabase.from('recovery_days').select('date')
+    .eq('source', SOURCE).not('calories', 'is', null).limit(1)
+  if (error) throw new Error("Couldn't read saved recovery")
+  return data.length > 0
 }
 
 async function newestSavedDate(userId) {
@@ -90,9 +133,22 @@ export function syncWhoopDays(userId) {
   return syncing.get(key)
 }
 
+// The wearable syncs running now (Whoop, Oura), if any (resolves either way), so Health can read after them.
+export function wearableSyncDone(userId) {
+  const key = userId ?? 'local'
+  return Promise.all([syncing.get(key), syncing.get(`oura:${key}`)].map(p => (p ?? Promise.resolve()).catch(() => {})))
+}
+
+// Oura (CIQ-170): the server reads Oura and saves the days itself; concurrent calls share one.
+export function syncOuraDays(userId) {
+  const key = `oura:${userId ?? 'local'}`
+  if (!syncing.has(key)) syncing.set(key, syncOuraDaysNow().finally(() => syncing.delete(key)))
+  return syncing.get(key)
+}
+
 async function runSync(userId) {
   const newest = await newestSavedDate(userId)
-  const since = newest ? shift(newest, -OVERLAP_DAYS) : shift(toIsoDate(), -BACKFILL_DAYS)
+  const since = newest && await hasCalories(userId) ? shift(newest, -OVERLAP_DAYS) : shift(toIsoDate(), -BACKFILL_DAYS)
 
   const r = await apiFetch(`/api/whoop/days?${new URLSearchParams({ since })}`)
   const body = await r.json().catch(() => ({}))

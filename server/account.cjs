@@ -1,7 +1,7 @@
 'use strict'
 
 // Delete my account (CIQ-35). A rider deletes everything CadenceIQ holds about them:
-//   1. connected apps are disconnected (Strava and Google access revoked at the source too),
+//   1. connected apps are disconnected (Strava, Google and Oura access revoked at the source too),
 //   2. their files are removed from every Storage bucket (Storage doesn't cascade),
 //   3. the auth account is deleted, which cascades to every table (each user_id references
 //      auth.users on delete cascade; supabase/tests/rls_own_rows.sql lists the tables).
@@ -13,7 +13,7 @@ const express = require('express')
 const { getAdmin, forgetUser } = require('./supabaseAdmin.cjs')
 
 // Every bucket that keeps files under '<user id>/'.
-const BUCKETS = ['bike-photos', 'fit-reports', 'feedback']
+const BUCKETS = ['bike-photos', 'fit-reports', 'feedback', 'ride-samples']
 const PAGE = 100
 
 const fail = (res, status, error) => res.status(status).json({ error })

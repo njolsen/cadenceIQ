@@ -1,4 +1,5 @@
 import SourceIcon from './SourceIcon'
+import { STRAVA_WAITING } from '../../lib/connections'
 import { useState } from 'react'
 
 const muted = { color: 'var(--color-text-muted)' }
@@ -9,8 +10,10 @@ const pill = {
 }
 
 // One source in the Connections list (CIQ-94). row: from connectionRows(); manage: Settings
-// (Disconnect, Sync now, the longer note) rather than the first-sign-in step.
-export default function ConnectionRow({ row, error, manage, onConnect, onDisconnect, onSync, syncing }) {
+// (Disconnect, Sync now, the longer note) rather than the first-sign-in step. A full source
+// (Strava at its athlete limit, CIQ-140) shows what to use instead and Tell me when it opens.
+// children: more under the row (the Apple Health Shortcut's setup, CIQ-168).
+export default function ConnectionRow({ row, error, manage, onConnect, onDisconnect, onNotify, onSync, syncing, children = null }) {
   const [confirming, setConfirming] = useState(false)
   const connected = row.state === 'connected'
 
@@ -30,8 +33,8 @@ export default function ConnectionRow({ row, error, manage, onConnect, onDisconn
           <p className="text-[12px] leading-snug" style={muted}>{row.brings}</p>
           <p className="text-[11px] mt-1 leading-snug" style={{ color: connected ? 'var(--color-good-text)' : 'var(--color-text-muted)' }}>{row.line}</p>
         </div>
-        {row.canConnect && (
-          <button onClick={() => onConnect(row.key)} className="min-h-[36px] text-[12px] px-3 rounded font-semibold shrink-0" style={pill.blue}>Connect</button>
+        {(row.canConnect || (row.reconnect && onConnect)) && (
+          <button onClick={() => onConnect(row.key)} className="min-h-[36px] text-[12px] px-3 rounded font-semibold shrink-0" style={pill.blue}>{row.reconnect ? 'Reconnect' : 'Connect'}</button>
         )}
         {connected && row.canDisconnect && manage && (
           <button onClick={() => setConfirming(v => !v)} className="min-h-[36px] text-[12px] px-3 rounded font-medium shrink-0" style={pill.bad}>
@@ -41,6 +44,15 @@ export default function ConnectionRow({ row, error, manage, onConnect, onDisconn
         {connected && !manage && <span className="text-[11px] px-2.5 py-1 rounded font-semibold shrink-0" style={pill.good}>Connected</span>}
       </div>
 
+      {row.hint && <p className="text-[11px] mt-2 leading-snug" style={muted}>{row.hint}</p>}
+      {row.state === 'full' && (
+        <div className="mt-2.5 pt-2.5 flex flex-wrap items-center justify-between gap-2" style={{ borderTop: 'var(--border)' }}>
+          <p className="text-[11px] leading-snug flex-1 min-w-[200px]" style={muted}>{row.instead}</p>
+          {row.waiting
+            ? <span className="text-[11px] shrink-0" style={muted}>{STRAVA_WAITING}</span>
+            : onNotify && <button onClick={() => onNotify(row.key)} className="min-h-[32px] text-[11px] px-2.5 rounded font-medium shrink-0" style={pill.blue}>Tell me when it opens</button>}
+        </div>
+      )}
       {connected && row.alert && (
         <p role="alert" className="text-[11px] mt-2 px-2.5 py-1.5 rounded-lg" style={{ color: 'var(--color-bad-text)', backgroundColor: 'rgb(var(--rgb-bad) / 0.08)' }}>{row.alert}</p>
       )}
@@ -54,6 +66,8 @@ export default function ConnectionRow({ row, error, manage, onConnect, onDisconn
           )}
         </div>
       )}
+
+      {children}
 
       {error && <p className="text-xs rounded-xl px-3 py-2 mt-3" style={{ backgroundColor: 'rgb(var(--rgb-bad) / 0.08)', color: 'var(--color-bad-text)' }}>{error}</p>}
 

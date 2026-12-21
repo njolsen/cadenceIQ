@@ -4,18 +4,19 @@
 // this is the POC bridge to every ride without the unofficial Garmin login (CIQ-12).
 // Needs a free Strava API app (strava.com/settings/api): STRAVA_CLIENT_ID / _SECRET in .env.
 
-const fetch  = require('node-fetch')
 const path   = require('path')
-const { fmtTime, metersToMiles, metersToFeet, loadTss, debugLog, upstreamError } = require('./utils.cjs')
+const { fmtTime, metersToMiles, metersToFeet, loadTss, loadPlatforms, debugLog, upstreamError } = require('./utils.cjs')
 const { freshAccessToken } = require('./tokenStore.cjs')
 const { riderStates } = require('./riderState.cjs')
 const { getAdmin } = require('./supabaseAdmin.cjs')
+const { stravaCapacity, athleteLimit } = require('./stravaCapacity.cjs')
 
 const API_BASE  = 'https://www.strava.com/api/v3'
 const AUTH_URL  = 'https://www.strava.com/oauth/authorize'
 const TOKEN_URL = 'https://www.strava.com/oauth/token'
 const DEAUTH_URL = 'https://www.strava.com/oauth/deauthorize'
-const SCOPE     = 'read,activity:read_all'   // read_all includes rides marked private
+// read_all includes rides marked private; write lets rides done in CadenceIQ go to Strava (CIQ-208)
+const SCOPE     = 'read,activity:read_all,activity:write'
 const PER_PAGE  = 200                         // Strava's maximum
 const MAX_PAGES = 30                          // 6,000 activities: a safety stop, not a real limit
 
@@ -99,8 +100,10 @@ async function connectStrava(code, scope) {
   const data = await tokenRequest({ grant_type: 'authorization_code', code })
   st.session = {
     ...tokensFrom(data),
-    profile:     data.athlete ? { first_name: data.athlete.firstname, last_name: data.athlete.lastname } : null,
+    // The granted scope rides along in the profile: Strava lets the athlete untick write (CIQ-208).
+    profile:     { ...(data.athlete ? { first_name: data.athlete.firstname, last_name: data.athlete.lastname } : {}), scope: String(scope) },
     connectedAt: new Date().toISOString(),
+    accountId:   data.athlete?.id != null ? String(data.athlete.id) : null, // maps webhook events (CIQ-97)
   }
   st.readAt = Date.now()
   st.activityCache.clear()
@@ -122,14 +125,55 @@ async function getAccessToken() {
 
 async function getStravaStatus() {
   const s = await getSession()
-  if (!s) return { connected: false, configured: Boolean(getClientId() && getClientSecret()) }
+  if (!s) {
+    // Is there room for one more rider at Strava (CIQ-140)? A failed count never blocks Connect.
+    const { limit, full } = await stravaCapacity(getAdmin()).catch(() => ({ limit: athleteLimit(), full: false }))
+    return { connected: false, configured: Boolean(getClientId() && getClientSecret()), limit, full }
+  }
   // Sessions saved before CIQ-14 kept the name as athlete.{firstname,lastname}.
   const p = s.profile ?? (s.athlete && { first_name: s.athlete.firstname, last_name: s.athlete.lastname })
   return {
     connected:   true,
-    name:        p ? [p.first_name, p.last_name].filter(Boolean).join(' ') : 'Strava athlete',
+    name:        p?.first_name || p?.last_name ? [p.first_name, p.last_name].filter(Boolean).join(' ') : 'Strava athlete',
     connectedAt: s.connectedAt ?? null,
+    canUpload:   String(s.profile?.scope || '').split(',').includes('activity:write'), // CIQ-208
   }
+}
+
+// The scope the rider granted, or '' for a connection made before CIQ-208 (read only).
+async function stravaScope() {
+  return String((await getSession())?.profile?.scope || '')
+}
+
+// The rider's Strava athlete id, for webhook events (CIQ-97). Connections made before CIQ-97
+// don't have it: read it once from /athlete and keep it. A failure only delays it to next time.
+async function ensureAccountId() {
+  const s = await getSession()
+  if (!s || s.accountId) return
+  const st = riders.current()
+  if (!st.store.setAccountId) return
+  try {
+    const me = await stravaFetch('/athlete')
+    if (me?.id == null) return
+    await st.store.setAccountId(String(me.id))
+    s.accountId = String(me.id)
+  } catch (e) {
+    debugLog('[Strava] account id not saved yet:', e.message)
+  }
+}
+
+// What Strava answers for a path as this rider: its HTTP status (200, 404, 401…), or 401 when
+// Strava refuses the refresh token (access revoked). For checking a webhook event is real.
+async function stravaStatus(pathname) {
+  let token
+  try {
+    token = await getAccessToken()
+  } catch (e) {
+    if (e.revoked) return 401
+    throw e
+  }
+  const res = await fetch(`${API_BASE}${pathname}`, { headers: { Authorization: `Bearer ${token}` } })
+  return res.status
 }
 
 // Strava's terms (CIQ-40): when a rider ends our access, everything we got from Strava goes.
@@ -141,12 +185,24 @@ async function deleteStravaRides(db, userId) {
   if (error) throw new Error('Could not delete the rides saved from Strava. Try again')
 }
 
+// The rider revoked CadenceIQ at Strava: their Strava rides and the dead tokens go (the
+// nightly job on a refused refresh token, the webhook on a deauthorization, CIQ-97).
+async function forgetStravaRider(db, userId) {
+  await deleteStravaRides(db, userId)
+  await require('./stravaUpload.cjs').forgetSentRides(db, userId) // loaded here: it requires this file
+  const { error } = await db.from('integration_tokens').delete().eq('user_id', userId).eq('provider', 'strava')
+  if (error) throw new Error('Could not remove strava tokens')
+}
+
 // Deletes the rides saved from Strava, then revokes the app's access at Strava too, so
 // disconnecting really disconnects.
 async function disconnectStrava() {
   const token = (await getSession())?.accessToken
   const st = riders.current()
-  if (st.store.kind === 'db') await deleteStravaRides(getAdmin(), st.store.userId)
+  if (st.store.kind === 'db') {
+    await deleteStravaRides(getAdmin(), st.store.userId)
+    await require('./stravaUpload.cjs').forgetSentRides(getAdmin(), st.store.userId)
+  }
   await st.store.clear()
   st.session = null
   st.activityCache.clear()
@@ -160,15 +216,38 @@ async function disconnectStrava() {
 
 // ─── Activities ────────────────────────────────────────────────────────────────
 
+// Errors carry .status (429 = Strava's rate limit, 404 = gone at Strava) for callers that care.
 async function stravaFetch(pathname, params = {}) {
   const token = await getAccessToken()
   const url = new URL(`${API_BASE}${pathname}`)
   Object.entries(params).forEach(([k, v]) => v != null && url.searchParams.set(k, v))
-  debugLog('[Strava fetch]', pathname)
+  debugLog('[Strava fetch]', pathname.replace(/\d+/g, ':id'))
   const res = await fetch(url.toString(), { headers: { Authorization: `Bearer ${token}` } })
-  if (res.status === 429) throw new Error('Strava rate limit reached (100 requests per 15 min). Try again later')
-  if (!res.ok) throw upstreamError('Strava API', res.status, await res.text())
+  if (res.status === 429) {
+    throw Object.assign(new Error('Strava rate limit reached (100 requests per 15 min). Try again later'), { status: 429 })
+  }
+  if (!res.ok) throw Object.assign(upstreamError('Strava API', res.status, await res.text()), { status: res.status })
   return res.json()
+}
+
+// A request to Strava's API with the rider's token (uploads, CIQ-208): init as for fetch().
+// Errors carry .status like stravaFetch's.
+async function stravaRequest(pathname, init = {}) {
+  const token = await getAccessToken()
+  const res = await fetch(`${API_BASE}${pathname}`, { ...init, headers: { ...(init.headers ?? {}), Authorization: `Bearer ${token}` } })
+  if (res.status === 429) {
+    throw Object.assign(new Error('Strava rate limit reached. Try again in a few minutes'), { status: 429 })
+  }
+  if (!res.ok) throw Object.assign(upstreamError('Strava API', res.status, await res.text()), { status: res.status >= 500 ? 502 : res.status })
+  return res.json()
+}
+
+// The rider whose Strava this request uses: { connected, userId } (userId null for the
+// session file). Loading the session first fills in the local server's single rider.
+async function currentRider() {
+  const session = await getSession()
+  const { store } = riders.current()
+  return { connected: Boolean(session), userId: store.kind === 'db' ? store.userId : null }
 }
 
 // Every activity that started between two epoch seconds (end optional), oldest first.
@@ -187,9 +266,12 @@ const CYCLING_TYPES = new Set(['Ride', 'VirtualRide', 'MountainBikeRide', 'Grave
 // A Strava summary activity → the API's activity shape, plus what the database keeps
 // (external_id, elapsed_time_s, gear_id). Strava's own power estimate (device_watts
 // false) is not a measurement, so those rides get a duration estimate like any ride
-// without a power meter.
-function mapActivity(a, ftp, rideLoad) {
+// without a power meter. An indoor platform that synced the ride to Strava (CIQ-172) is named
+// by the upload's file name or device; on an indoor ride, by its title too ('MyWhoosh - …').
+function mapActivity(a, ftp, rideLoad, platforms) {
   const type     = a.sport_type || a.type || 'Workout'
+  const indoor   = type === 'VirtualRide' || Boolean(a.trainer)
+  const platform = platforms.platformFromText(a.device_name, a.external_id, indoor ? a.name : null)
   const cycling  = CYCLING_TYPES.has(type)
   const measured = Boolean(a.device_watts)
   const avgPower = measured ? Math.round(a.average_watts || 0) : 0
@@ -224,6 +306,7 @@ function mapActivity(a, ftp, rideLoad) {
     intensity_factor: load.intensityFactor,
     gear_id:          a.gear_id || null,
     trainer:          Boolean(a.trainer),
+    device:           platforms.platformName(platform),
   }
 }
 
@@ -243,10 +326,11 @@ async function getStravaActivities(start, end, ftp) {
   const hit = activityCache.get(key)
   if (hit && Date.now() - hit.ts < CACHE_TTL) return { activities: hit.activities, connected: true }
   const { rideLoad } = await loadTss()
+  const platforms = await loadPlatforms()
   const after  = start ? epochOf(start) - 86400 : undefined
   const before = end ? epochOf(end) + 2 * 86400 : undefined
   const activities = (await fetchActivities(after, before))
-    .map(a => mapActivity(a, ftp, rideLoad))
+    .map(a => mapActivity(a, ftp, rideLoad, platforms))
     .filter(a => (!start || a.date >= start) && (!end || a.date <= end))
   activityCache.clear()
   activityCache.set(key, { ts: Date.now(), activities })
@@ -256,8 +340,10 @@ async function getStravaActivities(start, end, ftp) {
 // For the history import: everything since a local date, mapped and scored.
 async function getStravaHistory(since, ftp) {
   if (!(await getSession())) throw new Error('Not connected to Strava')
+  await ensureAccountId()
   const { rideLoad } = await loadTss()
-  return (await fetchActivities(epochOf(since) - 86400)).map(a => mapActivity(a, ftp, rideLoad))
+  const platforms = await loadPlatforms()
+  return (await fetchActivities(epochOf(since) - 86400)).map(a => mapActivity(a, ftp, rideLoad, platforms))
 }
 
 module.exports = {
@@ -266,8 +352,14 @@ module.exports = {
   getStravaStatus,
   disconnectStrava,
   deleteStravaRides,
+  forgetStravaRider,
+  stravaStatus,
   refreshTokenRejected,
   getStravaActivities,
   getStravaHistory,
   mapActivity,
+  stravaFetch,
+  stravaRequest,
+  stravaScope,
+  currentRider,
 }

@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
 import { workoutRow, fromRow, readLocal, writeLocal } from './workoutsApi'
+import { cleanPath } from '../lib/ctlPath'
 
 // Training plans (CIQ-85): the `training_plans` table for the signed-in user, or localStorage
 // `ciq_training_plan` when the app runs local-only. A plan's sessions are ordinary planned
@@ -7,15 +8,16 @@ import { workoutRow, fromRow, readLocal, writeLocal } from './workoutsApi'
 // (create_training_plan) and removed from a date on (remove_training_plan).
 //
 // App shape: { id, name, startDate, weeksCount, goalRaceId, sourceFile,
-//   phases: [{ name, startWeek, endWeek, focus }], weeks: [{ week, tssTarget, note }] }
+//   phases: [{ name, startWeek, endWeek, focus }], weeks: [{ week, tssTarget, note }],
+//   ctlTarget: the target CTL and the path to it (CIQ-184, lib/ctlPath.js) | null }
 
 const LOCAL_KEY = 'ciq_training_plan'
-const COLUMNS = 'id, name, start_date, weeks_count, goal_race_id, source_file, phases, weeks'
+const COLUMNS = 'id, name, start_date, weeks_count, goal_race_id, source_file, phases, weeks, ctl_target'
 const inDb = userId => Boolean(supabase && userId)
 
 const fromPlanRow = r => ({
   id: r.id, name: r.name, startDate: r.start_date, weeksCount: r.weeks_count, goalRaceId: r.goal_race_id,
-  sourceFile: r.source_file, phases: r.phases ?? [], weeks: r.weeks ?? [],
+  sourceFile: r.source_file, phases: r.phases ?? [], weeks: r.weeks ?? [], ctlTarget: cleanPath(r.ctl_target),
 })
 
 function readPlan() {
@@ -55,11 +57,13 @@ export async function createPlan(userId, plan, sessions) {
     sessions: sessions.map(({ date, item }) => workoutRow(date, item)), // plan_id is set by the function
   })
   if (error) throw new Error(error.code === '23505' ? 'Remove your current plan first' : 'Could not save the training plan')
+  // The target is set apart from the plan; if that fails the plan stands without one (set it again from the plan bar).
+  const ctlTarget = plan.ctlTarget ? await saveCtlTarget(userId, id, plan.ctlTarget).catch(() => null) : null
   const { data: rows, error: readError } = await supabase.from('workouts').select('id, date, kind, name, structure, plan_id, key_session').eq('plan_id', id)
   if (readError) throw new Error('The plan was saved, but its sessions could not be loaded: reload the page')
   const added = {}
   for (const r of rows) (added[r.date] ??= []).push(fromRow(r))
-  return { plan: { ...plan, id }, sessions: added }
+  return { plan: { ...plan, id, ctlTarget }, sessions: added }
 }
 
 // Removes the plan: its sessions from `fromDate` (today) on are deleted, earlier ones stay on
@@ -81,4 +85,17 @@ export async function removePlan(userId, planId, fromDate) {
   const { data, error } = await supabase.rpc('remove_training_plan', { target: planId, from_date: fromDate })
   if (error) throw new Error('Could not remove the training plan')
   return data
+}
+
+// Sets (or, with null, clears) the plan's target CTL path (CIQ-184). → the saved path | null
+export async function saveCtlTarget(userId, planId, path) {
+  const target = cleanPath(path)
+  if (!inDb(userId)) {
+    const plan = readPlan()
+    if (plan?.id === planId) localStorage.setItem(LOCAL_KEY, JSON.stringify({ ...plan, ctlTarget: target }))
+    return target
+  }
+  const { error } = await supabase.from('training_plans').update({ ctl_target: target }).eq('id', planId)
+  if (error) throw new Error('Could not save the target CTL')
+  return target
 }

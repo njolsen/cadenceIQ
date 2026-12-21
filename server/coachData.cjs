@@ -8,7 +8,21 @@
 // in the query and again in code, see withoutStrava), fitness / fatigue / form is recomputed
 // from those rides only (daily_metrics includes Strava rides, so it isn't used), and rides
 // aren't merged with their Strava copies, so no field is borrowed from one. Garmin and Zwift
-// rides that reach us only through Strava are Strava's too and are left out.
+// rides that reach us only through Strava are Strava's too and are left out. Rides from
+// Garmin Connect (source 'garmin') are left out the same way: the owner's Garmin app says Garmin
+// data never goes to AI (CIQ-39).
+//
+// Whoop (owner's decision 2026-12-17, CIQ-40): WHOOP's API terms bar using WHOOP Data to
+// create, develop, test, train, fine-tune or improve AI models. Reading a rider's own Whoop days
+// to answer that rider's own question is use, not training, so get_recovery and the journal
+// include them. Never use Whoop data (anyone's) to test, evaluate or tune the coach (prompts,
+// model choice, quality checks: CIQ-152), and Anthropic's API doesn't train on what we send.
+// A review written overnight (CIQ-154) isn't the rider's own question, so it passes
+// ctx.noAiHealth = ['whoop'] and the lookups leave Whoop out the way they leave Oura out.
+//
+// Oura (CIQ-170): Oura's API agreement bars using its data for AI, so recovery days with
+// source = 'oura' are left out of get_recovery (in the query and in code), and a journal day
+// that has an Oura row loses its recovery part (the score is re-averaged over life only).
 //
 // Also left out on purpose: names, emails, locations, ride titles and the day's schedule blocks
 // (Google Calendar event titles are personal).
@@ -22,8 +36,10 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 const RIDE_COLUMNS = 'source, sport, sport_type, start_time, date, moving_time_s, distance_m, elevation_gain_m, ' +
   'avg_cadence, avg_hr, max_hr, avg_power, normalized_power, strain, trainer'
 
-// Rows a lookup may pass on: never one from Strava, whatever the query returned.
-const withoutStrava = rows => rows.filter(r => r.source !== 'strava')
+// Rows a lookup may pass on: never one from Strava or Garmin, whatever the query returned.
+const NO_AI_SOURCES = ['strava', 'garmin'] // Strava's terms; Garmin's: never to AI (CIQ-39)
+const withoutStrava = rows => rows.filter(r => !NO_AI_SOURCES.includes(r.source))
+const NO_AI_HEALTH = ['oura'] // Oura's API agreement: never to AI (CIQ-170)
 
 function addDays(iso, n) {
   const d = new Date(`${iso}T00:00:00Z`)
@@ -62,12 +78,50 @@ async function profile(db, userId) {
   return data ?? {}
 }
 
-async function ridesBetween(db, userId, start, end, columns = RIDE_COLUMNS) {
-  return withoutStrava(await readAll(() => db.from('activities').select(columns)
-    .eq('user_id', userId).neq('source', 'strava').gte('date', start).lte('date', end).order('start_time')))
+// noAiHealth: health sources this request may not read (the overnight review's ['whoop'],
+// CIQ-154): their workouts are dropped and the strain they lent a ride is blanked.
+async function ridesBetween(db, userId, start, end, columns = RIDE_COLUMNS, noAiHealth = []) {
+  const rows = withoutStrava(await readAll(() => db.from('activities').select(columns)
+    .eq('user_id', userId).neq('source', 'strava').neq('source', 'garmin').gte('date', start).lte('date', end).order('start_time')))
+  if (!noAiHealth.length) return rows
+  return rows.filter(r => !noAiHealth.includes(r.source)).map(r => (noAiHealth.includes('whoop') ? { ...r, strain: null } : r))
 }
 
-// Each lookup: (ctx, input) → a JSON-able result. ctx = { db, userId, today }.
+// Each lookup: (ctx, input) → a JSON-able result. ctx = { db, userId, today, noAiHealth? }.
+// A saved readiness snapshot without what came from rides, which may be Strava's or Garmin's:
+// since CIQ-124 the parts are scores with weights, and the past ones (fresh, form) are left
+// out and the rest re-averaged; CIQ-123 snapshots had signed points and CIQ-122 ones a
+// 'yesterday' deduction, taken back off the score. A capped score stays the cap. With rides
+// counted, no advice either.
+function readinessForCoach(r, noRecovery = false) {
+  if (!r) return null
+  const parts = Array.isArray(r.parts) ? r.parts
+    : (Array.isArray(r.deductions) ? r.deductions : []).map(d => ({ group: d.key === 'yesterday' ? 'past' : 'present', key: d.key, points: -d.points }))
+  const past = parts.filter(p => p.group === 'past')
+  const present = parts.filter(p => p.group !== 'past' && !(noRecovery && p.key === 'recovery'))
+  // A cap from the recovery (red recovery) says something about it: dropped with it.
+  const cap = noRecovery && r.cap === 'recovery' ? null : r.cap
+  let score = r.score
+  if (noRecovery && r.cap === 'recovery') {
+    const w = present.reduce((s, p) => s + (p.weight ?? 0), 0)
+    score = w ? Math.round(present.reduce((s, p) => s + p.score * p.weight, 0) / w) : null
+  } else if (!cap && parts.some(p => p.weight != null)) {
+    const w = present.reduce((s, p) => s + p.weight, 0)
+    score = w ? Math.round(present.reduce((s, p) => s + p.score * p.weight, 0) / w) : null
+  } else if (!cap) {
+    score = Math.max(0, Math.min(100, r.score - past.reduce((s, p) => s + (p.points ?? 0), 0)))
+  }
+  return {
+    score,
+    recovery: noRecovery ? null : r.recovery ?? null,
+    parts: present.map(({ key, score: s, points }) => (s != null ? { key, score: s } : { key, points })),
+    life: Array.isArray(r.life) ? r.life : undefined,
+    phase: r.phase ?? null,
+    available_hours: r.availHours ?? null,
+    advice: past.some(p => p.weight != null || p.points) ? null : r.rec?.label ?? null,
+  }
+}
+
 const LOOKUPS = {
   get_profile: {
     description: "The rider's FTP (watts), weight (kg), power zones, units, timezone and racing categories. FTP and weight are null until the rider enters them.",
@@ -80,12 +134,12 @@ const LOOKUPS = {
   },
 
   get_rides: {
-    description: 'Completed rides between two dates (inclusive, at most a year), oldest first, scored at the current FTP: duration, distance, climbing, heart rate, power, TSS and intensity factor. Only rides recorded by Zwift, Whoop, Garmin or a .fit upload; rides that came only through Strava are not available.',
+    description: 'Completed rides between two dates (inclusive, at most a year), oldest first, scored at the current FTP: duration, distance, climbing, heart rate, power, TSS and intensity factor. Only rides recorded by Zwift, Whoop or a .fit upload; rides from Strava or Garmin Connect are not available.',
     input_schema: dateSchema(),
-    run: async ({ db, userId, today }, input) => {
+    run: async ({ db, userId, today, noAiHealth = [] }, input) => {
       const { start, end } = dateRange(input, today)
       const [{ rowToActivity }, p] = await Promise.all([import('../src/lib/activityRows.js'), profile(db, userId)])
-      const rows = await ridesBetween(db, userId, start, end)
+      const rows = await ridesBetween(db, userId, start, end, RIDE_COLUMNS, noAiHealth)
       return { start, end, rides: rows.map(r => {
         const a = rowToActivity({ ...r, external_id: '' }, p.ftp ?? null)
         return {
@@ -102,11 +156,11 @@ const LOOKUPS = {
   get_fitness: {
     description: 'Daily fitness (CTL, 42-day), fatigue (ATL, 7-day) and form (TSB = CTL - ATL) between two dates, from the same rides get_rides returns (so it leaves out rides that came only through Strava and can read lower than the app).',
     input_schema: dateSchema(),
-    run: async ({ db, userId, today }, input) => {
+    run: async ({ db, userId, today, noAiHealth = [] }, input) => {
       const { start, end } = dateRange(input, today)
       const [{ ACTIVITY_COLUMNS }, { pmcFromRows, historyStart }, p] = await Promise.all([
         import('../src/lib/activityRows.js'), import('../src/lib/pmc.js'), profile(db, userId)])
-      const rows = await ridesBetween(db, userId, historyStart(end), end, ACTIVITY_COLUMNS)
+      const rows = await ridesBetween(db, userId, historyStart(end), end, ACTIVITY_COLUMNS, noAiHealth)
       const series = pmcFromRows(rows, p.ftp ?? null, end).filter(d => d.date >= start)
       return { start, end, ftp: p.ftp ?? null, days: series.map(({ date, tss, ctl, atl, tsb }) => ({ date, tss, ctl, atl, tsb })) }
     },
@@ -115,13 +169,14 @@ const LOOKUPS = {
   get_recovery: {
     description: 'Morning recovery per day between two dates: recovery score (0-100), HRV (ms), resting heart rate, hours slept, sleep performance and the day strain, from Whoop.',
     input_schema: dateSchema(),
-    run: async ({ db, userId, today }, input) => {
+    run: async ({ db, userId, today, noAiHealth = [] }, input) => {
       const { start, end } = dateRange(input, today)
+      const skip = [...NO_AI_HEALTH, ...noAiHealth]
       const { data, error } = await db.from('recovery_days')
         .select('date, source, recovery_score, hrv_ms, resting_hr, sleep_hours, sleep_performance, strain')
-        .eq('user_id', userId).gte('date', start).lte('date', end).order('date')
+        .eq('user_id', userId).neq('source', 'oura').gte('date', start).lte('date', end).order('date')
       if (error) throw new Error('Could not read recovery')
-      return { start, end, days: data.map(d => ({
+      return { start, end, days: data.filter(d => !skip.includes(d.source)).map(d => ({
         date: d.date, source: d.source, recovery_score: d.recovery_score, hrv_ms: d.hrv_ms, resting_hr: d.resting_hr,
         sleep_hours: d.sleep_hours != null ? Number(d.sleep_hours) : null, sleep_performance: d.sleep_performance,
         strain: d.strain != null ? Number(d.strain) : null,
@@ -130,15 +185,21 @@ const LOOKUPS = {
   },
 
   get_readiness_journal: {
-    description: "The rider's logged days between two dates: the readiness the app showed (score 0-100, recovery part, schedule part, longest free window in hours, advice), the stress and injury they logged, and the option they picked (easier / plan / pick / push / coach) with its workout name, minutes and planned TSS.",
+    description: "The rider's scored days between two dates: the readiness the app showed, leaving out everything worked out from rides (score 0-100 from this morning's parts only (each 0-100: recovery = 75 + today's wearable recovery minus the rider's usual; life = 100 minus calendar, stress, injury and illness, with what was taken off), the wearable recovery; the training phase it was judged in; longest free window in hours; the advice when no ride counted), the stress, injury and illness they reported, and the option they picked (easier / plan / pick / push / coach) with its workout name, minutes and planned TSS.",
     input_schema: dateSchema(),
-    run: async ({ db, userId, today }, input) => {
+    run: async ({ db, userId, today, noAiHealth = [] }, input) => {
       const { start, end } = dateRange(input, today)
-      const { data, error } = await db.from('schedule_days').select('date, stress, injury, logged_at, readiness, choice')
-        .eq('user_id', userId).gte('date', start).lte('date', end).order('date')
-      if (error) throw new Error('Could not read the journal')
-      return { start, end, days: data.filter(d => d.logged_at).map(d => ({
-        date: d.date, stress: d.stress, injury: d.injury, readiness: d.readiness ?? null, picked: d.choice ? { option: d.choice.option, kind: d.choice.kind, label: d.choice.label, minutes: d.choice.minutes, tss: d.choice.tss } : null,
+      const [{ data, error }, oura] = await Promise.all([
+        db.from('schedule_days').select('date, modifiers, readiness, choice')
+          .eq('user_id', userId).gte('date', start).lte('date', end).order('date'),
+        db.from('recovery_days').select('date')
+          .eq('user_id', userId).in('source', [...NO_AI_HEALTH, ...noAiHealth]).gte('date', start).lte('date', end),
+      ])
+      if (error || oura.error) throw new Error('Could not read the journal')
+      const ouraDays = new Set(oura.data.map(d => d.date))
+      // Injury has one top level since CIQ-189: a day saved as 'major' reads as 'severe' (can't train).
+      return { start, end, days: data.filter(d => d.readiness).map(d => ({
+        date: d.date, stress: d.modifiers?.stress ?? 'none', injury: d.modifiers?.injury === 'major' ? 'severe' : d.modifiers?.injury ?? 'none', illness: d.modifiers?.illness ?? 'none', readiness: readinessForCoach(d.readiness, ouraDays.has(d.date)), picked: d.choice ? { option: d.choice.option, kind: d.choice.kind, label: d.choice.label, minutes: d.choice.minutes, tss: d.choice.tss } : null,
       })) }
     },
   },

@@ -13,12 +13,12 @@ const round = v => (Number.isFinite(v) ? Math.round(v) : null)
 // session, the free window, a race soon, and the coach's rules sentence. Nothing from rides.
 // story: todayStory(); take: coachTake() | null; factors: adviceFactors(); planned: today's
 // plannedWorkout() | null; best: the longest free window | null; race: nextRace() | null.
-export function storyFacts({ story, take, factors = [], planned = null, logged = false, best = null, race = null }) {
+export function storyFacts({ story, take, factors = [], planned = null, best = null, race = null }) {
   return {
     call: clip(story.headline, 200),
-    body: factors.slice(0, 4).map(f => clip(f.text, 200)).filter(Boolean),
+    body: factors.filter(f => !f.ride).slice(0, 4).map(f => clip(f.text, 200)).filter(Boolean), // never ride numbers
     planned: planned ? { name: clip(planned.name, 120), minutes: round(planned.minutes), tss: round(planned.tss) } : null,
-    window: logged && best ? { from: toLabel(best.start), to: toLabel(best.end), minutes: Math.round(best.duration * 60) } : null,
+    window: best ? { from: toLabel(best.start), to: toLabel(best.end), minutes: Math.round(best.duration * 60) } : null,
     race: race && race.days <= 14 ? { name: clip(race.name, 120), days: race.days } : null,
     coach: take ? clip(take.sentence, 240) || null : null,
   }
@@ -29,11 +29,12 @@ export function storyFacts({ story, take, factors = [], planned = null, logged =
 export const factsKey = facts => JSON.stringify(facts)
 
 // The rules story and take with Claude's wording swapped in: { today, take, why } from the
-// server (saved per day) → 'So today' = Claude's paragraph + the rules' form line; the take's
+// server (saved per day) → 'So today' = Claude's paragraph + the rules' form and race-form lines; the take's
 // sentence and its body reason = Claude's; the ride reasons stay. ai null → unchanged.
+const RIDE_LINES = ['form', 'raceForm'] // built from rides: always the rules wording
 export function withAiStory(story, take, ai) {
   if (!ai?.today) return { story, take }
-  const rideLines = story.lines.filter((_, i) => story.kinds?.[i] === 'form')
+  const rideLines = story.lines.filter((_, i) => RIDE_LINES.includes(story.kinds?.[i]))
   const aiStory = { ...story, lines: [ai.today, ...rideLines], ai: true }
   if (!take || !ai.take) return { story: aiStory, take }
   const reasons = take.reasons.map((r, i) => (take.reasonKinds?.[i] === 'body' && ai.why ? ai.why : r))

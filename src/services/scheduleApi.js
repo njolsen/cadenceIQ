@@ -1,13 +1,16 @@
 import { supabase } from './supabase'
 
-// Each day's readiness inputs: wake and bed times, schedule blocks, modifiers and whether
-// the day was logged. One `schedule_days` row per user per date, or localStorage when the
+// Each day's readiness inputs: wake and bed times, schedule blocks and what the rider
+// reported (stress, injury, illness). One `schedule_days` row per user per date, or localStorage when the
 // app runs local-only (no Supabase keys). Only today is edited; past days are read back
 // as saved, so a day's external load score can be recomputed later.
 //
 // App day shape: { date, wake: 'HH:MM' | null, bed: 'HH:MM' | null,
-//   blocks: [{ id, type, label, start, end }], stress, injury, loggedAt: ISO time | null,
-//   readiness: what the Overview showed once logged (readiness.js readinessSnapshot) | null,
+//   blocks: [{ id, type, label, start, end }], stress, injury, illness,
+//   timeOff: { stress | illness | injury: { answers, days, mode, reason, from } } for the most severe
+//     levels (CIQ-181, overview/timeOff.js) | null,
+//   loggedAt: when the day was logged, for days before CIQ-122 (no log step since) | null,
+//   readiness: what the Overview showed (readiness.js readinessSnapshot) | null,
 //   choice: the option picked on the Overview (CIQ-79, see TodayOptions.jsx) | null,
 //   calendar: Google Calendar sync state { ignored: [event ids], syncedAt } | null (CIQ-20) }
 
@@ -16,7 +19,7 @@ const COLUMNS = 'date, wake_time, bed_time, blocks, modifiers, logged_at, readin
 
 const inDb = userId => Boolean(supabase && userId)
 
-export const emptyDay = date => ({ date, wake: null, bed: null, blocks: [], stress: 'none', injury: 'none', loggedAt: null, readiness: null, choice: null, calendar: null })
+export const emptyDay = date => ({ date, wake: null, bed: null, blocks: [], stress: 'none', injury: 'none', illness: 'none', timeOff: null, loggedAt: null, readiness: null, choice: null, calendar: null })
 
 const hhmm = t => (t ? t.slice(0, 5) : null) // Postgres returns 'HH:MM:SS'
 
@@ -27,7 +30,9 @@ function fromRow(r) {
     bed: hhmm(r.bed_time),
     blocks: Array.isArray(r.blocks) ? r.blocks : [],
     stress: r.modifiers?.stress ?? 'none',
-    injury: r.modifiers?.injury ?? 'none',
+    injury: r.modifiers?.injury === 'major' ? 'severe' : r.modifiers?.injury ?? 'none', // one top level since CIQ-189
+    illness: r.modifiers?.illness ?? 'none',
+    timeOff: r.modifiers?.timeOff ?? null,
     loggedAt: r.logged_at ?? null,
     readiness: r.readiness ?? null,
     choice: r.choice ?? null,
@@ -42,9 +47,9 @@ function toRow(day) {
     wake_time: day.wake,
     bed_time: day.bed,
     blocks: day.blocks,
-    modifiers: { stress: day.stress, injury: day.injury },
+    modifiers: { stress: day.stress, injury: day.injury, illness: day.illness ?? 'none', ...(day.timeOff ? { timeOff: day.timeOff } : {}) },
     logged_at: day.loggedAt,
-    readiness: day.loggedAt ? day.readiness ?? null : null, // un-logging clears it
+    readiness: day.readiness ?? null,
     choice: day.choice ?? null,
     calendar: day.calendar ?? null,
   }

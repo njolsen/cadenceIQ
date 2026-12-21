@@ -1,7 +1,10 @@
-# CIQ-14: pull new Strava rides and Whoop recovery into Supabase every morning.
+# CIQ-14: pull new Strava rides and Whoop / Oura recovery into Supabase every morning.
 # Secrets (repo Settings → Secrets and variables → Actions): SUPABASE_URL, SUPABASE_SECRET_KEY,
-# WHOOP_CLIENT_ID, WHOOP_CLIENT_SECRET, STRAVA_CLIENT_ID, STRAVA_CLIENT_SECRET, and
-# TOKEN_ENCRYPTION_KEY once tokens are encrypted (CIQ-29: the same key as the server's).
+# WHOOP_CLIENT_ID, WHOOP_CLIENT_SECRET, STRAVA_CLIENT_ID, STRAVA_CLIENT_SECRET, OURA_CLIENT_ID,
+# OURA_CLIENT_SECRET (CIQ-170, once the Oura app exists), and
+# TOKEN_ENCRYPTION_KEY once tokens are encrypted (CIQ-29: the same key as the server's), and
+# ANTHROPIC_API_KEY (CIQ-154, optional: weekly reviews written overnight through the Batch API,
+# only while the coach is switched on; unset = skipped). REVIEW_MODEL is a repo variable if set.
 # A run turns red (GitHub emails the repo owner) when a rider's sync failed 2 runs in a row or the
 # job's own writes failed (CIQ-33); one bad night is a warning. Logs are public: the job prints
 # providers and outcomes only.
@@ -24,8 +27,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -38,4 +41,8 @@ jobs:
           WHOOP_CLIENT_SECRET: ${{ secrets.WHOOP_CLIENT_SECRET }}
           STRAVA_CLIENT_ID: ${{ secrets.STRAVA_CLIENT_ID }}
           STRAVA_CLIENT_SECRET: ${{ secrets.STRAVA_CLIENT_SECRET }}
+          OURA_CLIENT_ID: ${{ secrets.OURA_CLIENT_ID }}
+          OURA_CLIENT_SECRET: ${{ secrets.OURA_CLIENT_SECRET }}
           TOKEN_ENCRYPTION_KEY: ${{ secrets.TOKEN_ENCRYPTION_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          REVIEW_MODEL: ${{ vars.REVIEW_MODEL }}

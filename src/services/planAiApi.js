@@ -4,15 +4,17 @@ import { apiFetch } from './apiFetch'
 // Claude only while the owner has the coach switched on (CIQ-70, CIQ-75). Both answer with a
 // plan as CSV in the CadenceIQ format, read by the upload's own reader (planRead.js).
 
-const OFF = { on: false, message: 'Coming when the coach is on' }
+const OFF = { on: false, reason: 'off', message: 'Coming when the coach is on', tier: null, allowance: null }
 
-// → { on, message }. Unreachable or local-only → off.
+// → { on, reason, message, tier, allowance }: allowance = the rider's AI plans this season
+// (CIQ-160, lib/aiAllowance.js), reason 'allowance' once they're used up. Unreachable or
+// local-only → off.
 export async function loadPlanAiStatus() {
   try {
     const res = await apiFetch('/api/plan-ai/status')
     if (!res.ok) return OFF
     const json = await res.json()
-    return { on: json.on === true, message: json.message ?? null }
+    return { on: json.on === true, reason: json.reason ?? null, message: json.message ?? null, tier: json.tier ?? null, allowance: json.allowance ?? null }
   } catch {
     return OFF
   }
