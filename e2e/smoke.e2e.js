@@ -240,6 +240,14 @@ test.describe('signed in', () => {
       '1,Thu,Strength,gym,0:45,,,,',
       '2,Sat,Long ride,bike,3:00,3h Z2,,,',
     ].map(l => (l.startsWith('1,') || l.startsWith('2,') ? `,${l}` : l)).join('\n')
+    // A race on week 2's Saturday (the long ride): its session is skipped unless added too.
+    const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    const monday = new Date(); monday.setHours(12, 0, 0, 0)
+    if (monday.getDay() !== 1) monday.setDate(monday.getDate() + ((8 - monday.getDay()) % 7))
+    const raceDay = new Date(monday); raceDay.setDate(monday.getDate() + 12)
+    await page.route(`${SUPABASE}/rest/v1/races**`, route => route.request().method() === 'GET'
+      ? route.fulfill({ json: [{ id: 'r1', name: 'Spring classic', date: iso(raceDay), priority: 'B', event_type: 'Road Race', registered: true, source: 'manual' }] })
+      : route.fallback())
     await page.goto('/athlete')
     await page.getByRole('tab', { name: /^(Training & Racing )?Calendar$/ }).click()
     await page.getByRole('button', { name: 'Upload my plan' }).first().click()
@@ -247,16 +255,19 @@ test.describe('signed in', () => {
     const settings = page.getByRole('group', { name: 'Plan settings' })
     await expect(settings.getByLabel('Plan name')).toHaveValue('Spring build')
     await settings.getByLabel('Plan name').fill('My spring')
-    await settings.getByLabel('Move Thu to').selectOption('Wed')
-    await settings.getByLabel('Strength sessions').uncheck()
-    await expect(page.getByText('Adjusted: Thu → Wed · 1 strength session left out')).toBeVisible()
-    await page.getByRole('button', { name: /^Add 3 sessions/ }).click()
+    await settings.getByRole('button', { name: 'Ride on Thu' }).click()
+    await expect(settings.getByText(/Thu is a rest day/)).toBeVisible()
+    await expect(page.getByText('Adjusted: Thu rest day: 2 sessions left out')).toBeVisible()
+    await expect(page.getByText('Race: Spring classic')).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Add 1 session and 2 rest days/ })).toBeVisible()
+    await page.getByRole('group', { name: /the plan's session/ }).getByRole('button', { name: 'Add it too' }).click()
+    await page.getByRole('button', { name: /^Add 2 sessions and 2 rest days/ }).click()
     await expect.poll(() => created).not.toBe(null)
     expect(created.plan.name).toBe('My spring')
     const start = new Date(`${created.plan.start_date}T12:00:00`)
-    const wed = new Date(start); wed.setDate(start.getDate() + 2)
-    const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-    expect(created.sessions.find(s => s.name === 'Endurance').date).toBe(iso(wed))
+    const thu = new Date(start); thu.setDate(start.getDate() + 3)
+    expect(created.sessions.map(s => s.name).sort()).toEqual(['Long ride', 'Rest day', 'Rest day', 'Sweet spot'])
+    expect(created.sessions.find(s => s.kind === 'rest').date).toBe(iso(thu))
     expect(created.sessions.some(s => s.kind === 'gym')).toBe(false)
   })
 

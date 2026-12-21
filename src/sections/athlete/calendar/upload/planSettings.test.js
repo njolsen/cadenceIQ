@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readPlan } from './planRead'
-import { NO_SETTINGS, adjustDraft, cleanPhases, cleanTarget, doubledDays, offBikeCounts, planDays, settingsSummary, startForRace, weekOfDate } from './planSettings'
+import { placePlan } from './planRead'
+import { NO_SETTINGS, adjustDraft, cleanPhases, cleanTarget, dayList, offBikeCounts, rideDays, settingsSummary, startForRace, weekOfDate } from './planSettings'
 
 const HEAD = ['type', 'week', 'day', 'date', 'title', 'sport', 'duration', 'structure', 'key', 'tss', 'notes']
 const row = o => HEAD.map(k => o[k] ?? '')
@@ -20,7 +21,7 @@ const PLAN = readPlan([HEAD,
 
 describe('Plan settings over an uploaded plan', () => {
   it('reads the days and off-bike sessions in the file', () => {
-    expect(planDays(PLAN)).toEqual([1, 3, 4, 5, 6])
+    expect(rideDays(PLAN)).toEqual([1, 3, 5, 6]) // Fri has only mobility
     expect(offBikeCounts(PLAN)).toEqual({ gym: 1, mobility: 1 })
   })
 
@@ -32,21 +33,19 @@ describe('Plan settings over an uploaded plan', () => {
     expect(settingsSummary(PLAN, NO_SETTINGS)).toEqual([])
   })
 
-  it('moves every session on a day, keeping its week, and says when two days land on one', () => {
-    const settings = { ...NO_SETTINGS, dayMap: { 3: 2 } } // Thu → Wed
+  it('a ride day the rider can\'t ride becomes a rest day: its rides and strength go, mobility stays', () => {
+    const settings = { ...NO_SETTINGS, restDays: [3, 4] } // Thu and Fri
     const p = adjustDraft(PLAN, settings)
-    expect(p.sessions.filter(s => s.day === 2).map(s => s.title)).toEqual(['Endurance', 'Strength'])
-    expect(p.sessions.find(s => s.title === 'Endurance').planWeek).toBe(1)
-    expect(PLAN.sessions.find(s => s.title === 'Endurance').day).toBe(3) // the draft itself is unchanged
-    expect(doubledDays(PLAN, settings.dayMap)).toEqual([])
-    expect(doubledDays(PLAN, { 3: 1 })).toEqual([{ day: 1, from: [1, 3] }])
-    expect(settingsSummary(PLAN, settings)).toEqual(['Thu → Wed'])
-  })
-
-  it('moves a dated session within its own week', () => {
-    const dated = readPlan([HEAD, row({ date: '2027-01-07', title: 'Endurance', duration: '1:00', structure: '60m Z2' })])
-    const p = adjustDraft(dated, { ...NO_SETTINGS, dayMap: { 3: 5 } }) // Thu → Sat
-    expect(p.sessions[0].date).toBe('2027-01-09')
+    expect(p.sessions.map(s => s.title)).toEqual(['Sweet spot', 'Long ride', 'Hips', 'Race'])
+    expect(p.restDays).toEqual([3, 4])
+    expect(PLAN.sessions).toHaveLength(6) // the draft itself is unchanged
+    expect(settingsSummary(PLAN, settings)).toEqual(['Thu and Fri rest days: 2 sessions left out'])
+    expect(dayList([0, 3, 5])).toBe('Mon, Thu and Sat')
+    // Each plan week gets a Rest day on Thu and Fri (4 weeks from Mon 2027-01-04).
+    const placed = placePlan(p, { startDate: '2027-01-04', today: '2027-01-04' })
+    expect(placed.rest).toBe(8)
+    expect(placed.toAdd.filter(a => a.date === '2027-01-07').map(a => a.item.name)).toEqual(['Rest day'])
+    expect(placed.toAdd.filter(a => a.date === '2027-01-15').map(a => a.item.name)).toEqual(['Hips', 'Rest day'])
   })
 
   it('leaves out strength or mobility', () => {

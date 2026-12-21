@@ -29,7 +29,7 @@ export default function TodayRecommendation({ todayDate, today, whoopLive, activ
   const userBikeMins = userYest.filter(w => w.type === 'bike').reduce((s, w) => s + (w.totalMin || 0), 0)
 
   const yesterdayTSS   = Math.round(stravaTSS)
-  const hadWorkout     = stravaSecs > 0 || userBikeMins > 0 || userYest.some(w => w.type !== 'event' && w.type !== 'plan')
+  const hadWorkout     = stravaSecs > 0 || userBikeMins > 0 || userYest.some(w => w.type !== 'event' && w.type !== 'plan' && w.type !== 'rest')
 
   let yesterdayLabel = 'Rest day'
   if (hadWorkout) {

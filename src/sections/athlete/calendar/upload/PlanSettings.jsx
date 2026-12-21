@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { PLAN_DAYS } from '../../../../lib/planFormat'
-import { cleanPhases, cleanTarget, doubledDays, offBikeCounts, planDays, shortDay, startForRace, weekOfDate } from './planSettings'
+import { cleanPhases, cleanTarget, dayList, offBikeCounts, restClearedCount, rideDays, shortDay, startForRace, weekOfDate } from './planSettings'
 import { addDays, mondayOf } from './planRead'
 
 const muted = { color: 'var(--color-text-muted)' }
@@ -18,8 +18,8 @@ function Part({ title, children }) {
 }
 
 // The top of Check (CIQ-219): the plan's big inputs, to look over and change before adding:
-// name, when it runs against the goal event, which day each of the file's days lands on, the
-// off-bike sessions, phases and weekly targets. draft: the plan as read (and edited);
+// name, when it runs against the goal event, the days it rides on (untick one and it's a rest
+// day, CIQ-221), the off-bike sessions, phases and weekly targets. draft: the plan as read (and edited);
 // settings: planSettings.js, laid over it by adjustDraft(). Keyed by the file, so a new file
 // starts from what it says.
 export default function PlanSettings({ draft, settings, onChange, startDate, onStartDate, goalRace, today }) {
@@ -28,8 +28,10 @@ export default function PlanSettings({ draft, settings, onChange, startDate, onS
   const [showTargets, setShowTargets] = useState(false)
   const set = patch => onChange({ ...settings, ...patch })
 
-  const days = planDays(draft)
-  const doubled = doubledDays(draft, settings.dayMap)
+  const days = rideDays(draft)
+  const restDays = settings.restDays ?? []
+  const planRests = PLAN_DAYS.map((_, i) => i).filter(i => !days.includes(i))
+  const cleared = restClearedCount(draft, restDays)
   const counts = offBikeCounts(draft)
   const start = draft.allDated ? draft.datedStart : mondayOf(startDate)
   const end = addDays(start, draft.weeksCount * 7 - 1)
@@ -40,11 +42,8 @@ export default function PlanSettings({ draft, settings, onChange, startDate, onS
   const targetValue = w => (w in settings.targets ? settings.targets[w] : fileTarget(w)) ?? ''
   const setCount = Array.from({ length: draft.weeksCount }, (_, i) => i + 1).filter(w => targetValue(w) !== '').length
 
-  function moveDay(from, to) {
-    const dayMap = { ...settings.dayMap }
-    if (to === from) delete dayMap[from]
-    else dayMap[from] = to
-    set({ dayMap })
+  function toggleDay(d) {
+    set({ restDays: restDays.includes(d) ? restDays.filter(x => x !== d) : [...restDays, d] })
   }
   function editPhase(i, patch) {
     const next = rows.map((r, j) => (j === i ? { ...r, ...patch } : r))
@@ -95,20 +94,26 @@ export default function PlanSettings({ draft, settings, onChange, startDate, onS
 
       {days.length > 0 && (
         <Part title="Training days">
-          <p className="text-[12px]" style={muted}>Move a day of the plan to the day you ride: every session on it moves, in its own week.</p>
-          <div className="grid grid-cols-2 gap-1.5">
-            {days.map(d => (
-              <label key={d} className="flex items-center gap-1.5 text-[12px]" style={{ color: 'var(--color-icon)' }}>
-                <span className="w-11 shrink-0 whitespace-nowrap">{PLAN_DAYS[d]} →</span>
-                <select value={settings.dayMap[d] ?? d} onChange={e => moveDay(d, Number(e.target.value))} className={input} style={box} aria-label={`Move ${PLAN_DAYS[d]} to`}>
-                  {PLAN_DAYS.map((name, i) => <option key={name} value={i}>{name}</option>)}
-                </select>
-              </label>
-            ))}
+          <p className="text-[12px]" style={muted}>The days this plan has you riding. Untick a day you can&apos;t ride: it becomes a rest day every week.</p>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Riding days">
+            {days.map(d => {
+              const on = !restDays.includes(d)
+              return (
+                <button key={d} type="button" onClick={() => toggleDay(d)} aria-pressed={on} aria-label={`Ride on ${PLAN_DAYS[d]}`}
+                  className="min-h-[36px] min-w-[52px] rounded px-2.5 text-[13px] font-semibold"
+                  style={on ? { backgroundColor: 'var(--color-blue-text)', color: 'var(--color-white)', border: '1px solid var(--color-blue-text)' }
+                    : { backgroundColor: 'var(--color-surface)', color: 'var(--color-text-muted)', border: 'var(--border)', textDecoration: 'line-through' }}>
+                  {PLAN_DAYS[d]}
+                </button>
+              )
+            })}
           </div>
-          {doubled.map(x => (
-            <p key={x.day} className="text-[12px]" style={{ color: 'var(--color-medium-text)' }}>{PLAN_DAYS[x.day]} gets the sessions of {x.from.map(d => PLAN_DAYS[d]).join(' and ')}.</p>
-          ))}
+          {planRests.length > 0 && <p className="text-[12px]" style={muted}>The plan already rests on {dayList(planRests)}.</p>}
+          {restDays.length > 0 && (
+            <p className="text-[12px]" style={{ color: 'var(--color-medium-text)' }}>
+              {dayList(restDays)} {restDays.length === 1 ? 'is a rest day' : 'are rest days'}: <span className="data-value">{cleared}</span> ride{cleared === 1 ? '' : 's'} or strength session{cleared === 1 ? '' : 's'} left out, and a Rest day goes on your calendar each week. Mobility sessions stay.
+            </p>
+          )}
         </Part>
       )}
 

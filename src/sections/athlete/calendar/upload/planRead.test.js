@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MOBILITY_MIN, addFtpTest, editSession, mobilityExercises, missingFtpTest, parseDate, parseDuration, parseStructure, placePlan, readPlan } from './planRead'
+import { MOBILITY_MIN, REST_DAY, addFtpTest, editSession, mobilityExercises, missingFtpTest, parseDate, parseDuration, parseStructure, placePlan, readPlan } from './planRead'
 
 const HEAD = ['type', 'week', 'day', 'date', 'title', 'sport', 'duration', 'structure', 'key', 'tss', 'notes']
 const row = o => HEAD.map(h => o[h] ?? '')
@@ -95,17 +95,23 @@ describe('placePlan', () => {
     expect(p.planStart).toBe('2026-12-07')
     expect(p.past).toBe(1) // Mon Dec 7
     expect(p.clashes).toEqual([
-      { date: '2026-12-19', session: 'Long ride', existing: ['Cross race'] },
-      { date: '2026-12-20', session: 'Spin', existing: ['Club ride'] },
+      { date: '2026-12-19', sessions: ['Long ride'], races: ['Cross race'], workouts: [], choice: 'skip' },
+      { date: '2026-12-20', sessions: ['Spin'], races: [], workouts: ['Club ride'], choice: 'skip' },
     ])
     expect(p.toAdd.map(a => a.date)).toEqual(['2026-12-09'])
     expect(p.toAdd[0].item).toMatchObject({ type: 'bike', name: 'Threshold', keySession: true, totalMin: 60 })
     expect(p.weeksCount).toBe(2)
   })
-  it('adds alongside existing workouts when asked to', () => {
-    const p = placePlan(plan, { startDate: '2026-12-14', today: '2026-12-09', races, workouts, keepExisting: false })
-    expect(p.toAdd.map(a => a.date)).toEqual(['2026-12-14', '2026-12-16', '2026-12-26', '2026-12-27'])
-    expect(p.clashes).toEqual([])
+  it('adds the plan\'s session on a clash day only when asked to, day by day', () => {
+    const p = placePlan(plan, { startDate: '2026-12-07', today: '2026-12-07', races, workouts, resolve: { '2026-12-20': 'both' } })
+    expect(p.toAdd.map(a => a.date)).toEqual(['2026-12-07', '2026-12-09', '2026-12-20'])
+    expect(p.clashes.map(c => [c.date, c.choice])).toEqual([['2026-12-19', 'skip'], ['2026-12-20', 'both']])
+  })
+  it('puts a Rest day on each rest weekday, not on past days or days holding something', () => {
+    const p = placePlan({ ...plan, restDays: [5] }, { startDate: '2026-12-07', today: '2026-12-08', races, workouts })
+    // Sat Dec 12 and Sat Dec 19 (the race) in weeks 1 and 2: only Dec 12 gets one.
+    expect(p.rest).toBe(1)
+    expect(p.toAdd.find(a => a.item.type === 'rest')).toEqual({ date: '2026-12-12', item: REST_DAY })
   })
 })
 

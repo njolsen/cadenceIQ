@@ -173,14 +173,14 @@ export default function MonthView({ todayDate, months, dividerRefs, todayRowRef,
                               const bg     = w.type === 'gym'   ? 'rgb(var(--rgb-icon) / 0.08)'
                                            : w.type === 'mobility' ? 'rgb(var(--rgb-faint) / 0.12)'
                                            : w.type === 'event' ? 'rgb(var(--rgb-pink) / 0.06)'
-                                           : w.type === 'plan'  ? 'rgb(var(--rgb-faint) / 0.08)'
+                                           : w.type === 'plan' || w.type === 'rest' ? 'rgb(var(--rgb-faint) / 0.08)'
                                            : 'rgb(var(--rgb-blue) / 0.07)'
                               const border = w.type === 'gym'   ? 'rgb(var(--rgb-icon) / 0.25)'
                                            : w.type === 'mobility' ? 'rgb(var(--rgb-faint) / 0.45)'
                                            : w.type === 'event' ? 'rgb(var(--rgb-pink) / 0.2)'
-                                           : w.type === 'plan'  ? 'rgb(var(--rgb-faint) / 0.3)'
+                                           : w.type === 'plan' || w.type === 'rest' ? 'rgb(var(--rgb-faint) / 0.3)'
                                            : 'rgb(var(--rgb-blue) / 0.25)'
-                              const label = w.name || (w.type === 'gym' ? 'Gym' : w.type === 'mobility' ? 'PT and mobility' : w.type === 'event' ? 'Event' : w.type === 'plan' ? 'Life Event' : 'Ride')
+                              const label = w.name || (w.type === 'gym' ? 'Gym' : w.type === 'mobility' ? 'PT and mobility' : w.type === 'event' ? 'Event' : w.type === 'plan' ? 'Life Event' : w.type === 'rest' ? 'Rest day' : 'Ride')
                               // CIQ-210: how the ride went against it; ridden, the card is the ride too
                               const entry = day.done[w.id]
                               const done = entry?.completion ?? null

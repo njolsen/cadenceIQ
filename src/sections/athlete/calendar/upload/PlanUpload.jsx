@@ -53,7 +53,7 @@ export default function PlanUpload({ races, workouts, today, built, ctl, onSave,
   const [startDate, setStartDate] = useState(built?.startDate ?? nextMonday)
   const upcoming = useMemo(() => races.filter(r => r.date >= today).sort((a, b) => a.date.localeCompare(b.date)), [races, today])
   const [goalRaceId, setGoalRaceId] = useState(() => upcoming.find(r => r.priority === 'A Race')?.id ?? '')
-  const [keepExisting, setKeepExisting] = useState(true)
+  const [resolve, setResolve] = useState({}) // clash days: { date: 'skip' | 'both' } (CIQ-221)
   const [target, setTarget] = useState('') // the target CTL as typed (CIQ-184)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState(null)
@@ -71,7 +71,7 @@ export default function PlanUpload({ races, workouts, today, built, ctl, onSave,
 
   async function choose(f) {
     if (!f) return
-    setFile({ name: f.name }); setDraft(null); setError(null); setSaveError(null); setSettings(NO_SETTINGS); setReads(n => n + 1)
+    setFile({ name: f.name }); setDraft(null); setError(null); setSaveError(null); setSettings(NO_SETTINGS); setResolve({}); setReads(n => n + 1)
     if (f.size > MAX_BYTES) { setStatus('error'); setError({ text: 'That file is over 10 MB: a plan table is much smaller. Is it the right file?' }); return }
     setStatus('reading')
     let buffer = null
@@ -101,8 +101,8 @@ export default function PlanUpload({ races, workouts, today, built, ctl, onSave,
   }
 
   const plan = useMemo(() => (draft ? adjustDraft(draft, settings) : null), [draft, settings])
-  const placement = useMemo(() => (plan ? placePlan(plan, { startDate, today, workouts, races, keepExisting }) : null),
-    [plan, startDate, today, workouts, races, keepExisting])
+  const placement = useMemo(() => (plan ? placePlan(plan, { startDate, today, workouts, races, resolve }) : null),
+    [plan, startDate, today, workouts, races, resolve])
   const changes = draft ? settingsSummary(draft, settings) : []
 
   const goalRace = upcoming.find(r => r.id === goalRaceId) ?? null
@@ -194,7 +194,7 @@ export default function PlanUpload({ races, workouts, today, built, ctl, onSave,
             </label>
           </Card>
 
-          <Card n={2} title={built ? 'Check your plan' : 'Check what we read'} active={Boolean(draft)}>
+          <Card n={2} title={built ? 'Check your plan' : 'Check what was read'} active={Boolean(draft)}>
             {draft && (
               <PlanSettings key={reads} draft={draft} settings={settings} onChange={setSettings}
                 startDate={startDate} onStartDate={setStartDate} goalRace={goalRace} today={today} />
@@ -208,7 +208,7 @@ export default function PlanUpload({ races, workouts, today, built, ctl, onSave,
               <>
                 {changes.length > 0 && <p className="text-[12px]" style={muted}>Adjusted: {changes.join(' · ')}</p>}
                 <TargetCtlField value={target} onChange={setTarget} ctl={ctl} today={today} race={goalRace} taper={taper} />
-                <PlanAdd placement={placement} keepExisting={keepExisting} onKeepExisting={setKeepExisting} onAdd={add} saving={saving} error={saveError} />
+                <PlanAdd placement={placement} onResolve={(dates, choice) => setResolve(r => ({ ...r, ...Object.fromEntries(dates.map(d => [d, choice])) }))} onAdd={add} saving={saving} error={saveError} />
               </>
             ) : <p className="text-[13px]" style={muted}>Then the sessions go on your calendar from the start date, skipping days already passed.</p>}
           </Card>
