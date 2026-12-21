@@ -3,7 +3,7 @@
 // POLICY_VERSION whenever what riders agree to changes: everyone is asked again on next load.
 // Each section is { heading, text: [paragraphs] } or { heading, list: [items] } (or both).
 
-export const POLICY_VERSION = '2026-12-21.3'
+export const POLICY_VERSION = '2026-12-21.4'
 export const POLICY_DATE = 'December 21, 2026'
 
 // Shown on the pages when set (VITE_CONTACT_EMAIL); otherwise riders use the Feedback button.
@@ -37,7 +37,7 @@ export const PRIVACY = [
       'Your plans and calendar: races (and, if you add them, your results: place, field size, time and a note), season dates and season plan, workouts and training plans (with any target fitness you set for your goal race and the path to it, worked out from your fitness that day).',
       'Groups, if you start or join one: the groups you’re in, events you post (title, time, place, details, link), whether you’re going, whether you share your races and rides with each group, and the reactions you give in a group’s feed (Nice, Strong, Cheers).',
       'Your answers to Build my plan, if you save them: goals, fitness, the time you have, work and family, injuries and preferences.',
-      'Your lab tests, if you add them in My Lab: the kind of test (lactate, VO2max, resting metabolic rate, DEXA or another), its date, the lab, the numbers you type in from the report (such as lactate thresholds, VO2max, calories at rest, body fat, lean mass and bone density), your notes, and the report itself if you attach it (a PDF or Word file, kept in your own private folder). We don’t read the report’s contents; only you can open it.',
+      'Your lab tests, if you add them in My Lab: the kind of test (lactate, VO2max, resting metabolic rate, DEXA or another), its date, the lab, the numbers from the report (such as lactate thresholds, VO2max, calories at rest, body fat, lean mass and bone density), your notes, and the report itself if you attach it (a PDF or Word file, kept in your own private folder). When you choose a report, your own browser reads its text to fill in those numbers for you to check; that text isn’t sent to us or anyone else, and only you can open the report.',
       'Your garage: bikes, parts, wear, bike fits, any bike photos or fit reports you upload, and any upgrade tests you set up (the course, how you rode it, which of your rides were runs, and the wind and temperature you noted).',
       'Your plan: which tier you\'re on (Free, Base or Peak), how you got it (a beta grant, the thank-you year after the beta, given by us, or a paid plan) and when it starts and ends. When a plan ends you go back to Free and nothing you\'ve saved is deleted.',
       'Feedback you send, with a picture of the screen if you leave that ticked, and which plan you were on.',

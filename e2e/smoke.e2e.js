@@ -2,6 +2,7 @@
 // (playwright.config.js). A page error, or a console error other than a failed request
 // (the mock answers 503 for API calls it doesn't cover), fails the test.
 import { gzipSync } from 'node:zlib'
+import { strToU8, zipSync } from 'fflate'
 import { test as base, expect } from '@playwright/test'
 import { ME, SUPABASE, grantRoute, mockApi, mockSupabase, sessionScript } from './mock.js'
 
@@ -314,20 +315,31 @@ test.describe('signed in', () => {
     await expect(page.getByText('No lab tests yet')).toBeVisible()
     await page.getByRole('button', { name: 'Add a lab test' }).click()
     await expect(page.getByRole('radio', { name: 'Lactate test' })).toHaveAttribute('aria-checked', 'true')
-    await page.getByRole('textbox', { name: 'LT1 power' }).fill('200')
+    // CIQ-220: the report comes first and fills the form in (a Word report, read in the browser).
+    const d = new Date(); d.setDate(d.getDate() - 10)
+    const tested = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    const para = t => `<w:p><w:r><w:t>${t}</w:t></w:r></w:p>`
+    const docx = Buffer.from(zipSync({
+      'word/document.xml': strToU8(`<?xml version="1.0"?><w:document xmlns:w="w"><w:body>${[
+        'Lactate threshold report', 'Laboratory: Peak Sports Science', `Test date: ${tested}`,
+        'LT1 (aerobic threshold): 190 W at 138 bpm', 'LT2 (anaerobic threshold): 272 W, 168 bpm',
+      ].map(para).join('')}</w:body></w:document>`),
+    }))
+    await page.getByLabel('Report file').setInputFiles({ name: 'lactate.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: docx })
+    await expect(page.getByText(/Filled in the date, the lab and 4 numbers from the report/)).toBeVisible()
+    await expect(page.getByRole('textbox', { name: 'LT1 power' })).toHaveValue('190')
+    await expect(page.getByRole('textbox', { name: 'LT2 heart rate' })).toHaveValue('168')
     await page.getByRole('textbox', { name: 'LT2 power' }).fill('180')
     await page.getByRole('button', { name: 'Save test' }).click()
     await expect(page.getByText('The second threshold must be above the first')).toBeVisible()
     await page.getByRole('textbox', { name: 'LT2 power' }).fill('272')
-    await page.getByRole('textbox', { name: 'LT2 heart rate' }).fill('168')
-    await page.getByLabel('Report file').setInputFiles({ name: 'lactate.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') })
-    await expect(page.getByText('lactate.pdf')).toBeVisible()
     await page.getByRole('button', { name: 'Save test' }).click()
     const card = page.getByRole('article', { name: 'Lactate test' })
     await expect(card).toContainText('272')
-    await expect(card.getByRole('button', { name: 'lactate.pdf' })).toBeVisible()
+    await expect(card.getByRole('button', { name: 'lactate.docx' })).toBeVisible()
     expect(uploads.length).toBe(1)
-    expect(writes[0]).toMatchObject({ kind: 'lactate', results: { lt1Watts: 200, lt2Watts: 272, lt2Hr: 168 }, report_name: 'lactate.pdf' })
+    expect(writes[0]).toMatchObject({ kind: 'lactate', lab: 'Peak Sports Science', results: { lt1Watts: 190, lt1Hr: 138, lt2Watts: 272, lt2Hr: 168 }, report_name: 'lactate.docx' })
+    expect(writes[0].test_date).toBe(tested)
     await card.getByRole('checkbox', { name: /Use in rides/ }).click()
     await expect(card.getByRole('checkbox', { name: /Use in rides/ })).toBeChecked()
     await expect(card.getByText('Its thresholds are the ones your rides use')).toBeVisible()
