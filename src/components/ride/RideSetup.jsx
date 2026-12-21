@@ -4,14 +4,15 @@ import { useStrava } from '../../context/StravaContext'
 import DevicesCard from '../devices/DevicesCard'
 import WorkoutShape from '../../sections/athlete/overview/WorkoutShape'
 import { clock } from '../../lib/ride/ride'
-import { cleanRate, FUEL, perReminder } from '../../lib/ride/fueling'
+import { cleanRate, FUEL, LAB_FUEL, perReminder } from '../../lib/ride/fueling'
 
 const muted = { color: 'var(--color-text-muted)' }
 
 // Before a ride (CIQ-199): connect the trainer and sensors, then Start ride. Starting needs at
 // least one connected device; ERG needs a trainer that takes commands and an FTP. Fuel (CIQ-212):
-// the carbs an hour for this ride (fuel = fuelPlan() + rate), changed with onFuel(rate).
-export default function RideSetup({ workout, length, ftp, fuel, onFuel, onStart, onClose }) {
+// the carbs an hour for this ride (fuel = fuelPlan() + rate), changed with onFuel(rate). lab =
+// the switched-on lab test's LT1 / LT2 (CIQ-217), which the fuel follows unless a number is typed.
+export default function RideSetup({ workout, length, ftp, fuel, lab = null, onFuel, onStart, onClose }) {
   const { devices, support } = useDevices()
   const connected = Object.values(devices).some(d => d.state === 'connected')
   const trainer = devices.trainer
@@ -49,9 +50,19 @@ export default function RideSetup({ workout, length, ftp, fuel, onFuel, onStart,
           <p className="text-[12px]" style={muted}>
             {fuel.changed ? 'Your number for this ride.' : `${fuel.reason}.`}{' '}
             {fuel.rate > 0
-              ? `A reminder every ${FUEL.EVERY_MIN} minutes of riding: about ${perReminder(fuel.rate)} g each.`
+              ? (fuel.source === 'lab' && !fuel.changed
+                ? `A reminder every ${FUEL.EVERY_MIN} minutes of riding for what your riding called for.`
+                : `A reminder every ${FUEL.EVERY_MIN} minutes of riding: about ${perReminder(fuel.rate)} g each.`)
               : 'No reminders.'}
           </p>
+          {lab && (
+            <p className="text-[12px] rounded-md px-3 py-2" style={{ backgroundColor: 'rgb(var(--rgb-blue) / 0.06)', color: 'var(--color-text)' }}>
+              Your lab test{lab.date ? ` (${lab.date})` : ''}: {[lab.lt1 && `LT1 ${lab.lt1.watts} W${lab.lt1.hr ? ` · ${lab.lt1.hr} bpm` : ''}`, lab.lt2 && `LT2 ${lab.lt2.watts} W${lab.lt2.hr ? ` · ${lab.lt2.hr} bpm` : ''}`].filter(Boolean).join(', ')}.
+              {fuel.source === 'lab' && !fuel.changed
+                ? ` Carbs follow how you ride: ${LAB_FUEL.below} g an hour below LT1, ${LAB_FUEL.between} between, ${LAB_FUEL.above} above LT2.`
+                : ' Both are marked on your zones while you ride.'}
+            </p>
+          )}
         </div>
 
         <div className="space-y-2 pt-3" style={{ borderTop: 'var(--border)' }}>

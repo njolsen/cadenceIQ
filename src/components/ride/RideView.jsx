@@ -2,9 +2,13 @@ import { useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { useProfile } from '../../context/ProfileContext'
+import { useAuth } from '../../context/AuthContext'
+import { useLoad } from '../../hooks/useLoad'
+import { loadRideTest } from '../../services/labTestsApi'
+import { rideThresholds } from '../../lib/labTests'
 import useRide from './useRide'
 import useFuel from './useFuel'
-import { fuelPlan } from '../../lib/ride/fueling'
+import { domainOf, fuelPlan, labFuelPlan } from '../../lib/ride/fueling'
 import { unlockSound } from '../../services/sound'
 import { hrZones } from '../../lib/hrZones'
 import RideSetup from './RideSetup'
@@ -13,20 +17,29 @@ import RideSummary from './RideSummary'
 
 // The ride view (CIQ-199), full screen over the app: connect devices, ride, then the summary.
 // workout = a planned bike workout ({ name, blocks, tss, date, id, notes }). Fueling (CIQ-212): the
-// carbs an hour from the plan's note or the rule (fuelPlan()), changeable at setup.
+// carbs an hour from the plan's note or the rule (fuelPlan()), changeable at setup. With a lab
+// test switched on for rides (CIQ-217): LT1 / LT2 on the zone bars, and the carbs follow the time
+// below LT1 / between / above LT2 (labFuelPlan(), useFuel's lab), unless the rider types a number.
 export default function RideView({ workout, onClose }) {
   const { profile } = useProfile()
+  const { user } = useAuth() ?? {}
+  const labTest = useLoad(`ride-test|${user?.id ?? ''}`, () => loadRideTest(user?.id))
+  const thr = labTest.status === 'ready' ? rideThresholds(labTest.value) : null
   const ftp = profile.ftp > 0 ? profile.ftp : null
   const { thresholdHr, maxHr, zones: powerZones } = profile
   const zones = useMemo(() => ({
     power: ftp ? powerZones : null,
     hr: hrZones({ thresholdHr, maxHr })?.zones ?? null,
-  }), [ftp, powerZones, thresholdHr, maxHr])
+    lt: thr,
+  }), [ftp, powerZones, thresholdHr, maxHr, thr])
   const ride = useRide(workout, ftp, zones)
   const riding = ride.started && !ride.done
-  const fuelFor = fuelPlan(workout, ride.steps, ride.length)
+  const ruleFuel = fuelPlan(workout, ride.steps, ride.length)
+  const fuelFor = (thr && (labFuelPlan(ride.steps, ftp, thr, ride.length)
+    ?? { ...ruleFuel, source: ruleFuel.rate > 0 ? 'lab' : ruleFuel.source, reason: ruleFuel.rate > 0 ? 'From your lab test: it follows how you ride' : ruleFuel.reason })) || ruleFuel
   const [rate, setRate] = useState(null)
-  const fuel = useFuel(ride.t, rate ?? fuelFor.rate)
+  const fromLab = rate == null && fuelFor.source === 'lab'
+  const fuel = useFuel(ride.t, rate ?? fuelFor.rate, fromLab ? { secs: ride.inDomain, domain: domainOf({ power: ride.live.power3s ?? ride.live.power, hr: ride.live.hr }, thr) } : null)
   const start = () => { unlockSound(); ride.start() }
 
   return createPortal(
@@ -41,7 +54,7 @@ export default function RideView({ workout, onClose }) {
           </button>
         </div>
       )}
-      {!ride.started && <RideSetup workout={workout} length={ride.length} ftp={ftp} fuel={{ ...fuelFor, rate: rate ?? fuelFor.rate, changed: rate != null }} onFuel={setRate} onStart={start} onClose={onClose} />}
+      {!ride.started && <RideSetup workout={workout} length={ride.length} ftp={ftp} fuel={{ ...fuelFor, rate: rate ?? fuelFor.rate, changed: rate != null }} lab={thr} onFuel={setRate} onStart={start} onClose={onClose} />}
       {riding && <RideDashboard ride={ride} ftp={ftp} zones={zones} fuel={fuel} />}
       {ride.done && <RideSummary workout={workout} record={ride.record} fuel={fuel.totals} ftp={ftp} onClose={onClose} />}
     </div>,

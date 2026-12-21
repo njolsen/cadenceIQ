@@ -6,7 +6,7 @@ const dim = { color: 'rgb(var(--rgb-white) / 0.62)' }
 // One zone bar (CIQ-211): the rider's zones as equal bands in the zone colours, the one the live
 // number is in lit, a marker at the number, the step's target as a caret above, and the time
 // spent in each zone under its band.
-function ZoneBar({ title, zones, value, target = null, unit, seconds, missing }) {
+function ZoneBar({ title, zones, value, target = null, marks = [], unit, seconds, missing }) {
   if (!zones?.length) {
     return (
       <div>
@@ -30,6 +30,9 @@ function ZoneBar({ title, zones, value, target = null, unit, seconds, missing })
         </p>
         {zone && <p className="data-value text-[12px]" style={dim}>{zoneRange(zone, unit)}</p>}
       </div>
+      {marks.length > 0 && (
+        <p className="data-value text-[12px] mt-0.5" style={dim}>{marks.map(m => `${m.label} ${m.value} ${unit}`).join(' · ')} <span className="font-normal">(lab test, dashed)</span></p>
+      )}
       <div className="relative mt-3" role="img"
         aria-label={zone ? `${title}: ${zone.name} ${zone.label}` : `${title}: no reading`}>
         {aim != null && (
@@ -42,6 +45,11 @@ function ZoneBar({ title, zones, value, target = null, unit, seconds, missing })
               style={{ backgroundColor: z.color, opacity: i === at ? 1 : 0.3 }} />
           ))}
         </div>
+        {marks.map(m => zoneSpot(zones, m.value) != null && (
+          <span key={m.label} className="absolute -top-1.5 -bottom-1.5 -ml-px" aria-hidden="true"
+            title={`${m.label}: ${m.value} ${unit}`}
+            style={{ left: `${zoneSpot(zones, m.value) * 100}%`, borderLeft: '2px dashed rgb(var(--rgb-white) / 0.85)' }} />
+        ))}
         {spot != null && (
           <span className="absolute -top-1 -bottom-1 w-1 -ml-0.5 rounded-full" aria-hidden="true"
             style={{ left: `${spot * 100}%`, backgroundColor: 'var(--color-white)', transition: 'left 0.6s ease-out' }} />
@@ -61,12 +69,15 @@ function ZoneBar({ title, zones, value, target = null, unit, seconds, missing })
 
 // The ride view's zones: power (3-second average, with the step's target) and heart rate, with
 // time in each zone so far. zones = { power, hr } from the profile; missing ones say where to add them.
+// zones.lt (CIQ-217) = the lab test's LT1 / LT2, drawn as dashed lines on both bars.
 export default function RideZones({ zones, live, target, inZone }) {
+  const lt = zones.lt
+  const marksOf = key => [['LT1', lt?.lt1?.[key]], ['LT2', lt?.lt2?.[key]]].filter(([, v]) => v > 0).map(([label, value]) => ({ label, value }))
   return (
     <div className="rounded-md p-3 sm:p-4 grid gap-5 sm:grid-cols-2" style={{ backgroundColor: 'rgb(var(--rgb-white) / 0.06)' }}>
-      <ZoneBar title="Power zone" zones={zones.power} value={live.power3s ?? live.power} target={target} unit="W"
+      <ZoneBar title="Power zone" zones={zones.power} value={live.power3s ?? live.power} target={target} marks={marksOf('watts')} unit="W"
         seconds={inZone.power} missing="Add your FTP in Profile to see your power zones." />
-      <ZoneBar title="Heart rate zone" zones={zones.hr} value={live.hr} unit="bpm"
+      <ZoneBar title="Heart rate zone" zones={zones.hr} value={live.hr} marks={marksOf('hr')} unit="bpm"
         seconds={inZone.hr} missing="Add your threshold or max heart rate in Profile to see your heart rate zones." />
     </div>
   )
