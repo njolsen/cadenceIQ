@@ -501,6 +501,89 @@ test.describe('signed in', () => {
     await expect(view.getByRole('alert')).toContainText(/For your ride so far: \d+ min (below LT1|between LT1 and LT2|above LT2)/)
   })
 
+  // CIQ-216: My Lab → Do a lactate step test: the protocol from FTP, the ride asks for each step's
+  // reading in its last minute, End test and cool down from 4 mmol/L, then LT1 / LT2 and Save to My Lab.
+  test('My Lab: a lactate step test in the ride view', async ({ page }) => {
+    test.setTimeout(120000) // about 35 minutes of riding, fast-forwarded 10 s at a time
+    const writes = []
+    page.on('request', r => { if (r.url().includes('/rest/v1/lab_tests') && r.method() !== 'GET') writes.push(r.postDataJSON()) })
+    await page.clock.install()
+    await page.goto('/athlete')
+    await page.getByRole('tab', { name: 'Analytics', exact: true }).click()
+    await page.getByRole('tab', { name: 'My Lab' }).click()
+    await page.getByRole('button', { name: 'Do a lactate step test' }).click()
+    await expect(page.getByText(/4-minute steps from 130 W, 20 W harder each time, up to 290 W/)).toBeVisible()
+    await page.getByRole('button', { name: 'Start the test' }).click()
+    const view = page.getByRole('dialog', { name: 'Ride' })
+    await view.getByLabel('Resting lactate').fill('0.9')
+    await view.getByRole('listitem', { name: 'Smart trainer' }).getByRole('button', { name: 'Connect' }).click()
+    await view.getByRole('listitem', { name: 'Heart-rate strap' }).getByRole('button', { name: 'Connect' }).click()
+    await view.getByRole('button', { name: 'Start ride' }).click()
+    await expect(view.getByText('Lactate test: warm-up')).toBeVisible()
+    const run = async n => { for (let i = 0; i < n; i++) await page.clock.runFor(10000) }
+    await run(79)
+    for (const [n, mmol] of [[1, '1.0'], [2, '1.0'], [3, '1.3'], [4, '1.9'], [5, '2.8'], [6, '4.2']]) {
+      if (n > 1) await run(24)
+      await expect(view.getByText(`Take your reading for step ${n}`)).toBeVisible()
+      await view.getByLabel(/Take your reading/).fill(mmol)
+      await view.getByRole('button', { name: 'Save', exact: true }).click()
+    }
+    await expect(view.getByLabel('Readings')).toContainText('210 W 2.8 (129 bpm) · 230 W 4.2')
+    await view.getByRole('button', { name: 'End test and cool down' }).click()
+    await view.getByRole('button', { name: 'End ride' }).last().click()
+    await expect(view.getByText('Your thresholds')).toBeVisible()
+    await expect(view.getByRole('img', { name: /^Lactate curve: 130 W 1 mmol\/L/ })).toBeVisible()
+    await view.getByRole('button', { name: 'Save to My Lab' }).click()
+    await expect(view.getByText('Saved to My Lab.', { exact: false })).toBeVisible()
+    const saved = writes.find(w => w?.kind === 'lactate')
+    expect(saved).toMatchObject({ source: 'cadenceiq', name: 'Lactate step test' })
+    expect(saved.results.lt1Watts).toBeGreaterThan(130)
+    expect(saved.results.lt2Watts).toBeGreaterThan(saved.results.lt1Watts)
+    expect(saved.results.steps).toHaveLength(6)
+  })
+
+  // CIQ-218: the critical power test: the easy parts skipped, the two efforts ridden without ERG
+  // (the simulated rider pushes 400 W, then 300 W), CP and W′ at the end, saved to My Lab.
+  test('My Lab: a critical power test in the ride view', async ({ page }) => {
+    test.setTimeout(120000)
+    const writes = []
+    page.on('request', r => { if (r.url().includes('/rest/v1/lab_tests') && r.method() !== 'GET') writes.push(r.postDataJSON()) })
+    await page.clock.install()
+    await page.goto('/athlete')
+    await page.getByRole('tab', { name: 'Analytics', exact: true }).click()
+    await page.getByRole('tab', { name: 'My Lab' }).click()
+    await page.getByRole('button', { name: 'Do a critical power test' }).click()
+    await expect(page.getByText(/3 minutes all out\. ERG goes off/)).toBeVisible()
+    await page.getByRole('button', { name: 'Start the test' }).click()
+    const view = page.getByRole('dialog', { name: 'Ride' })
+    await view.getByRole('listitem', { name: 'Smart trainer' }).getByRole('button', { name: 'Connect' }).click()
+    await expect(view.getByRole('listitem', { name: 'Smart trainer' }).getByText('rpm')).toBeVisible()
+    await view.getByRole('button', { name: 'Start ride' }).click()
+    await expect(view.getByText(/Critical power test: 3 minutes all out in/)).toBeVisible()
+    const run = async n => { for (let i = 0; i < n; i++) await page.clock.runFor(10000) }
+    for (let i = 0; i < 3; i++) await view.getByRole('button', { name: 'Skip step' }).click()
+    await page.evaluate(() => window.__ciqBleSim.push(400))
+    await expect(view.getByText('Effort 1 of 2: 3 minutes all out.', { exact: false })).toBeVisible()
+    await expect(view.getByText('All out', { exact: true })).toBeVisible()
+    await run(19)
+    await expect(view.getByText(/Critical power test: 12 minutes all out in/)).toBeVisible()
+    await expect(view.getByLabel('Efforts')).toContainText(/3 min 40\d W/)
+    await view.getByRole('button', { name: 'Skip step' }).click()
+    await page.evaluate(() => window.__ciqBleSim.push(300))
+    await expect(view.getByText('Effort 2 of 2: 12 minutes all out.', { exact: false })).toBeVisible()
+    await run(73)
+    await view.getByRole('button', { name: 'End ride' }).last().click()
+    await expect(view.getByText('Your critical power')).toBeVisible()
+    await view.getByRole('button', { name: 'Save to My Lab' }).click()
+    await expect(view.getByText('Saved to My Lab.')).toBeVisible()
+    const saved = writes.find(w => w?.kind === 'cp')
+    expect(saved).toMatchObject({ source: 'cadenceiq', name: 'Critical power test' })
+    expect(saved.results.cpWatts).toBeGreaterThan(260)
+    expect(saved.results.cpWatts).toBeLessThan(285)
+    expect(saved.results.wPrimeKj).toBeGreaterThan(15)
+    expect(saved.results.p3Watts).toBeGreaterThan(saved.results.p12Watts)
+  })
+
   // CIQ-200: a ride over a minute is saved when it ends: its recording to the ride-samples bucket,
   // then the ride to activities (source cadenceiq); Download .fit gives the file. The page's clock
   // is fast-forwarded a second at a time, so the simulated trainer keeps sending.

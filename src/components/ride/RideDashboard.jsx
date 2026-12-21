@@ -27,9 +27,12 @@ const ctl = 'flex items-center justify-center gap-1.5 rounded-md px-3 py-2 text-
 const ctlStyle = { ...shade, color: 'var(--color-white)', border: '1px solid rgb(var(--rgb-white) / 0.14)' }
 
 // The ride itself (CIQ-199): the numbers that matter, where you are in the workout and the
-// controls. Drawn on navy, big enough to read from the saddle. zones = { power, hr } (CIQ-211); fuel = useFuel() (CIQ-212).
-export default function RideDashboard({ ride, ftp, zones, fuel }) {
+// controls. Drawn on navy, big enough to read from the saddle. zones = { power, hr } (CIQ-211); fuel = useFuel() (CIQ-212);
+// children = a test's own panel under the fuel reminder (the lactate step test, CIQ-216).
+export default function RideDashboard({ ride, ftp, zones, fuel, children }) {
   const { where, target, live, stats, steps, length, t } = ride
+  // A free step (the critical power test's efforts, CIQ-218) has no target: it's all out, ERG off.
+  const label = st => (ride.freeSteps.includes(st.index) ? 'all out, ERG off' : stepLabel(st, ftp, ride.bias))
   const sum = rideSummary(stats, ftp)
   const cd = countdown(steps, t)
   const step = where.step
@@ -40,12 +43,13 @@ export default function RideDashboard({ ride, ftp, zones, fuel }) {
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <p className="text-[15px] font-semibold" style={{ color: 'var(--color-white)' }}>
           Step {step ? step.index + 1 : '—'} of {steps.length}
-          {step && <span className="ml-2 font-normal" style={dim}>{stepLabel(step, ftp, ride.bias)}</span>}
+          {step && <span className="ml-2 font-normal" style={dim}>{label(step)}</span>}
         </p>
-        {where.next && <p className="text-[13px]" style={dim}>Next: {clock(where.next.dur)} at {stepLabel(where.next, ftp, ride.bias)}</p>}
+        {where.next && <p className="text-[13px]" style={dim}>Next: {clock(where.next.dur)} {ride.freeSteps.includes(where.next.index) ? '' : 'at '}{label(where.next)}</p>}
       </div>
 
       <FuelReminder fuel={fuel} />
+      {children}
 
       {ride.trainerLost && (
         <p role="status" className="rounded-md px-3 py-2 text-[13px]" style={{ backgroundColor: 'rgb(var(--rgb-medium) / 0.18)', color: 'var(--color-white)' }}>
@@ -68,7 +72,7 @@ export default function RideDashboard({ ride, ftp, zones, fuel }) {
             accent={step ? zoneColor(live.power3s != null && ftp > 0 ? live.power3s / ftp : step.v) : undefined}
             note={live.power != null ? `Now ${Math.round(live.power)} W` : null} />
         </div>
-        <Tile label={ride.ergActive ? 'Target (ERG)' : 'Target'} value={target ?? (step ? `${Math.round(step.v * ride.bias)}%` : null)} unit={target != null ? 'W' : null} />
+        <Tile label={ride.ergActive ? 'Target (ERG)' : 'Target'} value={ride.free ? 'All out' : target ?? (step ? `${Math.round(step.v * ride.bias)}%` : null)} unit={target != null ? 'W' : null} />
         <Tile label="Interval left" value={step && !ride.done ? clock(where.left) : null} />
         <Tile label="Cadence" value={live.cadence != null ? Math.round(live.cadence) : null} unit="rpm" />
         <Tile label="Heart rate" value={live.hr ?? null} unit="bpm" accent={hrAt ? zones.hr[hrAt].color : undefined} />

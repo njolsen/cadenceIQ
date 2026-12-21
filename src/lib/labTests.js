@@ -1,4 +1,4 @@
-// My Lab (CIQ-215): the rider's lab tests and the key numbers typed in from each report.
+// My Lab (CIQ-215): the rider's lab tests (and CadenceIQ's own: lactate CIQ-216, critical power CIQ-218) and the key numbers typed in from each report.
 // Each kind lists its fields; results are stored metric (watts, bpm, kg, kcal) in
 // lab_tests.results and shown in the profile's units. The report's text can fill the form in
 // (CIQ-220, lib/labReport.js, in the browser); the rider checks and changes the numbers. The thresholds of the one test switched on for rides
@@ -37,6 +37,16 @@ export const LAB_KINDS = {
       { key: 'lt1Hr', label: 'VT1 heart rate', ...HR },
       { key: 'lt2Watts', label: 'VT2 power', ...WATTS },
       { key: 'lt2Hr', label: 'VT2 heart rate', ...HR },
+    ],
+  },
+  cp: {
+    label: 'Critical power test',
+    hint: 'Critical power and W′ from all-out efforts (CadenceIQ’s test: 3 and 12 minutes).',
+    fields: [
+      { key: 'cpWatts', label: 'Critical power', ...WATTS },
+      { key: 'wPrimeKj', label: 'W′', unit: 'kJ', min: 2, max: 60, decimals: 1 },
+      { key: 'p3Watts', label: '3-minute power', ...WATTS, max: 1500 },
+      { key: 'p12Watts', label: '12-minute power', ...WATTS, max: 1200 },
     ],
   },
   rmr: {

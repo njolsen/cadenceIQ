@@ -15,6 +15,10 @@ const inDb = userId => Boolean(supabase && userId)
 
 export const labFilesAvailable = userId => inDb(userId)
 
+// A test saved from elsewhere (the lactate step test's result, CIQ-216): My Lab reloads.
+export const LAB_CHANGED = 'ciq:lab-changed'
+export const labChanged = () => window.dispatchEvent(new Event(LAB_CHANGED))
+
 const fromRow = r => ({
   id: r.id, kind: r.kind, source: r.source ?? 'lab', date: r.test_date, name: r.name ?? '', lab: r.lab ?? '',
   results: r.results ?? {}, notes: r.notes ?? '',

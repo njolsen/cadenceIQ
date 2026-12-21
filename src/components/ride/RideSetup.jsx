@@ -5,6 +5,7 @@ import DevicesCard from '../devices/DevicesCard'
 import WorkoutShape from '../../sections/athlete/overview/WorkoutShape'
 import { clock } from '../../lib/ride/ride'
 import { cleanRate, FUEL, LAB_FUEL, perReminder } from '../../lib/ride/fueling'
+import { cleanMmol } from '../../lib/lactateTest'
 
 const muted = { color: 'var(--color-text-muted)' }
 
@@ -12,7 +13,8 @@ const muted = { color: 'var(--color-text-muted)' }
 // least one connected device; ERG needs a trainer that takes commands and an FTP. Fuel (CIQ-212):
 // the carbs an hour for this ride (fuel = fuelPlan() + rate), changed with onFuel(rate). lab =
 // the switched-on lab test's LT1 / LT2 (CIQ-217), which the fuel follows unless a number is typed.
-export default function RideSetup({ workout, length, ftp, fuel, lab = null, onFuel, onStart, onClose }) {
+// lactate (CIQ-216) = { resting, onResting } on a lactate step test: an optional resting reading.
+export default function RideSetup({ workout, length, ftp, fuel, lab = null, lactate = null, onFuel, onStart, onClose }) {
   const { devices, support } = useDevices()
   const connected = Object.values(devices).some(d => d.state === 'connected')
   const trainer = devices.trainer
@@ -64,6 +66,19 @@ export default function RideSetup({ workout, length, ftp, fuel, lab = null, onFu
             </p>
           )}
         </div>
+
+        {lactate && (
+          <div className="space-y-2 pt-3" style={{ borderTop: 'var(--border)' }}>
+            <p className="text-[13px] font-semibold">Resting lactate (optional)</p>
+            <div className="flex items-center gap-2">
+              <input aria-label="Resting lactate" inputMode="decimal" autoComplete="off" placeholder="1.1"
+                className="data-value w-20 rounded-md px-2 py-1.5 text-[14px] outline-none" style={{ border: 'var(--border)' }}
+                onChange={e => lactate.onResting(cleanMmol(e.target.value))} />
+              <span className="text-[13px]" style={muted}>mmol/L</span>
+            </div>
+            <p className="text-[12px]" style={muted}>A reading before the warm-up helps set your baseline. In each step&apos;s last minute the ride asks for that step&apos;s reading.</p>
+          </div>
+        )}
 
         <div className="space-y-2 pt-3" style={{ borderTop: 'var(--border)' }}>
           <p className="text-[13px] font-semibold">3. Ride</p>
