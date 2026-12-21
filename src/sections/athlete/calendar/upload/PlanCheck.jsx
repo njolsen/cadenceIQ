@@ -19,9 +19,10 @@ const SOURCE_NOTE = {
   'ai-read': 'Read by AI from your file. Compare it with the file before you add it: AI can misread a plan.',
   'ai-built': 'Written by the coach from your answers. Read it through before you add it, and edit anything that doesn\'t suit you.',
 }
-// ftp: the profile's; without one and with no test in the first 2 weeks, the rider is offered a
+// draft: the plan with Plan settings laid over it (CIQ-219); original: as read and edited, so
+// Edit session starts from the file's own week and day. ftp: the profile's; without one and with no test in the first 2 weeks, the rider is offered a
 // ramp test in week 1 (CIQ-138), or can say no.
-export default function PlanCheck({ draft, ftp, onEdit, onAddFtpTest }) {
+export default function PlanCheck({ draft, original = draft, ftp, onEdit, onAddFtpTest }) {
   const [editing, setEditing] = useState(null)
   const [noTest, setNoTest] = useState(false)
   const [showAll, setShowAll] = useState(false)
@@ -81,7 +82,7 @@ export default function PlanCheck({ draft, ftp, onEdit, onAddFtpTest }) {
           </p>
           {s.issues.map(t => <p key={t} style={{ color: 'var(--color-icon)' }}>{t}</p>)}
           {editing === s.ref ? (
-            <SessionEdit session={s} onCancel={() => setEditing(null)} onSave={fields => { onEdit(s.ref, fields); setEditing(null) }} />
+            <SessionEdit session={original.sessions.find(o => o.ref === s.ref) ?? s} onCancel={() => setEditing(null)} onSave={fields => { onEdit(s.ref, fields); setEditing(null) }} />
           ) : (
             <button onClick={() => setEditing(s.ref)} className="text-[12px] font-semibold mt-0.5" style={{ color: 'var(--color-blue-text)' }}>Edit session</button>
           )}
