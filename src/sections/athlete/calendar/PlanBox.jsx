@@ -1,9 +1,12 @@
+import RemovePlan from './RemovePlan'
+
 const muted = { color: 'var(--color-text-muted)' }
 
 // The training plan, top right of the calendar (CIQ-121): its name, whether it was built in
 // CadenceIQ or uploaded (a built plan has no source file), and its week; or, with none, Build my
-// plan and Upload my plan. plan: undefined while loading, null for none.
-export default function PlanBox({ plan, progress, onBuildPlan, onUploadPlan }) {
+// plan and Upload my plan. plan: undefined while loading, null for none. With a plan, Remove plan
+// (CIQ-213, RemovePlan.jsx).
+export default function PlanBox({ plan, progress, workouts, activityByDate, today, onRemovePlan, onBuildPlan, onUploadPlan }) {
   if (plan === undefined) return null
   return (
     <div className="px-5 py-2.5 text-[13px] md:w-72 shrink-0 border-b md:border-b-0 md:border-l" style={{ borderColor: 'var(--color-line)' }}>
@@ -17,6 +20,7 @@ export default function PlanBox({ plan, progress, onBuildPlan, onUploadPlan }) {
             {progress?.status === 'upcoming' && ' · starts soon'}
             {progress?.status === 'finished' && ' · finished'}
           </p>
+          {onRemovePlan && <RemovePlan plan={plan} workouts={workouts} activityByDate={activityByDate} today={today} onRemove={onRemovePlan} />}
         </>
       ) : (
         <div className="flex items-center gap-2 mt-1">

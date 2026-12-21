@@ -12,6 +12,7 @@ import PlanFileGuide from './calendar/PlanFileGuide'
 import CalendarHeader from './calendar/CalendarHeader'
 import PlanUpload from './calendar/upload/PlanUpload'
 import BuildMyPlan from './calendar/build/BuildMyPlan'
+import { planRemoval } from './calendar/planProgress'
 import { loadDay, saveDay } from '../../services/scheduleApi'
 import { loadRides, RIDES_CHANGED } from '../../services/ridesApi'
 import { toIsoDate } from '../../lib/dates'
@@ -250,11 +251,13 @@ export default function AthleteSection() {
     setWorkouts(prev => ({ ...prev, [date]: (prev[date] ?? []).filter(w => w.id !== id) }))
     return true
   })
-  // Remove plan (CIQ-85): its sessions from today on go, earlier ones stay. → true | undefined
+  // Remove plan (CIQ-85, CIQ-213): its sessions from today on go (from tomorrow once today's is
+  // ridden, planRemoval()), earlier ones stay. → true | undefined
   const handleRemovePlan = () => saveData(async () => {
     const planId = trainingPlan.id
-    await removePlan(userId, planId, todayDate)
-    setWorkouts(prev => Object.fromEntries(Object.entries(prev).map(([d, items]) => [d, d < todayDate ? items : items.filter(w => w.planId !== planId)])))
+    const { from } = planRemoval({ plan: trainingPlan, workouts, activityByDate, today: todayDate })
+    await removePlan(userId, planId, from)
+    setWorkouts(prev => Object.fromEntries(Object.entries(prev).map(([d, items]) => [d, d < from ? items : items.filter(w => w.planId !== planId)])))
     setTrainingPlan(null)
     return true
   })

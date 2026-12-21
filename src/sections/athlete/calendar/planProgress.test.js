@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { planProgress, sessionTss } from './planProgress'
+import { planProgress, planRemoval, sessionTss } from './planProgress'
 
 const plan = {
   id: 'p1', name: 'Build to the Catskills', startDate: '2026-11-30', weeksCount: 8,
@@ -40,5 +40,27 @@ describe('planProgress', () => {
 
   it("today's key session is the next one", () => {
     expect(planProgress({ plan, workouts, day: '2026-12-09' }).nextKey).toMatchObject({ name: '3×12 threshold', days: 0 })
+  })
+})
+
+describe('planRemoval', () => {
+  const p = { id: 'p1' }
+  const s = (id, extra = {}) => ({ id, type: 'bike', planId: 'p1', ...extra })
+  const workouts = {
+    '2026-12-19': [s('a')],
+    '2026-12-21': [s('b'), { id: 'mine', type: 'gym' }],
+    '2026-12-23': [s('c'), s('d', { type: 'gym' })],
+  }
+  it('deletes from today when nothing has been ridden today', () => {
+    expect(planRemoval({ plan: p, workouts, today: '2026-12-21' })).toEqual({ from: '2026-12-21', upcoming: 3, kept: 1 })
+  })
+  it("keeps today's session once it has been ridden", () => {
+    const activityByDate = { '2026-12-21': [{ id: 'r1', sport: 'cycling' }] }
+    expect(planRemoval({ plan: p, workouts, activityByDate, today: '2026-12-21' })).toEqual({ from: '2026-12-22', upcoming: 2, kept: 2 })
+  })
+  it('counts a ride from the session in the ride view, and only the plan’s own sessions', () => {
+    const w = { '2026-12-21': [s('b'), { id: 'x', type: 'bike' }] }
+    const activityByDate = { '2026-12-21': [{ id: 'r1', sport: 'cycling', workout_id: 'b' }] }
+    expect(planRemoval({ plan: p, workouts: w, activityByDate, today: '2026-12-21' })).toEqual({ from: '2026-12-22', upcoming: 0, kept: 1 })
   })
 })

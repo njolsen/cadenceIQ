@@ -3,6 +3,7 @@
 import { addDays } from '../../../lib/pmc'
 import { plannedTss } from '../../../lib/tss'
 import { workoutSegments } from './workout-builder/workoutMath'
+import { ridesFor } from './planCompletion'
 
 const daysBetween = (a, b) => Math.round((new Date(`${b}T12:00:00`) - new Date(`${a}T12:00:00`)) / 864e5)
 
@@ -60,4 +61,23 @@ export function planProgress({ plan, workouts = {}, rides = [], day }) {
     status, week, weeksCount: plan.weeksCount, weekStart, weekEnd, phase, tssDone, tssTarget, nextKey,
     startsIn: status === 'upcoming' ? -offset : null,
   }
+}
+
+// Removing the plan (CIQ-85, CIQ-213): its sessions from `from` on are deleted, earlier ones
+// stay. That's today, unless one of today's plan sessions has been ridden (planCompletion's
+// rides): then tomorrow, so nothing completed is deleted.
+// → { from, upcoming: sessions that go, kept: sessions before `from` that stay }
+export function planRemoval({ plan, workouts = {}, activityByDate = {}, today }) {
+  const ofPlan = items => (items ?? []).filter(w => w.planId === plan.id)
+  const todays = workouts[today] ?? []
+  const riddenToday = ofPlan(todays).some(w => ridesFor(w, activityByDate[today] ?? [], todays).length > 0)
+  const from = riddenToday ? addDays(today, 1) : today
+  let upcoming = 0
+  let kept = 0
+  for (const [d, items] of Object.entries(workouts)) {
+    const n = ofPlan(items).length
+    if (d >= from) upcoming += n
+    else kept += n
+  }
+  return { from, upcoming, kept }
 }

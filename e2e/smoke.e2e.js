@@ -170,6 +170,34 @@ test.describe('signed in', () => {
     await expect(page.getByText('of the time in range')).toBeVisible()
   })
 
+  // CIQ-213: Remove plan in the Training plan box says what goes and what stays.
+  test('Calendar: remove the training plan', async ({ page }) => {
+    const iso = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+    const session = (id, date) => ({ id, date, kind: 'bike', name: `Plan ride ${id}`, plan_id: 'p1', key_session: false,
+      structure: { blocks: [{ id: 1, type: 'recovery', durationMin: 60, ftpPct: 65 }], totalMin: 60 } })
+    await page.route(`${SUPABASE}/rest/v1/training_plans**`, route => route.request().method() === 'GET'
+      ? route.fulfill({ json: { id: 'p1', name: 'Spring build', start_date: iso(-14), weeks_count: 8, goal_race_id: null, source_file: 'plan.csv', phases: [], weeks: [], ctl_target: null } })
+      : route.fallback())
+    await page.route(`${SUPABASE}/rest/v1/workouts**`, route => route.request().method() === 'GET'
+      ? route.fulfill({ json: [session('a', iso(-3)), session('b', iso(1)), session('c', iso(3))] })
+      : route.fallback())
+    let removed = null
+    await page.route(`${SUPABASE}/rest/v1/rpc/remove_training_plan`, route => {
+      removed = JSON.parse(route.request().postData())
+      route.fulfill({ json: 2 })
+    })
+    await page.goto('/athlete')
+    await page.getByRole('tab', { name: /^(Training & Racing )?Calendar$/ }).click()
+    await expect(page.getByText('Uploaded · plan.csv')).toBeVisible()
+    await page.getByRole('button', { name: 'Remove plan' }).click()
+    const confirm = page.getByRole('group', { name: 'Remove plan' })
+    await expect(confirm).toContainText("This deletes the plan's 2 upcoming sessions.")
+    await expect(confirm).toContainText('already done stay on your calendar')
+    await confirm.getByRole('button', { name: 'Remove plan' }).click()
+    await expect(page.getByRole('button', { name: 'Upload my plan' })).toBeVisible()
+    expect(removed).toEqual({ target: 'p1', from_date: iso(0) })
+  })
+
   // CIQ-199: a planned workout not ridden yet opens with Ride it now.
   test('Calendar: Ride it now on a planned workout', async ({ page }) => {
     const d = new Date()
