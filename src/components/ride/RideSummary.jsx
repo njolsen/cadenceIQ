@@ -21,15 +21,15 @@ function Stat({ label, value, unit }) {
 // After a ride (CIQ-199): what was ridden. It's saved to the rider's rides at once (CIQ-200), so
 // the calendar, readiness and the journal count it; a ride under a minute isn't. Download .fit
 // gives the ride as a FIT file for Garmin Connect and the rest; with Strava connected, the saved
-// ride goes there by itself (CIQ-208).
-export default function RideSummary({ workout, record, ftp, onClose }) {
+// ride goes there by itself (CIQ-208). fuel = { rate, eaten, target } from the ride (CIQ-212).
+export default function RideSummary({ workout, record, fuel, ftp, onClose }) {
   const { user } = useAuth()
   const userId = user?.id ?? null
   const samples = record?.samples ?? []
   const s = samplesSummary(samples, ftp)
   const [status, setStatus] = useState(() => (!longEnough(samples) ? 'short' : !canSaveRides(userId) ? 'local' : 'saving'))
 
-  const save = () => saveIndoorRide(userId, { workout, ftp, ...record })
+  const save = () => saveIndoorRide(userId, { workout, ftp, fuel, ...record })
     .then(() => setStatus('saved'), () => setStatus('error'))
   useEffect(() => {
     if (status === 'saving') save()
@@ -52,6 +52,7 @@ export default function RideSummary({ workout, record, ftp, onClose }) {
           <Stat label="TSS" value={s.seconds ? formatTss(s.tss, s.tssEstimated) : null} />
           <Stat label="Avg heart rate" value={s.avgHr} unit="bpm" />
           <Stat label="Avg cadence" value={s.avgCadence} unit="rpm" />
+          {fuel?.rate > 0 && <Stat label="Carbs" value={`${fuel.eaten} / ${fuel.target}`} unit="g" />}
         </div>
 
         <div role="status" className="text-[13px]">

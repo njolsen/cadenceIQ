@@ -4,6 +4,7 @@ import { browserTimezone } from '../lib/units'
 import { cleanCategories, cleanLicense } from '../lib/raceCategories'
 import { cleanIntake } from '../lib/planIntake'
 import { WEARABLES } from '../lib/connections'
+import { cleanHr } from '../lib/hrZones'
 
 // The athlete profile: the `profiles` row of the signed-in user, or localStorage when the
 // app runs local-only (no Supabase keys). Weight is kg, as the database stores it.
@@ -14,15 +15,16 @@ import { WEARABLES } from '../lib/connections'
 // consentAt: the policy version agreed to, with health-data consent, and when (CIQ-34).
 // coachIntake: Build my plan's saved answers (CIQ-92), or null before the first save.
 // healthSource: the wearable picked to count for health when two are connected (CIQ-166), or null.
+// thresholdHr / maxHr: the rider's own heart rate numbers in bpm, for heart rate zones (CIQ-211), or null.
 
 const LOCAL_KEY = 'ciq_profile'
-const COLUMNS = 'first_name, last_name, location, ftp, weight_kg, zones, avatar_url, units, timezone, setup_done_at, race_categories, usac_license, onboarding, consent_version, consent_at, coach_intake, health_source'
+const COLUMNS = 'first_name, last_name, location, ftp, weight_kg, zones, avatar_url, units, timezone, setup_done_at, race_categories, usac_license, onboarding, consent_version, consent_at, coach_intake, health_source, threshold_hr, max_hr'
 
 export const EMPTY_PROFILE = {
   firstName: '', lastName: '', location: '', ftp: null, weight: null, zones: null, avatarUrl: null,
   units: 'imperial', timezone: 'UTC', setupDoneAt: null, setupDone: false,
   raceCategories: {}, usacLicense: null, onboarding: { skipped: [], hiddenAt: null, appsSeenAt: null, planSeenAt: null, planStart: null, tourSeenAt: null, stravaWaitlistAt: null },
-  consentVersion: null, consentAt: null, coachIntake: null, healthSource: null,
+  consentVersion: null, consentAt: null, coachIntake: null, healthSource: null, thresholdHr: null, maxHr: null,
 }
 
 // Stored zones keep only the boundaries; names, labels and colors come from computeZones().
@@ -78,6 +80,8 @@ function fromRow(row) {
     consentAt:      row?.consent_at ?? null,
     coachIntake:    row?.coach_intake ? cleanIntake(row.coach_intake) : null,
     healthSource:   cleanHealthSource(row?.health_source),
+    thresholdHr:    cleanHr(row?.threshold_hr),
+    maxHr:          cleanHr(row?.max_hr),
   }
 }
 
@@ -100,6 +104,8 @@ function toRow(p) {
     consent_at:      p.consentAt ?? null,
     coach_intake:    p.coachIntake ? cleanIntake(p.coachIntake) : null,
     health_source:   cleanHealthSource(p.healthSource),
+    threshold_hr:    cleanHr(p.thresholdHr),
+    max_hr:          cleanHr(p.maxHr),
   }
 }
 

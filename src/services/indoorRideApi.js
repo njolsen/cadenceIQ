@@ -11,13 +11,13 @@ import { todayIso } from '../lib/dates'
 // has its file. Saving again (Retry) overwrites both: the ride is keyed by its start.
 export const canSaveRides = userId => Boolean(supabase && userId)
 
-export async function saveIndoorRide(userId, { workout, startMs, endMs, samples, ftp, devices }) {
+export async function saveIndoorRide(userId, { workout, startMs, endMs, samples, ftp, devices, fuel }) {
   if (!canSaveRides(userId)) throw new Error('Saving rides needs sign-in')
   const path = samplesPath(userId, startMs)
   const file = new Blob([packSamples(startMs, samples)], { type: 'application/gzip' })
   const up = await supabase.storage.from(RECORD.BUCKET).upload(path, file, { contentType: 'application/gzip', upsert: true })
   if (up.error) throw new Error("Couldn't save the ride's recording")
-  const ride = rideActivity({ workout, startMs, endMs, samples, ftp, devices })
+  const ride = rideActivity({ workout, startMs, endMs, samples, ftp, devices, fuel })
   const row = { ...activityRow(userId, ride), raw: ride.raw, samples_path: path }
   const { error } = await supabase.from('activities').upsert(row, { onConflict: 'user_id,source,external_id' })
   if (error) throw new Error("Couldn't save the ride")

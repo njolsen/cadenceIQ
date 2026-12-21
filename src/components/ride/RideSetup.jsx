@@ -4,12 +4,14 @@ import { useStrava } from '../../context/StravaContext'
 import DevicesCard from '../devices/DevicesCard'
 import WorkoutShape from '../../sections/athlete/overview/WorkoutShape'
 import { clock } from '../../lib/ride/ride'
+import { cleanRate, FUEL, perReminder } from '../../lib/ride/fueling'
 
 const muted = { color: 'var(--color-text-muted)' }
 
 // Before a ride (CIQ-199): connect the trainer and sensors, then Start ride. Starting needs at
-// least one connected device; ERG needs a trainer that takes commands and an FTP.
-export default function RideSetup({ workout, length, ftp, onStart, onClose }) {
+// least one connected device; ERG needs a trainer that takes commands and an FTP. Fuel (CIQ-212):
+// the carbs an hour for this ride (fuel = fuelPlan() + rate), changed with onFuel(rate).
+export default function RideSetup({ workout, length, ftp, fuel, onFuel, onStart, onClose }) {
   const { devices, support } = useDevices()
   const connected = Object.values(devices).some(d => d.state === 'connected')
   const trainer = devices.trainer
@@ -33,7 +35,27 @@ export default function RideSetup({ workout, length, ftp, onStart, onClose }) {
         <DevicesCard />
 
         <div className="space-y-2 pt-3" style={{ borderTop: 'var(--border)' }}>
-          <p className="text-[13px] font-semibold">2. Ride</p>
+          <p className="text-[13px] font-semibold">2. Fuel</p>
+          <div className="flex items-center gap-2 flex-wrap">
+            <label htmlFor="fuel-rate" className="text-[13px]">Carbs</label>
+            <input id="fuel-rate" type="number" min="0" max={FUEL.MAX_RATE} step="5"
+              className="data-value w-20 rounded-md px-2 py-1.5 text-[14px] outline-none"
+              style={{ border: 'var(--border)' }}
+              value={fuel.rate}
+              onChange={e => { const r = cleanRate(e.target.value); if (r != null) onFuel(r) }} />
+            <span className="text-[13px]" style={muted}>g an hour</span>
+            {fuel.changed && <button onClick={() => onFuel(null)} className="text-[12px] underline" style={muted}>Reset</button>}
+          </div>
+          <p className="text-[12px]" style={muted}>
+            {fuel.changed ? 'Your number for this ride.' : `${fuel.reason}.`}{' '}
+            {fuel.rate > 0
+              ? `A reminder every ${FUEL.EVERY_MIN} minutes of riding: about ${perReminder(fuel.rate)} g each.`
+              : 'No reminders.'}
+          </p>
+        </div>
+
+        <div className="space-y-2 pt-3" style={{ borderTop: 'var(--border)' }}>
+          <p className="text-[13px] font-semibold">3. Ride</p>
           {!(ftp > 0) && (
             <p className="text-[12px]" style={{ color: 'var(--color-medium-text)' }}>
               No FTP yet, so targets show as % of FTP and the trainer won't hold watts. Add your FTP in your profile to ride in ERG.

@@ -223,10 +223,18 @@ test.describe('signed in', () => {
     await hr.getByRole('button', { name: 'Connect' }).click()
     await expect(hr.getByText('bpm')).toBeVisible()
 
+    // CIQ-212: the ride's carbs an hour, from the rule (an hour's easy ride).
+    await expect(view.getByLabel('Carbs')).toHaveValue('30')
+    await expect(view.getByText(/1 h: about 30 g an hour\. A reminder every 20 minutes/)).toBeVisible()
     await view.getByRole('button', { name: 'Start ride' }).click()
     await expect(view.getByText(/^Step 1 of \d+/)).toBeVisible()
     await expect(view.getByText('Target (ERG)')).toBeVisible()
+    await view.getByRole('button', { name: 'Ate 10 g' }).click()
+    await expect(view.getByLabel('Carbs eaten')).toContainText('10 of')
     await expect(view.getByText('0:02').first()).toBeVisible({ timeout: 5000 })
+    // CIQ-211: live power and heart rate in the rider's zones, with time in each.
+    await expect(view.getByRole('img', { name: /^Power zone: Z\d/ })).toBeVisible()
+    await expect(view.getByRole('img', { name: /^Heart rate zone: Z\d/ })).toBeVisible()
     // ERG: the simulated trainer follows the target.
     const target = await view.getByText('Target (ERG)').locator('..').locator('.data-value').innerText()
     const watts = parseInt(target, 10)
@@ -267,6 +275,26 @@ test.describe('signed in', () => {
     await expect(view.getByText('Avg heart rate')).toBeVisible()
     await view.getByRole('button', { name: 'Close' }).click()
     await expect(view).toHaveCount(0)
+  })
+
+  // CIQ-212: 20 minutes in, a reminder says how many grams to take; Ate it counts them.
+  test('Ride it: fuel reminders', async ({ page }) => {
+    await page.clock.install()
+    await page.goto('/athlete')
+    await page.getByRole('button', { name: 'Ride it' }).first().click()
+    const view = page.getByRole('dialog', { name: 'Ride' })
+    await view.getByRole('listitem', { name: 'Smart trainer' }).getByRole('button', { name: 'Connect' }).click()
+    await view.getByRole('button', { name: 'Start ride' }).click()
+    await expect(view.getByRole('alert')).toHaveCount(0)
+    for (let i = 0; i < 125; i++) await page.clock.runFor(10000)
+    await expect(view.getByRole('alert')).toContainText('take 10 g of carbs now')
+    await view.getByRole('button', { name: 'Ate it' }).click()
+    await expect(view.getByRole('alert')).toHaveCount(0)
+    await expect(view.getByLabel('Carbs eaten')).toContainText('10 of 10 g by now')
+    await expect(view.getByText('On track')).toBeVisible()
+    await view.getByRole('button', { name: 'End ride' }).last().click()
+    await expect(view.getByText('Carbs')).toBeVisible()
+    await expect(view.getByText('10 / 10')).toBeVisible()
   })
 
   // CIQ-200: a ride over a minute is saved when it ends: its recording to the ride-samples bucket,

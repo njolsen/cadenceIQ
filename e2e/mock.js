@@ -25,7 +25,7 @@ const rides = Array.from({ length: 42 }, (_, i) => i + 1).filter(n => n % 7 !== 
 
 const DB = {
   profiles: {
-    id: ME, first_name: 'Test', last_name: 'Rider', location: null, ftp: 260, weight_kg: 70, units: 'metric',
+    id: ME, first_name: 'Test', last_name: 'Rider', location: null, ftp: 260, weight_kg: 70, units: 'metric', threshold_hr: 170, max_hr: null,
     timezone: 'America/Denver', setup_done_at: '2026-12-01T00:00:00Z', race_categories: {}, usac_license: null,
     onboarding: { appsSeenAt: 'x', planSeenAt: 'x', tourSeenAt: 'x', hiddenAt: 'x', skipped: [] },
     consent_version: POLICY_VERSION, consent_at: '2026-12-01T00:00:00Z',
