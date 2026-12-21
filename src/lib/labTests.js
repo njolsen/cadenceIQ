@@ -1,7 +1,7 @@
 // My Lab (CIQ-215): the rider's lab tests and the key numbers typed in from each report.
 // Each kind lists its fields; results are stored metric (watts, bpm, kg, kcal) in
-// lab_tests.results and shown in the profile's units. Nothing is read from the report file:
-// the rider types the numbers. The thresholds of the one test switched on for rides
+// lab_tests.results and shown in the profile's units. The report's text can fill the form in
+// (CIQ-220, lib/labReport.js, in the browser); the rider checks and changes the numbers. The thresholds of the one test switched on for rides
 // (`use_in_rides`) are what the ride view may use (CIQ-217).
 
 import { weightFromDisplay, weightToDisplay, weightUnit } from './units'
