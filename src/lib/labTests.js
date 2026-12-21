@@ -21,6 +21,8 @@ export const LAB_KINDS = {
       { key: 'lt1Hr', label: 'LT1 heart rate', ...HR },
       { key: 'lt2Watts', label: 'LT2 power', ...WATTS },
       { key: 'lt2Hr', label: 'LT2 heart rate', ...HR },
+      { key: 'modifiedDmaxWatts', label: 'Modified Dmax power', ...WATTS },
+      { key: 'modifiedDmaxHr', label: 'Modified Dmax heart rate', ...HR },
       { key: 'baseline', label: 'Resting lactate', unit: 'mmol/L', min: 0.3, max: 4, decimals: 1 },
       { key: 'peakLactate', label: 'Peak lactate', unit: 'mmol/L', min: 1, max: 30, decimals: 1 },
     ],
