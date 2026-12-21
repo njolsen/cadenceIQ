@@ -3,6 +3,7 @@ import { useDevices } from '../../context/DevicesContext'
 import { isStale } from '../../lib/ble/devices'
 import { addZoneSecond } from '../../lib/ride/rideZones'
 import { addDomainSecond, domainOf } from '../../lib/ride/fueling'
+import { addEffortSecond } from '../../lib/cpTest'
 import { addSecond, backTo, pedaling, clampBias, combine, emptyStats, RIDE, rideLength, rideSteps, skipTo, stepAt, targetWatts } from '../../lib/ride/ride'
 
 // One ride of a workout (CIQ-199): the clock, the numbers, ERG and the screen kept awake.
@@ -12,6 +13,8 @@ import { addSecond, backTo, pedaling, clampBias, combine, emptyStats, RIDE, ride
 // a sample ({ t, power, hr, cadence, step, target }) for saving the ride (CIQ-200: record()), and counted into
 // the rider's power and heart rate zones (CIQ-211: zones = { power, hr }, each [{ low, high }] or null)
 // and, with a lab test switched on (CIQ-217: zones.lt = rideThresholds()), into below LT1 / between / above LT2.
+// Steps listed in workout.free (the critical power test's all-out efforts, CIQ-218) are ridden
+// without ERG and with no target; each step's power is totalled in `steps` ({ [index]: { sum, n } }).
 // → everything the ride view draws.
 export default function useRide(workout, ftp, zones = {}) {
   const { devices, erg, releaseErg } = useDevices()
@@ -19,7 +22,7 @@ export default function useRide(workout, ftp, zones = {}) {
   const length = rideLength(steps)
   const samples = useRef([])
   const times = useRef({ start: null, end: null })
-  const [s, setS] = useState({ started: false, paused: false, ended: false, t: 0, bias: 100, ergOn: true, stats: emptyStats(), withTrainer: false, inZone: { power: [], hr: [] }, inDomain: {} })
+  const [s, setS] = useState({ started: false, paused: false, ended: false, t: 0, bias: 100, ergOn: true, stats: emptyStats(), withTrainer: false, inZone: { power: [], hr: [] }, inDomain: {}, byStep: {} })
 
   const trainer = devices.trainer
   const trainerLost = s.withTrainer && trainer?.state !== 'connected'
@@ -28,8 +31,9 @@ export default function useRide(workout, ftp, zones = {}) {
   const where = stepAt(steps, s.t)
   // ERG needs a trainer that takes commands and says it can hold a target power.
   const canErg = Boolean(trainer?.control) && trainer?.features?.erg !== false && trainer?.state === 'connected' && ftp > 0
-  const ergActive = canErg && s.ergOn
-  const target = targetWatts(where.step, ftp, s.bias)
+  const free = Boolean(workout.free?.includes(where.step?.index)) && !where.done
+  const ergActive = canErg && s.ergOn && !free
+  const target = free ? null : targetWatts(where.step, ftp, s.bias)
 
   // A clock for the live numbers' freshness, while the view is open.
   const [now, setNow] = useState(() => Date.now())
@@ -62,6 +66,7 @@ export default function useRide(workout, ftp, zones = {}) {
       ...p, t: p.t + 1, stats: addSecond(p.stats, reading),
       inZone: { power: addZoneSecond(p.inZone.power, zones.power, reading.power), hr: addZoneSecond(p.inZone.hr, zones.hr, reading.hr) },
       inDomain: zones.lt ? addDomainSecond(p.inDomain, domainOf({ power: reading.power, hr: reading.hr }, zones.lt)) : p.inDomain,
+      byStep: addEffortSecond(p.byStep, where.step?.index, reading.power),
       ...(finished ? { record: snapshot() } : {}),
     }))
   })
@@ -78,8 +83,8 @@ export default function useRide(workout, ftp, zones = {}) {
     if (ergActive && s.started && !done && target != null) erg(target)
   }, [ergActive, s.started, done, target, trainer?.state, erg, ergBeat])
   useEffect(() => {
-    if (done || (s.started && !s.ergOn)) releaseErg()
-  }, [done, s.started, s.ergOn, releaseErg])
+    if (done || (s.started && (!s.ergOn || free))) releaseErg()
+  }, [done, s.started, s.ergOn, free, releaseErg])
   useEffect(() => () => { releaseErg() }, [releaseErg])
 
   // Keep the screen on while the ride view is open (where the browser can).
@@ -95,11 +100,11 @@ export default function useRide(workout, ftp, zones = {}) {
 
   const live = readingAt(now)
   return {
-    steps, length, where, target, running, done, trainerLost, canErg, ergActive,
+    steps, length, where, target, free, freeSteps: workout.free ?? [], running, done, trainerLost, canErg, ergActive,
     ergProblem: ergActive && s.started && !done && trainer?.erg?.ok === false ? trainer.erg.reason : null,
     coasting: running && !pedaling(live),
     record: s.record ?? null,
-    t: s.t, started: s.started, paused: s.paused, bias: s.bias, ergOn: s.ergOn, stats: s.stats, inZone: s.inZone, inDomain: s.inDomain,
+    t: s.t, started: s.started, paused: s.paused, bias: s.bias, ergOn: s.ergOn, stats: s.stats, inZone: s.inZone, inDomain: s.inDomain, byStep: s.byStep,
     live,
     start: () => {
       times.current = { start: Date.now(), end: null }

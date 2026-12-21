@@ -542,6 +542,48 @@ test.describe('signed in', () => {
     expect(saved.results.steps).toHaveLength(6)
   })
 
+  // CIQ-218: the critical power test: the easy parts skipped, the two efforts ridden without ERG
+  // (the simulated rider pushes 400 W, then 300 W), CP and W′ at the end, saved to My Lab.
+  test('My Lab: a critical power test in the ride view', async ({ page }) => {
+    test.setTimeout(120000)
+    const writes = []
+    page.on('request', r => { if (r.url().includes('/rest/v1/lab_tests') && r.method() !== 'GET') writes.push(r.postDataJSON()) })
+    await page.clock.install()
+    await page.goto('/athlete')
+    await page.getByRole('tab', { name: 'Analytics', exact: true }).click()
+    await page.getByRole('tab', { name: 'My Lab' }).click()
+    await page.getByRole('button', { name: 'Do a critical power test' }).click()
+    await expect(page.getByText(/3 minutes all out\. ERG goes off/)).toBeVisible()
+    await page.getByRole('button', { name: 'Start the test' }).click()
+    const view = page.getByRole('dialog', { name: 'Ride' })
+    await view.getByRole('listitem', { name: 'Smart trainer' }).getByRole('button', { name: 'Connect' }).click()
+    await expect(view.getByRole('listitem', { name: 'Smart trainer' }).getByText('rpm')).toBeVisible()
+    await view.getByRole('button', { name: 'Start ride' }).click()
+    await expect(view.getByText(/Critical power test: 3 minutes all out in/)).toBeVisible()
+    const run = async n => { for (let i = 0; i < n; i++) await page.clock.runFor(10000) }
+    for (let i = 0; i < 3; i++) await view.getByRole('button', { name: 'Skip step' }).click()
+    await page.evaluate(() => window.__ciqBleSim.push(400))
+    await expect(view.getByText('Effort 1 of 2: 3 minutes all out.', { exact: false })).toBeVisible()
+    await expect(view.getByText('All out', { exact: true })).toBeVisible()
+    await run(19)
+    await expect(view.getByText(/Critical power test: 12 minutes all out in/)).toBeVisible()
+    await expect(view.getByLabel('Efforts')).toContainText(/3 min 40\d W/)
+    await view.getByRole('button', { name: 'Skip step' }).click()
+    await page.evaluate(() => window.__ciqBleSim.push(300))
+    await expect(view.getByText('Effort 2 of 2: 12 minutes all out.', { exact: false })).toBeVisible()
+    await run(73)
+    await view.getByRole('button', { name: 'End ride' }).last().click()
+    await expect(view.getByText('Your critical power')).toBeVisible()
+    await view.getByRole('button', { name: 'Save to My Lab' }).click()
+    await expect(view.getByText('Saved to My Lab.')).toBeVisible()
+    const saved = writes.find(w => w?.kind === 'cp')
+    expect(saved).toMatchObject({ source: 'cadenceiq', name: 'Critical power test' })
+    expect(saved.results.cpWatts).toBeGreaterThan(260)
+    expect(saved.results.cpWatts).toBeLessThan(285)
+    expect(saved.results.wPrimeKj).toBeGreaterThan(15)
+    expect(saved.results.p3Watts).toBeGreaterThan(saved.results.p12Watts)
+  })
+
   // CIQ-200: a ride over a minute is saved when it ends: its recording to the ride-samples bucket,
   // then the ride to activities (source cadenceiq); Download .fit gives the file. The page's clock
   // is fast-forwarded a second at a time, so the simulated trainer keeps sending.

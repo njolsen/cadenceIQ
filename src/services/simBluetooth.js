@@ -2,18 +2,19 @@
 // (VITE_BLE_SIM=true, playwright.config.js) and in development (?blesim): a trainer, a heart-rate
 // strap, a power meter and a cadence sensor, each sending the bytes a real one would
 // (lib/ble/encode.js) about once a second. window.__ciqBleSim.drop('trainer') drops one, to see
-// reconnecting; coast(true) stops the pedals (0 W, 0 rpm); refuse(true) makes the trainer turn down ERG. Never loaded otherwise (services/bluetooth.js imports it only when simulating).
+// reconnecting; coast(true) stops the pedals (0 W, 0 rpm); refuse(true) makes the trainer turn down ERG; push(watts) is the rider's power while ERG is off. Never loaded otherwise (services/bluetooth.js imports it only when simulating).
 import { GATT } from '../lib/ble/devices'
 import { OP } from '../lib/ble/ftmsControl'
 import { cscCrank, cyclingPower, ftmsFeatures, heartRate, indoorBikeData } from '../lib/ble/encode'
 
 const CADENCE = 90
 let coasting = false
+let pushing = null  // the rider's own power while ERG is off (push(watts), e2e)
 const TICKS_PER_REV = Math.round(1024 * 60 / CADENCE)
 
 const DEVICES = {
   [GATT.ftms]: { kind: 'trainer', name: 'CadenceIQ Sim Trainer', measurement: GATT.indoorBikeData,
-    make: s => indoorBikeData(coasting ? { speedKmh: 0, cadence: 0, power: 0 } : { speedKmh: 32.4, cadence: CADENCE, power: (s.target ?? 150) + (s.n % 3) * 5 }), features: true },
+    make: s => indoorBikeData(coasting ? { speedKmh: 0, cadence: 0, power: 0 } : { speedKmh: 32.4, cadence: CADENCE, power: (s.target ?? pushing ?? 150) + (s.n % 3) * 5 }), features: true },
   [GATT.heartRate]: { kind: 'hr', name: 'CadenceIQ Sim HR', measurement: GATT.heartRateMeasurement, make: s => heartRate(128 + (s.n % 2)) },
   [GATT.power]: { kind: 'power', name: 'CadenceIQ Sim Power', measurement: GATT.powerMeasurement,
     make: s => cyclingPower({ power: coasting ? 0 : 152, crank: crank(s) }) },
@@ -119,6 +120,7 @@ export function simBluetooth() {
     window.__ciqBleSim = {
       drop: kind => Object.values(made).find(d => d.id === `sim-${kind}`)?.gatt.disconnect(),
       coast: on => { coasting = Boolean(on) },
+      push: watts => { pushing = watts ?? null },
       refuse: on => { Object.values(made).forEach(d => { d.state.refuse = Boolean(on) }) },
     }
   }
