@@ -60,7 +60,7 @@ function checkPlan(rows) {
     expect(r.title).not.toBe('')
     if (r.date) expect(r.date).toMatch(/^\d{4}-\d{2}-\d{2}$/)
     else { expect(r.week).toMatch(/^\d+$/); expect(PLAN_DAYS).toContain(r.day) }
-    expect(['', 'bike', 'gym']).toContain(r.sport)
+    expect(['', 'bike', 'gym', 'mobility']).toContain(r.sport)
     expect(['', 'yes']).toContain(r.key)
     expect(r.duration).toMatch(/^\d+:[0-5]\d$/)
     if (r.structure) expect(Math.round(structureMinutes(r.structure)), r.title).toBe(hmm(r.duration))

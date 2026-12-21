@@ -13,9 +13,9 @@ export const PLAN_COLUMNS = [
   { key: 'day', label: 'day', help: 'Mon, Tue, Wed, Thu, Fri, Sat or Sun' },
   { key: 'date', label: 'date', help: 'Instead of week + day: the date as YYYY-MM-DD' },
   { key: 'title', label: 'title', help: 'Session name (or the phase or plan name)' },
-  { key: 'sport', label: 'sport', help: 'bike (or blank) or gym' },
+  { key: 'sport', label: 'sport', help: 'bike (or blank), gym or mobility' },
   { key: 'duration', label: 'duration', help: 'Total time as h:mm, e.g. 1:30' },
-  { key: 'structure', label: 'structure', help: 'Steps separated by ; (see below). Blank for gym or a free ride' },
+  { key: 'structure', label: 'structure', help: 'Steps separated by ; (see below). Blank for gym, mobility or a free ride' },
   { key: 'key', label: 'key', help: 'yes for the week\'s key sessions, else blank' },
   { key: 'tss', label: 'tss', help: 'Optional. A session\'s planned TSS, or a week row\'s target' },
   { key: 'notes', label: 'notes', help: 'Anything else: cues, cadence, fuelling. A phase\'s focus' },
@@ -53,6 +53,7 @@ export const EXAMPLE_ROWS = [
   { week: '1', day: 'Tue', title: 'Sweet spot 3x10', duration: '1:15', structure: 'warm-up 15m Z1-Z2; 3x(10m 88-94%; 5m Z1); cool-down 15m Z1', key: 'yes' },
   { week: '1', day: 'Thu', title: 'Endurance', duration: '1:30', structure: '90m Z2' },
   { week: '1', day: 'Fri', title: 'Strength', sport: 'gym', duration: '0:45', notes: 'Squats, deadlifts, core' },
+  { week: '1', day: 'Fri', title: 'Hip mobility', sport: 'mobility', duration: '0:20', notes: 'Hip flexor stretch: 2 x 45 s each side; Pigeon pose: 2 x 60 s each side; Foam roll quads' },
   { week: '1', day: 'Sat', title: 'Long ride', duration: '3:00', structure: '3h Z2', key: 'yes', notes: 'Fuel 60 g carbs an hour' },
 ]
 
@@ -76,12 +77,12 @@ Rows:
 
 Session columns:
 - title: the session's name, short (e.g. "Sweet spot 3x10").
-- sport: "bike" for any ride, "gym" for strength or other training.
+- sport: "bike" for any ride, "gym" for strength training, "mobility" for stretching, mobility, yoga or physical therapy (PT) work.
 - duration: total time as h:mm (1:30 = 90 minutes).
-- structure: the ride's steps separated by semicolons. Each step is a time (h, m or s: 1h30m, 10m, 30s) and a target, either a power zone Z1 to Z7 (${ZONE_TEXT}) or a percentage of FTP like 95% or 88-94%. Repeats are written sets x (steps), e.g. 4x(8m 100%; 4m Z1). You may start a step with warm-up, cool-down or ramp (ramp 10m 50-75% climbs from 50% to 75%). Convert heart-rate or effort (RPE) targets to the matching power zone. Leave structure blank for gym sessions and for rides with no set structure, and say what to do in notes.
+- structure: the ride's steps separated by semicolons. Each step is a time (h, m or s: 1h30m, 10m, 30s) and a target, either a power zone Z1 to Z7 (${ZONE_TEXT}) or a percentage of FTP like 95% or 88-94%. Repeats are written sets x (steps), e.g. 4x(8m 100%; 4m Z1). You may start a step with warm-up, cool-down or ramp (ramp 10m 50-75% climbs from 50% to 75%). Convert heart-rate or effort (RPE) targets to the matching power zone. Leave structure blank for gym and mobility sessions and for rides with no set structure, and say what to do in notes.
 - key: "yes" for the week's key sessions (the ones the plan says matter most, such as the main interval session and the long ride), otherwise blank.
 - tss: ${tssRule}
-- notes: anything else from the plan for that session (cadence, terrain, fuelling, alternatives).
+- notes: anything else from the plan for that session (cadence, terrain, fuelling, alternatives). For a mobility session, list its exercises as name: amount, separated by semicolons (e.g. Hip flexor stretch: 2 x 45 s each side; Pigeon pose: 2 x 60 s each side).
 
 Rules:
 ${[...extraRules, 'Put any text that contains a comma in double quotes.', 'Reply with the CSV as a downloadable file named plan.csv. If you can\'t make files, reply with only the CSV in one code block.'].map(r => `- ${r}`).join('\n')}

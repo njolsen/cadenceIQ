@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addFtpTest, editSession, missingFtpTest, parseDate, parseDuration, parseStructure, placePlan, readPlan } from './planRead'
+import { MOBILITY_MIN, addFtpTest, editSession, mobilityExercises, missingFtpTest, parseDate, parseDuration, parseStructure, placePlan, readPlan } from './planRead'
 
 const HEAD = ['type', 'week', 'day', 'date', 'title', 'sport', 'duration', 'structure', 'key', 'tss', 'notes']
 const row = o => HEAD.map(h => o[h] ?? '')
@@ -132,5 +132,27 @@ describe('FTP test (CIQ-138)', () => {
   it('uses the file\'s dates in a dated plan', () => {
     const draft = addFtpTest(readPlan([['date', 'title', 'duration', 'structure', 'notes'], ['2026-12-14', 'Easy', '1:00', '60m Z1', '']]))
     expect(draft.sessions.at(-1)).toMatchObject({ date: '2026-12-15', planWeek: 1, key: true })
+  })
+})
+
+describe('mobility sessions', () => {
+  it('reads a mobility row as a PT and mobility item with its exercises', () => {
+    const plan = readPlan([HEAD,
+      row({ week: '1', day: 'Fri', title: 'Hip mobility', sport: 'mobility', duration: '0:25', notes: 'Hip flexor stretch: 2 x 45 s; Pigeon pose: 2 x 60 s; Foam roll quads' }),
+      row({ week: '1', day: 'Sun', title: 'Knee rehab', sport: 'PT' }),
+    ])
+    const [hips, knee] = plan.sessions
+    expect(hips.item).toMatchObject({ type: 'mobility', name: 'Hip mobility', duration: 25 })
+    expect(hips.item.exercises.map(e => e.name)).toEqual(['Hip flexor stretch', 'Pigeon pose', 'Foam roll quads'])
+    expect(hips.issues).toEqual([])
+    expect(knee.item.type).toBe('mobility')
+    expect(knee.minutes).toBe(MOBILITY_MIN)
+    expect(knee.issues).toHaveLength(1)
+  })
+  it('splits notes into exercises', () => {
+    expect(mobilityExercises('Cat cow: 10 reps; ; Child pose')).toEqual([
+      { id: 1, name: 'Cat cow', amount: '10 reps' }, { id: 2, name: 'Child pose', amount: '' },
+    ])
+    expect(mobilityExercises('')).toEqual([])
   })
 })

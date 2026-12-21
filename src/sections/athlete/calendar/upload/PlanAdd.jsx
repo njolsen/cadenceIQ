@@ -5,8 +5,8 @@ import { addDays, mondayOf } from './planRead'
 
 const muted = { color: 'var(--color-text-muted)' }
 // Same kind colours and short labels as the Overview's week strip.
-const KIND_COLOR = { easy: 'var(--zone-1)', endurance: 'var(--zone-2)', long: 'var(--zone-2)', hard: 'var(--zone-4)', gym: 'var(--color-icon)' }
-const SHORT = { easy: 'Easy', endurance: 'Z2', long: 'Long', hard: 'Hard', gym: 'Gym' }
+const KIND_COLOR = { easy: 'var(--zone-1)', endurance: 'var(--zone-2)', long: 'var(--zone-2)', hard: 'var(--zone-4)', gym: 'var(--color-icon)', mobility: 'var(--color-faint)' }
+const SHORT = { easy: 'Easy', endurance: 'Z2', long: 'Long', hard: 'Hard', gym: 'Gym', mobility: 'Mobility' }
 const shortDate = iso => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
 
 // Step 3 of the upload: the first week that gets sessions, what's skipped (past days, clash
@@ -26,7 +26,7 @@ export default function PlanAdd({ placement, keepExisting, onKeepExisting, onAdd
             {week.map((d, i) => {
               const items = toAdd.filter(a => a.date === d).map(a => a.item)
               const it = items[0]
-              const kind = it ? (it.type === 'gym' ? 'gym' : plannedWorkout(it).kind) : null
+              const kind = it ? (['gym', 'mobility'].includes(it.type) ? it.type : plannedWorkout(it).kind) : null
               return (
                 <div key={d} className="rounded-md py-1.5 px-0.5 min-w-0" title={items.map(x => x.name).join(', ') || 'Nothing'}
                   style={it ? { backgroundColor: tint(KIND_COLOR[kind] ?? 'var(--color-blue)', 18), ...(it.keySession && { boxShadow: 'inset 0 0 0 1px var(--color-blue)' }) } : { backgroundColor: 'var(--color-bg)', color: 'var(--color-text-muted)' }}>
