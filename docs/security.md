@@ -36,7 +36,7 @@ Whoever controls these accounts controls CadenceIQ. The owner keeps the status c
 | Account | What it controls | 2FA | Notes |
 |---|---|---|---|
 | Email account used for the logins below | password resets for everything else | [ ] | the master key: protect it first |
-| GitHub (`njolsen`) | code, Actions secrets, the nightly sync | [ ] | |
+| GitHub (`njolsen`) | code, Actions secrets, the nightly sync; the Resend sign-in | [x] | confirmed by the owner 2026-12-21 |
 | Vercel (team CadenceIQ) | hosting, env vars, domains, routing rules | [x] | one member (the owner), checked 2026-12-12 (CIQ-106) |
 | Supabase (org CadenceIQ) | database, auth, file storage, the secret key | [ ] | |
 | Cloudflare | the domain, DNS, Turnstile | [x] | security key + authenticator app; backup codes in Apple Passwords |
@@ -219,6 +219,7 @@ values and no deployment addresses.
 
 | Date | System | Change | Why | By |
 |---|---|---|---|---|
+| 2026-12-21 | GitHub repo settings | Private vulnerability reporting on; Dependabot alerts + security updates on (secret scanning + push protection already on); ruleset `Protect main` on the default branch: pull request required (0 approvals), `check` + `browser` CI required, no force pushes or deletion, no bypass. Checked through the API | Repository and supply-chain security (CIQ-107) | Nick, Claude |
 | 2026-12-20 | Strava OAuth scope + API | Strava connect asks for `activity:write` as well (`read,activity:read_all,activity:write`); the granted scope is kept in the token row's profile. New routes `POST` / `GET /api/strava/upload/:id` upload a rider's own CadenceIQ ride to their Strava (rate rule `upload`); the Strava ids are kept in `activities.raw.strava` and cleared on disconnect / revoke. Riders connected before reconnect once to allow it. Privacy policy says rides from the ride view go to the rider's Strava, `POLICY_VERSION` 2026-12-20.3 | Owner asked for rides from the ride view to reach Strava by themselves (CIQ-208) | Claude |
 | 2026-12-20 | Supabase schema + Storage | migration `20261220200000_cadenceiq_rides.sql`: `activities.source` allows `cadenceiq`, new column `samples_path` (only on those rows), private bucket `ride-samples` (5 MB, `application/gzip`) with own-folder policies, `group_feed()` replaced with `cadenceiq` added to the shared sources (grants unchanged: authenticated only). Advisors: only the notes already there. Privacy policy says rides recorded in the app keep their second-by-second power, heart rate and cadence and the devices' names, `POLICY_VERSION` 2026-12-20.2 | CIQ-200 | Claude |
 | 2026-12-20 | Resend + Cloudflare DNS + Supabase Auth | Resend account (GitHub sign-in); domain added (us-east-1), records `resend._domainkey` TXT, `send` and `rsend` CNAME (DNS only) added by hand; open / click tracking off, TLS Enforced, receiving off; API key with Sending access for this domain only, typed into Supabase SMTP (smtp.resend.com:465, sender no-reply@); auth email rate limit 30 an hour. Resend's Cloudflare auto-configure and Supabase integration not used (least access). Tested: a sign-in link to Gmail passed SPF, DKIM and DMARC and signed in | Auth email from the domain, past the built-in sender's limits, before opening sign-up wider (CIQ-111) | Nick |
@@ -286,8 +287,4 @@ values and no deployment addresses.
 - Oura (CIQ-170): register the Oura API app (read-only `daily` scope), set its env vars in Vercel and Actions; log it in section 8. Until Oura approves the app, 10 riders at most.
 - 2FA ticks in section 2 (owner); Cloudflare is done.
 - DMARC reports: turn on Cloudflare's DMARC Management (adds a `rua` address); optional.
-- CIQ-107 (owner, GitHub repo Settings): Code security → secret scanning + push protection on,
-  private vulnerability reporting on, Dependabot alerts + security updates on; Branches → rule
-  for `main`: require a pull request, require the CI check, block force pushes and deletion.
-  The files are in the repo (`.github/dependabot.yml`, `SECURITY.md`, pinned actions, `npm audit` in CI).
 - CIQ-108 backups, CIQ-104 a contact address on the privacy page.
