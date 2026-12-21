@@ -302,8 +302,8 @@ export const REST_DAY = { type: 'rest', name: 'Rest day' }
 // Where the sessions go: week 1 is the week of `startDate` (or of the first dated session),
 // Monday to Sunday. Past days are skipped. A day that already holds a race or a workout is a
 // clash: the plan's sessions there are left out unless resolve[date] is 'both' (CIQ-221), so a
-// race day never gets a session unasked. draft.restDays (weekdays, from adjustDraft()) put a
-// Rest day on that weekday every plan week, except past days and days already holding something.
+// race day never gets a session unasked. Every day of the plan's weeks left without a ride or
+// strength session gets a Rest day (CIQ-222), except past days and days already holding something.
 // → { planStart, weeksCount, toAdd: [{ date, item }], past, rest (rest days added),
 //     clashes: [{ date, sessions: [titles], races: [names], workouts: [names], choice: 'skip' | 'both' }], unplaced }
 export function placePlan(draft, { startDate, today, workouts = {}, races = [], resolve = {} }) {
@@ -326,15 +326,14 @@ export function placePlan(draft, { startDate, today, workouts = {}, races = [], 
     }
     toAdd.push({ date, item: { ...s.item, ...(s.key && { keySession: true }) } })
   }
+  const training = new Set(toAdd.filter(a => a.item.type === 'bike' || a.item.type === 'gym').map(a => a.date))
   const base = draft.allDated ? draft.datedStart : monday(startDate)
-  for (const d of draft.restDays ?? []) {
-    for (let w = 0; w < draft.weeksCount; w++) {
-      const date = addDays(base, w * 7 + d)
-      const existing = existingOn(date)
-      if (date < today || existing.races.length || existing.workouts.length) continue
-      toAdd.push({ date, item: { ...REST_DAY } })
-      rest++
-    }
+  for (let i = 0; i < draft.weeksCount * 7; i++) {
+    const date = addDays(base, i)
+    const existing = existingOn(date)
+    if (date < today || training.has(date) || existing.races.length || existing.workouts.length) continue
+    toAdd.push({ date, item: { ...REST_DAY } })
+    rest++
   }
   toAdd.sort((a, b) => a.date.localeCompare(b.date))
   const lastWeek = toAdd.length ? Math.floor(daysBetween(planStart, toAdd[toAdd.length - 1].date) / 7) + 1 : 1

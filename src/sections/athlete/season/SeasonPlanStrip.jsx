@@ -11,7 +11,10 @@ const shortDate = iso => new Date(`${iso}T12:00:00`).toLocaleDateString(undefine
 // race-day form); target: weekTarget() for this week (CIQ-141: an uploaded plan's target
 // replaces the season's); onEdit opens the season's Plan tab, onOpenRaces its race list;
 // onNextSeason, set from 4 weeks before the season ends, offers Set up next season (CIQ-144).
-export default function SeasonPlanStrip({ plan, target = null, forecasts = {}, activityByDate, today, onEdit, onOpenRaces, onNextSeason }) {
+// An active training plan is the season's plan (CIQ-222: planSeason()): the strip is titled
+// Training plan, shows its phases, and Edit targets opens its weeks. compact: in the calendar
+// header, whose line already says the week and its TSS.
+export default function SeasonPlanStrip({ plan, target = null, forecasts = {}, activityByDate, today, onEdit, onOpenRaces, onNextSeason, compact = false }) {
   const forecastOn = useFeature('raceForecast').can // Base (CIQ-158); the Overview's race line stays on every plan
   const week = planWeek(plan, today)
   const doneTss = useMemo(() => {
@@ -38,28 +41,31 @@ export default function SeasonPlanStrip({ plan, target = null, forecasts = {}, a
     )
   }
 
+  const fromPlan = plan.source === 'plan'
   const next = nextARace(plan, today)
   const form = next && forecastOn ? forecasts[next.id] : null
   return (
     <div className="mt-2.5 pt-2.5" style={{ borderTop: 'var(--border)' }}>
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-[12px] mb-2">
-        <span className="section-title">Season plan</span>
+        <span className="section-title">{fromPlan ? 'Training plan' : 'Season plan'}</span>
         {week ? (
-          <span>
-            <span className="font-semibold">{week.label}</span>
-            <span style={muted}> · week {week.blockWeek} of {week.blockWeeks}{week.easeOff ? ', easier week' : ''} · {week.focus}</span>
-          </span>
+          compact ? <span style={muted}>{week.focus}</span> : (
+            <span>
+              <span className="font-semibold">{week.label}</span>
+              <span style={muted}> · week {week.blockWeek} of {week.blockWeeks}{week.easeOff ? ', easier week' : ''} · {week.focus}</span>
+            </span>
+          )
         ) : (
           today < plan.weeks[0].start ? <span style={muted}>Starts {shortDate(plan.weeks[0].start)}</span>
             : nextButton || <span style={muted}>Season over</span>
         )}
         {week && nextButton}
-        {week && (target ? (
+        {week && !compact && (target ? (
           <span style={muted} title={target.source === 'plan' ? 'Training stress this week so far, against your plan\'s target' : 'Training stress this week so far, against the season plan\'s target'}>
             <span className="data-value font-semibold" style={{ color: 'var(--color-text)' }}>{doneTss}</span>
             {' / '}<span className="data-value">{target.tss}</span> TSS this week{target.source === 'plan' && ' (plan)'}
           </span>
-        ) : (
+        ) : !fromPlan && (
           <button onClick={onEdit} className="text-[12px] font-semibold" style={{ color: 'var(--color-blue-text)' }}>Set your usual week for weekly targets</button>
         ))}
         {next && (
@@ -74,7 +80,7 @@ export default function SeasonPlanStrip({ plan, target = null, forecasts = {}, a
             </>}
           </span>
         )}
-        <button onClick={onEdit} className="ml-auto text-[12px] font-semibold" style={{ color: 'var(--color-blue-text)' }}>Edit plan</button>
+        <button onClick={onEdit} className="ml-auto text-[12px] font-semibold" style={{ color: 'var(--color-blue-text)' }}>{fromPlan ? 'Edit targets' : 'Edit plan'}</button>
       </div>
       <div className="flex gap-[3px]" role="img" aria-label={plan.blocks.map(b => `${b.label} ${b.weeks} week${b.weeks === 1 ? '' : 's'}`).join(', ')}>
         {plan.blocks.map(b => (

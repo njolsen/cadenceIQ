@@ -60,7 +60,7 @@ export default function PlanAdd({ placement, onResolve, onAdd, saving, error }) 
       <div className="text-[13px] flex flex-col gap-1" style={{ color: 'var(--color-icon)' }}>
         {past > 0 && <p>{past} session{past === 1 ? '' : 's'} on days already passed {past === 1 ? 'is' : 'are'} skipped.</p>}
         {unplaced > 0 && <p style={{ color: 'var(--color-medium-text)' }}>{unplaced} session{unplaced === 1 ? ' has' : 's have'} no week and day: edit {unplaced === 1 ? 'it' : 'them'} in step 2 to add {unplaced === 1 ? 'it' : 'them'}.</p>}
-        {rest > 0 && <p><span className="data-value">{rest}</span> rest day{rest === 1 ? '' : 's'} from your training days go on the calendar too.</p>}
+        {rest > 0 && <p><span className="data-value">{rest}</span> rest day{rest === 1 ? ' goes' : 's go'} on the calendar too: every day of the plan with no ride or strength session.</p>}
         {clashes.length > 0 ? (
           <div className="flex flex-col gap-1.5">
             <p>

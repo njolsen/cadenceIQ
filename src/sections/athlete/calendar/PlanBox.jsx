@@ -1,9 +1,10 @@
 import RemovePlan from './RemovePlan'
 
 const muted = { color: 'var(--color-text-muted)' }
+const shortDate = iso => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
 
 // The training plan, top right of the calendar (CIQ-121): its name, whether it was built in
-// CadenceIQ or uploaded (a built plan has no source file), and its week; or, with none, Build my
+// CadenceIQ or uploaded (a built plan has no source file), its week and next key session; or, with none, Build my
 // plan and Upload my plan. plan: undefined while loading, null for none. With a plan, Remove plan
 // (CIQ-213, RemovePlan.jsx).
 export default function PlanBox({ plan, progress, workouts, activityByDate, today, onRemovePlan, onBuildPlan, onUploadPlan }) {
@@ -20,6 +21,12 @@ export default function PlanBox({ plan, progress, workouts, activityByDate, toda
             {progress?.status === 'upcoming' && ' · starts soon'}
             {progress?.status === 'finished' && ' · finished'}
           </p>
+          {progress?.nextKey && (
+            <p className="truncate" style={muted} title={progress.nextKey.name}>
+              Next key: <span className="font-semibold" style={{ color: 'var(--color-text)' }}>{progress.nextKey.name}</span>{' '}
+              {progress.nextKey.days === 0 ? 'today' : progress.nextKey.days === 1 ? 'tomorrow' : shortDate(progress.nextKey.date)}
+            </p>
+          )}
           {onRemovePlan && <RemovePlan plan={plan} workouts={workouts} activityByDate={activityByDate} today={today} onRemove={onRemovePlan} />}
         </>
       ) : (

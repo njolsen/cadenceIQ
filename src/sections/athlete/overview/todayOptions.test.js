@@ -262,3 +262,11 @@ describe('what the body allows today (CIQ-188)', () => {
     expect(b.options.map(o => [o.name, o.minutes])).toEqual(a.options.map(o => [o.name, o.minutes]))
   })
 })
+
+describe('a Rest day in the plan (CIQ-222)', () => {
+  it('Plan says rest; Push yourself is a step up from it', () => {
+    const { plan: middle, push } = byRole(todayOptions({ scores: scores(2.5, 80), planned: { id: 'r1', type: 'rest', name: 'Rest day' } }))
+    expect(middle).toMatchObject({ name: 'Rest day', step: 0, kind: 'rest', minutes: 0, planned: true, why: 'A rest day in your plan.' })
+    expect(push.step).toBe(1)
+  })
+})

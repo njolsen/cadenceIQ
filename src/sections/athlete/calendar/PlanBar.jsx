@@ -1,5 +1,4 @@
-import { useMemo, useState } from 'react'
-import { planProgress } from './planProgress'
+import { useState } from 'react'
 import { ctlPath, pathGap, taperDays } from '../../../lib/ctlPath'
 import TargetCtlField from './TargetCtlField'
 import Locked from '../../../components/Locked'
@@ -8,16 +7,15 @@ import { useFeature } from '../../../hooks/useTier'
 const muted = { color: 'var(--color-text-muted)' }
 const shortDate = iso => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
 
-// The active training plan in the calendar header's details (CIQ-85, CIQ-101): name, phase, week n of N, TSS done
-// against the week's target and the next key session (Remove plan is in PlanBox, CIQ-213). plan: plansApi shape; races: for the goal race's name.
-// The target CTL for the goal race and today's gap to its path (CIQ-184): set, changed or
-// cleared here (ctl: today's; onSaveCtlTarget(path | null) → true when saved).
-export default function PlanBar({ plan, workouts, activityByDate, races, today, ctl, onSaveCtlTarget }) {
+// The active training plan's target CTL in the calendar header's details (CIQ-184): the target
+// for the goal race and today's gap to its path, set, changed or cleared here (ctl: today's;
+// onSaveCtlTarget(path | null) → true when saved). The plan's name, week and next key session
+// are in PlanBox, its phases and targets in the header's strip (CIQ-222). plan: plansApi shape;
+// races: for the goal race. Nothing to show (no target, no race ahead) → nothing.
+export default function PlanBar({ plan, races, today, ctl, onSaveCtlTarget }) {
   const [editing, setEditing] = useState(null) // the target as typed while editing | null
   const [savingTarget, setSavingTarget] = useState(false)
   const ctlGate = useFeature('targetCtl')
-  const rides = useMemo(() => Object.values(activityByDate).flat(), [activityByDate])
-  const p = planProgress({ plan, workouts, rides, day: today })
   const goal = races.find(r => r.id === plan.goalRaceId) ?? null
 
   const raceAhead = goal && goal.date > today ? goal : null
@@ -31,34 +29,9 @@ export default function PlanBar({ plan, workouts, activityByDate, races, today, 
     if (ok) setEditing(null)
   }
 
-  const where = p.status === 'upcoming' ? `starts in ${p.startsIn} day${p.startsIn === 1 ? '' : 's'}`
-    : p.status === 'finished' ? 'finished'
-      : `week ${p.week} of ${p.weeksCount}`
+  if (!((plan.ctlTarget || raceAhead) && onSaveCtlTarget)) return null
   return (
-    <div className="pt-2.5 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px]" style={{ borderTop: 'var(--border)' }}>
-      <div className="flex items-baseline gap-2 min-w-0">
-        <span className="section-title">Plan</span>
-        <span className="font-semibold truncate">{plan.name}</span>
-        {goal && <span className="text-[12px] truncate" style={muted}>→ {goal.name}</span>}
-      </div>
-      <span style={muted}>
-        {p.phase && <><span className="font-semibold" style={{ color: 'var(--color-text)' }}>{p.phase.name}</span>{p.phase.focus ? ` (${p.phase.focus})` : ''} · </>}
-        {where}
-      </span>
-      {p.status === 'active' && (
-        <span style={muted} title="Training stress this plan week so far, against its target">
-          <span className="data-value font-semibold" style={{ color: 'var(--color-text)' }}>{p.tssDone}</span>
-          {p.tssTarget != null && <> / <span className="data-value">{p.tssTarget}</span></>} TSS this week
-        </span>
-      )}
-      {p.nextKey && (
-        <span style={muted}>
-          Next key: <span className="font-semibold" style={{ color: 'var(--color-text)' }}>{p.nextKey.name}</span>
-          {' '}{p.nextKey.days === 0 ? 'today' : p.nextKey.days === 1 ? 'tomorrow' : shortDate(p.nextKey.date)}
-        </span>
-      )}
-      {(plan.ctlTarget || raceAhead) && onSaveCtlTarget && (
-        <div className="basis-full flex flex-col gap-2 text-[13px]">
+    <div className="pt-2.5 flex flex-col gap-2 text-[13px]" style={{ borderTop: 'var(--border)' }}>
           {editing == null ? (
             <span style={muted}>
               {plan.ctlTarget ? (
@@ -82,8 +55,6 @@ export default function PlanBar({ plan, workouts, activityByDate, races, today, 
               <p className="text-[12px]" style={muted}>The path starts from today&apos;s fitness.</p>
             </div>
           )}
-        </div>
-      )}
     </div>
   )
 }

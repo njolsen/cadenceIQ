@@ -54,7 +54,8 @@ export default function TodayRecommendation({ todayDate, today, whoopLive, activ
   } else if (timeOff?.status === 'off') {
     shown = { name: 'Time off: no training', minutes: 0, zones: [], why: 'Your plan is cleared for time off (see the Overview).', kind: 'rest' }
   } else if (scores) {
-    const bike = (userWorkouts[todayDate] ?? []).find(w => w.type === 'bike') ?? null // no pick, so no picked workout to skip
+    const bike = (userWorkouts[todayDate] ?? []).find(w => w.type === 'bike')
+      ?? (userWorkouts[todayDate] ?? []).find(w => w.type === 'rest') ?? null // no pick, so no picked workout to skip; a plan's Rest day counts
     const result = todayOptions({
       scores, load,
       planned: bike && (timeOff?.eased[bike.id] ?? bike),

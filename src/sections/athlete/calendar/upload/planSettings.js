@@ -23,6 +23,19 @@ export function rideDays(draft) {
   return [...new Set(draft.sessions.filter(s => s.item.type === 'bike').map(dayOf).filter(d => d != null))].sort((a, b) => a - b)
 }
 
+// A plan that rides every day starts with one rest day (CIQ-222): the day with the least
+// riding over the plan (ties: the earlier day). Any other plan starts as it is.
+export function defaultRestDays(draft) {
+  const days = rideDays(draft)
+  if (days.length < 7) return []
+  const minutes = [0, 0, 0, 0, 0, 0, 0]
+  for (const s of draft.sessions) if (s.item.type === 'bike' && dayOf(s) != null) minutes[dayOf(s)] += Number(s.minutes ?? s.item.totalMin) || 0
+  return [minutes.indexOf(Math.min(...minutes))]
+}
+
+// The settings a newly read plan starts from.
+export const defaultSettings = draft => ({ ...NO_SETTINGS, restDays: draft ? defaultRestDays(draft) : [] })
+
 // The sessions a rest day clears: rides and strength on one of the rest days.
 const restCleared = (s, restDays) => CLEARED.includes(s.item.type) && restDays.includes(dayOf(s))
 
@@ -59,8 +72,8 @@ export function cleanTarget(v) {
   return Number.isFinite(n) && n >= 0 && n <= 3000 ? n : undefined
 }
 
-// The draft with the settings laid over it: rest days clear their rides and strength, and
-// travel with the plan as restDays, which placePlan() turns into a Rest day each week.
+// The draft with the settings laid over it: rest days clear their rides and strength (placePlan()
+// then puts a Rest day on every plan day left without a ride or strength session).
 export function adjustDraft(draft, settings = NO_SETTINGS) {
   const { name, restDays = [], skip = [], phases, targets = {} } = settings
   const sessions = draft.sessions.filter(s => !skip.includes(s.item.type) && !restCleared(s, restDays))
