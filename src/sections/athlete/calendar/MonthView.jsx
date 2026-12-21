@@ -13,7 +13,7 @@ import { STATUS_LABEL } from '../overview/planAdjust'
 import { dayPlan, COMPLETION_LABEL, COMPLETION_TONE } from './planCompletion'
 import PlanCompletion from './PlanCompletion'
 import CompletedPlanCard from './CompletedPlanCard'
-import { daySummary } from './calendarData'
+import { daySummary, itemMinutes, dayMinutes, shortMinutes } from './calendarData'
 
 // The day's ride recorded by a Garmin device, for Garmin's attribution (CIQ-114).
 const garminAct = day => (day.all ?? [day.primary]).find(fromGarmin)
@@ -97,6 +97,7 @@ export default function MonthView({ todayDate, months, dividerRefs, todayRowRef,
                   const planned = (userWorkouts[dateStr] ?? []).filter(w => !notes?.cleared.includes(w.id) && !notes?.eased[w.id])
                   const day = dayPlan(planned, actDay?.all ?? [], { past: dateStr < today })
                   const looseDay = daySummary(day.loose)
+                  const totalMin = dayMinutes(actDay?.all, planned, Object.keys(day.done).filter(id => day.done[id].rides.length), { past: dateStr < today })
                   const isToday = dateStr === today
                   const isSecondaryMonth = date.getMonth() !== primaryMonth || date.getFullYear() !== primaryYear
                   return (
@@ -118,6 +119,11 @@ export default function MonthView({ todayDate, months, dividerRefs, todayRowRef,
                                 {date.getDate()}
                               </span>
                               <span className="flex items-center gap-1.5">
+                                {totalMin > 0 && (
+                                  <span className="data-value text-[10px] font-semibold hidden sm:inline" title={`${shortMinutes(totalMin)} of training on this day: ridden and planned`} style={{ color: 'var(--color-text)' }}>
+                                    {shortMinutes(totalMin)}
+                                  </span>
+                                )}
                                 {booked[dateStr] > 0 && (
                                   <span className="data-value text-[10px]" title={`${booked[dateStr]} h booked on your schedule`} style={{ color: 'var(--color-text-muted)' }}>
                                     {booked[dateStr]}<span className="hidden sm:inline"> h booked</span><span className="sm:hidden">h</span>
@@ -218,8 +224,11 @@ export default function MonthView({ todayDate, months, dividerRefs, todayRowRef,
                                     )}
                                   </div>
                                   {easedTo && <p className="text-[10px] mt-0.5 truncate" style={{ color: 'var(--color-text-muted)' }}>→ {easedTo}</p>}
-                                  {w.tss > 0 && !cleared && !easedTo && (
-                                    <p className="data-value text-[10px] font-semibold mt-0.5" style={{ color }}>~{w.tss}<span className="hidden sm:inline"> TSS</span></p>
+                                  {(itemMinutes(w) > 0 || w.tss > 0) && !cleared && !easedTo && (
+                                    <p className="data-value text-[10px] font-semibold mt-0.5 flex flex-wrap gap-x-1.5" style={{ color }}>
+                                      {itemMinutes(w) > 0 && <span>{shortMinutes(itemMinutes(w))}</span>}
+                                      {w.tss > 0 && <span>~{w.tss}<span className="hidden sm:inline"> TSS</span></span>}
+                                    </p>
                                   )}
                                   {done && <PlanCompletion completion={done} />}
                                 </div>
