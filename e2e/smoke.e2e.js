@@ -479,6 +479,28 @@ test.describe('signed in', () => {
     await expect(view.getByText('10 / 10')).toBeVisible()
   })
 
+  // CIQ-217: with a lab test switched on for rides, LT1 / LT2 are marked on the zones and the carbs
+  // follow the time below LT1 / between / above LT2; the reminder says why.
+  test('Ride it: fueling follows my lab test', async ({ page }) => {
+    await page.route(`${SUPABASE}/rest/v1/lab_tests**`, r => r.request().method() === 'GET'
+      ? r.fulfill({ json: [{ id: 'lab1', kind: 'lactate', source: 'lab', test_date: '2026-12-01', name: 'Lactate step test', lab: null,
+        results: { lt1Watts: 150, lt1Hr: 135, lt2Watts: 230, lt2Hr: 165 }, notes: null, report_path: null, report_name: null, use_in_rides: true, created_at: '2026-12-01' }] })
+      : r.fallback())
+    await page.clock.install()
+    await page.goto('/athlete')
+    await page.getByRole('button', { name: 'Ride it' }).first().click()
+    const view = page.getByRole('dialog', { name: 'Ride' })
+    await expect(view.getByText(/Your lab test \(2026-12-01\): LT1 150 W · 135 bpm, LT2 230 W · 165 bpm\./)).toBeVisible()
+    await expect(view.getByText(/Carbs follow how you ride: 30 g an hour below LT1, 60 between, 90 above LT2/)).toBeVisible()
+    await view.getByRole('listitem', { name: 'Smart trainer' }).getByRole('button', { name: 'Connect' }).click()
+    await view.getByRole('button', { name: 'Start ride' }).click()
+    await expect(view.getByText('LT1 150 W · LT2 230 W', { exact: false })).toBeVisible()
+    await expect(view.getByText(/g an hour now, (below LT1|between LT1 and LT2|above LT2)/)).toBeVisible({ timeout: 5000 })
+    for (let i = 0; i < 125; i++) await page.clock.runFor(10000)
+    await expect(view.getByRole('alert')).toContainText(/take \d+ g of carbs now/)
+    await expect(view.getByRole('alert')).toContainText(/For your ride so far: \d+ min (below LT1|between LT1 and LT2|above LT2)/)
+  })
+
   // CIQ-200: a ride over a minute is saved when it ends: its recording to the ride-samples bucket,
   // then the ride to activities (source cadenceiq); Download .fit gives the file. The page's clock
   // is fast-forwarded a second at a time, so the simulated trainer keeps sending.

@@ -7,7 +7,8 @@ const ghost = { color: 'var(--color-white)', border: '1px solid rgb(var(--rgb-wh
 const TONE = { 'on track': 'var(--color-good)', ahead: 'var(--color-good)', behind: 'var(--color-medium)' }
 
 // The fuel line under the zones: eaten vs where you should be by now, how that's going, the next
-// reminder, a quick Ate N g and the chime on / off. Hidden for a ride with no fuel target.
+// reminder, a quick Ate N g and the chime on / off. Hidden for a ride with no fuel target. Following
+// a lab test (CIQ-217), the rate is the band the rider is in now.
 export default function RideFuel({ fuel }) {
   if (!(fuel.rate > 0)) return null
   return (
@@ -16,7 +17,7 @@ export default function RideFuel({ fuel }) {
       <p className="text-[13px]" style={dim} aria-label="Carbs eaten">
         <span className="data-value text-[20px] font-semibold" style={{ color: 'var(--color-white)' }}>{fuel.eaten}</span>
         <span className="data-value"> of {fuel.shouldHave} g by now</span>
-        <span className="ml-1">· {fuel.rate} g an hour</span>
+        <span className="ml-1">· {fuel.rate} g an hour{fuel.band ? ` now, ${fuel.band}` : ''}</span>
       </p>
       {fuel.status && <p className="text-[13px] font-semibold" style={{ color: TONE[fuel.status] }}>{fuel.status === 'on track' ? 'On track' : fuel.status === 'ahead' ? 'Ahead' : 'Behind'}</p>}
       {fuel.nextIn != null && !fuel.reminder && <p className="data-value text-[13px]" style={dim}>Next in {clock(fuel.nextIn)}</p>}

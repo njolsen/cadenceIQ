@@ -41,6 +41,14 @@ export async function loadLabTests(userId) {
   return sortTests(data.map(fromRow))
 }
 
+// The one test switched on for rides (CIQ-217: its LT1 / LT2 in the ride view), or null.
+export async function loadRideTest(userId) {
+  if (!inDb(userId)) return readLocal().find(t => t.useInRides) ?? null
+  const { data, error } = await supabase.from('lab_tests').select(COLUMNS).eq('use_in_rides', true).limit(1)
+  if (error) throw new Error('Couldn’t load your lab test')
+  return data[0] ? fromRow(data[0]) : null
+}
+
 async function uploadReport(userId, testId, file) {
   const problem = labReportError(file)
   if (problem) throw new Error(problem)
