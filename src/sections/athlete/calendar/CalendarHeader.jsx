@@ -19,10 +19,11 @@ const OPEN_KEY = 'ciq_calendar_header_open'
 const shortDate = iso => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 
 // The calendar's header (CIQ-101): one line on the season, this week, the plan and the next race,
-// over a thin strip of the season's weeks, so the calendar starts high on the screen. plan: the
+// over a thin strip of the season's weeks and the plan's own line (PlanBox, CIQ-225), so the
+// calendar starts high on the screen. plan: the
 // season's weeks: the active training plan's (CIQ-222: planSeason()), else the season plan's.
 // Details opens the season arc, the one plan strip (Edit plan / Edit targets, forecasts) and the
-// target CTL; the plan's name, week, next key session and Remove plan are in the plan box;
+// target CTL; the plan's name, week, next key session and Remove plan are on the plan's line;
 // the choice is remembered on this browser.
 // From 4 weeks before the season ends it offers Set up next season (CIQ-144: NextSeasonModal;
 // usual = usualWeek() for the proposal, onStartNextSeason(next) → true when saved).
@@ -68,61 +69,59 @@ export default function CalendarHeader({ seasonData, plan, forecasts, trainingPl
   )
 
   return (
-    <div className="card mb-3 flex flex-col-reverse md:flex-row md:items-stretch">
-      <div className="flex-1 min-w-0 px-5 py-2.5">
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px]">
-          {season ? (
-            <span className="flex items-baseline gap-2">
-              <span className="font-semibold">{week ? week.label : 'Season'}</span>
-              {week && <span style={muted}>week {week.blockWeek} of {week.blockWeeks}{week.easeOff ? ', easier' : ''}</span>}
-              {!week && <span style={muted}>{shortDate(season.start)} – {shortDate(season.end)}</span>}
-              {offerNext && <button onClick={offerNext} className="font-semibold" style={link}>Set up next season</button>}
-            </span>
-          ) : (
-            <button onClick={onOpenSeason} className="font-semibold" style={link}>Set up your season</button>
-          )}
-          {doneTss != null && (
-            <span style={muted} title={target?.source === 'plan' ? 'Training stress this week so far, against your plan\'s target' : 'Training stress this week so far, against the season plan\'s target'}>
-              <span className="data-value font-semibold" style={{ color: 'var(--color-text)' }}>{doneTss}</span>
-              {target && <> / <span className="data-value">{target.tss}</span></>} TSS this week{target?.source === 'plan' && ' (plan)'}
-            </span>
-          )}
-          {gap && (
-            <span style={muted} title={`Fitness (CTL) today against the path to your target of ${trainingPlan.ctlTarget.target}`}>
-              CTL <span className="data-value font-semibold" style={{ color: 'var(--color-text)' }}>{gap.ctl}</span> · {gap.text}
-            </span>
-          )}
-          {race && (
-            <span className="flex items-center gap-1.5 font-semibold" style={{ color: 'var(--color-pink-text)' }}>
-              <Flag size={13} aria-hidden="true" />
-              <span>{race.name} {race.days === 0 ? 'today' : race.days === 1 ? 'tomorrow' : <>in <span className="data-value">{race.days}</span> days</>}</span>
-            </span>
-          )}
-          <span className="ml-auto flex items-center gap-4">
-            {season && <button onClick={onOpenSeason} className="font-semibold" style={link}>Season and races</button>}
-            <button onClick={toggle} aria-expanded={open} className="flex items-center gap-1 font-medium" style={muted}>
-              {open ? 'Less' : 'Details'}
-              <ChevronDown size={14} aria-hidden="true" style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 150ms' }} />
-            </button>
+    <div className="card mb-3 px-5 py-2.5">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px]">
+        {season ? (
+          <span className="flex items-baseline gap-2">
+            <span className="font-semibold">{week ? week.label : 'Season'}</span>
+            {week && <span style={muted}>week {week.blockWeek} of {week.blockWeeks}{week.easeOff ? ', easier' : ''}</span>}
+            {!week && <span style={muted}>{shortDate(season.start)} – {shortDate(season.end)}</span>}
+            {offerNext && <button onClick={offerNext} className="font-semibold" style={link}>Set up next season</button>}
           </span>
-        </div>
-        {!open && plan.weeks?.length > 0 && (
-          <div className="flex gap-px mt-2" role="img"
-            aria-label={plan.blocks.map(b => `${b.label} ${b.weeks} week${b.weeks === 1 ? '' : 's'}`).join(', ')}>
-            {plan.weeks.map(w => (
-              <span key={w.start} className="flex-1 h-1.5 rounded-sm"
-                title={`${w.label} ${w.blockWeek} · ${shortDate(w.start)}${w.tss != null ? ` · ${w.tss} TSS` : ''}`}
-                style={{
-                  backgroundColor: PHASE_COLORS[w.phase], opacity: w.easeOff ? 0.55 : 1,
-                  outline: w.start === week?.start ? '1.5px solid var(--color-navy)' : 'none', outlineOffset: 1,
-                }} />
-            ))}
-          </div>
+        ) : (
+          <button onClick={onOpenSeason} className="font-semibold" style={link}>Set up your season</button>
         )}
-        {open && details}
+        {doneTss != null && (
+          <span style={muted} title={target?.source === 'plan' ? 'Training stress this week so far, against your plan\'s target' : 'Training stress this week so far, against the season plan\'s target'}>
+            <span className="data-value font-semibold" style={{ color: 'var(--color-text)' }}>{doneTss}</span>
+            {target && <> / <span className="data-value">{target.tss}</span></>} TSS this week{target?.source === 'plan' && ' (plan)'}
+          </span>
+        )}
+        {gap && (
+          <span style={muted} title={`Fitness (CTL) today against the path to your target of ${trainingPlan.ctlTarget.target}`}>
+            CTL <span className="data-value font-semibold" style={{ color: 'var(--color-text)' }}>{gap.ctl}</span> · {gap.text}
+          </span>
+        )}
+        {race && (
+          <span className="flex items-center gap-1.5 font-semibold" style={{ color: 'var(--color-pink-text)' }}>
+            <Flag size={13} aria-hidden="true" />
+            <span>{race.name} {race.days === 0 ? 'today' : race.days === 1 ? 'tomorrow' : <>in <span className="data-value">{race.days}</span> days</>}</span>
+          </span>
+        )}
+        <span className="ml-auto flex items-center gap-4">
+          {season && <button onClick={onOpenSeason} className="font-semibold" style={link}>Season and races</button>}
+          <button onClick={toggle} aria-expanded={open} className="flex items-center gap-1 font-medium" style={muted}>
+            {open ? 'Less' : 'Details'}
+            <ChevronDown size={14} aria-hidden="true" style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 150ms' }} />
+          </button>
+        </span>
       </div>
+      {!open && plan.weeks?.length > 0 && (
+        <div className="flex gap-px mt-2" role="img"
+          aria-label={plan.blocks.map(b => `${b.label} ${b.weeks} week${b.weeks === 1 ? '' : 's'}`).join(', ')}>
+          {plan.weeks.map(w => (
+            <span key={w.start} className="flex-1 h-1.5 rounded-sm"
+              title={`${w.label} ${w.blockWeek} · ${shortDate(w.start)}${w.tss != null ? ` · ${w.tss} TSS` : ''}`}
+              style={{
+                backgroundColor: PHASE_COLORS[w.phase], opacity: w.easeOff ? 0.55 : 1,
+                outline: w.start === week?.start ? '1.5px solid var(--color-navy)' : 'none', outlineOffset: 1,
+              }} />
+          ))}
+        </div>
+      )}
       <PlanBox plan={trainingPlan} progress={progress} workouts={workouts} activityByDate={activityByDate} today={today}
         onRemovePlan={onRemovePlan} onBuildPlan={onBuildPlan} onUploadPlan={onUploadPlan} />
+      {open && details}
       {nextOpen && (
         <NextSeasonModal season={season} races={seasonData.races ?? []} usual={usual} today={today}
           onStart={onStartNextSeason} onClose={() => setNextOpen(false)} />

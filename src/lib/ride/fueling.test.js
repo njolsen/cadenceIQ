@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDomainSecond, cleanRate, domainOf, domainWhy, fuelPlan, fuelStatus, fuelTotals, LAB_FUEL, labFuelPlan, labReminderGrams, labShouldHave, nextReminderIn, perReminder, rateFromNotes, remindersDue, shouldHave, stepsIntensity } from './fueling'
+import { cleanRate, domainOf, fuelBottle, fuelPlan, fuelTotals, labFuelPlan, nextReminderIn, perReminder, rateFromNotes, remindersDue, shouldHave, stepsIntensity } from './fueling'
 
 const steady = (min, v) => [{ dur: min * 60, v }]
 
@@ -37,13 +37,23 @@ describe('fueling', () => {
     expect(nextReminderIn(1300, 60)).toBe(1100)
     expect(nextReminderIn(100, 0)).toBeNull()
   })
-  it('says how the rider is keeping up', () => {
+  it('says where the rider should be by now', () => {
     expect(shouldHave(3600, 60)).toBe(60)
-    expect(fuelStatus(0, 600, 60)).toBeNull()
-    expect(fuelStatus(20, 1200, 60)).toBe('on track')
-    expect(fuelStatus(0, 1800, 60)).toBe('behind')
-    expect(fuelStatus(60, 1800, 60)).toBe('ahead')
-    expect(fuelTotals({ rate: 60, eaten: 40 }, 5400)).toEqual({ rate: 60, eaten: 40, target: 90 })
+    expect(shouldHave(3600, 0)).toBe(0)
+    expect(fuelTotals(60, 5400)).toEqual({ rate: 60, target: 90 })
+    expect(fuelTotals(0, 5400)).toEqual({ rate: 0, target: 0 })
+  })
+  it('fills one bottle over a workout, with a line for each dose', () => {
+    const b = fuelBottle(1800, 60, 5400)
+    expect(b).toMatchObject({ bottle: 1, grams: 90 })
+    expect(b.fill).toBeCloseTo(1 / 3)
+    expect(b.doses.map(d => Math.round(d * 90))).toEqual([20, 40, 60, 80])
+    expect(fuelBottle(9000, 60, 5400).fill).toBe(1)
+    expect(fuelBottle(100, 0, 5400)).toBeNull()
+  })
+  it('fills an hour\'s bottle at a time on a free ride', () => {
+    expect(fuelBottle(1800, 60)).toMatchObject({ bottle: 1, fill: 0.5, grams: 60 })
+    expect(fuelBottle(5400, 60)).toMatchObject({ bottle: 2, fill: 0.5 })
   })
   it('cleans a typed rate', () => {
     expect(cleanRate('45')).toBe(45)
@@ -56,26 +66,10 @@ describe('fueling', () => {
 describe('fueling from the lab test (CIQ-217)', () => {
   const thr = { lt1: { watts: 180, hr: 140 }, lt2: { watts: 250, hr: 165 }, date: '2026-12-01' }
 
-  it('puts a moment below LT1, between or above LT2, by power first, then heart rate', () => {
-    expect(domainOf({ power: 150 }, thr)).toBe('below')
-    expect(domainOf({ power: 180 }, thr)).toBe('between')
-    expect(domainOf({ power: 249 }, thr)).toBe('between')
-    expect(domainOf({ power: 250 }, thr)).toBe('above')
-    expect(domainOf({ power: null, hr: 130 }, thr)).toBe('below')
-    expect(domainOf({ power: 0, hr: 170 }, thr)).toBe('above')
-    expect(domainOf({ power: 200 }, null)).toBeNull()
-    expect(domainOf({}, thr)).toBeNull()
-    expect(domainOf({ power: 300 }, { lt1: null, lt2: { watts: 250 } })).toBe('above')
-    expect(domainOf({ power: 100 }, { lt1: null, lt2: { watts: 250 } })).toBe('between')
-  })
-
-  it('adds up grams from the time in each band', () => {
-    let secs = {}
-    for (let i = 0; i < 3600; i++) secs = addDomainSecond(secs, 'below')
-    expect(labShouldHave(secs)).toBe(LAB_FUEL.below)
-    expect(labShouldHave({ below: 1800, between: 1800, above: 0 })).toBe((LAB_FUEL.below + LAB_FUEL.between) / 2)
-    expect(labShouldHave({ above: 1200 })).toBe(LAB_FUEL.above / 3)
-    expect(addDomainSecond({ below: 2 }, null)).toEqual({ below: 2, between: 0, above: 0 })
+  it('puts watts below LT1, between or above LT2', () => {
+    expect([150, 180, 249, 250].map(w => domainOf(w, thr))).toEqual(['below', 'between', 'between', 'above'])
+    expect(domainOf(300, { lt1: null, lt2: { watts: 250 } })).toBe('above')
+    expect(domainOf(100, { lt1: null, lt2: { watts: 250 } })).toBe('between')
   })
 
   it('plans a workout from its steps against the test', () => {
@@ -86,12 +80,5 @@ describe('fueling from the lab test (CIQ-217)', () => {
     expect(labFuelPlan(steps, 250, thr, 1800)).toMatchObject({ rate: 0, source: 'none' })
     expect(labFuelPlan(steps, null, thr, 7200)).toBeNull()
     expect(labFuelPlan(steps, 250, null, 7200)).toBeNull()
-  })
-
-  it('says why and how much to take', () => {
-    expect(domainWhy({ below: 1920, between: 840, above: 30 })).toBe('32 min below LT1 · 14 min between LT1 and LT2')
-    expect(labReminderGrams({ between: 1200 }, 0)).toBe(20)
-    expect(labReminderGrams({ between: 1200 }, 20)).toBe(5)
-    expect(labReminderGrams({ above: 7200 }, 0)).toBe(2 * perReminder(LAB_FUEL.above))
   })
 })

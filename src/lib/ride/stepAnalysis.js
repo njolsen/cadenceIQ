@@ -12,7 +12,7 @@ export const STEP_RANGE = {
   SHORT: 0.9,    // a step ridden for under 90% of its length reads as cut short
 }
 
-const inRange = (watts, target) => Math.abs(watts - target) <= Math.max(STEP_RANGE.MIN_W, target * STEP_RANGE.SHARE)
+export const inRange = (watts, target) => Math.abs(watts - target) <= Math.max(STEP_RANGE.MIN_W, target * STEP_RANGE.SHARE)
 const avg = (sum, n) => (n ? Math.round(sum / n) : null)
 
 // The steps to read the ride against: the file's own, else the planned workout's blocks.
@@ -75,11 +75,12 @@ export function rideInRange(results) {
 }
 
 // Neighbouring steps at the same share of FTP (a warm-up split into minutes) read as one row.
+// A free ride's laps (v 0, no target; CIQ-228) stay apart.
 export function mergeRuns(steps) {
   const out = []
   for (const s of steps) {
     const last = out[out.length - 1]
-    if (last && last.v === s.v && last.state === s.state) {
+    if (last && last.v > 0 && last.v === s.v && last.state === s.state) {
       const both = (x, k) => (x[k] ?? 0)
       const ridden = last.ridden + s.ridden
       const weigh = k => (last[k] == null && s[k] == null ? null

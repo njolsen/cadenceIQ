@@ -9,6 +9,7 @@ import { INVALID, T, fitFile, fitTime } from '../fit/fitEncode.js'
 //   samples = one per second the clock ran: { t: Unix ms, power, hr, cadence, step, target } (null
 //   when missing; step = the workout step's index, target = its watts then, since CIQ-201).
 //   steps = the workout's steps ridden ([{ dur: s, v: share of FTP }], CIQ-201), kept with them.
+//   A free ride's laps (CIQ-228) are its steps, with v 0.
 //   The summary goes to `activities` (source 'cadenceiq', external_id = the start in ms);
 //   the samples go, gzipped, to the private bucket `ride-samples` (services/indoorRideApi.js).
 
@@ -71,11 +72,11 @@ export function samplesSummary(samples, ftp) {
 
 // The ride in the API shape activityRow() takes, plus what only this source keeps (`raw`).
 // workout = the planned workout ridden ({ id, name, date }); devices = names of what was connected.
-// The ride's fuel for raw (CIQ-212): { rate, eaten, target } in grams, or null with nothing to keep.
+// The ride's fuel for raw (CIQ-212): { rate, target } in grams, or null with nothing to keep.
 function fuelRecord(fuel) {
   const n = v => (Number.isFinite(v) && v >= 0 ? Math.round(v) : 0)
-  if (!fuel || !(fuel.rate > 0 || fuel.eaten > 0)) return null
-  return { rate: n(fuel.rate), eaten: n(fuel.eaten), target: n(fuel.target) }
+  if (!fuel || !(fuel.rate > 0)) return null
+  return { rate: n(fuel.rate), target: n(fuel.target) }
 }
 
 export function rideActivity({ workout, startMs, endMs, samples, ftp, devices, fuel }) {
