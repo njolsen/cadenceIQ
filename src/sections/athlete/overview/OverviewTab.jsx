@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react'
 import { useLoad } from '../../../hooks/useLoad'
 import { useAuth } from '../../../context/AuthContext'
 import { useProfile } from '../../../context/ProfileContext'
-import { loadDay } from '../../../services/scheduleApi'
+import { loadDay, loadDays } from '../../../services/scheduleApi'
 import { loadRecoveryDay } from '../../../services/recoveryApi'
 import { toIsoDate } from '../../../lib/dates'
 import DayOverview from './DayOverview'
@@ -52,6 +52,10 @@ export default function OverviewTab({ homeTick = 0, todayDate, today, todayStatu
       .then(([day, recovery]) => ({ day, recovery: recovery && { ...recovery, recoveryDate: recovery.date } })))
   const past = { status: pastLoad.status, day: null, recovery: null, ...pastLoad.value }
 
+  // The last week's check-ins (CIQ-239): the body card reads them when there's no wearable.
+  const weekDays = useLoad(`${userId}|${todayDate}|week`, () => loadDays(userId, shiftDate(todayDate, -6), shiftDate(todayDate, -1)), { keep: true })
+  const checkIns = useMemo(() => [...(weekDays.value ?? []), ...(today ? [today] : [])], [weekDays.value, today])
+
   // Today's HRV / resting HR / sleep against the rider's last 7 saved days (CIQ-21).
   // Optional: without it the reasons fall back to Whoop's own trend.
   const baseline = useMemo(() => (recoveryHistory ? recoveryBaseline(recoveryHistory, todayDate) : null), [recoveryHistory, todayDate])
@@ -83,11 +87,11 @@ export default function OverviewTab({ homeTick = 0, todayDate, today, todayStatu
     header: overviewHeader({ day: todayDate, seasonWeeks, races }),
     fitness: fitnessSummary({ rides, day: todayDate, seasonWeek }),
     week: weekSummary({ strip, seasonWeeks, rides, workouts }),
-    body: bodySummary({ recoveries: recoveryHistory, today: liveRecovery, day: todayDate }),
+    body: bodySummary({ recoveries: recoveryHistory, today: liveRecovery, day: todayDate, checkIns }),
     today: todayBar({ items: workouts[todayDate] ?? [], choice }),
     stage: stageWeek({ strip, workouts, rides, day: todayDate, ftp }),
     rings: weekRings({ dates: strip.days.map(d => d.date), recoveries: recoveryHistory ?? {}, today: todayDate, live: liveRecovery }),
-  } : null), [isToday, todayDate, seasonWeeks, races, rides, strip, seasonWeek, workouts, recoveryHistory, liveRecovery, choice, ftp])
+  } : null), [isToday, todayDate, seasonWeeks, races, rides, strip, seasonWeek, workouts, recoveryHistory, liveRecovery, choice, ftp, checkIns])
 
   const nav = {
     date: viewDate, isToday,

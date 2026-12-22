@@ -1,11 +1,18 @@
 import { Flag, Play } from 'lucide-react'
 import OverviewCard from './OverviewCard'
-import { FitnessLine, WeekBars, HrvLine } from './OverviewCharts'
+import { FitnessLine, WeekBars, HrvLine, CheckDots } from './OverviewCharts'
+import { CHECK_IN_ID } from './CheckIn'
 import { OPEN_SETTINGS } from '../../../lib/connections'
 import { rideable, startRide } from '../../../lib/ride/ride'
 import { todayIso } from '../../../lib/dates'
 
 const openConnections = () => window.dispatchEvent(new CustomEvent(OPEN_SETTINGS, { detail: 'connections' }))
+// Tell us how you feel: the day's check-in, further down the Overview.
+const openCheckIn = () => {
+  const el = document.getElementById(CHECK_IN_ID)
+  el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  el?.querySelector('button')?.focus({ preventScroll: true })
+}
 
 // Overview v3 (CIQ-234): the week at a glance. The header (date, the plan's block and week,
 // the next race in pink), three cards (am I getting fitter, what is this week for, how is my
@@ -41,8 +48,10 @@ export default function WeekOverview({ header, fitness, week, body, today, onOpe
           actions={week.state === 'none' ? [{ label: 'Build my plan', onClick: onBuildPlan }, { label: 'Upload my plan', onClick: onUploadPlan }] : []} />
         <OverviewCard testId="card-body" className="order-4 sm:order-none" question="How is my body taking it?"
           answer={body.answer} sub={body.sub} details={body.details}
-          picture={body.points.some(p => p.hrv != null) ? <HrvLine points={body.points} band={body.band} /> : null}
-          actions={body.state === 'none' ? [{ label: 'Connect a wearable', onClick: openConnections }] : []} />
+          picture={body.points.some(p => p.hrv != null) ? <HrvLine points={body.points} band={body.band} />
+            : body.state === 'checkin' ? <CheckDots checks={body.checks} /> : null}
+          actions={body.state === 'none' ? [{ label: 'Tell us how you feel', onClick: openCheckIn }, { label: 'Connect a wearable', onClick: openConnections }]
+            : body.state === 'checkin' ? [{ label: 'Connect a wearable', onClick: openConnections }] : []} />
       </div>
 
       <div className="order-2 sm:order-none">{children}</div>

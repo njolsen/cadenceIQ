@@ -64,3 +64,27 @@ export function HrvLine({ points, band }) {
     </div>
   )
 }
+
+// The last 7 days' check-ins (CIQ-239, no wearable): a dot a day, green when fine or light,
+// amber when heavy, red when it stopped training; a dashed ring with nothing said.
+const CHECK_TONE = ['var(--color-good)', 'var(--color-good)', 'var(--color-medium)', 'var(--color-bad)']
+const CHECK_WORD = ['fine', 'light', 'heavy', "can't train"]
+export function CheckDots({ checks }) {
+  const day = d => new Date(`${d}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short' })
+  return (
+    <div>
+      <div className="flex justify-between items-end h-[44px]" role="img"
+        aria-label={`Check-ins over the last 7 days: ${checks.map(c => `${day(c.date)} ${c.level == null ? 'none' : CHECK_WORD[c.level]}`).join(', ')}`}>
+        {checks.map(c => (
+          <div key={c.date} className="flex flex-col items-center gap-1">
+            <span className="w-4 h-4 rounded-full box-border" style={c.level == null
+              ? { border: '1.5px dashed var(--color-faint)' }
+              : { background: CHECK_TONE[c.level] }} />
+            <span className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>{day(c.date)[0]}</span>
+          </div>
+        ))}
+      </div>
+      <div className="text-[11px] mt-1" style={{ color: 'var(--color-text-muted)' }}>Check-ins · 7 days</div>
+    </div>
+  )
+}
