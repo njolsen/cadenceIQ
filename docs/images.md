@@ -25,7 +25,7 @@ webp, gif, avif, svg and ico) and every image address in `src/` and `index.html`
 | `equipment/BikeDiagram.jsx` | the line-drawn bike with wear dots (CIQ-54) | CadenceIQ's own drawing |
 | `components/ride/views/Rider.jsx`, `TerrainView.jsx` | the drawn rider and hills in the Terrain ride view (CIQ-229) | CadenceIQ's own drawing |
 | `components/ride/FuelTracker.jsx` | the drink bottle that fills as fuel comes due (CIQ-226) | CadenceIQ's own drawing |
-| `components/ride/views/TeamCar.jsx` | the team car that drives past during an interval, in the app's own colours, no real team's (CIQ-233) | CadenceIQ's own drawing |
+| `components/ride/views/TeamCarArt.jsx` | the team car that drives past during an interval, in the app's own colours, no real team's (CIQ-233) | CadenceIQ's own drawing |
 | `components/ride/Confetti.jsx` | confetti with little chainrings after a ride (CIQ-230) | drawn in code |
 | charts (Recharts), workout shapes, the readiness ring, the season arc | drawn from the rider's data | CadenceIQ's own |
 | icons everywhere (`lucide-react`) | interface icons | ISC licence (lucide.dev), free to use with the licence kept in the package |

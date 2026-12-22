@@ -33,6 +33,7 @@ export default function IntervalView({ ride, ftp }) {
       : effort ? 'Effort' : 'Easy'
   return (
     <div className="grid gap-3 sm:gap-4 md:grid-cols-[1.2fr_1fr] items-stretch">
+      {shout && <TeamCar shout={shout} />}
       <div className="rounded-md p-4 flex flex-col items-center gap-4" style={shade}>
         {set && (
           <div className="w-full flex flex-col items-center gap-2">
@@ -62,7 +63,6 @@ export default function IntervalView({ ride, ftp }) {
           </div>
         </div>
         <TargetGauge power={live.power3s} target={target} />
-        {effort && <div className="w-full"><TeamCar shout={shout} /></div>}
         {!open && where.next && (
           <p className="text-[14px]" style={dim}>
             Then <span className="font-semibold" style={{ color: 'var(--color-white)' }}>{clock(where.next.dur)}</span> {ride.freeSteps.includes(where.next.index) ? 'all out' : stepLabel(where.next, ftp, ride.bias)}
