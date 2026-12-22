@@ -24,7 +24,7 @@ const shiftDate = (iso, days) => {
 }
 
 // Today is editable; earlier days are shown as they were saved and can't be changed.
-export default function OverviewTab({ homeTick = 0, todayDate, today, todayStatus, onRetryToday, onSaveToday, calendarSync, booked, workouts, activityByDate, races, forecasts, trainingPlan, seasonWeeks, recoveryHistory, onOpenCalendar, onOpenAnalytics, onAddWorkout, onRemoveWorkout, timeOff = null, ridesStatus, onRetryRides, whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop }) {
+export default function OverviewTab({ homeTick = 0, todayDate, today, todayStatus, onRetryToday, onSaveToday, calendarSync, booked, workouts, activityByDate, races, forecasts, trainingPlan, seasonWeeks, recoveryHistory, onOpenCalendar, onBuildPlan, onUploadPlan, onOpenAnalytics, onAddWorkout, onRemoveWorkout, timeOff = null, ridesStatus, onRetryRides, whoopStatus, whoopLive, whoopLoadFailed, onRetryWhoop }) {
   const { user } = useAuth()
   const userId = user?.id ?? null
   const [viewDate, setViewDate] = useState(todayDate)
@@ -77,7 +77,7 @@ export default function OverviewTab({ homeTick = 0, todayDate, today, todayStatu
   const glance = useMemo(() => (isToday ? {
     header: overviewHeader({ day: todayDate, seasonWeeks, races }),
     fitness: fitnessSummary({ rides, day: todayDate, seasonWeek }),
-    week: weekSummary({ strip, seasonWeek, rides, workouts }),
+    week: weekSummary({ strip, seasonWeeks, rides, workouts }),
     body: bodySummary({ recoveries: recoveryHistory, today: liveRecovery, day: todayDate }),
     today: todayBar({ items: workouts[todayDate] ?? [], choice }),
   } : null), [isToday, todayDate, seasonWeeks, races, rides, strip, seasonWeek, workouts, recoveryHistory, liveRecovery, choice])
@@ -92,7 +92,7 @@ export default function OverviewTab({ homeTick = 0, todayDate, today, todayStatu
   return (
     <div className="space-y-4">
       {glance && (
-        <WeekOverview {...glance} onOpenCalendar={onOpenCalendar}>
+        <WeekOverview {...glance} onOpenCalendar={onOpenCalendar} onBuildPlan={onBuildPlan} onUploadPlan={onUploadPlan}>
           <WeekStrip strip={strip} booked={booked} onOpenCalendar={onOpenCalendar} />
         </WeekOverview>
       )}

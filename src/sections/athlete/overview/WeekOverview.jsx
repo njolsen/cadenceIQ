@@ -12,8 +12,8 @@ const openConnections = () => window.dispatchEvent(new CustomEvent(OPEN_SETTINGS
 // body taking it), the week (children: the stage, CIQ-237), then the today bar with Ride it,
 // pinned to the bottom on a phone (room left on its right for the Feedback pill). Every card has its own empty state with one next step.
 // header: overviewHeader(); fitness / week / body: the summaries in weekOverview.js;
-// today: todayBar(); onOpenCalendar: Build or upload a plan lives on the calendar.
-export default function WeekOverview({ header, fitness, week, body, today, onOpenCalendar, children }) {
+// today: todayBar(); onOpenCalendar; onBuildPlan / onUploadPlan: the plan flows (CIQ-236).
+export default function WeekOverview({ header, fitness, week, body, today, onOpenCalendar, onBuildPlan, onUploadPlan, children }) {
   return (
     <div className="flex flex-col gap-4 pb-24 sm:pb-0" data-testid="week-overview">
       <header className="order-first sm:order-none flex items-end justify-between gap-3 flex-wrap px-1">
@@ -34,15 +34,15 @@ export default function WeekOverview({ header, fitness, week, body, today, onOpe
         <OverviewCard dark testId="card-fitness" className="order-3 sm:order-none" question="Am I getting fitter?"
           answer={fitness.answer} sub={fitness.sub} details={fitness.details}
           picture={fitness.state === 'ok' ? <FitnessLine points={fitness.points} /> : null}
-          action={fitness.state === 'none' ? { label: 'Connect where you ride', onClick: openConnections } : null} />
+          actions={fitness.state === 'none' ? [{ label: 'Connect where you ride', onClick: openConnections }] : []} />
         <OverviewCard tour="glance" testId="card-week" className="order-1 sm:order-none" question="What is this week for?"
           answer={week.answer} sub={week.sub} details={week.details}
           picture={week.hours.some(b => b.hours > 0) ? <WeekBars hours={week.hours} /> : null}
-          action={week.state === 'none' ? { label: 'Build or upload a plan', onClick: onOpenCalendar } : null} />
+          actions={week.state === 'none' ? [{ label: 'Build my plan', onClick: onBuildPlan }, { label: 'Upload my plan', onClick: onUploadPlan }] : []} />
         <OverviewCard testId="card-body" className="order-4 sm:order-none" question="How is my body taking it?"
           answer={body.answer} sub={body.sub} details={body.details}
           picture={body.points.some(p => p.hrv != null) ? <HrvLine points={body.points} band={body.band} /> : null}
-          action={body.state === 'none' ? { label: 'Connect a wearable', onClick: openConnections } : null} />
+          actions={body.state === 'none' ? [{ label: 'Connect a wearable', onClick: openConnections }] : []} />
       </div>
 
       <div className="order-2 sm:order-none">{children}</div>
