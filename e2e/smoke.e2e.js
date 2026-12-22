@@ -68,6 +68,7 @@ test.describe('signed in', () => {
     await expect(page.getByTestId('card-body')).toContainText('No wearable yet')
     await expect(page.getByTestId('stage-week')).toContainText("This week's stage")
     await expect(page.getByTestId('stage-week')).toContainText('Build or upload a plan to see the week ahead')
+    await expect(page.getByTestId('stage-week').getByRole('img', { name: 'No recovery yet' }).first()).toBeAttached()
     await expect(page.getByTestId('today-bar')).toContainText('No ride planned')
     await expect(page.getByLabel("How today's readiness is built")).toHaveCount(0)
     await expect(page.getByText(/Readiness \d/)).toHaveCount(0)
