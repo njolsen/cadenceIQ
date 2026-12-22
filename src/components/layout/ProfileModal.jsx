@@ -6,11 +6,12 @@ import Avatar from '../Avatar'
 import RacingFields from './RacingFields'
 import FtpSuggestion from '../FtpSuggestion'
 import { useFtpSuggestion } from '../../hooks/useFtpSuggestion'
-import { cleanHr, hrBasisText, hrError, hrZones } from '../../lib/hrZones'
-import { zoneRange } from '../../lib/ride/rideZones'
+import { cleanHr, cleanHrCuts, hrCutsError, hrError } from '../../lib/hrZones'
+import HrZonesEditor from './HrZonesEditor'
 
 // The Profile drawer: name, location, avatar, units, timezone, FTP, weight, racing categories
-// and power and heart rate zones (CIQ-211: threshold or max heart rate; the zones are worked out).
+// and power and heart rate zones (CIQ-211: worked out from threshold or max heart rate, or the
+// rider's own, CIQ-232).
 // Weight is typed in the profile's units and saved in kg.
 
 // Any screen can open the drawer with window.dispatchEvent(new Event(OPEN_PROFILE)); TopNav listens.
@@ -26,6 +27,7 @@ export default function ProfileModal({ onClose }) {
     zones:     profile.zones,
     thresholdHr: profile.thresholdHr ?? '',
     maxHr:       profile.maxHr ?? '',
+    hrZoneCuts:  profile.hrZoneCuts,
     units:     profile.units,
     timezone:  profile.timezone,
     usacLicense:    profile.usacLicense ?? '',
@@ -68,15 +70,14 @@ export default function ProfileModal({ onClose }) {
   const ftp    = form.ftp === '' ? null : Number(form.ftp)
   const weight = weightFromDisplay(form.weight, form.units)
   const invalid = (ftp !== null && !(ftp >= 50 && ftp <= 700)) ? 'FTP must be between 50 and 700 W'
-    : weightError(weight, form.units) ?? hrError(form.thresholdHr) ?? hrError(form.maxHr)
-  const heart = hrZones(form)
+    : weightError(weight, form.units) ?? hrError(form.thresholdHr) ?? hrError(form.maxHr) ?? hrCutsError(form.hrZoneCuts)
 
   async function handleSave() {
     if (invalid) { setError(invalid); return }
     setSaving(true)
     setError(null)
     try {
-      await updateProfile({ ...form, ftp, weight, zones: ftp ? form.zones : null, thresholdHr: cleanHr(form.thresholdHr), maxHr: cleanHr(form.maxHr) })
+      await updateProfile({ ...form, ftp, weight, zones: ftp ? form.zones : null, thresholdHr: cleanHr(form.thresholdHr), maxHr: cleanHr(form.maxHr), hrZoneCuts: cleanHrCuts(form.hrZoneCuts) })
       onClose()
     } catch (err) {
       setError(err.message)
@@ -288,24 +289,8 @@ export default function ProfileModal({ onClose }) {
             </div>
           </section>
 
-          {/* Heart rate zones (CIQ-211) */}
-          <section>
-            <p className="section-title">Heart rate zones</p>
-            <p className="text-[11px] mt-0.5 mb-3" style={{ color: 'var(--color-text-muted)' }}>
-              {heart ? hrBasisText(heart.basis) : 'Enter your threshold or max heart rate to set your zones'}
-            </p>
-            <div className="space-y-1.5">
-              {(heart?.zones ?? []).map(z => (
-                <div key={z.id} className="flex items-center gap-2.5 rounded-xl px-3 py-2"
-                  style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.02)', border: 'var(--border)' }}>
-                  <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: z.color }} />
-                  <span className="text-xs font-bold w-5 shrink-0">{z.name}</span>
-                  <span className="text-xs flex-1 truncate" style={{ color: 'var(--color-text-muted)' }}>{z.label}</span>
-                  <span className="data-value text-[12px]">{zoneRange(z, 'bpm')}</span>
-                </div>
-              ))}
-            </div>
-          </section>
+          <HrZonesEditor thresholdHr={form.thresholdHr} maxHr={form.maxHr} cuts={form.hrZoneCuts}
+            onChange={cuts => patch('hrZoneCuts', cuts)} />
         </div>
 
         {/* Footer */}

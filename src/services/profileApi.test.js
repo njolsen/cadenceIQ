@@ -57,6 +57,8 @@ describe('profile setup state (CIQ-61)', () => {
     const again = await loadProfile(null)
     expect(again.thresholdHr).toBe(168)
     expect(again.maxHr).toBeNull()
+    await saveProfile(null, { ...again, hrZoneCuts: ['120', '140', '155', '168'] })
+    expect((await loadProfile(null)).hrZoneCuts).toEqual([120, 140, 155, 168])
   })
 
   it('keeps racing categories and the license, cleaned', async () => {
