@@ -101,6 +101,33 @@ test.describe('signed in', () => {
     await expect(page.getByTestId('stage-week').getByRole('img', { name: 'from your check-in: 78' }).first()).toBeAttached()
   })
 
+  // CIQ-241: the today bar keeps the plan unless fatigue is off normal: a head cold logged
+  // today offers the easier choice, and Keep the plan saves the plan as the day's pick.
+  test('today bar: easier swap when tired', async ({ page }) => {
+    const d = new Date()
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    await page.route(`${SUPABASE}/rest/v1/workouts**`, route => route.request().method() === 'GET'
+      ? route.fulfill({ json: [{ id: 'wt', date: today, kind: 'bike', name: 'Threshold 3x10', plan_id: null, key_session: false,
+        structure: { blocks: [{ id: 1, type: 'warmup', durationMin: 15, ftpPct: 60 }, { id: 2, type: 'hard_easy', sets: 3, workMin: 10, restMin: 5, workFtpPct: 100, restFtpPct: 55 }, { id: 3, type: 'cooldown', durationMin: 10, ftpPct: 50 }], totalMin: 70, tss: 80 } }] })
+      : route.fallback())
+    await page.route(`${SUPABASE}/rest/v1/schedule_days**`, route => {
+      const req = route.request()
+      if (req.method() !== 'GET' || new URL(req.url()).searchParams.get('date') !== `eq.${today}`) return route.fallback()
+      const row = { user_id: ME, date: today, blocks: [], modifiers: { illness: 'mild' } }
+      return route.fulfill({ json: (req.headers().accept ?? '').includes('pgrst.object') ? row : [row] })
+    })
+    await page.goto('/athlete')
+    const bar = page.getByTestId('today-bar')
+    await expect(bar).toContainText('Threshold 3x10')
+    const swap = bar.getByTestId('today-swap')
+    await expect(swap).toContainText(/More tired than usual: .*a head cold\./)
+    await expect(swap).toContainText(/\w instead/)
+    await expect(swap.getByRole('button', { name: 'Swap to easier' })).toBeVisible()
+    await swap.getByRole('button', { name: 'Keep the plan' }).click()
+    await expect(swap).toHaveCount(0)
+    await expect(bar.getByRole('button', { name: 'Ride it' })).toBeVisible()
+  })
+
   // CIQ-187: the logo is home, from another page, another tab or an earlier day.
   // CIQ-191: the tour replays from the avatar menu over today's Overview; Esc ends it.
   test('Take the tour', async ({ page }) => {

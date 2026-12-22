@@ -328,14 +328,29 @@ export function bodySummary({ recoveries = null, today = null, day, checkIns = [
   }
 }
 
-// todayBar({ items, choice }) → { state: 'planned' | 'rest' | 'none', name, length, workout }
-// items: today's calendar items. The rider's pick replaces the plan once made (CIQ-83).
-export function todayBar({ items = [], choice = null }) {
+// todayBar({ items, choice, rides, hasPlan, connected }) → { state, name, length, workout, tss }
+// The today bar (CIQ-234, states CIQ-241), first match wins:
+//   ridden: a ride saved today (the longest, with the day's TSS);
+//   planned: today's planned ride, or the rider's pick once made (CIQ-83; a picked rest is rest);
+//   rest: a planned Rest day;
+//   empty: nothing connected and no rides at all (Connect where you ride);
+//   none: 'No ride planned' (Build my plan without a plan, else Open calendar: `hasPlan`).
+// items: today's calendar items; rides: today's rides (moving_time_s, est_tss, name).
+export function todayBar({ items = [], choice = null, rides = [], hasPlan = false, connected = true }) {
+  if (rides.length) {
+    const longest = rides.reduce((a, r) => ((r.moving_time_s || 0) > (a.moving_time_s || 0) ? r : a))
+    const seconds = rides.reduce((s, r) => s + (r.moving_time_s || 0), 0)
+    const tss = Math.round(rides.reduce((s, r) => s + (r.est_tss || 0), 0))
+    return { state: 'ridden', name: longest.name || 'Ride', length: seconds ? minutesText(Math.round(seconds / 60)) : null, tss: tss || null, workout: null, rides: rides.length }
+  }
+  // A rest picked in place of the plan (Easier on a hard day can be a day off).
+  if (choice && choice.option !== 'plan' && !choice.workoutId && choice.kind === 'rest') return { state: 'rest', name: choice.label || 'Rest day', length: null, workout: null, picked: true }
   const bike = (choice?.workoutId && items.find(i => i.id === choice.workoutId)) || items.find(i => i.type === 'bike')
   if (bike) {
     const { minutes } = plannedWorkout(bike)
-    return { state: 'planned', name: bike.name || 'Planned ride', length: minutes ? minutesText(minutes) : null, workout: bike }
+    return { state: 'planned', name: bike.name || 'Planned ride', length: minutes ? minutesText(minutes) : null, workout: bike, picked: Boolean(choice?.workoutId && bike.id === choice.workoutId) }
   }
   if (items.some(i => i.type === 'rest')) return { state: 'rest', name: 'Rest day', length: null, workout: null }
-  return { state: 'none', name: 'No ride planned', length: null, workout: null }
+  if (!connected) return { state: 'empty', name: 'Nothing connected yet', length: null, workout: null }
+  return { state: 'none', name: 'No ride planned', length: null, workout: null, hasPlan }
 }
