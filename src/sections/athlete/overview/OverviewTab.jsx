@@ -1,8 +1,10 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useCallback } from 'react'
 import { useLoad } from '../../../hooks/useLoad'
 import { useAuth } from '../../../context/AuthContext'
 import { useProfile } from '../../../context/ProfileContext'
 import { loadDay, loadDays } from '../../../services/scheduleApi'
+import MorningCheckIn from './MorningCheckIn'
+import { morningScores, morningScore } from './morningCheckIn'
 import { loadRecoveryDay } from '../../../services/recoveryApi'
 import { toIsoDate } from '../../../lib/dates'
 import DayOverview from './DayOverview'
@@ -55,6 +57,10 @@ export default function OverviewTab({ homeTick = 0, todayDate, today, todayStatu
   // The last week's check-ins (CIQ-239): the body card reads them when there's no wearable.
   const weekDays = useLoad(`${userId}|${todayDate}|week`, () => loadDays(userId, shiftDate(todayDate, -6), shiftDate(todayDate, -1)), { keep: true })
   const checkIns = useMemo(() => [...(weekDays.value ?? []), ...(today ? [today] : [])], [weekDays.value, today])
+  // The three-tap morning check-in (CIQ-240): from the body card or today's ring, saved on today.
+  const [morningOpen, setMorningOpen] = useState(false)
+  const canCheckIn = !!today && todayStatus === 'ready'
+  const closeMorning = useCallback(() => setMorningOpen(false), [])
 
   // Today's HRV / resting HR / sleep against the rider's last 7 saved days (CIQ-21).
   // Optional: without it the reasons fall back to Whoop's own trend.
@@ -90,8 +96,9 @@ export default function OverviewTab({ homeTick = 0, todayDate, today, todayStatu
     body: bodySummary({ recoveries: recoveryHistory, today: liveRecovery, day: todayDate, checkIns }),
     today: todayBar({ items: workouts[todayDate] ?? [], choice }),
     stage: stageWeek({ strip, workouts, rides, day: todayDate, ftp }),
-    rings: weekRings({ dates: strip.days.map(d => d.date), recoveries: recoveryHistory ?? {}, today: todayDate, live: liveRecovery }),
-  } : null), [isToday, todayDate, seasonWeeks, races, rides, strip, seasonWeek, workouts, recoveryHistory, liveRecovery, choice, ftp, checkIns])
+    rings: weekRings({ dates: strip.days.map(d => d.date), recoveries: recoveryHistory ?? {}, today: todayDate, live: liveRecovery, checkIns: morningScores(checkIns) }),
+    checkedIn: morningScore(today?.morning) != null,
+  } : null), [isToday, todayDate, seasonWeeks, races, rides, strip, seasonWeek, workouts, recoveryHistory, liveRecovery, choice, ftp, checkIns, today])
 
   const nav = {
     date: viewDate, isToday,
@@ -103,10 +110,11 @@ export default function OverviewTab({ homeTick = 0, todayDate, today, todayStatu
   return (
     <div className="space-y-4">
       {glance && (
-        <WeekOverview {...glance} onOpenCalendar={onOpenCalendar} onBuildPlan={onBuildPlan} onUploadPlan={onUploadPlan}>
-          <StageWeek stage={glance.stage} rings={glance.rings} details={stageDetails(glance.stage, strip)} onOpenCalendar={onOpenCalendar} />
+        <WeekOverview {...glance} onOpenCalendar={onOpenCalendar} onBuildPlan={onBuildPlan} onUploadPlan={onUploadPlan} onCheckIn={canCheckIn ? () => setMorningOpen(true) : null}>
+          <StageWeek stage={glance.stage} rings={glance.rings} details={stageDetails(glance.stage, strip)} onOpenCalendar={onOpenCalendar} onCheckIn={canCheckIn ? () => setMorningOpen(true) : null} />
         </WeekOverview>
       )}
+      {morningOpen && canCheckIn && <MorningCheckIn day={today} save={onSaveToday} onClose={closeMorning} />}
       {status === 'ready' && day ? (
         <DayOverview
           key={viewDate}

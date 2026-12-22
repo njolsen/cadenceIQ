@@ -86,6 +86,21 @@ test.describe('signed in', () => {
     await expect(page.getByText('So today', { exact: true })).toHaveCount(0)
   })
 
+  // CIQ-240: the three-tap morning check-in, from the body card; the third tap saves it and
+  // today's ring fills in from it.
+  test('morning check-in', async ({ page }) => {
+    await page.goto('/athlete')
+    await page.getByTestId('card-body').getByRole('button', { name: 'Tell us how you feel' }).click()
+    const sheet = page.getByRole('dialog', { name: 'How do you feel this morning?' })
+    await expect(sheet).toBeVisible()
+    await sheet.getByRole('group', { name: 'Sleep' }).getByRole('button', { name: 'Good' }).click()
+    await sheet.getByRole('group', { name: 'Legs' }).getByRole('button', { name: 'Normal' }).click()
+    await sheet.getByRole('group', { name: 'Energy' }).getByRole('button', { name: 'OK' }).click()
+    await expect(sheet).toHaveCount(0)
+    await expect(page.getByTestId('card-body')).toContainText('You felt good this morning')
+    await expect(page.getByTestId('stage-week').getByRole('img', { name: 'from your check-in: 78' }).first()).toBeAttached()
+  })
+
   // CIQ-187: the logo is home, from another page, another tab or an earlier day.
   // CIQ-191: the tour replays from the avatar menu over today's Overview; Esc ends it.
   test('Take the tour', async ({ page }) => {

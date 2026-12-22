@@ -20,7 +20,9 @@ const openCheckIn = () => {
 // pinned to the bottom on a phone (room left on its right for the Feedback pill). Every card has its own empty state with one next step.
 // header: overviewHeader(); fitness / week / body: the summaries in weekOverview.js;
 // today: todayBar(); onOpenCalendar; onBuildPlan / onUploadPlan: the plan flows (CIQ-236).
-export default function WeekOverview({ header, fitness, week, body, today, onOpenCalendar, onBuildPlan, onUploadPlan, children }) {
+export default function WeekOverview({ header, fitness, week, body, today, checkedIn = false, onOpenCalendar, onBuildPlan, onUploadPlan, onCheckIn = null, children }) {
+  // Tell us how you feel: the three-tap morning check-in (CIQ-240), else the day's check-in below.
+  const tellUs = onCheckIn ?? openCheckIn
   return (
     <div className="flex flex-col gap-4 pb-24 sm:pb-0" data-testid="week-overview">
       <header className="order-first sm:order-none flex items-end justify-between gap-3 flex-wrap px-1">
@@ -50,8 +52,8 @@ export default function WeekOverview({ header, fitness, week, body, today, onOpe
           answer={body.answer} sub={body.sub} details={body.details}
           picture={body.points.some(p => p.hrv != null) ? <HrvLine points={body.points} band={body.band} />
             : body.state === 'checkin' ? <CheckDots checks={body.checks} /> : null}
-          actions={body.state === 'none' ? [{ label: 'Tell us how you feel', onClick: openCheckIn }, { label: 'Connect a wearable', onClick: openConnections }]
-            : body.state === 'checkin' ? [{ label: 'Connect a wearable', onClick: openConnections }] : []} />
+          actions={body.state === 'none' ? [{ label: 'Tell us how you feel', onClick: tellUs }, { label: 'Connect a wearable', onClick: openConnections }]
+            : body.state === 'checkin' ? [...(checkedIn ? [] : [{ label: 'Check in for today', onClick: tellUs }]), { label: 'Connect a wearable', onClick: openConnections }] : []} />
       </div>
 
       <div className="order-2 sm:order-none">{children}</div>

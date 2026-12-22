@@ -5,6 +5,8 @@
 // one step that fills it (state 'none' / 'baseline'), never a blank chart.
 // The card stories (CIQ-235 to CIQ-241) refine the rules behind each answer.
 
+import { morningScore, morningLow } from './morningCheckIn'
+import { SCORE_GOOD, SCORE_MEDIUM } from './readiness'
 import { addDays, pmcSeries } from '../../../lib/pmc'
 import { nextRace } from '../../../lib/races'
 import { workoutSegments } from '../calendar/workout-builder/workoutMath'
@@ -225,17 +227,27 @@ const CHECK_WORDS = {
 }
 const DOW_SHORT = date => new Date(`${date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short' })
 
-export function checkLevel(d) {
-  return Math.max(0, ...Object.keys(CHECK_WEIGHT).map(k => CHECK_WEIGHT[k][d?.[k]] ?? 0))
+// The morning check-in's score (CIQ-240) as a weight: red 2, yellow 1, green 0.
+const morningWeight = d => {
+  const score = morningScore(d?.morning)
+  return score == null ? null : score < SCORE_MEDIUM ? 2 : score < SCORE_GOOD ? 1 : 0
 }
+
+export function checkLevel(d) {
+  return Math.max(0, morningWeight(d) ?? 0, ...Object.keys(CHECK_WEIGHT).map(k => CHECK_WEIGHT[k][d?.[k]] ?? 0))
+}
+
+// Did the rider say anything that day: a morning check-in, or stress / illness / injury.
+const answered = d => !!d && (morningScore(d.morning) != null || checkLevel(d) > 0)
 
 // Without a wearable: the answer from the last 7 days' check-ins. Struggling = a day that
 // stops training in the last 3, or 3+ heavy days (level 2+); Holding up = any heavy day or
-// 3+ light ones; else Absorbing it. No check-ins: ask for one.
+// 3+ light ones; else Absorbing it. A morning check-in (CIQ-240) counts by its score: red
+// heavy, yellow light, green fine. No check-ins: ask for one.
 export function checkInSummary({ checkIns = [], day }) {
   const week = Array.from({ length: 7 }, (_, i) => addDays(day, i - 6))
   const byDate = Object.fromEntries(checkIns.filter(d => d?.date).map(d => [d.date, d]))
-  const checks = week.map(date => ({ date, level: byDate[date] && checkLevel(byDate[date]) > 0 ? checkLevel(byDate[date]) : null }))
+  const checks = week.map(date => ({ date, level: answered(byDate[date]) ? checkLevel(byDate[date]) : null }))
   const said = checks.filter(c => c.level != null)
   const none = { points: [], band: null, details: [], checks }
   if (!said.length) {
@@ -243,15 +255,22 @@ export function checkInSummary({ checkIns = [], day }) {
   }
   const heavy = said.filter(c => c.level >= 2).length
   const stopped = said.some(c => c.level >= 3 && c.date >= addDays(day, -2))
-  const answer = stopped || heavy >= 3 ? 'Struggling' : heavy >= 1 || said.length >= 3 ? 'Holding up' : 'Absorbing it'
-  // The one thing to name: the heaviest answer on the latest day that had one.
+  const answer = stopped || heavy >= 3 ? 'Struggling' : heavy >= 1 || said.filter(c => c.level >= 1).length >= 3 ? 'Holding up' : 'Absorbing it'
+  // The one thing to name: the heaviest answer on the latest day that had one; a light day
+  // names the latest day.
   const latest = [...said].sort((a, b) => b.level - a.level || b.date.localeCompare(a.date))[0]
   const d = byDate[latest.date]
   const key = Object.keys(CHECK_WEIGHT).sort((a, b) => (CHECK_WEIGHT[b][d[b]] ?? 0) - (CHECK_WEIGHT[a][d[a]] ?? 0))[0]
   const when = latest.date === day ? 'today' : `on ${DOW_SHORT(latest.date)}`
+  const fromModifier = (CHECK_WEIGHT[key][d[key]] ?? 0) >= (morningWeight(d) ?? 0) && (CHECK_WEIGHT[key][d[key]] ?? 0) > 0
+  const sub = fromModifier ? `${CHECK_WORDS[key][d[key]] ?? 'Something to watch'} ${when}`
+    : morningLow(d.morning) ? `${morningLow(d.morning)} ${when}`
+    : `You felt good ${latest.date === day ? 'this morning' : `on ${DOW_SHORT(latest.date)}`}`
+  const mornings = said.filter(c => morningScore(byDate[c.date].morning) != null)
   return {
-    ...none, state: 'checkin', answer, sub: `${CHECK_WORDS[key][d[key]] ?? 'Something to watch'} ${when}`,
+    ...none, state: 'checkin', answer, sub,
     details: [
+      ...(mornings.length ? [`Mornings: ${mornings.map(c => `${DOW_SHORT(c.date)} ${morningScore(byDate[c.date].morning)}`).join(', ')}`] : []),
       ...Object.keys(CHECK_WEIGHT).map(k => {
         const days = said.filter(c => (CHECK_WEIGHT[k][byDate[c.date][k]] ?? 0) > 0).map(c => DOW_SHORT(c.date))
         const name = { stress: 'Stress', illness: 'Illness', injury: 'Injury' }[k]
