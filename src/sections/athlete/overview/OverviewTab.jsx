@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react'
 import { useLoad } from '../../../hooks/useLoad'
 import { useAuth } from '../../../context/AuthContext'
+import { useProfile } from '../../../context/ProfileContext'
 import { loadDay } from '../../../services/scheduleApi'
 import { loadRecoveryDay } from '../../../services/recoveryApi'
 import { toIsoDate } from '../../../lib/dates'
@@ -15,6 +16,8 @@ import { readinessContext } from './readinessContext'
 import { weekStrip } from './weekStrip'
 import { recoveryBaseline } from './adviceWhy'
 import WeekOverview from './WeekOverview'
+import StageWeek from './StageWeek'
+import { stageWeek, stageDetails } from './stageWeek'
 import { overviewHeader, fitnessSummary, weekSummary, bodySummary, todayBar } from './weekOverview'
 
 const shiftDate = (iso, days) => {
@@ -59,6 +62,7 @@ export default function OverviewTab({ homeTick = 0, todayDate, today, todayStatu
   const planEvents = (workouts[viewDate] ?? []).filter(w => w.type === 'plan')
 
   const rides = useMemo(() => Object.values(activityByDate).flat(), [activityByDate])
+  const ftp = useProfile().profile?.ftp ?? null
   // What readiness weighs beyond the day itself (CIQ-123): the training load going into the
   // day shown (also today's options), where the plan is, and the rider's usual recovery.
   const context = useMemo(() => readinessContext({ day: viewDate, rides, trainingPlan, seasonWeeks, races, recoveries: recoveryHistory }),
@@ -80,7 +84,8 @@ export default function OverviewTab({ homeTick = 0, todayDate, today, todayStatu
     week: weekSummary({ strip, seasonWeeks, rides, workouts }),
     body: bodySummary({ recoveries: recoveryHistory, today: liveRecovery, day: todayDate }),
     today: todayBar({ items: workouts[todayDate] ?? [], choice }),
-  } : null), [isToday, todayDate, seasonWeeks, races, rides, strip, seasonWeek, workouts, recoveryHistory, liveRecovery, choice])
+    stage: stageWeek({ strip, workouts, rides, day: todayDate, ftp }),
+  } : null), [isToday, todayDate, seasonWeeks, races, rides, strip, seasonWeek, workouts, recoveryHistory, liveRecovery, choice, ftp])
 
   const nav = {
     date: viewDate, isToday,
@@ -93,7 +98,7 @@ export default function OverviewTab({ homeTick = 0, todayDate, today, todayStatu
     <div className="space-y-4">
       {glance && (
         <WeekOverview {...glance} onOpenCalendar={onOpenCalendar} onBuildPlan={onBuildPlan} onUploadPlan={onUploadPlan}>
-          <WeekStrip strip={strip} booked={booked} onOpenCalendar={onOpenCalendar} />
+          <StageWeek stage={glance.stage} details={stageDetails(glance.stage, strip)} onOpenCalendar={onOpenCalendar} />
         </WeekOverview>
       )}
       {status === 'ready' && day ? (
