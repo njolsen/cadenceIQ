@@ -61,6 +61,17 @@ describe('openDevice', () => {
     handle.close()
   })
 
+  it('ERG: a new target skips the ones still queued', async () => {
+    vi.useFakeTimers()
+    const device = await simBluetooth().requestDevice({ filters: [{ services: [GATT.ftms] }] })
+    const handle = openDevice(device, 'trainer', watch().handlers)
+    await vi.advanceTimersByTimeAsync(10)
+    const sent = Promise.all([handle.targetPower(150), handle.targetPower(200), handle.targetPower(250)])
+    expect(await sent).toEqual([false, false, true])
+    expect(device.state.target).toBe(250)
+    handle.close()
+  })
+
   it('reconnects by itself after a drop', async () => {
     vi.useFakeTimers()
     const device = await simBluetooth().requestDevice({ filters: [{ services: [GATT.heartRate] }] })

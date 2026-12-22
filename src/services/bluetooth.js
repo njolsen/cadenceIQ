@@ -5,7 +5,7 @@
 // real ones in the browser tests (VITE_BLE_SIM) and in development (?blesim in the address).
 import { GATT, RETRIES, bluetoothSupport, kindOf, retryDelay } from '../lib/ble/devices'
 import { parseFtmsFeatures } from '../lib/ble/readings'
-import { parseControlResponse, parseMachineStatus, requestControl, setTargetPower, startOrResume, stop } from '../lib/ble/ftmsControl'
+import { OP, parseControlResponse, parseMachineStatus, requestControl, setTargetPower, startOrResume, stop } from '../lib/ble/ftmsControl'
 import { installPlatform } from '../lib/install'
 
 export const SIMULATED = import.meta.env.VITE_BLE_SIM === 'true'
@@ -82,6 +82,7 @@ export function openDevice(device, kindKey, { onReading, onState, onFeatures = (
   let inControl = false  // Request Control answered since this connection opened
   let queue = Promise.resolve() // one GATT write at a time
   let waiting = null     // { op, resolve }: the command waiting for the trainer's answer
+  let latest = null      // the newest watts asked for: an older one still queued is skipped
 
   const onValue = e => {
     try { onReading(read(e.target.value, now())) } catch { /* a malformed message: skip it */ }
@@ -172,25 +173,30 @@ export function openDevice(device, kindKey, { onReading, onState, onFeatures = (
 
   return {
     // ERG: hold this many watts. Asks for control first on each connection. → true when sent.
-    targetPower: watts => send(async () => {
-      if (!control || stopped || !device.gatt.connected) return false
-      try {
-        let answer = inControl ? 'ok' : await takeControl()
-        if (answer === 'ok') answer = await command(setTargetPower(watts))
-        if (answer === 'not permitted') { // control went elsewhere: ask again once
-          inControl = false
-          answer = await takeControl()
+    // A new target never waits behind an older one.
+    targetPower: watts => {
+      if (watts !== latest && waiting?.op === OP.setPower) { waiting.resolve('ok'); waiting = null }
+      latest = watts
+      return send(async () => {
+        if (watts !== latest || !control || stopped || !device.gatt.connected) return false
+        try {
+          let answer = inControl ? 'ok' : await takeControl()
           if (answer === 'ok') answer = await command(setTargetPower(watts))
+          if (answer === 'not permitted') { // control went elsewhere: ask again once
+            inControl = false
+            answer = await takeControl()
+            if (answer === 'ok') answer = await command(setTargetPower(watts))
+          }
+          if (answer === 'not permitted') inControl = false
+          onErg(answer === 'ok' ? { ok: true, watts: Math.round(watts) } : { ok: false, reason: answer })
+          return answer === 'ok'
+        } catch {
+          inControl = false
+          onErg({ ok: false, reason: 'failed' })
+          return false
         }
-        if (answer === 'not permitted') inControl = false
-        onErg(answer === 'ok' ? { ok: true, watts: Math.round(watts) } : { ok: false, reason: answer })
-        return answer === 'ok'
-      } catch {
-        inControl = false
-        onErg({ ok: false, reason: 'failed' })
-        return false
-      }
-    }),
+      })
+    },
     // ERG off: let the trainer go (the rider changes gear for effort).
     release: () => send(async () => {
       if (!control || !inControl || !device.gatt.connected) return false
