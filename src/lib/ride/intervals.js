@@ -54,7 +54,7 @@ export function isEffort(steps, index) {
 // ---- The team car -------------------------------------------------------------------------
 
 export const CAR = {
-  DRIVE_S: 9,       // how long it takes to drive past
+  DRIVE_S: 14,      // how long it takes to drive past
   START_AT: 3,      // first pass, seconds into the interval
   MIN_STEP: 20,     // no car for anything shorter
   MIN_HALF: 60,     // a halfway pass from this long
@@ -82,4 +82,12 @@ export function carShout({ dur, into, pick = 0, last = false }) {
   if (!pass) return null
   const words = SHOUTS[last && pass[0] === 'start' ? 'last' : pass[0]]
   return { key: pass[0], text: words[pick % words.length] }
+}
+
+// The shout for the ride as it stands: only during an effort of a workout.
+export function currentShout({ where, steps, open }) {
+  const step = where.step
+  if (!step || open || where.done || !isEffort(steps, step.index)) return null
+  const set = intervalSet(steps, step.index)
+  return carShout({ dur: step.dur, into: where.into, pick: step.index, last: set != null && set.n === set.of })
 }

@@ -82,10 +82,11 @@
   }
 }
 
-/* The ride view's team car (CIQ-233): in from the left, slows by the rider, away to the right. */
+/* The ride view's team car (CIQ-233): in from the left, crawls past the rider, away to the right. */
 @keyframes ciq-drive {
   0% { left: 0; transform: translateX(-100%); }
-  30%, 75% { left: 50%; transform: translateX(-50%); }
+  22% { left: 36%; transform: translateX(-36%); }
+  80% { left: 64%; transform: translateX(-64%); }
   100% { left: 100%; transform: translateX(0); }
 }
 .ciq-drive { left: 50%; transform: translateX(-50%); animation: ciq-drive linear both; }

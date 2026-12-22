@@ -12,6 +12,7 @@ import { unlockSound } from '../../services/sound'
 import { hrZones } from '../../lib/hrZones'
 import RideSetup from './RideSetup'
 import RideScreen from './RideScreen'
+import TeamCar from './views/TeamCar'
 import RideTopBar from './RideTopBar'
 import RideMenu from './RideMenu'
 import { savedView, saveView, VIEWS } from './views'
@@ -73,11 +74,14 @@ export default function RideView({ workout, onClose }) {
       {riding && <RideTopBar name={workout.name || 'Bike workout'} view={view} open={ride.open} onView={show} onMenu={() => setMenu('devices')} onEnd={ride.end} />}
       {!ride.started && <RideSetup workout={workout} length={ride.length} ftp={ftp} fuel={fuelSetup} lab={thr} lactate={test && { resting, onResting: setResting }} onFuel={setPicked} onStart={start} onClose={onClose} />}
       {riding && (
-        <RideScreen ride={ride} ftp={ftp} zones={zones} fuel={fuel} view={view} onMenu={() => setMenu('devices')}>
-          {workout.cp && <CpPrompt protocol={workout.cp} where={ride.where} steps={ride.steps} byStep={ride.byStep} />}
-          {test && <LactatePrompt protocol={test} where={ride.where} readings={readings} onReading={addReading} onEnd={() => ride.toStep(ride.steps.length - 1)} />}
-        </RideScreen>
+        <div className="flex-1 min-h-0 overflow-y-auto">
+          <RideScreen ride={ride} ftp={ftp} zones={zones} fuel={fuel} view={view} onMenu={() => setMenu('devices')}>
+            {workout.cp && <CpPrompt protocol={workout.cp} where={ride.where} steps={ride.steps} byStep={ride.byStep} />}
+            {test && <LactatePrompt protocol={test} where={ride.where} readings={readings} onReading={addReading} onEnd={() => ride.toStep(ride.steps.length - 1)} />}
+          </RideScreen>
+        </div>
       )}
+      {riding && view === 'interval' && !ride.open && <TeamCar ride={ride} />}
       {riding && menu && <RideMenu ride={ride} ftp={ftp} tab={menu} onClose={() => setMenu(null)} />}
       {ride.done && test && <LactateResult readings={readings} resting={resting} />}
       {ride.done && workout.cp && <CpResult protocol={workout.cp} byStep={ride.byStep} />}

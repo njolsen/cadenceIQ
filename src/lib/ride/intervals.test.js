@@ -38,7 +38,7 @@ describe('the team car', () => {
   })
   it('passes less on short ones, and says when it is the last', () => {
     expect(carShout({ dur: 15, into: CAR.START_AT })).toBeNull()
-    expect(carShout({ dur: 30, into: 15 })).toBeNull()
+    expect(carShout({ dur: 30, into: CAR.START_AT + CAR.DRIVE_S })).toBeNull()
     expect(SHOUTS.last).toContain(carShout({ dur: 240, into: 5, last: true }).text)
   })
 })

@@ -1,9 +1,8 @@
 import Tile from '../Tile'
 import TargetGauge from './TargetGauge'
-import TeamCar from './TeamCar'
 import { dim, pctText, shade } from '../rideStyle'
 import { clock, stepLabel } from '../../../lib/ride/ride'
-import { carShout, intervalSet, isEffort } from '../../../lib/ride/intervals'
+import { intervalSet, isEffort } from '../../../lib/ride/intervals'
 import { lapRows, segment } from '../../../lib/ride/trace'
 import { zoneColor } from '../../../sections/athlete/calendar/workout-builder/workoutMath'
 
@@ -12,7 +11,7 @@ const LAPS = 6 // laps listed under a free ride's current one
 
 // Only the interval being ridden (CIQ-229): a ring that empties as it runs out, the time left and
 // power inside it, a balance against the target and how this interval has gone so far. A workout
-// says which interval of its set this is, and a team car drives by during an effort. On a free
+// says which interval of its set this is, and a team car drives by under it during an effort (TeamCar.jsx). On a free
 // ride it's the lap: the ring goes round once a minute and the laps before it are listed.
 export default function IntervalView({ ride, ftp }) {
   const { where, live, target, open } = ride
@@ -23,7 +22,6 @@ export default function IntervalView({ ride, ftp }) {
   const color = step ? zoneColor(step.v) : power != null && ftp > 0 ? zoneColor(power / ftp) : 'var(--color-blue)'
   const set = step && !open ? intervalSet(ride.steps, step.index) : null
   const effort = step && !open && !where.done && isEffort(ride.steps, step.index)
-  const shout = effort ? carShout({ dur: step.dur, into: where.into, pick: step.index, last: set != null && set.n === set.of }) : null
   const laps = open ? lapRows(ride.trace).filter(l => l.n !== ride.lap + 1).slice(0, LAPS) : []
   const time = open ? clock(now.seconds) : clock(where.left)
   // h:mm:ss needs smaller figures to stay inside the ring.
@@ -33,7 +31,6 @@ export default function IntervalView({ ride, ftp }) {
       : effort ? 'Effort' : 'Easy'
   return (
     <div className="grid gap-3 sm:gap-4 md:grid-cols-[1.2fr_1fr] items-stretch">
-      {shout && <TeamCar shout={shout} />}
       <div className="rounded-md p-4 flex flex-col items-center gap-4" style={shade}>
         {set && (
           <div className="w-full flex flex-col items-center gap-2">
@@ -71,12 +68,15 @@ export default function IntervalView({ ride, ftp }) {
       </div>
       <div className="flex flex-col gap-2 sm:gap-3">
         <div className="grid grid-cols-2 gap-2 sm:gap-3 flex-1">
+          <Tile label="Power · 3 s" value={power} unit="W" accent={power != null ? color : undefined} />
           <Tile label={open ? 'Lap average' : 'This interval'} value={now.avgPower} unit="W avg" />
-          {target != null || now.inRange != null
-            ? <Tile label="On target" value={pctText(now.inRange)} unit="%" accent={now.inRange >= 0.8 ? 'var(--color-good)' : undefined} />
-            : <Tile label="Highest" value={now.maxPower} unit="W" />}
           <Tile label="Heart rate" value={live.hr ?? null} unit="bpm" />
           <Tile label="Cadence" value={live.cadence != null ? Math.round(live.cadence) : null} unit="rpm" />
+          <div className="col-span-2 grid">
+            {target != null || now.inRange != null
+              ? <Tile label="On target" value={pctText(now.inRange)} unit="%" accent={now.inRange >= 0.8 ? 'var(--color-good)' : undefined} />
+              : <Tile label="Highest" value={now.maxPower} unit="W" />}
+          </div>
         </div>
         {open && (
           <div className="rounded-md p-3 text-[13px]" style={shade}>
