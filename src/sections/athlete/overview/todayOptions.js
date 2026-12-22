@@ -205,7 +205,7 @@ export function todayOptions({ scores, load = null, planned = null, race = null,
   let max = 4, capped = null
   if (readiness != null && readiness < SCORE_MEDIUM) {
     max = 1
-    capped = `Readiness is in the red (${readiness}), so an easy spin is as far as it's worth going.`
+    capped = "Your body is in the red today, so an easy spin is as far as it's worth going."
   } else if (race && race.days <= 2) {
     max = advice
     capped = race.days === 0 ? `Race day (${race.name}): save it for the race.` : `${race.name} is in ${race.days} day${race.days === 1 ? '' : 's'}: nothing harder than the advice.`

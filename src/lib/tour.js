@@ -5,8 +5,8 @@
 export const START_TOUR = 'ciq:start-tour'
 
 export const TOUR_STEPS = [
-  { target: 'ring', title: 'Your readiness',
-    body: "Each morning CadenceIQ scores how ready you are from your rides, your wearable if you have one, and your day. Why? shows what's behind it." },
+  { target: 'glance', title: 'Your week at a glance',
+    body: 'Three cards answer three questions each morning: are you getting fitter, what is this week for, and how is your body taking it. Details opens the numbers.' },
   { target: 'choices', title: "Today's choices",
     body: 'Easier, what the plan says, or push yourself: each a real workout with what it costs tomorrow. Do this puts it on your calendar.' },
   { target: 'week', title: 'Your week',

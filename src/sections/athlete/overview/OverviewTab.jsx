@@ -14,6 +14,8 @@ import useRecap from './useRecap'
 import { readinessContext } from './readinessContext'
 import { weekStrip } from './weekStrip'
 import { recoveryBaseline } from './adviceWhy'
+import WeekOverview from './WeekOverview'
+import { overviewHeader, fitnessSummary, weekSummary, bodySummary, todayBar } from './weekOverview'
 
 const shiftDate = (iso, days) => {
   const d = new Date(iso + 'T12:00:00')
@@ -70,6 +72,16 @@ export default function OverviewTab({ homeTick = 0, todayDate, today, todayStatu
 
   // Yesterday, relative to the day shown: the story header and the coach's take.
   const recapState = useRecap({ userId, day: viewDate, rides, liveRecovery })
+  // Overview v3 (CIQ-234): today opens on the week at a glance; the day's detail follows.
+  const seasonWeek = useMemo(() => (seasonWeeks ?? []).find(w => w.start <= todayDate && todayDate <= w.end) ?? null, [seasonWeeks, todayDate])
+  const glance = useMemo(() => (isToday ? {
+    header: overviewHeader({ day: todayDate, seasonWeeks, races }),
+    fitness: fitnessSummary({ rides, day: todayDate }),
+    week: weekSummary({ strip, seasonWeek, rides, workouts }),
+    body: bodySummary({ recoveries: recoveryHistory, today: liveRecovery, day: todayDate }),
+    today: todayBar({ items: workouts[todayDate] ?? [], choice }),
+  } : null), [isToday, todayDate, seasonWeeks, races, rides, strip, seasonWeek, workouts, recoveryHistory, liveRecovery, choice])
+
   const nav = {
     date: viewDate, isToday,
     onPrev: () => setViewDate(d => shiftDate(d, -1)),
@@ -79,6 +91,11 @@ export default function OverviewTab({ homeTick = 0, todayDate, today, todayStatu
 
   return (
     <div className="space-y-4">
+      {glance && (
+        <WeekOverview {...glance} onOpenCalendar={onOpenCalendar}>
+          <WeekStrip strip={strip} booked={booked} onOpenCalendar={onOpenCalendar} />
+        </WeekOverview>
+      )}
       {status === 'ready' && day ? (
         <DayOverview
           key={viewDate}
@@ -104,7 +121,7 @@ export default function OverviewTab({ homeTick = 0, todayDate, today, todayStatu
           whoopLoadFailed={whoopLoadFailed}
           onRetryWhoop={onRetryWhoop}
         >
-          <WeekStrip strip={strip} booked={booked} onOpenCalendar={onOpenCalendar} />
+          {!isToday && <WeekStrip strip={strip} booked={booked} onOpenCalendar={onOpenCalendar} />}
           {ridesStatus !== 'ready' && <RidesStatus status={ridesStatus} onRetry={onRetryRides} />}
           {isToday && <GarageReminders />}
           <GarminNotice rides={rides} className="px-1" />

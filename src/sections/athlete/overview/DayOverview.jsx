@@ -75,8 +75,8 @@ export default function DayOverview({ children, day, readOnly, onSave, recapStat
   const options = readOnly || offStatus === 'off' ? null : todayOptions({ scores, load, planned: plannedItem, race, week, limit: choiceLimit(offStatus) })
 
   // Why the advice is what it is, and what would change it (CIQ-21).
-  const factors = adviceFactors({ scores, whoop, baseline })
-  const why = readOnly ? null : { factors, changes: adviceChanges({ scores }) }
+  const factors = adviceFactors({ scores, whoop, baseline, scoreless: true }) // no score on the Overview (CIQ-234)
+  const why = readOnly ? null : { factors, changes: adviceChanges({ scores, scoreless: true }) }
 
   // The story told at the top (CIQ-82): yesterday, then what it means for today.
   const planned = plannedItem?.type === 'bike' ? { ...plannedWorkout(plannedItem), name: plannedItem.name || 'Planned workout' } : null

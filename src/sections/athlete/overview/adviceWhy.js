@@ -33,7 +33,9 @@ const level = kind => ({ rest: 0, easy: 1, endurance: 2, hard: 3, long: 3 }[kind
 // scores: dayScores() (its parts: past fresh / form, present recovery / life with its items;
 // its outlook);
 // whoop: internalHealth(); baseline: recoveryBaseline() | null.
-export function adviceFactors({ scores, whoop = {}, baseline = null, limit = 3 }) {
+// scoreless (CIQ-234): the Overview no longer shows a readiness score, so its reasons say
+// what moved the advice without the score or the parts' /100 numbers.
+export function adviceFactors({ scores, whoop = {}, baseline = null, limit = 3, scoreless = false }) {
   const out = []
   const add = (weight, text, t, ride = false) => out.push({ weight, text, tone: t, ride })
   const r = scores.adviceReadiness
@@ -41,7 +43,7 @@ export function adviceFactors({ scores, whoop = {}, baseline = null, limit = 3 }
   const oura = whoop.source === 'oura'
   const noAi = p => p.group === 'past' || (oura && p.key === 'recovery')
 
-  add(80, `Readiness ${r}`, tone(r), parts.some(noAi))
+  if (!scoreless) add(80, `Readiness ${r}`, tone(r), parts.some(noAi))
 
   // What the body allows today (CIQ-188): it shapes every choice, so it comes right after the score.
   const body = bodyLimit(scores.body)
@@ -80,12 +82,12 @@ export function adviceFactors({ scores, whoop = {}, baseline = null, limit = 3 }
   // that took the life score down.
   for (const p of parts) {
     if (p.key === 'life') {
-      for (const i of p.items) add(40 + (-i.points * p.weight), `${lifeText(i)}: life −${-i.points}`, 'bad')
+      for (const i of p.items) add(40 + (-i.points * p.weight), scoreless ? lifeText(i) : `${lifeText(i)}: life −${-i.points}`, 'bad')
       continue
     }
     const off = p.score - ORDINARY_DAY
     if (Math.abs(off) < 10) continue
-    add(40 + Math.abs(off) * p.weight, `${partText(p, scores.outlook)}: ${p.score}/100`, off > 0 ? 'good' : 'bad', noAi(p))
+    add(40 + Math.abs(off) * p.weight, scoreless ? partText(p, scores.outlook) : `${partText(p, scores.outlook)}: ${p.score}/100`, off > 0 ? 'good' : 'bad', noAi(p))
   }
   // What it was judged against: the phase and a race close by (from the plan, not from rides).
   const o = scores.outlook
@@ -94,26 +96,27 @@ export function adviceFactors({ scores, whoop = {}, baseline = null, limit = 3 }
   const CAP = { illness: 'Sick', injury: 'A minor injury', recovery: 'A red recovery', noData: 'Only your day to go on (no rides yet, no wearable)' }
   const SEVERE_CAP = { illness: 'Very sick', injury: 'A major injury (can\'t train)' }
   const capText = cap => (cap.level === 'severe' && SEVERE_CAP[cap.key]) || CAP[cap.key]
-  if (scores.cap) add(95, `${capText(scores.cap)}: readiness capped at ${scores.cap.max}`, 'bad', oura && scores.cap.key === 'recovery')
+  if (scores.cap) add(95, scoreless ? capText(scores.cap) : `${capText(scores.cap)}: readiness capped at ${scores.cap.max}`, 'bad', oura && scores.cap.key === 'recovery')
 
   return out.sort((a, b) => b.weight - a.weight).slice(0, limit).map(({ text, tone: t, ride }) => (ride ? { text, tone: t, ride } : { text, tone: t }))
 }
 
 // adviceChanges({ scores }) → [text]: the nearest changes in readiness or free time that would
 // change today's advice, e.g. 'Readiness 75+ (now 68): Threshold / tempo · 90–120 min'.
-export function adviceChanges({ scores }) {
+// scoreless (CIQ-234): only the window changes, never a readiness number.
+export function adviceChanges({ scores, scoreless = false }) {
   const out = []
   const r = scores.adviceReadiness
   const avail = scores.availHours ?? 0
   const rec = scores.rec
 
   const up = READINESS_CUTS.find(c => c > r && trainingRec(avail, c).label !== rec.label)
-  if (up != null) out.push(`Readiness ${up}+ (now ${r}): ${trainingRec(avail, up).label}`)
+  if (up != null && !scoreless) out.push(`Readiness ${up}+ (now ${r}): ${trainingRec(avail, up).label}`)
 
   const wider = WINDOW_CUTS.find(c => c > avail && trainingRec(c, r).label !== rec.label)
   if (wider != null) out.push(`A ${minutesText(wider * 60)} window (now ${minutesText(Math.round(avail * 60))}): ${trainingRec(wider, r).label}`)
 
   const down = [...READINESS_CUTS].reverse().find(c => c <= r && trainingRec(avail, c - 1).label !== rec.label)
-  if (down != null) out.push(`Readiness under ${down}: ${trainingRec(avail, down - 1).label}`)
+  if (down != null && !scoreless) out.push(`Readiness under ${down}: ${trainingRec(avail, down - 1).label}`)
   return out
 }

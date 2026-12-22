@@ -55,7 +55,23 @@ test.describe('signed out', () => {
 test.describe('signed in', () => {
   test('Overview', async ({ page }) => {
     await page.goto('/athlete')
-    await expect(page.getByLabel("How today's readiness is built")).toBeVisible()
+    // CIQ-234: the week at a glance first, with no readiness score on the page
+    const glance = page.getByTestId('week-overview')
+    await expect(glance.getByRole('heading', { name: 'This week', exact: true })).toBeVisible()
+    for (const q of ['Am I getting fitter?', 'What is this week for?', 'How is my body taking it?']) {
+      await expect(glance.getByRole('heading', { name: q })).toBeVisible()
+    }
+    await expect(page.getByTestId('card-fitness')).toContainText('Yes, rising')
+    await expect(page.getByTestId('card-week')).toContainText('No plan yet')
+    await expect(page.getByTestId('card-body')).toContainText('No wearable yet')
+    await expect(page.getByTestId('today-bar')).toContainText('No ride planned')
+    await expect(page.getByLabel("How today's readiness is built")).toHaveCount(0)
+    await expect(page.getByText(/Readiness \d/)).toHaveCount(0)
+    // Details starts closed and opens on a tap
+    const fitness = page.getByTestId('card-fitness')
+    await expect(fitness.getByText(/average daily training load/)).toBeHidden()
+    await fitness.getByText('Details').click()
+    await expect(fitness.getByText(/average daily training load/)).toBeVisible()
     // CIQ-193: the day as one timeline over the choices, and no second story in the header
     const timeline = page.getByRole('list', { name: 'How the day stands' })
     for (const step of ['Yesterday', 'This morning', 'The coach says', 'Pick one for today']) {
@@ -70,7 +86,7 @@ test.describe('signed in', () => {
     await page.goto('/equipment')
     await page.getByRole('button', { name: 'Your menu' }).click()
     await page.getByRole('button', { name: 'Take the tour' }).click()
-    const tour = page.getByRole('dialog', { name: 'Your readiness' })
+    const tour = page.getByRole('dialog', { name: 'Your week at a glance' })
     await expect(tour).toBeVisible({ timeout: 15000 })
     await expect(page).toHaveURL(/\/athlete$/)
     await expect(tour.getByText(/Tour · 1 of \d/)).toBeVisible()
@@ -105,12 +121,12 @@ test.describe('signed in', () => {
     const day = d => `${d.toLocaleDateString('en-US', { weekday: 'long' })}, ${d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}`
     await page.clock.install({ time: late })
     await page.goto('/athlete')
-    await expect(page.getByLabel("How today's readiness is built")).toBeVisible()
+    await expect(page.getByTestId('week-overview')).toBeVisible()
     await expect(page.getByText(day(late), { exact: true }).first()).toBeVisible()
     await page.clock.runFor(30000)
     const next = new Date(late.getFullYear(), late.getMonth(), late.getDate() + 1, 12)
     await expect(page.getByText(day(next), { exact: true }).first()).toBeVisible()
-    await expect(page.getByLabel("How today's readiness is built")).toBeVisible()
+    await expect(page.getByTestId('week-overview')).toBeVisible()
   })
 
   test('Training & Racing Calendar', async ({ page }) => {

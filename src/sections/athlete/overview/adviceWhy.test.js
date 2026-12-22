@@ -100,3 +100,13 @@ describe('adviceChanges', () => {
     expect(adviceChanges({ scores: scoresFor(day(2.5), null) })[0]).toBe('A 3h window (now 2h 30m): Long ride · 3h+')
   })
 })
+
+describe('scoreless reasons (CIQ-234)', () => {
+  it('leave out the readiness score, the parts and the readiness changes', () => {
+    const scores = scoresFor(day(3, { stress: 'severe', illness: 'sick' }), 20)
+    expect(adviceFactors({ scores, limit: 10 }).map(f => f.text).join(' ')).toMatch(/Readiness/)
+    const texts = adviceFactors({ scores, scoreless: true, limit: 10 }).map(f => f.text).join(' | ')
+    expect(texts).not.toMatch(/Readiness|\/100|capped|life −/)
+    expect(adviceChanges({ scores, scoreless: true }).join(' ')).not.toMatch(/Readiness/)
+  })
+})
