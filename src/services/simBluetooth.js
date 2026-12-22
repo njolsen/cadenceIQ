@@ -53,7 +53,8 @@ class SimCharacteristic extends EventTarget {
   async readValue() { return this.value }
 }
 
-// The trainer's control point: Set Target Power holds that many watts (ERG); Stop lets go. It
+// The trainer's control point: Set Target Power holds that many watts (ERG) until it's given a
+// gradient, a resistance or a reset; Stop doesn't let go, as on many real trainers. It
 // answers every command as a real one does (0x80, op, 1 = ok); refuse('…') makes it answer
 // 'not permitted' to Request Control, as when another app holds the trainer.
 function simControl(state) {
@@ -68,8 +69,9 @@ function simControl(state) {
       const b = new Uint8Array(bytes.buffer ?? bytes)
       state.commands = (state.commands ?? 0) + 1
       if (b[0] === OP.requestControl && state.refuse) { queueMicrotask(() => answer(b[0], 5)); return }
+      if (state.unsupported?.includes(b[0])) { queueMicrotask(() => answer(b[0], 2)); return }
       if (b[0] === OP.setPower) state.target = b[1] | (b[2] << 8)
-      if (b[0] === OP.stopOrPause) state.target = null
+      if (b[0] === OP.setSimulation || b[0] === OP.setResistance || b[0] === OP.reset) state.target = null
       queueMicrotask(() => answer(b[0], 1))
     },
   })

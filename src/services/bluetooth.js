@@ -5,7 +5,7 @@
 // real ones in the browser tests (VITE_BLE_SIM) and in development (?blesim in the address).
 import { GATT, RETRIES, bluetoothSupport, kindOf, retryDelay } from '../lib/ble/devices'
 import { parseFtmsFeatures } from '../lib/ble/readings'
-import { OP, parseControlResponse, parseMachineStatus, requestControl, setTargetPower, startOrResume, stop } from '../lib/ble/ftmsControl'
+import { OP, parseControlResponse, parseMachineStatus, requestControl, setTargetPower, startOrResume, reset, setResistance, setSimulation } from '../lib/ble/ftmsControl'
 import { installPlatform } from '../lib/install'
 
 export const SIMULATED = import.meta.env.VITE_BLE_SIM === 'true'
@@ -83,6 +83,7 @@ export function openDevice(device, kindKey, { onReading, onState, onFeatures = (
   let queue = Promise.resolve() // one GATT write at a time
   let waiting = null     // { op, resolve }: the command waiting for the trainer's answer
   let latest = null      // the newest watts asked for: an older one still queued is skipped
+  let holding = false    // given watts and not yet let go: it may still be in ERG, even after a drop
 
   const onValue = e => {
     try { onReading(read(e.target.value, now())) } catch { /* a malformed message: skip it */ }
@@ -181,7 +182,7 @@ export function openDevice(device, kindKey, { onReading, onState, onFeatures = (
         if (watts !== latest || !control || stopped || !device.gatt.connected) return false
         try {
           let answer = inControl ? 'ok' : await takeControl()
-          if (answer === 'ok') answer = await command(setTargetPower(watts))
+          if (answer === 'ok') { holding = true; answer = await command(setTargetPower(watts)) }
           if (answer === 'not permitted') { // control went elsewhere: ask again once
             inControl = false
             answer = await takeControl()
@@ -197,13 +198,23 @@ export function openDevice(device, kindKey, { onReading, onState, onFeatures = (
         }
       })
     },
-    // ERG off: let the trainer go (the rider changes gear for effort).
-    release: () => send(async () => {
-      if (!control || !inControl || !device.gatt.connected) return false
-      inControl = false
-      await command(stop())
-      return true
-    }),
+    // ERG off: let the trainer go (the rider changes gear for effort). A flat road in simulation
+    // mode, else no resistance, else a reset (lib/ble/ftmsControl.js says why not just Stop).
+    // → true when it let go; false with nothing to let go of, or to try again.
+    release: () => {
+      if (waiting?.op === OP.setPower) { waiting.resolve('ok'); waiting = null }
+      latest = null // a target still queued is dropped
+      return send(async () => {
+        if (!holding || !control || stopped || !device.gatt.connected) return false
+        if (!inControl && await takeControl() !== 'ok') return false
+        if (await command(setSimulation()) !== 'ok' && await command(setResistance(0)) !== 'ok') {
+          inControl = false // a reset gives control back; ERG asks again
+          if (await command(reset()) !== 'ok') return false
+        }
+        holding = false
+        return true
+      })
+    },
     // Try again now, after 'lost' (from a click).
     retry() { if (!stopped) { cancel(timer); attempt = 0; open() } },
     close() {

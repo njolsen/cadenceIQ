@@ -100,9 +100,10 @@ export default function useRide(workout, ftp, zones = {}) {
   }, [ergActive, s.started, done, held, trainer?.state, erg, ergBeat])
   // A new step: the 3 s power average starts again, so the big number doesn't trail the change.
   useEffect(() => { resetAverage() }, [seg, resetAverage])
+  // Let the trainer go when ERG is off, and keep trying until it has (a drop, a write it missed).
   useEffect(() => {
     if (done || (s.started && (!s.ergOn || free || (open && s.hold == null)))) releaseErg()
-  }, [done, s.started, s.ergOn, s.hold, open, free, releaseErg])
+  }, [done, s.started, s.ergOn, s.hold, open, free, releaseErg, trainer?.state, ergBeat])
   useEffect(() => () => { releaseErg() }, [releaseErg])
 
   // Keep the screen on while the ride view is open (where the browser can).

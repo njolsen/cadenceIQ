@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { OP, requestControl, setTargetPower, startOrResume, stop, pause, parseControlResponse, parseMachineStatus } from './ftmsControl'
+import { OP, reset, setResistance, setSimulation, requestControl, setTargetPower, startOrResume, stop, pause, parseControlResponse, parseMachineStatus } from './ftmsControl'
 
 const bytes = a => Array.from(a)
 const dv = (...b) => new DataView(Uint8Array.from(b).buffer)
@@ -17,6 +17,14 @@ describe('FTMS control point commands', () => {
     expect(bytes(setTargetPower(312.6))).toEqual([0x05, 0x39, 0x01])
     expect(bytes(setTargetPower(-20))).toEqual([0x05, 0, 0])
     expect(bytes(setTargetPower(9000))).toEqual([0x05, 0xa0, 0x0f])
+  })
+})
+
+describe('leaving ERG', () => {
+  it('writes a flat road, no resistance and a reset', () => {
+    expect(bytes(setSimulation())).toEqual([0x11, 0, 0, 0, 0, 40, 51])
+    expect(bytes(setResistance(0))).toEqual([0x04, 0])
+    expect(bytes(reset())).toEqual([0x01])
   })
 })
 
