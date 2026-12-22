@@ -14,15 +14,20 @@ import { dayPlan, COMPLETION_LABEL, COMPLETION_TONE } from './planCompletion'
 import PlanCompletion from './PlanCompletion'
 import CompletedPlanCard from './CompletedPlanCard'
 import { daySummary, itemMinutes, dayMinutes, shortMinutes } from './calendarData'
+import { useDragDay } from './useDragDay'
+import DragGhost from './DragGhost'
+import { itemLabel, clearableItems } from './weekEdit'
 
 // The day's ride recorded by a Garmin device, for Garmin's attribution (CIQ-114).
 const garminAct = day => (day.all ?? [day.primary]).find(fromGarmin)
 
 // MonthView renders only the scrollable grid content — nav/headers live in WeeklyCalendar
-export default function MonthView({ todayDate, months, dividerRefs, todayRowRef, onDaySelect, onDayAdd, onDaySelectItem, onRemoveItem, onCopyItem, onPasteToDay, getDaySummary, userWorkouts, copiedItem, booked = {}, seasonWeeks = [], trainingPlan = null, timeOffNotes = {}, onActivitySelect, onToggleDone }) {
+export default function MonthView({ todayDate, months, dividerRefs, todayRowRef, onDaySelect, onDayAdd, onDaySelectItem, onRemoveItem, onCopyItem, onPasteToDay, getDaySummary, userWorkouts, copiedItem, booked = {}, seasonWeeks = [], trainingPlan = null, timeOffNotes = {}, onActivitySelect, onToggleDone, onMoveItem, onClearWeek }) {
   const today = todayDate
   const seasonWeek = Object.fromEntries(seasonWeeks.map(w => [w.start, w])) // CIQ-36: by Monday
   const [contextMenu, setContextMenu] = useState(null)
+
+  const { drag, dragProps } = useDragDay(onMoveItem) // CIQ-223
 
   useEffect(() => {
     if (!contextMenu) return
@@ -68,6 +73,10 @@ export default function MonthView({ todayDate, months, dividerRefs, todayRowRef,
           const actSecs  = weekDays.reduce((s, d) => { const a = getDaySummary(toIsoDate(d)); return s + (a ? durationSecs(a.totalDuration) : 0) }, 0)  // recorded rides only
           const actMiles = weekDays.reduce((s, d) => { const a = getDaySummary(toIsoDate(d)); return s + parseFloat(a?.totalDist ?? 0) }, 0)
 
+          const dates = weekDays.map(toIsoDate)
+          const rides = Object.fromEntries(dates.map(d => [d, getDaySummary(d)?.all ?? []]))
+          const canClear = clearableItems(dates, userWorkouts, rides, today).length > 0
+
           const isThisWeek = weekDays.some(d => toIsoDate(d) === today)
           const season = seasonWeek[toIsoDate(weekDays[0])] ?? null
           // The week's one target (CIQ-141): an uploaded plan's replaces the season's.
@@ -103,6 +112,7 @@ export default function MonthView({ todayDate, months, dividerRefs, todayRowRef,
                   return (
                           <button
                             key={dateStr}
+                            data-date={dateStr}
                             onClick={() => copiedItem ? onPasteToDay(dateStr) : onDaySelect(dateStr)}
                             className="relative flex flex-col text-left transition-colors group min-w-0 px-1 sm:px-2.5 pt-2.5 pb-6 min-h-[110px] sm:min-h-[140px]"
                             style={{
@@ -110,6 +120,8 @@ export default function MonthView({ todayDate, months, dividerRefs, todayRowRef,
                               borderRight: '1px solid rgb(var(--rgb-ink) / 0.20)',
                               cursor: copiedItem ? 'copy' : 'pointer',
                               overflow: 'hidden',
+                              outline: drag?.over === dateStr && drag.from !== dateStr ? '2px solid var(--color-blue)' : undefined,
+                              outlineOffset: -2,
                             }}
                           >
                             {/* Date + tick */}
@@ -186,7 +198,7 @@ export default function MonthView({ todayDate, months, dividerRefs, todayRowRef,
                                            : w.type === 'event' ? 'rgb(var(--rgb-pink) / 0.2)'
                                            : w.type === 'plan' || w.type === 'rest' ? 'rgb(var(--rgb-faint) / 0.3)'
                                            : 'rgb(var(--rgb-blue) / 0.25)'
-                              const label = w.name || (w.type === 'gym' ? 'Gym' : w.type === 'mobility' ? 'PT and mobility' : w.type === 'event' ? 'Event' : w.type === 'plan' ? 'Life Event' : w.type === 'rest' ? 'Rest day' : 'Ride')
+                              const label = itemLabel(w)
                               // CIQ-210: how the ride went against it; ridden, the card is the ride too
                               const entry = day.done[w.id]
                               const done = entry?.completion ?? null
@@ -199,12 +211,16 @@ export default function MonthView({ todayDate, months, dividerRefs, todayRowRef,
                                     onOpen={() => onActivitySelect?.({ ...daySummary(entry.rides), planned: { workout: w, completion: done, edit: () => onDaySelectItem(dateStr, w.id) } })} />
                                 )
                               }
+                              // Races keep their date; done items stay on the day they were done.
+                              const movable = w.type !== 'event' && !w.done
                               return (
-                                <div key={wi2} className="rounded-lg px-1 sm:px-2 py-1.5 mt-1 cursor-pointer min-w-0"
+                                <div key={wi2} className={`rounded-lg px-1 sm:px-2 py-1.5 mt-1 cursor-pointer min-w-0${movable ? ' select-none' : ''}`}
+                                  {...(movable ? dragProps(dateStr, w, label) : {})}
                                   style={{
                                     backgroundColor: tone ? `rgb(var(--rgb-${tone}) / 0.08)` : bg,
                                     border: tone ? `0.5px ${done.level === 'missed' ? 'dashed' : 'solid'} rgb(var(--rgb-${tone}) / 0.45)` : `0.5px solid ${border}`,
-                                    opacity: cleared ? 0.5 : 1,
+                                    opacity: drag?.item.id === w.id ? 0.35 : cleared ? 0.5 : 1,
+                                    WebkitTouchCallout: 'none',
                                   }}
                                   aria-label={done ? `${label}: ${COMPLETION_LABEL[done.level]}` : undefined}
                                   title={cleared ? 'Cleared for time off' : easedTo ? `Eased for time off: ${easedTo}` : undefined}
@@ -308,11 +324,19 @@ export default function MonthView({ todayDate, months, dividerRefs, todayRowRef,
                             </div>
                           </>
                         )}
+                        {canClear && (
+                          <button onClick={() => onClearWeek(dates[0])}
+                            className="self-start text-[11px] underline" style={{ color: 'var(--color-text-muted)' }}>
+                            Clear week
+                          </button>
+                        )}
                       </div>
                     </div>
               </div>
             )
           })}
+
+      {drag && <DragGhost drag={drag} />}
 
       {/* Right-click context menu */}
       {contextMenu && (

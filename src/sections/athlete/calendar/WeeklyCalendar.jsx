@@ -5,6 +5,8 @@ import FitUpload from './FitUpload'
 import MonthView from './MonthView'
 import { toggleDone } from './checkOff'
 import TodayRecommendation from './TodayRecommendation'
+import ClearWeek from './ClearWeek'
+import { weekDates, clearableItems } from './weekEdit'
 
 // todayDate: today's date, which moves on at midnight (useToday(), CIQ-134); today: today's saved day.
 export default function WeeklyCalendar({
@@ -25,12 +27,14 @@ export default function WeeklyCalendar({
   onAddWorkout,
   onUpdateWorkout,
   onRemoveWorkout,
+  onClearWorkouts,
   booked = {},
   onActivitySelect,
   onActivitiesChanged,
 }) {
   const [dayModal, setDayModal] = useState(null)   // null | { date, mode: 'pick'|'bike'|'gym'|'event'|'plan' }
   const [copiedItem, setCopiedItem] = useState(null) // item copied for paste to another day
+  const [clearing, setClearing] = useState(null)   // the Monday of the week to clear
   const months = useMemo(() => monthsAround(todayDate), [todayDate])
   const monthsRef = useRef(months)
   useEffect(() => { monthsRef.current = months }, [months])
@@ -198,7 +202,7 @@ export default function WeeklyCalendar({
       </div>
 
       {/* ── SCROLLABLE: month grids ── */}
-      <div ref={scrollRef} className="flex-1 overflow-y-auto">
+      <div ref={scrollRef} data-cal-scroll className="flex-1 overflow-y-auto">
         <MonthView
           todayDate={todayDate}
           months={months}
@@ -225,6 +229,8 @@ export default function WeeklyCalendar({
           timeOffNotes={timeOffNotes}
           onActivitySelect={onActivitySelect}
           onToggleDone={(dateStr, item) => handleUpdateWorkout(dateStr, toggleDone(item))}
+          onMoveItem={(_from, to, item) => handleUpdateWorkout(to, item)}
+          onClearWeek={setClearing}
         />
       </div>
 
@@ -245,9 +251,18 @@ export default function WeeklyCalendar({
           onCopyItem={item => setCopiedItem(item)}
           seasonRaces={races}
           dayRides={activityByDate[dayModal.date] ?? []}
+          onClearWeek={() => { setClearing(weekDates(dayModal.date)[0]); setDayModal(null) }}
         />
       )}
 
+      {clearing && (
+        <ClearWeek
+          monday={clearing}
+          items={clearableItems(weekDates(clearing), items, activityByDate, todayDate)}
+          onClear={onClearWorkouts}
+          onClose={() => setClearing(null)}
+        />
+      )}
     </div>
   )
 }

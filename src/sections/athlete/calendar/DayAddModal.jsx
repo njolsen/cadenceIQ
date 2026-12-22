@@ -23,7 +23,7 @@ function TypeIcon({ type }) {
   return <Icon size={16} className="shrink-0" style={{ color: 'var(--color-icon)' }} />
 }
 
-export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, athleteFtp, dayWorkouts = [], onRemoveWorkout, onUpdateWorkout, addMode = true, selectedItemId = null, onCopyItem, seasonRaces = [], dayRides = [] }) {
+export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, athleteFtp, dayWorkouts = [], onRemoveWorkout, onUpdateWorkout, addMode = true, selectedItemId = null, onCopyItem, seasonRaces = [], dayRides = [], onClearWeek }) {
   const [editingId, setEditingId] = useState(null)
   const [editDraft, setEditDraft] = useState(null)
   const [editBikeItem, setEditBikeItem] = useState(null)
@@ -333,6 +333,12 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
                   </button>
                 </div>
               </>
+            )}
+            {/* The whole week at once (CIQ-223), also on a phone, where the Total column is hidden */}
+            {onClearWeek && (
+              <button onClick={onClearWeek} className="mt-4 text-xs underline" style={{ color: 'var(--color-text-muted)' }}>
+                Clear this week…
+              </button>
             )}
           </div>
         )}

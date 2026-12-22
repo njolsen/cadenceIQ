@@ -171,6 +171,66 @@ test.describe('signed in', () => {
     await expect(page.getByText('of the time in range')).toBeVisible()
   })
 
+  // CIQ-223: drag a planned ride to another day (mouse, and a held finger), then clear the week.
+  test('Calendar: move a workout and clear the week', async ({ page, isMobile }) => {
+    const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    const now = new Date()
+    // Tomorrow: no ride on it yet, so the moved session stays a plan.
+    const other = new Date(now); other.setDate(now.getDate() + 1)
+    const row = date => ({ id: 'mv', date, kind: 'bike', name: 'Tempo blocks', plan_id: null, key_session: false,
+      structure: { blocks: [{ id: 1, type: 'recovery', durationMin: 60, ftpPct: 75 }], totalMin: 60, tss: 56 } })
+    const writes = []
+    await page.route(`${SUPABASE}/rest/v1/workouts**`, route => {
+      const req = route.request()
+      if (req.method() === 'GET') return route.fulfill({ json: [row(iso(now))] })
+      writes.push({ method: req.method(), url: req.url(), body: req.postDataJSON() })
+      return req.method() === 'PATCH' ? route.fulfill({ json: row(req.postDataJSON().date) }) : route.fulfill({ status: 204 })
+    })
+    await page.goto('/athlete')
+    await page.getByRole('tab', { name: /^(Training & Racing )?Calendar$/ }).click()
+    const card = day => page.locator(`[data-date="${day}"]`).getByText('Tempo blocks', { exact: true })
+    await expect(card(iso(now))).toBeVisible()
+    await card(iso(now)).scrollIntoViewIfNeeded()
+    const from = await card(iso(now)).boundingBox()
+    const to = await page.locator(`[data-date="${iso(other)}"]`).boundingBox()
+    const a = { x: from.x + from.width / 2, y: from.y + from.height / 2 }
+    const b = { x: to.x + to.width / 2, y: to.y + to.height / 2 }
+    if (isMobile) {
+      const touch = await page.context().newCDPSession(page)
+      const send = (type, p) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [p] : [] })
+      await send('touchStart', a)
+      await page.waitForTimeout(500) // the hold that starts a drag
+      for (let i = 1; i <= 5; i++) await send('touchMove', { x: a.x + (b.x - a.x) * i / 5, y: a.y + (b.y - a.y) * i / 5 })
+      await expect(page.getByRole('status').filter({ hasText: 'Move to' })).toBeVisible()
+      await send('touchEnd')
+    } else {
+      await page.mouse.move(a.x, a.y)
+      await page.mouse.down()
+      await page.mouse.move(b.x, b.y, { steps: 5 })
+      await expect(page.getByRole('status').filter({ hasText: 'Move to' })).toBeVisible()
+      await page.mouse.up()
+    }
+    await expect(card(iso(other))).toBeVisible()
+    await expect(card(iso(now))).toHaveCount(0)
+    expect(writes).toHaveLength(1)
+    expect(writes[0].body.date).toBe(iso(other))
+
+    // On a phone the Total column is hidden: the day's list offers it instead.
+    if (isMobile) {
+      await page.locator(`[data-date="${iso(other)}"]`).click({ position: { x: 5, y: 5 } })
+      await page.getByRole('button', { name: 'Clear this week…' }).click()
+    } else {
+      const week = page.locator(`[data-date="${iso(other)}"]`).locator('xpath=../..')
+      await week.getByRole('button', { name: 'Clear week' }).click()
+    }
+    const confirm = page.getByRole('dialog', { name: 'Clear week' })
+    await expect(confirm).toContainText('Tempo blocks')
+    await confirm.getByRole('button', { name: 'Clear 1 item' }).click()
+    await expect(confirm).toHaveCount(0)
+    await expect(card(iso(other))).toHaveCount(0)
+    expect(writes.at(-1).method).toBe('DELETE')
+  })
+
   // CIQ-214: a PT and mobility session on the calendar, ticked off from its tile.
   test('Calendar: tick off a PT and mobility session', async ({ page }) => {
     const d = new Date()

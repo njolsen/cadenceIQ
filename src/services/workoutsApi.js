@@ -192,3 +192,16 @@ export async function removeWorkout(userId, id) {
   const { error } = await supabase.from('workouts').delete().eq('id', id)
   if (error) throw new Error('Could not delete the workout')
 }
+
+// Several at once (Clear week, CIQ-223): one delete, so it's all of them or none.
+export async function removeWorkouts(userId, ids) {
+  if (!ids.length) return
+  if (!inDb(userId)) {
+    const all = readLocal()
+    for (const d of Object.keys(all)) all[d] = all[d].filter(w => !ids.includes(w.id))
+    writeLocal(all)
+    return
+  }
+  const { error } = await supabase.from('workouts').delete().in('id', ids)
+  if (error) throw new Error('Could not clear the week')
+}
