@@ -34,31 +34,44 @@ export function overviewHeader({ day, seasonWeeks = [], races = [] }) {
   }
 }
 
-// fitnessSummary({ rides, day }) → { state: 'none' | 'baseline' | 'ok', answer, sub, ctl,
-//   change, points: [{ date, ctl }] (weekly, 8 weeks to day), details: [string], rideDays }
-// Fitness is CTL, the 42-day average of daily load (lib/pmc.js). Load is each ride's est_tss,
-// which comes from power with an FTP and from heart rate or effort without one.
-export function fitnessSummary({ rides = [], day }) {
+// Season-plan phases in which fitness is meant to dip (CIQ-235): a dip there reads as planned.
+export const PLANNED_DIP = ['taper', 'race', 'recovery', 'transition']
+const plannedDip = week => Boolean(week && (week.easeOff || PLANNED_DIP.includes(week.phase)))
+
+// fitnessSummary({ rides, day, seasonWeek }) → { state: 'none' | 'baseline' | 'ok', answer, sub,
+//   ctl, change, points: [{ date, ctl }] (weekly, 8 weeks to day), details: [string], rideDays,
+//   estimated }
+// Fitness is CTL, the 42-day average of daily load (lib/pmc.js), from each ride's est_tss:
+// measured from power with an FTP, else estimated from the ride's time (lib/tss.js). When any
+// of the last 6 weeks' load is estimated, the card says so. seasonWeek: the plan's week holding
+// the day | null; in an easier, taper, race, recovery or transition week a dip is as planned.
+export function fitnessSummary({ rides = [], day, seasonWeek = null }) {
   const first = rides.reduce((m, r) => (r.date && r.date <= day && (!m || r.date < m) ? r.date : m), null)
   const rideDays = new Set(rides.filter(r => r.date && r.date <= day).map(r => r.date)).size
   if (!first) {
-    return { state: 'none', answer: 'No rides yet', sub: 'Connect where you ride to see your fitness', rideDays: 0, points: [], details: [] }
+    return { state: 'none', answer: 'No rides yet', sub: 'Connect Garmin or Zwift, or upload ride files', rideDays: 0, points: [], details: [] }
   }
   if (daysBetween(first, day) + 1 < FITNESS_MIN_DAYS) {
-    return { state: 'baseline', answer: 'Building your baseline', sub: `${rideDays} ride day${rideDays === 1 ? '' : 's'} so far`, rideDays, points: [], details: [] }
+    return { state: 'baseline', answer: 'Building your baseline', sub: `${rideDays} ride day${rideDays === 1 ? '' : 's'} so far · ${FITNESS_MIN_DAYS} days of riding to start`, rideDays, points: [], details: [] }
   }
   const series = pmcSeries(rides, day)
   const at = date => series.find(r => r.date === date)?.ctl ?? 0
   const ctl = at(day)
   const change = round1(ctl - at(addDays(day, -7)))
   const points = Array.from({ length: 9 }, (_, i) => addDays(day, (i - 8) * 7)).map(date => ({ date, ctl: at(date) }))
-  const answer = change >= FITNESS_STEP ? 'Yes, rising' : change <= -FITNESS_STEP ? 'Dipping' : 'Holding steady'
+  const dip = change <= -FITNESS_STEP
+  const answer = change >= FITNESS_STEP ? 'Yes, rising' : dip ? (plannedDip(seasonWeek) ? 'Dipping, as planned' : 'Dipping') : 'Holding steady'
+  const from = addDays(day, -41)
+  const estimated = rides.some(r => r.date >= from && r.date <= day && (r.est_tss || 0) > 0 && r.tss_estimated)
   const signed = `${change > 0 ? '+' : ''}${change}`
   return {
-    state: 'ok', answer, sub: `Fitness ${Math.round(ctl)} · ${signed} this week`, ctl: Math.round(ctl), change, points, rideDays,
+    state: 'ok', answer, sub: `Fitness ${Math.round(ctl)} · ${signed} this week${estimated ? ' · estimated' : ''}`,
+    ctl: Math.round(ctl), change, points, rideDays, estimated,
     details: [
       'Fitness is your average daily training load over the last 6 weeks.',
       `Today ${Math.round(ctl)}, ${signed} on a week ago, ${Math.round(points[0].ctl)} eight weeks ago.`,
+      ...(dip && plannedDip(seasonWeek) ? ['Your plan eases off this week, so a dip is expected: it lets the work sink in.'] : []),
+      ...(estimated ? ['Some rides had no power or no FTP, so their load is estimated from ride time.'] : []),
     ],
   }
 }

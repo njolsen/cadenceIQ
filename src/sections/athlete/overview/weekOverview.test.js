@@ -26,7 +26,8 @@ describe('fitnessSummary', () => {
   it('builds a baseline before two weeks of rides', () => {
     const f = fitnessSummary({ rides: ridesEvery(FITNESS_MIN_DAYS - 2, 60), day: DAY })
     expect(f.state).toBe('baseline')
-    expect(f.sub).toBe('12 ride days so far')
+    expect(f.sub).toBe('12 ride days so far · 14 days of riding to start')
+    expect(f.points).toEqual([])
   })
   it('says rising when fitness climbs over the week', () => {
     const f = fitnessSummary({ rides: ridesEvery(60, 80), day: DAY })
@@ -39,6 +40,32 @@ describe('fitnessSummary', () => {
   it('says dipping after a week off', () => {
     const rides = ridesEvery(60, 80, addDays(DAY, -8))
     expect(fitnessSummary({ rides, day: DAY }).answer).toBe('Dipping')
+  })
+  it('reads a dip in an easier, taper or recovery week as planned', () => {
+    const rides = ridesEvery(60, 80, addDays(DAY, -8))
+    for (const seasonWeek of [{ phase: 'base', easeOff: true }, { phase: 'taper' }, { phase: 'recovery' }]) {
+      const f = fitnessSummary({ rides, day: DAY, seasonWeek })
+      expect(f.answer).toBe('Dipping, as planned')
+      expect(f.details.join(' ')).toMatch(/expected/)
+    }
+    expect(fitnessSummary({ rides, day: DAY, seasonWeek: { phase: 'build' } }).answer).toBe('Dipping')
+  })
+  it('holds steady when the load matches fitness', () => {
+    const rides = ridesEvery(400, 50)
+    expect(fitnessSummary({ rides, day: DAY }).answer).toBe('Holding steady')
+  })
+  it('says estimated when recent load came from ride time', () => {
+    const measured = ridesEvery(60, 80).map(r => ({ ...r, tss_estimated: false }))
+    expect(fitnessSummary({ rides: measured, day: DAY }).estimated).toBe(false)
+    const mixed = [...measured, { date: DAY, est_tss: 50, tss_estimated: true }]
+    const f = fitnessSummary({ rides: mixed, day: DAY })
+    expect(f.sub).toMatch(/· estimated$/)
+    expect(f.details.join(' ')).toMatch(/estimated from ride time/)
+  })
+  it('explains fitness, today, the change and the 8-week start in Details', () => {
+    const [what, numbers] = fitnessSummary({ rides: ridesEvery(60, 80), day: DAY }).details
+    expect(what).toBe('Fitness is your average daily training load over the last 6 weeks.')
+    expect(numbers).toMatch(/^Today \d+, \+[\d.]+ on a week ago, \d+ eight weeks ago\.$/)
   })
 })
 
