@@ -10,8 +10,8 @@ import { cleanMmol } from '../../lib/lactateTest'
 
 const muted = { color: 'var(--color-text-muted)' }
 
-// Before a ride (CIQ-199): connect the trainer and sensors, then Start ride. Starting needs at
-// least one connected device; ERG needs a trainer that takes commands and an FTP. Fuel: FuelSetup.jsx
+// Before a ride (CIQ-199): connect the trainer and sensors, then Start ride. Starting a workout needs
+// at least one connected device (a free ride doesn't: connect from its menu, CIQ-231); ERG needs a trainer that takes commands and an FTP. Fuel: FuelSetup.jsx
 // (CIQ-226). lab = the switched-on lab test's LT1 / LT2 (CIQ-217). A free ride (workout.openEnded,
 // CIQ-228) has no shape or length.
 // lactate (CIQ-216) = { resting, onResting } on a lactate step test: an optional resting reading.
@@ -37,7 +37,7 @@ export default function RideSetup({ workout, length, ftp, fuel, lab = null, lact
         {!open && <WorkoutShape blocks={workout.blocks} height={40} />}
 
         <div className="pt-1" style={{ borderTop: 'var(--border)' }}>
-          <p className="text-[13px] font-semibold pt-3">1. Connect your devices</p>
+          <p className="text-[13px] font-semibold pt-3">1. Connect your devices{open && <span className="font-normal" style={muted}> (now, or from the menu once you&apos;re in)</span>}</p>
         </div>
         <DevicesCard />
 
@@ -77,11 +77,11 @@ export default function RideSetup({ workout, length, ftp, fuel, lab = null, lact
               <button onClick={connectStrava} className="btn-ghost text-[12px] px-2.5 py-1">Reconnect Strava</button>
             </p>
           )}
-          <button onClick={onStart} disabled={!connected || !support.ok}
+          <button onClick={onStart} disabled={!open && (!connected || !support.ok)}
             className="btn-primary w-full justify-center flex items-center gap-2 py-2.5 text-[14px] font-semibold disabled:opacity-50">
             <Play size={16} strokeWidth={1.75} /> Start ride
           </button>
-          {!connected && support.ok && <p className="text-[12px] text-center" style={muted}>Connect at least one device to start.</p>}
+          {!open && !connected && support.ok && <p className="text-[12px] text-center" style={muted}>Connect at least one device to start.</p>}
         </div>
       </div>
     </div>
