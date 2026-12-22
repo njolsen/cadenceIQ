@@ -7,11 +7,12 @@ import { scoreColor } from './readiness'
 // the day, the session and its time) so they always line up. Each slice is coloured by the
 // session's main zone; ridden days solid, planned days the same colour lighter, today pink.
 // Under each day, that morning's recovery ring (CIQ-238). stage: stageWeek(); rings: weekRings()
-// ({ date: recoveryRing() }) | null; details: lines for the dropdown; onOpenCalendar.
+// ({ date: recoveryRing() }) | null; details: lines for the dropdown; onOpenCalendar; onCheckIn:
+// today's ring opens the morning check-in (CIQ-240).
 const PLANNED_OPACITY = 0.38
 const H = 120, PHONE_H = 90, EDGE = 14, FLOOR = 6, TOP = 8
 
-export default function StageWeek({ stage, rings = null, details = [], onOpenCalendar }) {
+export default function StageWeek({ stage, rings = null, details = [], onOpenCalendar, onCheckIn = null }) {
   const legend = rings ? ringLegend(rings) : null
   const max = Math.max(1, ...stage.days.map(d => d.load))
   const heightOf = (d, h) => (d.load > 0 ? Math.max(FLOOR, (d.load / max) * (h - TOP)) : FLOOR / 2)
@@ -32,7 +33,7 @@ export default function StageWeek({ stage, rings = null, details = [], onOpenCal
         </div>
       </div>
       <div className="grid grid-cols-7 gap-[2px]" role="img" aria-label={`This week as a stage profile. ${label}`}>
-        {stage.days.map((d, i) => <DayColumn key={d.date} d={d} ring={rings?.[d.date] ?? null} prev={stage.days[i - 1]} next={stage.days[i + 1]} heightOf={heightOf} />)}
+        {stage.days.map((d, i) => <DayColumn key={d.date} d={d} ring={rings?.[d.date] ?? null} prev={stage.days[i - 1]} next={stage.days[i + 1]} heightOf={heightOf} onCheckIn={onCheckIn} />)}
       </div>
       {legend && <p className="sm:hidden text-[12px]" style={{ color: 'var(--color-text-muted)' }}>Rings: {legend}</p>}
       {!stage.plan && (
@@ -53,7 +54,7 @@ export default function StageWeek({ stage, rings = null, details = [], onOpenCal
   )
 }
 
-function DayColumn({ d, ring, prev, next, heightOf }) {
+function DayColumn({ d, ring, prev, next, heightOf, onCheckIn }) {
   const fill = d.zone ? `var(--zone-${d.zone})` : 'var(--color-line)'
   const opacity = d.done || !d.zone ? 1 : PLANNED_OPACITY
   const slice = h => {
@@ -90,7 +91,13 @@ function DayColumn({ d, ring, prev, next, heightOf }) {
         <span className="hidden sm:flex items-center gap-1 h-4 data-value text-[13px]" style={{ color: 'var(--color-text-muted)' }}>
           {d.done && <Check size={13} strokeWidth={3} aria-label="Done" style={{ color: 'var(--color-good-text)' }} />}{d.time}
         </span>
-        {ring && <div className="pt-1"><span className="hidden sm:inline"><Ring ring={ring} size={38} /></span><span className="sm:hidden"><Ring ring={ring} size={30} /></span></div>}
+        {ring && (() => {
+          const rings = <><span className="hidden sm:inline"><Ring ring={ring} size={38} /></span><span className="sm:hidden"><Ring ring={ring} size={30} /></span></>
+          // Today's ring opens the morning check-in (CIQ-240), with a wearable too.
+          return d.today && onCheckIn
+            ? <button onClick={onCheckIn} className="pt-1 rounded-full" aria-label="Morning check-in" title="How do you feel this morning?" data-testid="ring-check-in">{rings}</button>
+            : <div className="pt-1">{rings}</div>
+        })()}
       </div>
     </div>
   )

@@ -19,7 +19,7 @@ const COLUMNS = 'date, wake_time, bed_time, blocks, modifiers, logged_at, readin
 
 const inDb = userId => Boolean(supabase && userId)
 
-export const emptyDay = date => ({ date, wake: null, bed: null, blocks: [], stress: 'none', injury: 'none', illness: 'none', timeOff: null, loggedAt: null, readiness: null, choice: null, calendar: null })
+export const emptyDay = date => ({ date, wake: null, bed: null, blocks: [], stress: 'none', injury: 'none', illness: 'none', timeOff: null, morning: null, loggedAt: null, readiness: null, choice: null, calendar: null })
 
 const hhmm = t => (t ? t.slice(0, 5) : null) // Postgres returns 'HH:MM:SS'
 
@@ -33,6 +33,7 @@ function fromRow(r) {
     injury: r.modifiers?.injury === 'major' ? 'severe' : r.modifiers?.injury ?? 'none', // one top level since CIQ-189
     illness: r.modifiers?.illness ?? 'none',
     timeOff: r.modifiers?.timeOff ?? null,
+    morning: r.modifiers?.morning ?? null, // the three-tap morning check-in (CIQ-240)
     loggedAt: r.logged_at ?? null,
     readiness: r.readiness ?? null,
     choice: r.choice ?? null,
@@ -47,7 +48,7 @@ function toRow(day) {
     wake_time: day.wake,
     bed_time: day.bed,
     blocks: day.blocks,
-    modifiers: { stress: day.stress, injury: day.injury, illness: day.illness ?? 'none', ...(day.timeOff ? { timeOff: day.timeOff } : {}) },
+    modifiers: { stress: day.stress, injury: day.injury, illness: day.illness ?? 'none', ...(day.timeOff ? { timeOff: day.timeOff } : {}), ...(day.morning ? { morning: day.morning } : {}) },
     logged_at: day.loggedAt,
     readiness: day.readiness ?? null,
     choice: day.choice ?? null,
