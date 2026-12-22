@@ -5,6 +5,7 @@ const PH = 52
 // The whole workout as zone-coloured bars, with its estimated TSS.
 export default function WorkoutPreview({ segments, tss }) {
   const total = segments.reduce((s, x) => s + x.dur, 0)
+  const tallest = Math.max(1.15, ...segments.map(x => x.v)) // a sprint mustn't run off the top
   return (
     <div className="rounded-xl overflow-hidden" style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.03)', border: 'var(--border)', padding: '10px 12px 8px' }}>
       <div className="flex items-center justify-between mb-2">
@@ -20,7 +21,7 @@ export default function WorkoutPreview({ segments, tss }) {
         {segments.map((s, i) => (
           <div key={i} style={{
             flex: s.dur / total,
-            height: Math.max(s.v * PH, 3) + 'px',
+            height: Math.max(Math.min(s.v / tallest, 1) * PH, 3) + 'px',
             backgroundColor: zoneColor(s.v),
             borderRadius: '2px 2px 0 0',
             minWidth: '3px',

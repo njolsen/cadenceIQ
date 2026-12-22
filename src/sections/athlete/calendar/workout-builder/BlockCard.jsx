@@ -1,10 +1,13 @@
+import { GripVertical } from 'lucide-react'
 import DurInput from './DurInput'
+import PctField from './PctField'
 import Stepper from './Stepper'
 import { INTERVAL_TYPES, zoneColor, blockShape, blockMinutes, fmtMin } from './workoutMath'
 
 // One block in the workout timeline: its shape, length and settings.
-// onUpdate(patch) changes the block; onRemove takes it out.
-export default function BlockCard({ block, ftp, onUpdate, onRemove }) {
+// onUpdate(patch) changes the block; onRemove takes it out. The handle drags it to another place
+// (handleProps), or moves it with the arrow keys (onStep(-1 | 1)).
+export default function BlockCard({ block, ftp, onUpdate, onRemove, handleProps, onStep }) {
   const it    = INTERVAL_TYPES.find(t => t.id === block.type)
   const shape = blockShape(block)
   const tot   = shape.reduce((s, x) => s + x.dur, 0)
@@ -13,16 +16,24 @@ export default function BlockCard({ block, ftp, onUpdate, onRemove }) {
   const isStructured = ['hard_easy','hard_harder_easy','ramp_up','ramp_down'].includes(block.type)
 
   return (
-    <div className="rounded-xl overflow-hidden"
+    <div data-block className="rounded-xl overflow-hidden"
       style={{ border: 'var(--border)', backgroundColor: 'var(--color-white)' }}>
 
       {/* Header row */}
       <div className="flex items-center gap-2.5 px-3 py-2" style={{ borderBottom: isStructured ? '0.5px solid rgb(var(--rgb-ink) / 0.06)' : 'none', backgroundColor: isStructured ? 'rgb(var(--rgb-ink) / 0.02)' : 'transparent' }}>
+        <button type="button" {...handleProps} aria-label={`Move ${it?.label}`} title="Drag, or use the up and down arrow keys"
+          onKeyDown={e => {
+            const by = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0
+            if (by) { e.preventDefault(); onStep(by) }
+          }}
+          className="-ml-1.5 p-0.5 flex-shrink-0 cursor-grab" style={{ ...handleProps.style, color: 'var(--color-faint)' }}>
+          <GripVertical size={16} strokeWidth={1.75} />
+        </button>
         <div style={{ display: 'flex', height: MH + 'px', gap: '1.5px', alignItems: 'flex-end', flexShrink: 0 }}>
           {shape.map((s, si) => (
             <div key={si} style={{
               width: Math.max((s.dur / tot) * 36, 2) + 'px',
-              height: Math.max(s.v * MH, 2) + 'px',
+              height: Math.max(Math.min(s.v, 1.5) * MH, 2) + 'px',
               backgroundColor: zoneColor(s.v),
               borderRadius: '1px 1px 0 0',
             }} />
@@ -52,21 +63,7 @@ export default function BlockCard({ block, ftp, onUpdate, onRemove }) {
                   maxVal={180}
                 />
               </div>
-              <div className="flex items-center gap-1.5">
-                <p className="text-[10px]" style={{ color: 'var(--color-text-muted)' }}>% FTP</p>
-                <Stepper
-                  val={block.ftpPct ?? 60}
-                  suffix="%"
-                  onDec={() => onUpdate({ ftpPct: Math.max(10, (block.ftpPct ?? 60) - 5) })}
-                  onInc={() => onUpdate({ ftpPct: Math.min(120, (block.ftpPct ?? 60) + 5) })}
-                  minW="w-10"
-                />
-                {ftp > 0 && (
-                  <span className="data-value text-[10px]" style={{ color: 'var(--color-text-muted)' }}>
-                    {Math.round((block.ftpPct ?? 60) / 100 * ftp)}w
-                  </span>
-                )}
-              </div>
+              <PctField label="% FTP" value={block.ftpPct ?? 60} ftp={ftp} onChange={v => onUpdate({ ftpPct: v })} />
             </div>
           </>
         )}
@@ -96,22 +93,8 @@ export default function BlockCard({ block, ftp, onUpdate, onRemove }) {
               </p>
             </div>
             <div className="flex items-center gap-4 flex-wrap pt-1" style={{ borderTop: '0.5px solid rgb(var(--rgb-ink) / 0.06)' }}>
-              <div className="flex items-center gap-1.5">
-                <p className="text-[10px]" style={{ color: 'var(--color-text-muted)' }}>Work % FTP</p>
-                <Stepper val={block.workFtpPct ?? 95} suffix="%"
-                  onDec={() => onUpdate({ workFtpPct: Math.max(50, (block.workFtpPct ?? 95) - 5) })}
-                  onInc={() => onUpdate({ workFtpPct: Math.min(150, (block.workFtpPct ?? 95) + 5) })}
-                  minW="w-10" />
-                {ftp > 0 && <span className="data-value text-[10px]" style={{ color: 'var(--color-text-muted)' }}>{Math.round((block.workFtpPct ?? 95) / 100 * ftp)}w</span>}
-              </div>
-              <div className="flex items-center gap-1.5">
-                <p className="text-[10px]" style={{ color: 'var(--color-text-muted)' }}>Rest % FTP</p>
-                <Stepper val={block.restFtpPct ?? 55} suffix="%"
-                  onDec={() => onUpdate({ restFtpPct: Math.max(10, (block.restFtpPct ?? 55) - 5) })}
-                  onInc={() => onUpdate({ restFtpPct: Math.min(100, (block.restFtpPct ?? 55) + 5) })}
-                  minW="w-10" />
-                {ftp > 0 && <span className="data-value text-[10px]" style={{ color: 'var(--color-text-muted)' }}>{Math.round((block.restFtpPct ?? 55) / 100 * ftp)}w</span>}
-              </div>
+              <PctField label="Work % FTP" value={block.workFtpPct ?? 95} ftp={ftp} onChange={v => onUpdate({ workFtpPct: v })} />
+              <PctField label="Rest % FTP" value={block.restFtpPct ?? 55} ftp={ftp} onChange={v => onUpdate({ restFtpPct: v })} />
             </div>
           </>
         )}
@@ -146,30 +129,9 @@ export default function BlockCard({ block, ftp, onUpdate, onRemove }) {
               </p>
             </div>
             <div className="flex items-center gap-4 flex-wrap pt-1" style={{ borderTop: '0.5px solid rgb(var(--rgb-ink) / 0.06)' }}>
-              <div className="flex items-center gap-1.5">
-                <p className="text-[10px]" style={{ color: 'var(--color-text-muted)' }}>Hard % FTP</p>
-                <Stepper val={block.hardFtpPct ?? 85} suffix="%"
-                  onDec={() => onUpdate({ hardFtpPct: Math.max(50, (block.hardFtpPct ?? 85) - 5) })}
-                  onInc={() => onUpdate({ hardFtpPct: Math.min(150, (block.hardFtpPct ?? 85) + 5) })}
-                  minW="w-10" />
-                {ftp > 0 && <span className="data-value text-[10px]" style={{ color: 'var(--color-text-muted)' }}>{Math.round((block.hardFtpPct ?? 85) / 100 * ftp)}w</span>}
-              </div>
-              <div className="flex items-center gap-1.5">
-                <p className="text-[10px]" style={{ color: 'var(--color-text-muted)' }}>Harder % FTP</p>
-                <Stepper val={block.harderFtpPct ?? 100} suffix="%"
-                  onDec={() => onUpdate({ harderFtpPct: Math.max(50, (block.harderFtpPct ?? 100) - 5) })}
-                  onInc={() => onUpdate({ harderFtpPct: Math.min(150, (block.harderFtpPct ?? 100) + 5) })}
-                  minW="w-10" />
-                {ftp > 0 && <span className="data-value text-[10px]" style={{ color: 'var(--color-text-muted)' }}>{Math.round((block.harderFtpPct ?? 100) / 100 * ftp)}w</span>}
-              </div>
-              <div className="flex items-center gap-1.5">
-                <p className="text-[10px]" style={{ color: 'var(--color-text-muted)' }}>Easy % FTP</p>
-                <Stepper val={block.easyFtpPct ?? 50} suffix="%"
-                  onDec={() => onUpdate({ easyFtpPct: Math.max(10, (block.easyFtpPct ?? 50) - 5) })}
-                  onInc={() => onUpdate({ easyFtpPct: Math.min(100, (block.easyFtpPct ?? 50) + 5) })}
-                  minW="w-10" />
-                {ftp > 0 && <span className="data-value text-[10px]" style={{ color: 'var(--color-text-muted)' }}>{Math.round((block.easyFtpPct ?? 50) / 100 * ftp)}w</span>}
-              </div>
+              <PctField label="Hard % FTP" value={block.hardFtpPct ?? 85} ftp={ftp} onChange={v => onUpdate({ hardFtpPct: v })} />
+              <PctField label="Harder % FTP" value={block.harderFtpPct ?? 100} ftp={ftp} onChange={v => onUpdate({ harderFtpPct: v })} />
+              <PctField label="Easy % FTP" value={block.easyFtpPct ?? 50} ftp={ftp} onChange={v => onUpdate({ easyFtpPct: v })} />
             </div>
           </>
         )}
@@ -194,45 +156,11 @@ export default function BlockCard({ block, ftp, onUpdate, onRemove }) {
               </p>
             </div>
             <div className="flex items-center gap-4 flex-wrap pt-1" style={{ borderTop: '0.5px solid rgb(var(--rgb-ink) / 0.06)' }}>
-              <div className="flex items-center gap-1.5">
-                <p className="text-[10px]" style={{ color: 'var(--color-text-muted)' }}>{block.type === 'ramp_up' ? 'Start' : 'Start'} % FTP</p>
-                <Stepper
-                  val={block.type === 'ramp_up' ? (block.ftpLow ?? 35) : (block.ftpHigh ?? 88)}
-                  suffix="%"
-                  onDec={() => block.type === 'ramp_up'
-                    ? onUpdate({ ftpLow: Math.max(10, (block.ftpLow ?? 35) - 5) })
-                    : onUpdate({ ftpHigh: Math.max(40, (block.ftpHigh ?? 88) - 5) })}
-                  onInc={() => block.type === 'ramp_up'
-                    ? onUpdate({ ftpLow: Math.min(80, (block.ftpLow ?? 35) + 5) })
-                    : onUpdate({ ftpHigh: Math.min(150, (block.ftpHigh ?? 88) + 5) })}
-                  minW="w-10"
-                />
-                {ftp > 0 && (
-                  <span className="data-value text-[10px]" style={{ color: 'var(--color-text-muted)' }}>
-                    {Math.round((block.type === 'ramp_up' ? (block.ftpLow ?? 35) : (block.ftpHigh ?? 88)) / 100 * ftp)}w
-                  </span>
-                )}
-              </div>
-              <span className="text-xs mt-0" style={{ color: 'var(--color-text-muted)' }}>→</span>
-              <div className="flex items-center gap-1.5">
-                <p className="text-[10px]" style={{ color: 'var(--color-text-muted)' }}>End % FTP</p>
-                <Stepper
-                  val={block.type === 'ramp_up' ? (block.ftpHigh ?? 88) : (block.ftpLow ?? 35)}
-                  suffix="%"
-                  onDec={() => block.type === 'ramp_up'
-                    ? onUpdate({ ftpHigh: Math.max(40, (block.ftpHigh ?? 88) - 5) })
-                    : onUpdate({ ftpLow: Math.max(10, (block.ftpLow ?? 35) - 5) })}
-                  onInc={() => block.type === 'ramp_up'
-                    ? onUpdate({ ftpHigh: Math.min(150, (block.ftpHigh ?? 88) + 5) })
-                    : onUpdate({ ftpLow: Math.min(80, (block.ftpLow ?? 35) + 5) })}
-                  minW="w-10"
-                />
-                {ftp > 0 && (
-                  <span className="data-value text-[10px]" style={{ color: 'var(--color-text-muted)' }}>
-                    {Math.round((block.type === 'ramp_up' ? (block.ftpHigh ?? 88) : (block.ftpLow ?? 35)) / 100 * ftp)}w
-                  </span>
-                )}
-              </div>
+              <PctField label="Start % FTP" value={block.type === 'ramp_up' ? (block.ftpLow ?? 35) : (block.ftpHigh ?? 88)} ftp={ftp}
+                onChange={v => onUpdate(block.type === 'ramp_up' ? { ftpLow: v } : { ftpHigh: v })} />
+              <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>→</span>
+              <PctField label="End % FTP" value={block.type === 'ramp_up' ? (block.ftpHigh ?? 88) : (block.ftpLow ?? 35)} ftp={ftp}
+                onChange={v => onUpdate(block.type === 'ramp_up' ? { ftpHigh: v } : { ftpLow: v })} />
             </div>
           </>
         )}
