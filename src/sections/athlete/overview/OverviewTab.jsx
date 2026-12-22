@@ -18,6 +18,7 @@ import { recoveryBaseline } from './adviceWhy'
 import WeekOverview from './WeekOverview'
 import StageWeek from './StageWeek'
 import { stageWeek, stageDetails } from './stageWeek'
+import { weekRings } from './recoveryRing'
 import { overviewHeader, fitnessSummary, weekSummary, bodySummary, todayBar } from './weekOverview'
 
 const shiftDate = (iso, days) => {
@@ -85,6 +86,7 @@ export default function OverviewTab({ homeTick = 0, todayDate, today, todayStatu
     body: bodySummary({ recoveries: recoveryHistory, today: liveRecovery, day: todayDate }),
     today: todayBar({ items: workouts[todayDate] ?? [], choice }),
     stage: stageWeek({ strip, workouts, rides, day: todayDate, ftp }),
+    rings: weekRings({ dates: strip.days.map(d => d.date), recoveries: recoveryHistory ?? {}, today: todayDate, live: liveRecovery }),
   } : null), [isToday, todayDate, seasonWeeks, races, rides, strip, seasonWeek, workouts, recoveryHistory, liveRecovery, choice, ftp])
 
   const nav = {
@@ -98,7 +100,7 @@ export default function OverviewTab({ homeTick = 0, todayDate, today, todayStatu
     <div className="space-y-4">
       {glance && (
         <WeekOverview {...glance} onOpenCalendar={onOpenCalendar} onBuildPlan={onBuildPlan} onUploadPlan={onUploadPlan}>
-          <StageWeek stage={glance.stage} details={stageDetails(glance.stage, strip)} onOpenCalendar={onOpenCalendar} />
+          <StageWeek stage={glance.stage} rings={glance.rings} details={stageDetails(glance.stage, strip)} onOpenCalendar={onOpenCalendar} />
         </WeekOverview>
       )}
       {status === 'ready' && day ? (

@@ -1,14 +1,18 @@
 import { Check, ChevronDown } from 'lucide-react'
 import { STAGE_LEGEND } from './stageWeek'
+import { ringLegend } from './recoveryRing'
+import { scoreColor } from './readiness'
 
 // This week's stage (CIQ-237): one column per day (the KEY / ABSORB tag, the profile slice,
 // the day, the session and its time) so they always line up. Each slice is coloured by the
 // session's main zone; ridden days solid, planned days the same colour lighter, today pink.
-// stage: stageWeek(); details: lines for the dropdown; onOpenCalendar.
+// Under each day, that morning's recovery ring (CIQ-238). stage: stageWeek(); rings: weekRings()
+// ({ date: recoveryRing() }) | null; details: lines for the dropdown; onOpenCalendar.
 const PLANNED_OPACITY = 0.38
 const H = 120, PHONE_H = 90, EDGE = 14, FLOOR = 6, TOP = 8
 
-export default function StageWeek({ stage, details = [], onOpenCalendar }) {
+export default function StageWeek({ stage, rings = null, details = [], onOpenCalendar }) {
+  const legend = rings ? ringLegend(rings) : null
   const max = Math.max(1, ...stage.days.map(d => d.load))
   const heightOf = (d, h) => (d.load > 0 ? Math.max(FLOOR, (d.load / max) * (h - TOP)) : FLOOR / 2)
   const label = stage.days.map(d => `${d.dow}${d.today ? ' (today)' : ''}: ${d.session ?? 'nothing'}${d.done ? ', done' : d.planned ? ', planned' : ''}${d.role ? `, ${d.role}` : ''}`).join('; ')
@@ -24,11 +28,13 @@ export default function StageWeek({ stage, details = [], onOpenCalendar }) {
             <span key={l.zone} className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm" style={{ background: `var(--zone-${l.zone})` }} />{l.label}</span>
           ))}
           {stage.plan && <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm" style={{ background: 'var(--zone-2)', opacity: PLANNED_OPACITY }} />Planned</span>}
+          {legend && <span className="flex items-center gap-1.5" data-testid="ring-legend"><Ring ring={{ score: 60, band: 'medium' }} size={14} plain />{legend}, ring fills to the score</span>}
         </div>
       </div>
       <div className="grid grid-cols-7 gap-[2px]" role="img" aria-label={`This week as a stage profile. ${label}`}>
-        {stage.days.map((d, i) => <DayColumn key={d.date} d={d} prev={stage.days[i - 1]} next={stage.days[i + 1]} heightOf={heightOf} />)}
+        {stage.days.map((d, i) => <DayColumn key={d.date} d={d} ring={rings?.[d.date] ?? null} prev={stage.days[i - 1]} next={stage.days[i + 1]} heightOf={heightOf} />)}
       </div>
+      {legend && <p className="sm:hidden text-[12px]" style={{ color: 'var(--color-text-muted)' }}>Rings: {legend}</p>}
       {!stage.plan && (
         <p className="text-[13px]" style={{ color: 'var(--color-text-muted)' }}>Build or upload a plan to see the week ahead.</p>
       )}
@@ -47,7 +53,7 @@ export default function StageWeek({ stage, details = [], onOpenCalendar }) {
   )
 }
 
-function DayColumn({ d, prev, next, heightOf }) {
+function DayColumn({ d, ring, prev, next, heightOf }) {
   const fill = d.zone ? `var(--zone-${d.zone})` : 'var(--color-line)'
   const opacity = d.done || !d.zone ? 1 : PLANNED_OPACITY
   const slice = h => {
@@ -84,7 +90,33 @@ function DayColumn({ d, prev, next, heightOf }) {
         <span className="hidden sm:flex items-center gap-1 h-4 data-value text-[13px]" style={{ color: 'var(--color-text-muted)' }}>
           {d.done && <Check size={13} strokeWidth={3} aria-label="Done" style={{ color: 'var(--color-good-text)' }} />}{d.time}
         </span>
+        {ring && <div className="pt-1"><span className="hidden sm:inline"><Ring ring={ring} size={38} /></span><span className="sm:hidden"><Ring ring={ring} size={30} /></span></div>}
       </div>
     </div>
+  )
+}
+
+// A morning's recovery: a ring filled to the score in its band's colour, the number inside;
+// an empty dashed ring with no score. plain: the legend's swatch (no number, no hover).
+const R = 16, C = 2 * Math.PI * R
+function Ring({ ring, size, plain = false }) {
+  if (ring.score == null) {
+    return (
+      <svg width={size} height={size} viewBox="0 0 40 40" role="img" aria-label="No recovery yet">
+        <title>No recovery yet</title>
+        <circle cx="20" cy="20" r={R} fill="none" stroke="var(--color-line)" strokeWidth="4" strokeDasharray="3 4" />
+      </svg>
+    )
+  }
+  const color = scoreColor(ring.score)
+  const name = plain ? null : `${ring.label}: ${ring.score}`
+  return (
+    <svg width={size} height={size} viewBox="0 0 40 40" role={plain ? undefined : 'img'} aria-label={name ?? undefined} aria-hidden={plain || undefined} data-band={ring.band}>
+      {name && <title>{name}</title>}
+      <circle cx="20" cy="20" r={R} fill="none" stroke="var(--color-bg)" strokeWidth="4" />
+      <circle cx="20" cy="20" r={R} fill="none" stroke={color.fill} strokeWidth="4" strokeLinecap="round"
+        strokeDasharray={`${(C * ring.score / 100).toFixed(1)} ${C.toFixed(1)}`} transform="rotate(-90 20 20)" />
+      {!plain && <text x="20" y="24.5" textAnchor="middle" fontSize="13" fontWeight="700" fill={color.text} className="data-value">{ring.score}</text>}
+    </svg>
   )
 }
