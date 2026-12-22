@@ -374,6 +374,37 @@ test.describe('signed in', () => {
     await expect(view).toHaveCount(0)
   })
 
+  // CIQ-244: blocks dragged into place or moved by the handle's arrow keys, and % FTP typed in.
+  test('Calendar: the workout builder reorders blocks and takes a typed % FTP', async ({ page }) => {
+    const d = new Date()
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    await page.route(`${SUPABASE}/rest/v1/workouts**`, route => route.request().method() === 'GET'
+      ? route.fulfill({ json: [{ id: 'w1', date: today, kind: 'bike', name: 'Build me', plan_id: null, key_session: false,
+        structure: { blocks: [{ id: 1, type: 'recovery', durationMin: 10, ftpPct: 55 }, { id: 2, type: 'hard', durationMin: 10, ftpPct: 95 }], totalMin: 20 } }] })
+      : route.fallback())
+    await page.goto('/athlete')
+    await page.getByRole('tab', { name: /^(Training & Racing )?Calendar$/ }).click()
+    await page.getByText('Build me').first().click()
+    const handles = page.getByRole('button', { name: /^Move / })
+    const order = () => handles.evaluateAll(els => els.map(el => el.getAttribute('aria-label').slice(5)))
+    await expect.poll(order).toEqual(['Recovery', 'Hard'])
+    // From the palette to the top of the timeline.
+    const from = page.getByRole('button', { name: /Cooldown$/ })
+    await from.scrollIntoViewIfNeeded()
+    const a = await from.boundingBox(), b = await handles.first().boundingBox()
+    await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(b.x + 40, b.y - 4, { steps: 8 })
+    await page.mouse.up()
+    await expect.poll(order).toEqual(['Cooldown', 'Recovery', 'Hard'])
+    await handles.first().press('ArrowDown')
+    await expect.poll(order).toEqual(['Recovery', 'Cooldown', 'Hard'])
+    const pct = page.getByRole('textbox', { name: '% FTP' }).last()
+    await pct.fill('137')
+    await pct.press('Enter')
+    await expect(pct).toHaveValue('137')
+  })
+
   test('Analytics', async ({ page }) => {
     await page.goto('/athlete')
     await page.getByRole('tab', { name: 'Analytics', exact: true }).click()
