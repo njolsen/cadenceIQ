@@ -170,7 +170,7 @@ export default function MonthView({ todayDate, months, dividerRefs, todayRowRef,
                                     <span className="data-value text-[10px] hidden sm:inline" style={{ color: 'var(--color-text-muted)' }}>{parseFloat(looseDay.totalDist).toFixed(1)} mi</span>
                                   )}
                                   <span className="data-value text-[10px] font-semibold" style={{ color: 'var(--color-good-text)' }}
-                                    title={looseDay.tssEstimated ? 'Estimated from duration (no power data)' : undefined}>{formatTss(looseDay.totalTSS, looseDay.tssEstimated)}<span className="hidden sm:inline"> TSS</span></span>
+                                    title={looseDay.tssMethod ?? undefined}>{formatTss(looseDay.totalTSS, looseDay.tssEstimated)}<span className="hidden sm:inline"> TSS</span></span>
                                 </div>
                               </div>
                             )}

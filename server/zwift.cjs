@@ -12,7 +12,7 @@ const ZWIFT_DIR = path.join(os.homedir(), 'Documents', 'Zwift', 'Activities')
 const cache = new Map()
 
 async function parseFitFile(filePath, ftp, rideLoad) {
-  const cacheKey = `${filePath}|${ftp}`
+  const cacheKey = `${filePath}|${JSON.stringify(ftp)}`
   if (cache.has(cacheKey)) return cache.get(cacheKey)
   let buf
   try { buf = fs.readFileSync(filePath) } catch { return null }

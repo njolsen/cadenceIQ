@@ -111,14 +111,15 @@ async function readAll(query) {
 }
 
 // One rider's daily_metrics, recomputed from every saved ride in the window and scored at the
-// profile's FTP. `end` is today's date. → number of days stored.
-async function refreshMetrics(db, userId, ftp, end) {
+// profile's FTP (rides without power from heart rate at its threshold heart rate, CIQ-243).
+// `end` is today's date. → number of days stored.
+async function refreshMetrics(db, userId, ftp, end, thresholdHr = null) {
   const { ACTIVITY_COLUMNS } = await import('../../src/lib/activityRows.js')
   const { pmcFromRows, historyStart } = await import('../../src/lib/pmc.js')
   const start = historyStart(end)
   const rows = await readAll(() => db.from('activities').select(ACTIVITY_COLUMNS)
     .eq('user_id', userId).gte('date', start).lte('date', end).order('start_time').order('id'))
-  const series = pmcFromRows(rows, ftp, end)
+  const series = pmcFromRows(rows, { ftp, thresholdHr }, end)
   const computedAt = new Date().toISOString()
   await upsertChunks(db, 'daily_metrics',
     series.map(p => ({ ...p, user_id: userId, ftp, computed_at: computedAt })), 'user_id,date')
@@ -129,12 +130,12 @@ async function refreshMetrics(db, userId, ftp, end) {
 }
 
 async function refreshAllMetrics(db, end) {
-  const { data: profiles, error } = await db.from('profiles').select('id, ftp')
+  const { data: profiles, error } = await db.from('profiles').select('id, ftp, threshold_hr')
   if (error) throw new Error('Could not read profiles')
   let failures = 0
   for (const p of profiles) {
     try {
-      await refreshMetrics(db, p.id, p.ftp ?? null, end)
+      await refreshMetrics(db, p.id, p.ftp ?? null, end, p.threshold_hr ?? null)
     } catch (err) {
       failures++
       console.error(`metrics: failed: ${String(err.message).slice(0, 200)}`)

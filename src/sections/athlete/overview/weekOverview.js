@@ -8,6 +8,7 @@
 import { morningScore, morningLow } from './morningCheckIn'
 import { SCORE_GOOD, SCORE_MEDIUM } from './readiness'
 import { addDays, pmcSeries } from '../../../lib/pmc'
+import { loadEstimates, estimateText, estimateHint } from '../../../lib/tss'
 import { nextRace } from '../../../lib/races'
 import { workoutSegments } from '../calendar/workout-builder/workoutMath'
 import { plannedWorkout, minutesText } from './todayPlan'
@@ -65,7 +66,8 @@ export function fitnessSummary({ rides = [], day, seasonWeek = null }) {
   const dip = change <= -FITNESS_STEP
   const answer = change >= FITNESS_STEP ? 'Yes, rising' : dip ? (plannedDip(seasonWeek) ? 'Dipping, as planned' : 'Dipping') : 'Holding steady'
   const from = addDays(day, -41)
-  const estimated = rides.some(r => r.date >= from && r.date <= day && (r.est_tss || 0) > 0 && r.tss_estimated)
+  const counts = loadEstimates(rides.filter(r => r.date >= from && r.date <= day))
+  const estimated = counts.hr + counts.time > 0
   const signed = `${change > 0 ? '+' : ''}${change}`
   return {
     state: 'ok', answer, sub: `Fitness ${Math.round(ctl)} · ${signed} this week${estimated ? ' · estimated' : ''}`,
@@ -74,7 +76,7 @@ export function fitnessSummary({ rides = [], day, seasonWeek = null }) {
       'Fitness is your average daily training load over the last 6 weeks.',
       `Today ${Math.round(ctl)}, ${signed} on a week ago, ${Math.round(points[0].ctl)} eight weeks ago.`,
       ...(dip && plannedDip(seasonWeek) ? ['Your plan eases off this week, so a dip is expected: it lets the work sink in.'] : []),
-      ...(estimated ? ['Some rides had no power or no FTP, so their load is estimated from ride time.'] : []),
+      ...(estimated ? [estimateText(counts), ...(estimateHint(counts) ? [estimateHint(counts)] : [])] : []),
     ],
   }
 }

@@ -52,8 +52,8 @@ export default function AnalyticsSection({ embedded = false, initialTab = 'Load'
   }, [userId])
 
   // Rides keep showing while they load again (a new FTP or an import).
-  const rides = useLoad(`${userId}|${profile.ftp}|${reloadKey}`,
-    () => loadRides(userId, historyStart(today), today, profile.ftp), { keep: true })
+  const rides = useLoad(`${userId}|${profile.ftp}|${profile.thresholdHr}|${reloadKey}`,
+    () => loadRides(userId, historyStart(today), today, { ftp: profile.ftp, thresholdHr: profile.thresholdHr }), { keep: true })
   const activities  = useMemo(() => (rides.value ? Object.values(rides.value.byDate).flat() : []), [rides.value])
   const ridesStatus = rides.status === 'ready' ? rides.value.status : rides.status === 'error' ? 'error' : 'loading' // 'loading' | 'ready' | 'saved' | 'error'
 
@@ -114,7 +114,7 @@ export default function AnalyticsSection({ embedded = false, initialTab = 'Load'
           {ridesStatus !== 'ready' && !NO_RIDES.includes(activeTab) && (
             <div className="mb-4"><RidesStatus status={ridesStatus} onRetry={() => setReloadKey(k => k + 1)} /></div>
           )}
-          {activeTab === 'Load'        && <LoadTab        pmc={pmc ?? []} range={range} ctlTarget={ctlTarget} />}
+          {activeTab === 'Load'        && <LoadTab        pmc={pmc ?? []} range={range} ctlTarget={ctlTarget} rides={activities} />}
           {activeTab === 'Performance' && <PerformanceTab activities={activities} range={range} profile={profile} today={today} />}
           {activeTab === 'Health'      && <HealthTab      days={health} range={range} today={today} onRetry={() => setHealthKey(k => k + 1)} />}
           {activeTab === 'Journal'     && <ReadinessJournal userId={userId} activities={activities} today={today} timeOffPlan={timeOffPlan} />}

@@ -70,7 +70,7 @@ async function rideFromFit(buf, { ftp, rideLoad, timezone }) {
   const avgPower  = s.avg_power || 0
   // Many devices (Zwift included) don't write NP to the session — compute it from the records
   const normPower = s.normalized_power || computeNP(data.records || []) || avgPower
-  const load = rideLoad({ seconds: movingSecs, normalizedPower: normPower, ftp })
+  const load = rideLoad({ seconds: movingSecs, normalizedPower: normPower, ftp, avgHr: s.avg_heart_rate || null })
   // Best 1 / 5 / 8 / 20-minute power from the records (CIQ-146), when the ride has power.
   const { perSecond, bestEfforts } = await loadEfforts()
   const efforts = bestEfforts(perSecond((data.records || [])
@@ -99,6 +99,7 @@ async function rideFromFit(buf, { ftp, rideLoad, timezone }) {
     normalized_power: normPower && normPower !== avgPower ? normPower : null,
     est_tss: load.tss,
     tss_estimated: load.tssEstimated,
+    tss_method: load.tssMethod,
     intensity_factor: load.intensityFactor,
     best_efforts: efforts,
     device: platformName(platform),

@@ -58,3 +58,17 @@ describe('best efforts', () => {
     expect(rowToActivity(ride, 250).best_efforts).toBeNull()
   })
 })
+
+describe('rides without power, scored from heart rate (CIQ-243)', () => {
+  const row = { source: 'garmin', external_id: '9', date: '2026-12-20', moving_time_s: 5400, avg_hr: 136, avg_power: null, normalized_power: null }
+  it('uses the threshold heart rate when given, else the ride time', () => {
+    const hr = rowToActivity(row, { ftp: 250, thresholdHr: 170 })
+    expect(hr).toMatchObject({ est_tss: 96, tss_estimated: true, tss_method: 'hr' })
+    expect(rowToActivity(row, 250)).toMatchObject({ tss_estimated: true, tss_method: 'time' })
+    expect(rowToActivity({ ...row, avg_hr: null }, { ftp: 250, thresholdHr: 170 }).tss_method).toBe('time')
+  })
+  it('gives the same score as the shared formula', () => {
+    const load = rideLoad({ seconds: 5400, avgHr: 136, thresholdHr: 170 })
+    expect(rowToActivity(row, { ftp: null, thresholdHr: 170 }).est_tss).toBe(load.tss)
+  })
+})

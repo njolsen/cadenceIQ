@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom'
-import { formatTss } from '../../lib/tss'
+import { formatTss, TSS_METHOD_TEXT } from '../../lib/tss'
 import { stravaActivityId, stravaActivityUrl, VIEW_ON_STRAVA } from '../../lib/strava'
 import { sourcesLabel } from '../../lib/garmin'
 import { supabase } from '../../services/supabase'
@@ -139,7 +139,7 @@ export default function ActivityDetailModal({ day, ftp, onClose, onBikeChange })
               <StatRow label="Avg Power"         value={act.avg_power || null} unit=" W" />
               <StatRow label="Normalized Power"  value={act.normalized_power || null} unit=" W" />
               <StatRow label="Intensity Factor"  value={act.intensity_factor ? `${act.intensity_factor}${ftp ? ` · at FTP ${ftp}` : ''}` : null} />
-              <StatRow label={act.tss_estimated ? 'TSS (estimated, no power)' : 'TSS'}
+              <StatRow label={act.tss_estimated ? `TSS (${TSS_METHOD_TEXT[act.tss_method] ?? TSS_METHOD_TEXT.time})` : 'TSS'}
                 value={act.est_tss ? formatTss(act.est_tss, act.tss_estimated) : null} />
               <StatRow label="Avg Heart Rate"    value={act.heart_rate || null} unit=" bpm" />
               <StatRow label="Max Heart Rate"    value={act.max_hr || null} unit=" bpm" />

@@ -8,6 +8,7 @@ import {
   CartesianGrid,
 } from 'recharts'
 import { tint } from '../../lib/colors'
+import { loadEstimates, estimateText, estimateHint } from '../../lib/tss'
 import CiqTooltip from './CiqTooltip'
 import KpiTile from './KpiTile'
 import EmptyChart from './EmptyChart'
@@ -20,7 +21,7 @@ const shortDate = iso => new Date(`${iso}T12:00:00`).toLocaleDateString(undefine
 
 // Fitness / fatigue / form (CTL / ATL / TSB) and weekly TSS. ctlTarget: the plan's target CTL
 // path (CIQ-184): drawn over the fitness line through race day, with today's gap to it.
-export default function LoadTab({ pmc, range, ctlTarget = null }) {
+export default function LoadTab({ pmc, range, ctlTarget = null, rides = [] }) {
   const [show, setShow] = useState({ ctl: true, atl: true, tsb: true, path: true })
   const toggle = k => setShow(s => ({ ...s, [k]: !s[k] }))
 
@@ -34,6 +35,13 @@ export default function LoadTab({ pmc, range, ctlTarget = null }) {
       .map(p => ({ date: p.date, label: dayLabel(p.date), path: Math.round(p.path) }))
     return [...shown, ...ahead]
   }, [pmcData, ctlTarget])
+
+  // How the load of the rides shown was worked out, when some had no power (CIQ-243).
+  const estimates = useMemo(() => {
+    const from = pmcData[0]?.date
+    const counts = loadEstimates(from ? rides.filter(r => r.date >= from) : [])
+    return { text: estimateText(counts), hint: estimateHint(counts) }
+  }, [rides, pmcData])
 
   const today       = pmcData[pmcData.length - 1]        ?? {}
   const monthAgo    = pmcData[pmcData.length - 29]       ?? {}
@@ -66,6 +74,11 @@ export default function LoadTab({ pmc, range, ctlTarget = null }) {
         <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
           <div className="min-w-0">
             <p className="section-title">Performance management chart</p>
+            {estimates.text && (
+              <p className="text-[12px]" data-testid="load-estimates" style={{ color: 'var(--color-text-muted)' }}>
+                {estimates.text}{estimates.hint ? ` ${estimates.hint}` : ''}
+              </p>
+            )}
             {ctlTarget && (
               <p className="text-[12px]" style={{ color: 'var(--color-text-muted)' }}>
                 Target CTL <span className="data-value">{ctlTarget.target}</span> by {shortDate(ctlTarget.peakDate)}, about <span className="data-value">{Math.round(ctlTarget.raceCtl)}</span> on race day ({shortDate(ctlTarget.raceDate)}){gap ? `: today ${gap.text}` : ''}

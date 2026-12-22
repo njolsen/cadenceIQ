@@ -69,3 +69,15 @@ describe('extendTo', () => {
     ext.forEach((p, i) => expect(Math.abs(p.ctl - full[i].ctl)).toBeLessThanOrEqual(0.02))
   })
 })
+
+describe('pmcFromRows with a threshold heart rate (CIQ-243)', () => {
+  it('scores rides without power from heart rate, like the app', () => {
+    const rows = [{ source: 'garmin', external_id: '1', date: '2026-12-20', start_time: '2026-12-20T15:00:00Z', moving_time_s: 3600, avg_hr: 153 }]
+    const scoring = { ftp: 250, thresholdHr: 170 }
+    const byHr = pmcFromRows(rows, scoring, '2026-12-20')
+    const byTime = pmcFromRows(rows, 250, '2026-12-20')
+    expect(byHr.at(-1).tss).toBe(81) // 1 h × (153 / 170)² × 100
+    expect(byTime.at(-1).tss).toBe(52)
+    expect(byHr).toEqual(pmcSeries(mergeActivities(rows.map(r => rowToActivity(r, scoring))), '2026-12-20'))
+  })
+})

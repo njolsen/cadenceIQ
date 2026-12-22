@@ -2,6 +2,7 @@ import { supabase } from './supabase'
 import { toIsoDate } from '../lib/dates'
 import { activityRow, rowToActivity, ACTIVITY_COLUMNS } from '../lib/activityRows'
 import { mergeActivities } from '../lib/mergeActivities'
+import { scoringWith } from '../lib/tss'
 import { fetchActivities } from './activitiesApi'
 import { addDays } from '../lib/pmc'
 import { SUGGEST_DAYS } from '../lib/ftpEstimate'
@@ -122,14 +123,16 @@ function byDate(activities) {
 //   status 'ready': everything is in; 'saved': signed in but the API machine couldn't be
 //   reached, so only rides already saved are shown (new Zwift / Whoop rides are missing).
 // Throws when nothing can be loaded.
-export async function loadRides(userId, start, end, ftp) {
+// scoring: the FTP or { ftp, thresholdHr } (rides without power from heart rate, CIQ-243).
+export async function loadRides(userId, start, end, scoring) {
+  const { ftp, thresholdHr } = scoringWith(scoring)
   if (!inDb(userId)) {
-    const data = await fetchActivities(start, end, ftp)
+    const data = await fetchActivities(start, end, ftp, thresholdHr)
     return { byDate: data.byDate || {}, ftp: data.meta?.ftp ?? null, status: 'ready' }
   }
   const synced = await syncLocalRides(userId, ftp).then(() => true, () => false)
   const rows = await readRows(start, end)
-  const rides = mergeActivities(rows.map(r => rowToActivity(r, ftp)))
+  const rides = mergeActivities(rows.map(r => rowToActivity(r, { ftp, thresholdHr })))
   return { byDate: byDate(rides), ftp: ftp ?? null, status: synced ? 'ready' : 'saved' }
 }
 

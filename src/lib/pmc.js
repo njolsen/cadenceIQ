@@ -60,9 +60,10 @@ export function pmcSeries(activities, end) {
 }
 
 // Saved `activities` rows → the series, exactly as the app computes it from loaded rides:
-// each row scored at `ftp`, rides recorded by several sources counted once.
-export function pmcFromRows(rows, ftp, end) {
-  return pmcSeries(mergeActivities(rows.map(r => rowToActivity(r, ftp))), end)
+// each row scored at `scoring` (the FTP or { ftp, thresholdHr }, CIQ-243), rides recorded
+// by several sources counted once.
+export function pmcFromRows(rows, scoring, end) {
+  return pmcSeries(mergeActivities(rows.map(r => rowToActivity(r, scoring))), end)
 }
 
 // A stored series carried forward to `end` with rest days (no load), so today's values show

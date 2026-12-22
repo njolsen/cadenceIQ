@@ -2,8 +2,9 @@ import { apiFetch, retryAfterSeconds } from './apiFetch'
 // Requests go through the Vite dev-server proxy → Express on :3001
 // In production, set up a real reverse proxy (nginx, etc.)
 
-export async function fetchActivities(startDate, endDate, ftp) {
+export async function fetchActivities(startDate, endDate, ftp, thresholdHr = null) {
   const params = new URLSearchParams(ftp ? { ftp } : {})
+  if (thresholdHr) params.set('hr', thresholdHr)
   if (startDate) params.set('start', startDate)
   if (endDate)   params.set('end', endDate)
   const r = await apiFetch(`/api/activities?${params}`)

@@ -60,7 +60,16 @@ describe('fitnessSummary', () => {
     const mixed = [...measured, { date: DAY, est_tss: 50, tss_estimated: true }]
     const f = fitnessSummary({ rides: mixed, day: DAY })
     expect(f.sub).toMatch(/· estimated$/)
-    expect(f.details.join(' ')).toMatch(/estimated from ride time/)
+    expect(f.details.join(' ')).toMatch(/1 ride without power, from ride time/)
+  })
+
+  it('says when recent load came from heart rate, and asks for a threshold only when it would help (CIQ-243)', () => {
+    const measured = ridesEvery(60, 80).map(r => ({ ...r, tss_estimated: false }))
+    const hr = fitnessSummary({ rides: [...measured, { date: DAY, est_tss: 70, tss_estimated: true, tss_method: 'hr', heart_rate: 140 }], day: DAY })
+    expect(hr.details.join(' ')).toMatch(/from heart rate\./)
+    expect(hr.details.join(' ')).not.toMatch(/threshold heart rate/)
+    const time = fitnessSummary({ rides: [...measured, { date: DAY, est_tss: 50, tss_estimated: true, tss_method: 'time', heart_rate: 138 }], day: DAY })
+    expect(time.details.join(' ')).toMatch(/Add your threshold heart rate/)
   })
   it('explains fitness, today, the change and the 8-week start in Details', () => {
     const [what, numbers] = fitnessSummary({ rides: ridesEvery(60, 80), day: DAY }).details

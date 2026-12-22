@@ -257,7 +257,7 @@ function mapActivity(summary, { samples, ftp, rideLoad, efforts = null }) {
   const moving  = Math.round(a.movingDurationInSeconds || seconds)
   const { np, avg } = normalizedPower(samples)
   const avgPower = Math.round(a.averagePowerInWatts || avg || 0)
-  const load = rideLoad({ seconds: moving, normalizedPower: np || null, avgPower: avgPower || null, ftp })
+  const load = rideLoad({ seconds: moving, normalizedPower: np || null, avgPower: avgPower || null, ftp, avgHr: a.averageHeartRateInBeatsPerMinute || null })
   const offset = Number(a.startTimeOffsetInSeconds) || 0
   return {
     id:               `garmin_${id}`,
@@ -283,6 +283,7 @@ function mapActivity(summary, { samples, ftp, rideLoad, efforts = null }) {
     normalized_power: np,
     est_tss:          load.tss,
     tss_estimated:    load.tssEstimated,
+    tss_method:       load.tssMethod,
     intensity_factor: load.intensityFactor,
     trainer:          INDOOR.has(type),
     device:           a.deviceName ? String(a.deviceName).slice(0, 80) : null, // Garmin's attribution names it

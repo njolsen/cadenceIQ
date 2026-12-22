@@ -63,10 +63,12 @@ function fmtTime(s) {
 }
 
 // A saved row → the API shape the screens use, scored at the athlete's current FTP (so an
-// FTP change rescores every ride, exactly as the API would: same rideLoad()).
-export function rowToActivity(r, ftp) {
+// FTP change rescores every ride, exactly as the API would: same rideLoad()). `scoring` is
+// the FTP or { ftp, thresholdHr }: a ride without power is scored from its heart rate at
+// the threshold heart rate, else from its time (CIQ-243, `tss_method`).
+export function rowToActivity(r, scoring) {
   const seconds = r.moving_time_s || 0
-  const load = rideLoad({ seconds, normalizedPower: r.normalized_power, avgPower: r.avg_power, ftp })
+  const load = rideLoad({ seconds, normalizedPower: r.normalized_power, avgPower: r.avg_power, ftp: scoring, avgHr: r.avg_hr })
   return {
     id:               `${r.source}_${r.external_id}`,
     source:           r.source,
@@ -95,6 +97,7 @@ export function rowToActivity(r, ftp) {
     workout_id:       r.workout_id ?? null,        // the planned workout it was ridden from (CIQ-210)
     est_tss:          load.tss,
     tss_estimated:    load.tssEstimated,
+    tss_method:       load.tssMethod,
     intensity_factor: load.intensityFactor,
   }
 }
