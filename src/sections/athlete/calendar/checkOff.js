@@ -41,3 +41,8 @@ export const MOBILITY_SUGGESTIONS = [
 ]
 
 export const MOBILITY_NAME = 'PT and mobility'
+
+// A key session (CIQ-246): the week's ride that matters, starred by a plan or by the rider.
+export function toggleKey({ keySession, ...item }) {
+  return keySession ? item : { ...item, keySession: true }
+}
