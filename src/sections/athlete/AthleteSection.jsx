@@ -6,7 +6,7 @@ import { useProfile } from '../../context/ProfileContext'
 import { useAuth } from '../../context/AuthContext'
 import { useStrava } from '../../context/StravaContext'
 import { loadSeason, saveSeasonDates, saveSeasonPlan, startNextSeason, addRace, updateRace, removeRace } from '../../services/seasonApi'
-import { loadWorkouts, addWorkout, updateWorkout, removeWorkout } from '../../services/workoutsApi'
+import { loadWorkouts, addWorkout, updateWorkout, removeWorkout, removeWorkouts } from '../../services/workoutsApi'
 import { createPlan, loadActivePlan, removePlan, saveCtlTarget, savePlanWeeks } from '../../services/plansApi'
 import PlanFileGuide from './calendar/PlanFileGuide'
 import CalendarHeader from './calendar/CalendarHeader'
@@ -255,6 +255,12 @@ export default function AthleteSection() {
     setWorkouts(prev => ({ ...prev, [date]: (prev[date] ?? []).filter(w => w.id !== id) }))
     return true
   })
+  // Clear week (CIQ-223): the chosen planned items, in one delete. → true | undefined
+  const handleClearWorkouts = ids => saveData(async () => {
+    await removeWorkouts(userId, ids)
+    setWorkouts(prev => Object.fromEntries(Object.entries(prev).map(([d, items]) => [d, items.filter(w => !ids.includes(w.id))])))
+    return true
+  })
   // Remove plan (CIQ-85, CIQ-213): its sessions from today on go (from tomorrow once today's is
   // ridden, planRemoval()), earlier ones stay. → true | undefined
   const handleRemovePlan = () => saveData(async () => {
@@ -422,6 +428,7 @@ export default function AthleteSection() {
             onAddWorkout={handleAddWorkout}
             onUpdateWorkout={handleUpdateWorkout}
             onRemoveWorkout={handleRemoveWorkout}
+            onClearWorkouts={handleClearWorkouts}
             booked={calendars.booked}
             onActivitySelect={day => setActivityModal(day)}
             onActivitiesChanged={refreshActivities}

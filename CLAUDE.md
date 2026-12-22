@@ -309,6 +309,8 @@ src/
         MonthView.jsx         continuous-scroll month grid, context menu, copy/paste, Plan tags on plan sessions
         CalendarHeader.jsx    the calendar's compact header (CIQ-101): one line + the season's week strip, Details opens the arc, season plan and plan bar
         PlanBox.jsx           the training plan's line under the season's weeks (CIQ-121, one line since CIQ-225): the plan's name, its week, Built in CadenceIQ / Uploaded · <file>, the next key session, Remove plan (CIQ-213, `RemovePlan.jsx`: how many upcoming sessions go, done ones stay; `planRemoval()` in `planProgress.js`: from today, or tomorrow once today's session is ridden); or Build my plan / Upload my plan
+        useDragDay.js, DragGhost.jsx  drag a planned item to another day by mouse, or touch after a hold (CIQ-223; `DRAG`); races and done items stay put
+        ClearWeek.jsx, weekEdit.js  Clear week (the Total column, or the day's list): deletes the week's planned bike / gym / mobility / rest items that aren't done, after a confirm that lists them; `removeWorkouts()`
         PlanBar.jsx           the active training plan, in the header's Details: phase, week n of N, TSS vs target, next key session, the target CTL (set / change, CIQ-184)
         TargetCtlField.jsx    the target CTL field: suggestion, Use N, No target, the path and its ramp (CIQ-184; plan bar and the plan's Add step)
         SeasonWeekTag.jsx     the season plan's block and target TSS in a week's Total column (CIQ-36)
@@ -417,6 +419,7 @@ supabase/tests/rls_groups.sql    what group members can and can't see of each ot
 | Time off: the estimate, the check-in, how the plan changes around it | `overview/timeOff.js`, `overview/planAdjust.js` (constants at the top), `athlete/useTimeOff.js`, `overview/TimeOffPlan.jsx` |
 | Saving a day's schedule / modifiers | `services/scheduleApi.js`, `handleSaveToday` in `AthleteSection.jsx` |
 | Calendar grid rendering | `calendar/MonthView.jsx` |
+| Dragging items between days, clearing a week | `calendar/useDragDay.js` (`DRAG`), `calendar/weekEdit.js` (what Clear week may delete), `ClearWeek.jsx`, `handleClearWorkouts` in `AthleteSection.jsx` |
 | What happens when you add something to a day | `calendar/DayAddModal.jsx` → `calendar/forms/*` |
 | PT and mobility items, ticking off gym / mobility | `calendar/checkOff.js`, `calendar/DoneTick.jsx`, `forms/MobilityForm.jsx`, `onToggleDone` in `WeeklyCalendar.jsx` / `MonthView.jsx`; they stay on time-off days (`planAdjust.js` clears only bike and gym) |
 | Structured workout editor | `calendar/workout-builder/` |
