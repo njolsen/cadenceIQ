@@ -423,6 +423,30 @@ test.describe('signed in', () => {
   })
 
   // CIQ-244: blocks dragged into place or moved by the handle's arrow keys, and % FTP typed in.
+  test('Calendar: star a ride as a key session', async ({ page }) => {
+    const d = new Date()
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    const row = { id: 'k1', date: today, kind: 'bike', name: 'Star me', plan_id: null, key_session: false,
+      structure: { blocks: [{ id: 1, type: 'recovery', durationMin: 60, ftpPct: 60 }], totalMin: 60 } }
+    const saved = []
+    await page.route(`${SUPABASE}/rest/v1/workouts**`, route => {
+      if (route.request().method() === 'GET') return route.fulfill({ json: [row] })
+      if (route.request().method() !== 'PATCH') return route.fallback()
+      saved.push(route.request().postDataJSON())
+      return route.fulfill({ json: { ...row, ...saved.at(-1) } })
+    })
+    await page.goto('/athlete')
+    await page.getByRole('tab', { name: /^(Training & Racing )?Calendar$/ }).click()
+    await page.getByText('Star me').last().click()
+    const star = page.getByRole('button', { name: 'Key session' })
+    await star.click()
+    await expect(star).toHaveAttribute('aria-pressed', 'true')
+    expect(saved.at(-1).key_session).toBe(true)
+    await page.getByRole('button', { name: '✕' }).first().click()
+    await expect(page.getByTitle('Key session', { exact: true })).toContainText('★')
+    await page.screenshot({ path: `test-results/key-${test.info().project.name}.png` })
+  })
+
   test('Calendar: the workout builder reorders blocks and takes a typed % FTP', async ({ page }) => {
     const d = new Date()
     const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`

@@ -226,16 +226,16 @@ export default function MonthView({ todayDate, months, dividerRefs, todayRowRef,
                                   title={cleared ? 'Cleared for time off' : easedTo ? `Eased for time off: ${easedTo}` : undefined}
                                   onClick={e => { e.stopPropagation(); onDaySelectItem(dateStr, w.id) }}
                                   onContextMenu={menu}>
-                                  <div className="flex items-center gap-1.5 min-w-0">
+                                  <div className="flex items-center gap-0.5 sm:gap-1.5 min-w-0">
                                     {isCheckable(w) && onToggleDone && !cleared
                                       ? <DoneTick done={w.done} label={label} size={13} onToggle={() => onToggleDone(dateStr, w)} />
                                       : <SportIcon type={w.type} size={12} color={color} />}
                                     <span className="text-xs font-medium truncate min-w-0" style={{ color, textDecoration: cleared ? 'line-through' : undefined }}>{label}</span>
-                                    {w.planId && (
-                                      <span className="ml-auto shrink-0 hidden sm:inline text-[11px] font-semibold px-1 rounded"
+                                    {(w.planId || w.keySession) && (
+                                      <span className={`ml-auto shrink-0 ${w.keySession && !w.planId ? '' : 'hidden sm:inline '}text-[11px] font-semibold sm:px-1 rounded`}
                                         style={{ color: 'var(--color-text-muted)', backgroundColor: 'rgb(var(--rgb-ink) / 0.06)' }}
-                                        title={w.keySession ? 'Key session from your training plan' : 'From your training plan'}>
-                                        {w.keySession ? '★ Plan' : 'Plan'}
+                                        title={!w.planId ? 'Key session' : w.keySession ? 'Key session from your training plan' : 'From your training plan'}>
+                                        {w.planId ? (w.keySession ? '★ Plan' : 'Plan') : <>★<span className="hidden sm:inline"> Key</span></>}
                                       </span>
                                     )}
                                   </div>

@@ -7,7 +7,8 @@ import GymForm, { GYM_ACCENT } from './forms/GymForm'
 import PlanForm from './forms/PlanForm'
 import MobilityForm from './forms/MobilityForm'
 import DoneTick from './DoneTick'
-import { checkLabel, isCheckable, toggleDone } from './checkOff'
+import KeyToggle from './KeyToggle'
+import { checkLabel, isCheckable, toggleDone, toggleKey } from './checkOff'
 import WorkoutBuilder from './workout-builder/WorkoutBuilder'
 import RideItButton from '../../../components/ride/RideItButton'
 import { rideable, startRide } from '../../../lib/ride/ride'
@@ -30,6 +31,7 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
   const [editGymItem, setEditGymItem] = useState(null)
   const [editMobilityItem, setEditMobilityItem] = useState(null)
   const [modalContextMenu, setModalContextMenu] = useState(null)
+  const [newKey, setNewKey] = useState(false) // the star on a ride not saved yet
 
   useEffect(() => {
     if (!modalContextMenu) return
@@ -345,13 +347,14 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
 
         {/* Bike: WorkoutBuilder inside modal — parent onSave handles close */}
         {mode === 'bike' && (
-          <div className="p-4">
+          <div className="p-4 flex flex-col gap-4">
+            <KeyToggle on={newKey} onToggle={() => setNewKey(k => !k)} />
             <WorkoutBuilder
               dateStr={date}
               existing={null}
               ftp={athleteFtp}
               onClose={() => onSetMode('pick')}
-              onSave={w => onSave({ ...w, type: 'bike', name: w.name || 'Bike workout' })}
+              onSave={w => onSave({ ...w, type: 'bike', name: w.name || 'Bike workout', ...(newKey && { keySession: true }) })}
             />
           </div>
         )}
@@ -364,6 +367,12 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
             <div className="p-4 flex flex-col gap-4">
               {/* An FTP test, today or done (CIQ-138): enter the result here too */}
               {isFtpTest(bikeItem.name) && date <= todayIso() && <FtpTestResult title={bikeItem.name} rides={dayRides} />}
+              {/* Saved at once, apart from the builder's Save */}
+              <KeyToggle on={bikeItem.keySession} onToggle={() => {
+                const next = toggleKey(bikeItem)
+                onUpdateWorkout(next)
+                if (editBikeItem) setEditBikeItem(next)
+              }} />
               <WorkoutBuilder
                 dateStr={date}
                 existing={bikeItem}
