@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { isCheckable, toggleDone, checkLabel } from './checkOff'
+import { isCheckable, toggleDone, checkLabel, toggleKey } from './checkOff'
 
 describe('checking off gym and mobility sessions', () => {
   it('only gym and mobility items can be ticked', () => {
@@ -20,5 +20,13 @@ describe('checking off gym and mobility sessions', () => {
     expect(checkLabel(item, '2026-12-21', '2026-12-21')).toBe('To do')
     expect(checkLabel({ ...item, done: true }, '2026-12-20', '2026-12-21')).toBe('Done')
     expect(checkLabel({ type: 'bike' }, '2026-12-21', '2026-12-21')).toBe(null)
+  })
+})
+
+describe('toggleKey', () => {
+  it('stars a ride as a key session, and takes the star off', () => {
+    const ride = { id: 'a', type: 'bike', name: 'Long ride' }
+    expect(toggleKey(ride)).toEqual({ ...ride, keySession: true })
+    expect(toggleKey({ ...ride, keySession: true })).toEqual(ride)
   })
 })
