@@ -34,12 +34,12 @@ export default function RideView({ workout, onClose }) {
   const labTest = useLoad(`ride-test|${user?.id ?? ''}`, () => loadRideTest(user?.id))
   const thr = labTest.status === 'ready' ? rideThresholds(labTest.value) : null
   const ftp = profile.ftp > 0 ? profile.ftp : null
-  const { thresholdHr, maxHr, zones: powerZones } = profile
+  const { thresholdHr, maxHr, hrZoneCuts, zones: powerZones } = profile
   const zones = useMemo(() => ({
     power: ftp ? powerZones : null,
-    hr: hrZones({ thresholdHr, maxHr })?.zones ?? null,
+    hr: hrZones({ thresholdHr, maxHr, hrZoneCuts })?.zones ?? null,
     lt: thr,
-  }), [ftp, powerZones, thresholdHr, maxHr, thr])
+  }), [ftp, powerZones, thresholdHr, maxHr, hrZoneCuts, thr])
   const ride = useRide(workout, ftp, zones)
   const riding = ride.started && !ride.done
   const suggested = workout.openEnded

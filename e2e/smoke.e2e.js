@@ -841,3 +841,17 @@ for (const [tier, name] of [['free', 'Free'], ['base', 'Base'], ['peak', 'Peak']
     })
   })
 }
+
+// CIQ-232: the rider's own heart rate zones in the Profile drawer, and back to the worked-out ones.
+test('own heart rate zones', async ({ page }) => {
+  await page.goto('/athlete')
+  await page.getByRole('button', { name: 'Your menu' }).click()
+  await page.getByRole('button', { name: 'Profile', exact: true }).click()
+  await expect(page.getByText('From your threshold heart rate')).toBeVisible()
+  await page.getByRole('button', { name: 'Set my own' }).click()
+  await expect(page.getByText('Your own zones')).toBeVisible()
+  await page.getByLabel('Z2 to').fill('155')
+  await expect(page.getByLabel('Z3 from')).toHaveValue('156')
+  await page.getByRole('button', { name: 'Reset to threshold HR' }).click()
+  await expect(page.getByText('From your threshold heart rate')).toBeVisible()
+})
