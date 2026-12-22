@@ -509,6 +509,8 @@ export default function AthleteSection() {
           seasonWeeks={plan.weeks}
           recoveryHistory={recoveryHistory}
           onOpenCalendar={() => setActiveTab('Training & Racing Calendar')}
+          onBuildPlan={openBuildPlan}
+          onUploadPlan={() => setShowPlanUpload(true)}
           onOpenAnalytics={tab => { setAnalyticsTab(tab); setActiveTab('Analytics') }}
           onAddWorkout={handleAddWorkout}
           onRemoveWorkout={handleRemoveWorkout}

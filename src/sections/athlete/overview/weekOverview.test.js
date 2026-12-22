@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { overviewHeader, fitnessSummary, weekSummary, bodySummary, todayBar, FITNESS_MIN_DAYS } from './weekOverview'
+import { overviewHeader, fitnessSummary, weekSummary, weekType, sessionPurpose, bodySummary, todayBar, FITNESS_MIN_DAYS } from './weekOverview'
 import { addDays } from '../../../lib/pmc'
 
 const DAY = '2026-12-22' // a Tuesday
@@ -69,30 +69,80 @@ describe('fitnessSummary', () => {
   })
 })
 
+const wk = (start, extra) => ({ start, end: addDays(start, 6), label: 'Base', phase: 'base', focus: 'Endurance, lots of Z2', ...extra })
+
+describe('weekType', () => {
+  const block = [wk('2026-12-07', { tss: 400 }), wk('2026-12-14', { tss: 450 }), wk('2026-12-21', { tss: 500 })]
+  it('reads the biggest week of its block as peak volume, the others as building', () => {
+    expect(weekType(block[2], { block, prev: block[1] })).toBe('Peak volume')
+    expect(weekType(block[1], { block, prev: block[0] })).toBe('Building')
+  })
+  it('reads recovery, taper and race weeks', () => {
+    expect(weekType(wk('2026-12-28', { tss: 300 }), { block, prev: block[2] })).toBe('Recovery')
+    expect(weekType(wk('2026-12-28', { easeOff: true }))).toBe('Recovery')
+    expect(weekType(wk('2026-12-28', { phase: 'recovery' }))).toBe('Recovery')
+    expect(weekType(wk('2026-12-28', { phase: 'taper' }))).toBe('Taper')
+    expect(weekType(wk('2026-12-28', { phase: 'race' }))).toBe('Race week')
+  })
+  it('needs no target to call a week building', () => {
+    expect(weekType(wk('2026-12-21'), { block: [wk('2026-12-21')] })).toBe('Building')
+  })
+})
+
+describe('sessionPurpose', () => {
+  it('names what a key session is for', () => {
+    expect(sessionPurpose({ kind: 'hard', zones: ['Z2', 'Z5+'] })).toMatch(/^VO2/)
+    expect(sessionPurpose({ kind: 'hard', zones: ['Z2', 'Z4'] })).toMatch(/^threshold/)
+    expect(sessionPurpose({ kind: 'long', zones: ['Z2'] })).toMatch(/^long ride/)
+    expect(sessionPurpose({ kind: 'hard', zones: ['Z2', 'Z4'] }, 0.9)).toMatch(/^sweet spot/)
+    expect(sessionPurpose({ kind: 'hard', zones: ['Z2', 'Z4'] }, 1.0)).toMatch(/^threshold/)
+  })
+})
+
 const strip = { start: '2026-12-21', planned: true, nextWeek: 'Next week: 4 sessions.', days: [
-  { date: '2026-12-21', dow: 'Mon', past: true, key: false, planned: true, label: 'Spin' },
-  { date: '2026-12-22', dow: 'Tue', past: false, key: true, planned: true, label: '30/15s', sub: '2h 30m' },
-  ...['Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((dow, i) => ({ date: addDays('2026-12-23', i), dow, past: false, key: false, planned: false })),
+  { date: '2026-12-21', dow: 'Mon', past: true, key: false, planned: true, label: 'Spin', kind: 'easy' },
+  { date: '2026-12-22', dow: 'Tue', today: true, key: true, planned: true, label: '30/15s', sub: '2h 30m', kind: 'hard' },
+  { date: '2026-12-23', dow: 'Wed', key: false, planned: true, label: 'Endurance', kind: 'endurance' },
+  ...['Thu', 'Fri', 'Sat', 'Sun'].map((dow, i) => ({ date: addDays('2026-12-24', i), dow, key: false, planned: false })),
 ] }
+const vo2 = { type: 'bike', totalMin: 150, blocks: [{ type: 'steady', durationMin: 90, ftpPct: 60 }, { type: 'hard_easy', sets: 6, workMin: 3, restMin: 3, workFtpPct: 120 }, { type: 'steady', durationMin: 24, ftpPct: 55 }] }
 
 describe('weekSummary', () => {
-  it('names the season week, its hours and key days', () => {
-    const workouts = { '2026-12-22': [{ type: 'bike', totalMin: 150 }] }
-    const rides = [{ date: '2026-12-21', moving_time_s: 5400 }, { date: '2026-12-14', moving_time_s: 7200 }]
-    const w = weekSummary({ strip, seasonWeek: { label: 'Base', focus: 'Endurance, lots of Z2' }, rides, workouts })
-    expect(w.answer).toBe('Base')
-    expect(w.sub).toBe('4h · 1 key day')
-    expect(w.hours.at(-1)).toMatchObject({ label: 'Now', hours: 4, now: true })
-    expect(w.hours.at(-2).hours).toBe(2)
-    expect(w.details).toContain('Tue: 30/15s (2h 30m)')
+  const seasonWeeks = [wk('2026-12-07', { tss: 400, blockWeek: 1 }), wk('2026-12-14', { tss: 450, blockWeek: 2 }), wk('2026-12-21', { tss: 500, blockWeek: 3 }),
+    wk('2026-12-28', { tss: 300, blockWeek: 4, label: 'Recovery', phase: 'recovery' })]
+  const rides = [{ date: '2026-12-21', moving_time_s: 5400, est_tss: 60 }, { date: '2026-12-14', moving_time_s: 7200, est_tss: 100 }]
+  const workouts = { '2026-12-22': [vo2], '2026-12-23': [{ type: 'bike', totalMin: 90 }] }
+  const w = weekSummary({ strip, seasonWeeks, rides, workouts })
+
+  it('answers with the week type, its hours and key days', () => {
+    expect(w.state).toBe('ok')
+    expect(w.answer).toBe('Peak volume')
+    expect(w.sub).toBe('5h 30m · 1 key day') // 1h 30m ridden Monday + 2h 30m + 1h 30m planned
   })
-  it('reads a recovery week', () => {
-    expect(weekSummary({ strip, seasonWeek: { label: 'Base', easeOff: true } }).answer).toBe('Recovery week')
+  it('draws the block: done weeks, this week, and the recovery week ahead', () => {
+    expect(w.hours.map(b => b.label)).toEqual(['W1', 'W2', 'W3', 'R'])
+    expect(w.hours[1]).toMatchObject({ hours: 2, now: false, future: false })
+    expect(w.hours[2]).toMatchObject({ hours: 5.5, now: true })
+    expect(w.hours[3]).toMatchObject({ future: true, recovery: true })
+    expect(w.hours[3].hours).toBeGreaterThan(0) // from its target at the rider's TSS an hour
   })
-  it('asks for a plan when there is none, still drawing the weeks ridden', () => {
-    const w = weekSummary({ strip: { ...strip, planned: false }, rides: [{ date: '2026-12-14', moving_time_s: 3600 }] })
-    expect(w.state).toBe('none')
-    expect(w.hours.at(-2).hours).toBe(1)
+  it('lists the key sessions with their purpose, the lighter days and next week', () => {
+    expect(w.details[0]).toBe('Endurance, lots of Z2 · week 3 of 3 of Base.')
+    expect(w.details).toContain('Tue: 30/15s (2h 30m), VO2 work: raises your ceiling')
+    expect(w.details).toContain('Lighter: Thu, Fri, Sat, Sun')
+    expect(w.details.at(-1)).toBe('Next week: Recovery')
+  })
+  it('asks for a plan without one, with the last 6 weeks ridden', () => {
+    const none = weekSummary({ strip: { ...strip, planned: false }, rides })
+    expect(none).toMatchObject({ state: 'none', answer: 'No plan yet', details: [] })
+    expect(none.hours).toHaveLength(6)
+    expect(none.hours.at(-1)).toMatchObject({ label: 'Now', now: true, hours: 1.5 })
+    expect(none.hours.at(-2)).toMatchObject({ label: 'Dec 14', hours: 2 })
+  })
+  it('without a season plan, planned sessions still get a week', () => {
+    const p = weekSummary({ strip, rides, workouts })
+    expect(p.answer).toBe('Your planned week')
+    expect(p.hours).toHaveLength(6)
   })
 })
 

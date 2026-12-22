@@ -63,6 +63,8 @@ test.describe('signed in', () => {
     }
     await expect(page.getByTestId('card-fitness')).toContainText('Yes, rising')
     await expect(page.getByTestId('card-week')).toContainText('No plan yet')
+    await expect(page.getByTestId('card-week').getByRole('button', { name: 'Build my plan' })).toBeVisible()
+    await expect(page.getByTestId('card-week').getByRole('button', { name: 'Upload my plan' })).toBeVisible()
     await expect(page.getByTestId('card-body')).toContainText('No wearable yet')
     await expect(page.getByTestId('today-bar')).toContainText('No ride planned')
     await expect(page.getByLabel("How today's readiness is built")).toHaveCount(0)

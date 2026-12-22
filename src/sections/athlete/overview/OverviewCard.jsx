@@ -2,10 +2,10 @@ import { useId } from 'react'
 import { ChevronDown } from 'lucide-react'
 
 // One Overview v3 card (CIQ-234): a question, a short answer, one picture and a Details
-// dropdown that starts closed. dark = the navy card (fitness). action: { label, onClick } for
-// an empty state's one next step; details: [string], shown only when there are any;
+// dropdown that starts closed. dark = the navy card (fitness). actions: [{ label, onClick }],
+// an empty state's next steps; details: [string], shown only when there are any;
 // tour: the first-sign-in tour's target name (lib/tour.js).
-export default function OverviewCard({ question, answer, sub, picture = null, details = [], action = null, dark = false, testId, tour, className = '' }) {
+export default function OverviewCard({ question, answer, sub, picture = null, details = [], actions = [], dark = false, testId, tour, className = '' }) {
   const id = useId()
   const muted = dark ? 'rgb(var(--rgb-white) / 0.7)' : 'var(--color-text-muted)'
   const link = dark ? 'var(--color-blue)' : 'var(--color-blue-text)'
@@ -16,8 +16,10 @@ export default function OverviewCard({ question, answer, sub, picture = null, de
       <p className="text-[26px] font-bold leading-tight tracking-tight mt-1">{answer}</p>
       {sub && <p className="text-[13px] mt-0.5" style={{ color: muted }}>{sub}</p>}
       {picture && <div className="mt-3">{picture}</div>}
-      {action && (
-        <button onClick={action.onClick} className="self-start mt-3 text-[13px] font-semibold" style={{ color: link }}>{action.label}</button>
+      {actions.length > 0 && (
+        <div className="flex flex-wrap gap-x-4 gap-y-1 mt-3">
+          {actions.map(a => <button key={a.label} onClick={a.onClick} className="text-[13px] font-semibold" style={{ color: link }}>{a.label}</button>)}
+        </div>
       )}
       <div className="flex-1" />
       {details.length > 0 && (
