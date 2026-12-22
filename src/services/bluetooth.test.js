@@ -44,6 +44,44 @@ describe('openDevice', () => {
     expect(await handle.targetPower(200)).toBe(false)
   })
 
+  it.each([
+    ['gradient mode', [], 0x11],
+    ['no resistance when it has no gradient mode', [0x11], 0x04],
+    ['a reset when it has neither', [0x11, 0x04], 0x01],
+  ])('ERG off: lets go with %s, not just Stop', async (_, unsupported, op) => {
+    vi.useFakeTimers()
+    const device = await simBluetooth().requestDevice({ filters: [{ services: [GATT.ftms] }] })
+    const handle = openDevice(device, 'trainer', watch().handlers)
+    await vi.advanceTimersByTimeAsync(10)
+    expect(await handle.release()).toBe(false) // nothing held yet: nothing to send
+    await handle.targetPower(250)
+    device.state.unsupported = unsupported
+    expect(await handle.release()).toBe(true)
+    expect(device.state.target).toBeNull()
+    const sent = device.state.commands
+    expect(sent).toBe(3 + unsupported.length + 1)
+    expect([0x11, 0x04, 0x01][unsupported.length]).toBe(op)
+    expect(await handle.release()).toBe(false) // let go once
+    expect(device.state.commands).toBe(sent)
+    expect(await handle.targetPower(200)).toBe(true) // ERG back on
+    expect(device.state.target).toBe(200)
+    handle.close()
+  })
+
+  it('ERG off while the trainer is away lets go once it is back', async () => {
+    vi.useFakeTimers()
+    const device = await simBluetooth().requestDevice({ filters: [{ services: [GATT.ftms] }] })
+    const handle = openDevice(device, 'trainer', watch().handlers)
+    await vi.advanceTimersByTimeAsync(10)
+    await handle.targetPower(250)
+    device.gatt.disconnect()
+    expect(await handle.release()).toBe(false)
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(await handle.release()).toBe(true)
+    expect(device.state.target).toBeNull()
+    handle.close()
+  })
+
   it('ERG: says when the trainer turns control down, and asks again on the next send', async () => {
     vi.useFakeTimers()
     const device = await simBluetooth().requestDevice({ filters: [{ services: [GATT.ftms] }] })
