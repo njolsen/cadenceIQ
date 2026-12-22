@@ -352,15 +352,15 @@ export default function AthleteSection() {
     </>
   )
 
-  // The page top is one row on every tab (tabs, the rider's race categories, Free ride (CIQ-228), Ask the coach), in the
+  // The page top is one row on every tab (tabs, the rider's race categories, Free ride (CIQ-228, on the calendar tab), Ask the coach), in the
   // same place, so switching tabs never moves the tabs (CIQ-121); the calendar starts high (CIQ-101).
   const pageTop = (
     <div className="flex items-end justify-between gap-4 mb-4" style={{ borderBottom: 'var(--border)' }}>
       <div className="flex items-center gap-6 overflow-x-auto" role="tablist">{tabButtons}</div>
       <div className="pb-1.5 shrink-0 flex items-center gap-3">
         <RaceCategoryBadges categories={profile.raceCategories} className="hidden md:flex" />
-        <button onClick={() => startRide(FREE_RIDE)} className="shrink-0 rounded px-3 sm:px-3.5 py-1.5 text-sm font-semibold flex items-center gap-1.5" aria-label="Free ride"
-          style={{ border: 'var(--border)', backgroundColor: 'var(--color-surface)' }}><Bike size={16} strokeWidth={1.75} aria-hidden="true" /><span className="hidden sm:inline">Free ride</span></button>
+        {activeTab === 'Training & Racing Calendar' && <button onClick={() => startRide(FREE_RIDE)} className="shrink-0 rounded px-3 sm:px-3.5 py-1.5 text-sm font-semibold flex items-center gap-1.5" aria-label="Free ride"
+          style={{ border: 'var(--border)', backgroundColor: 'var(--color-surface)' }}><Bike size={16} strokeWidth={1.75} aria-hidden="true" /><span className="hidden sm:inline">Free ride</span></button>}
         {coachButton}
       </div>
     </div>

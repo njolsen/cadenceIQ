@@ -570,12 +570,20 @@ test.describe('signed in', () => {
   test('Free ride', async ({ page }) => {
     await page.clock.install()
     await page.goto('/athlete')
+    await expect(page.getByRole('button', { name: 'Ride it' }).first()).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Free ride' })).toHaveCount(0) // the calendar only
+    await page.getByRole('tab', { name: /^(Training & Racing )?Calendar$/ }).click()
     await page.getByRole('button', { name: 'Free ride' }).click()
     const view = page.getByRole('dialog', { name: 'Ride' })
     await expect(view.getByText('No workout and no end time.', { exact: false })).toBeVisible()
-    await view.getByRole('listitem', { name: 'Smart trainer' }).getByRole('button', { name: 'Connect' }).click()
-    await expect(view.getByRole('listitem', { name: 'Smart trainer' }).getByText('rpm')).toBeVisible()
+    // CIQ-231: in without a trainer; connect from the menu once there.
     await view.getByRole('button', { name: 'Start ride' }).click()
+    await expect(view.getByText('No device is connected yet.', { exact: false })).toBeVisible()
+    await view.getByRole('button', { name: 'Connect one' }).click()
+    const menu = view.getByRole('dialog', { name: 'Ride menu' })
+    await menu.getByRole('listitem', { name: 'Smart trainer' }).getByRole('button', { name: 'Connect' }).click()
+    await expect(menu.getByRole('listitem', { name: 'Smart trainer' }).getByText('rpm')).toBeVisible()
+    await page.keyboard.press('Escape')
     for (let i = 0; i < 40; i++) await page.clock.runFor(1000)
     await view.getByRole('button', { name: 'Hold this power' }).click()
     await view.getByRole('button', { name: 'Hold more' }).click()

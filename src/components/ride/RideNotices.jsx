@@ -18,7 +18,7 @@ export default function RideNotices({ ride, onMenu }) {
       )}
       {ride.noDevice && !ride.trainerLost && (
         <p role="status" className="rounded-md px-3 py-2 text-[13px]" style={amber}>
-          No device is connected, so the ride is paused. <button onClick={onMenu} className="underline font-medium">Connect one</button>
+          {ride.open && ride.seconds === 0 ? 'No device is connected yet. The clock starts when you connect one and pedal.' : 'No device is connected, so the ride is paused.'} <button onClick={onMenu} className="underline font-medium">Connect one</button>
         </p>
       )}
       {ride.ergProblem && <p role="status" className="rounded-md px-3 py-2 text-[13px]" style={amber}>{ergProblemText(ride.ergProblem)}</p>}
