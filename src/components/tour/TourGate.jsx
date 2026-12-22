@@ -5,7 +5,7 @@ import { START_TOUR, TOUR_STEPS, targetRect, tourDue } from '../../lib/tour'
 import Tour from './Tour'
 
 const POLL_MS = 250
-const SETTLE_MS = 4000 // after the readiness ring shows, how long to wait for the rest of the Overview
+const SETTLE_MS = 4000 // after the first step's card shows, how long to wait for the rest of the Overview
 const GIVE_UP_MS = 20000
 
 // When the tour runs (CIQ-191): by itself once per rider on the Athlete page (until
@@ -29,11 +29,11 @@ export default function TourGate() {
   useEffect(() => {
     if (!wanted || pathname !== '/athlete') return
     const began = Date.now()
-    let ringAt = null
+    let firstAt = null
     const timer = setInterval(() => {
       const there = TOUR_STEPS.filter(s => targetRect(s.target))
-      if (!ringAt && there.some(s => s.target === 'ring')) ringAt = Date.now()
-      if (ringAt && (there.length === TOUR_STEPS.length || Date.now() - ringAt > SETTLE_MS)) {
+      if (!firstAt && there.some(s => s.target === TOUR_STEPS[0].target)) firstAt = Date.now()
+      if (firstAt && (there.length === TOUR_STEPS.length || Date.now() - firstAt > SETTLE_MS)) {
         clearInterval(timer)
         setSteps(there)
       } else if (Date.now() - began > GIVE_UP_MS) {

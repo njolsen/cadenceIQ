@@ -47,7 +47,7 @@ describe('todayOptions without a plan', () => {
     const { easier, pick, push } = byRole(todayOptions({ scores: scores(4, 25) }))
     expect([easier.kind, pick.kind, push.kind]).toEqual(['rest', 'rest', 'easy'])
     expect(push.blocked).toBe(false)
-    expect(push.capped).toMatch(/red \(25\)/)
+    expect(push.capped).toMatch(/in the red today/)
     expect(easier.workout).toBeNull()
   })
 

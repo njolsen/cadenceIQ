@@ -1,0 +1,66 @@
+// The small pictures on the Overview v3 cards (CIQ-234): plain SVG, tokens only.
+
+// The fitness line over 8 weeks, ending on a pink dot (on the navy card).
+export function FitnessLine({ points }) {
+  const w = 300, h = 70, pad = 6
+  const vals = points.map(p => p.ctl)
+  const lo = Math.min(...vals), hi = Math.max(...vals)
+  const span = hi - lo || 1
+  const xy = (p, i) => [pad + (i * (w - 2 * pad)) / (points.length - 1), h - pad - ((p.ctl - lo) / span) * (h - 2 * pad)]
+  const line = points.map((p, i) => xy(p, i).join(',')).join(' ')
+  const [lx, ly] = xy(points.at(-1), points.length - 1)
+  return (
+    <div>
+      <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-[70px]" role="img" aria-label={`Fitness over 8 weeks, from ${Math.round(points[0].ctl)} to ${Math.round(points.at(-1).ctl)}`}>
+        <polygon points={`${pad},${h} ${line} ${w - pad},${h}`} fill="rgb(var(--rgb-white) / 0.08)" />
+        <polyline points={line} fill="none" stroke="var(--color-white)" strokeWidth="2" strokeLinejoin="round" />
+        <circle cx={lx} cy={ly} r="4.5" fill="var(--color-pink)" />
+      </svg>
+      <div className="flex justify-between text-[11px] mt-1" style={{ color: 'rgb(var(--rgb-white) / 0.6)' }}>
+        <span>8 weeks ago</span><span>today</span>
+      </div>
+    </div>
+  )
+}
+
+// Weekly hours: earlier weeks navy, this week pink (dashed while it's only planned).
+export function WeekBars({ hours }) {
+  const max = Math.max(1, ...hours.map(b => b.hours))
+  return (
+    <div className="flex items-end gap-2 h-[78px]" role="img" aria-label={hours.map(b => `${b.label} ${b.hours} h`).join(', ')}>
+      {hours.map(b => (
+        <div key={b.label} className="flex-1 flex flex-col items-center gap-1 h-full justify-end">
+          <div className="w-full rounded-sm" style={{
+            height: `${Math.max(4, (b.hours / max) * 60)}px`,
+            backgroundColor: b.now ? 'var(--color-pink)' : 'var(--color-navy)',
+          }} />
+          <span className="text-[11px]" style={{ color: b.now ? 'var(--color-pink-text)' : 'var(--color-text-muted)', fontWeight: b.now ? 700 : 400 }}>{b.label}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+// The last 7 days of HRV against the rider's normal band.
+export function HrvLine({ points, band }) {
+  const w = 300, h = 60, pad = 6
+  const vals = [...points.map(p => p.hrv).filter(v => v != null), ...(band ?? [])]
+  const lo = Math.min(...vals), hi = Math.max(...vals)
+  const span = hi - lo || 1
+  const y = v => h - pad - ((v - lo) / span) * (h - 2 * pad)
+  const x = i => pad + (i * (w - 2 * pad)) / (points.length - 1)
+  const known = points.map((p, i) => ({ ...p, i })).filter(p => p.hrv != null)
+  const tone = v => (!band ? 'var(--color-icon)' : v < band[0] ? 'var(--color-medium)' : v > band[1] ? 'var(--color-good)' : 'var(--color-icon)')
+  return (
+    <div>
+      <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-[60px]" role="img" aria-label={`HRV over the last 7 days${band ? `, normal ${band[0]} to ${band[1]} ms` : ''}`}>
+        {band && <rect x={pad} width={w - 2 * pad} y={y(band[1])} height={Math.max(2, y(band[0]) - y(band[1]))} fill="rgb(var(--rgb-good) / 0.15)" />}
+        <polyline points={known.map(p => `${x(p.i)},${y(p.hrv)}`).join(' ')} fill="none" stroke="var(--color-icon)" strokeWidth="1.5" />
+        {known.map(p => <circle key={p.date} cx={x(p.i)} cy={y(p.hrv)} r="3.5" fill={tone(p.hrv)} />)}
+      </svg>
+      <div className="flex justify-between text-[11px] mt-1" style={{ color: 'var(--color-text-muted)' }}>
+        <span>HRV · 7 days</span>{band && <span>band = your normal</span>}
+      </div>
+    </div>
+  )
+}

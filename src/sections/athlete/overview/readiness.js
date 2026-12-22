@@ -60,7 +60,7 @@ export function readinessLabel(score) {
 // questions and estimates the time off (timeOff.js, CIQ-181).
 // The future (CIQ-123) sets the form line: the phase from the training plan or season plan,
 // made stricter by an A race within 7 / 14 days or a B race within 3 (dayOutlook()).
-// Every number below is a named constant, and ReadinessFormula.jsx shows the same formula.
+// Every number below is a named constant (the formula was on screen until CIQ-234 took the score off the Overview).
 export const WEIGHTS = { fresh: 0.25, form: 0.25, recovery: 0.3, life: 0.2 }
 export const ORDINARY_DAY = 70
 
