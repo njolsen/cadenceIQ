@@ -76,7 +76,7 @@ export default function OverviewTab({ homeTick = 0, todayDate, today, todayStatu
   const seasonWeek = useMemo(() => (seasonWeeks ?? []).find(w => w.start <= todayDate && todayDate <= w.end) ?? null, [seasonWeeks, todayDate])
   const glance = useMemo(() => (isToday ? {
     header: overviewHeader({ day: todayDate, seasonWeeks, races }),
-    fitness: fitnessSummary({ rides, day: todayDate }),
+    fitness: fitnessSummary({ rides, day: todayDate, seasonWeek }),
     week: weekSummary({ strip, seasonWeek, rides, workouts }),
     body: bodySummary({ recoveries: recoveryHistory, today: liveRecovery, day: todayDate }),
     today: todayBar({ items: workouts[todayDate] ?? [], choice }),
