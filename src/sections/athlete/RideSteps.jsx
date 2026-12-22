@@ -31,10 +31,11 @@ export default function RideSteps({ act, blocks }) {
   const rows = mergeRuns(results.steps)
   const shown = all ? rows : rows.slice(0, SHOW)
   const overall = rideInRange(results)
+  const laps = results.steps.every(s => !(s.v > 0)) // a free ride (CIQ-228)
   return (
     <div className="py-3 space-y-2" style={{ borderBottom: '0.5px solid rgb(var(--rgb-ink) / 0.08)' }}>
       <div className="flex items-baseline justify-between gap-2">
-        <p className="label">Steps</p>
+        <p className="label">{laps ? 'Laps' : 'Steps'}</p>
         {overall != null && (
           <p className="text-[12px]"><span className="data-value font-semibold" style={{ color: rangeColor(overall) }}>{pct(overall)}</span> of the time in range</p>
         )}
@@ -42,7 +43,7 @@ export default function RideSteps({ act, blocks }) {
       <table className="w-full text-[12px]" aria-label="Steps ridden">
         <thead>
           <tr className="text-left" style={{ color: 'var(--color-text-muted)' }}>
-            <th className="font-normal py-1">Step</th>
+            <th className="font-normal py-1">{laps ? 'Lap' : 'Step'}</th>
             <th className="font-normal text-right">Target</th>
             <th className="font-normal text-right">Avg</th>
             <th className="font-normal text-right">In range</th>
@@ -52,7 +53,7 @@ export default function RideSteps({ act, blocks }) {
         <tbody className="data-value">
           {shown.map((s, i) => (
             <tr key={i} style={{ borderTop: '0.5px solid rgb(var(--rgb-ink) / 0.06)', color: s.state === 'skipped' ? 'var(--color-faint)' : 'var(--color-text)' }}>
-              <td className="py-1">{Math.round(s.v * 100)}% FTP</td>
+              <td className="py-1">{s.v > 0 ? `${Math.round(s.v * 100)}% FTP` : `Lap ${i + 1}`}</td>
               <td className="text-right">{s.target != null ? `${s.target} W` : '—'}</td>
               <td className="text-right">{s.avgPower != null ? `${s.avgPower} W` : '—'}</td>
               <td className="text-right" style={s.inRange != null ? { color: rangeColor(s.inRange) } : undefined}>
@@ -68,11 +69,11 @@ export default function RideSteps({ act, blocks }) {
       {rows.length > SHOW && (
         <button onClick={() => setAll(v => !v)} className="text-[12px] text-blue-text">{all ? 'Show fewer' : `Show all ${rows.length} steps`}</button>
       )}
-      <p className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
+      {!(laps && overall == null) && <p className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
         In range = within {Math.round(STEP_RANGE.SHARE * 100)}% or {STEP_RANGE.MIN_W} W of the target.
         {results.approximate && ' This ride was recorded before each second kept its step, so its seconds are matched to the plan in order, at your FTP today.'}
-        {!ftp && !results.approximate && results.steps.every(s => s.target == null) && ' No targets: there was no FTP when it was ridden.'}
-      </p>
+        {!ftp && !laps && !results.approximate && results.steps.every(s => s.target == null) && ' No targets: there was no FTP when it was ridden.'}
+      </p>}
     </div>
   )
 }

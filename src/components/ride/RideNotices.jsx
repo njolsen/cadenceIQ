@@ -1,0 +1,30 @@
+import { dim } from './rideStyle'
+import { countdown, ergProblemText } from '../../lib/ride/ride'
+import { zoneColor } from '../../sections/athlete/calendar/workout-builder/workoutMath'
+
+const amber = { backgroundColor: 'rgb(var(--rgb-medium) / 0.18)', color: 'var(--color-white)' }
+
+// What the rider needs to know right now, above any view: why the clock isn't running, a trainer
+// that won't take ERG, a hard step about to start.
+export default function RideNotices({ ride, onMenu }) {
+  const cd = ride.open ? null : countdown(ride.steps, ride.t)
+  return (
+    <>
+      {ride.trainerLost && (
+        <p role="status" className="rounded-md px-3 py-2 text-[13px]" style={amber}>
+          Lost the trainer, so the {ride.open ? 'ride' : 'workout'} is paused. It carries on when the trainer reconnects.{' '}
+          <button onClick={onMenu} className="underline font-medium">Devices</button>
+        </p>
+      )}
+      {ride.noDevice && !ride.trainerLost && (
+        <p role="status" className="rounded-md px-3 py-2 text-[13px]" style={amber}>
+          No device is connected, so the ride is paused. <button onClick={onMenu} className="underline font-medium">Connect one</button>
+        </p>
+      )}
+      {ride.ergProblem && <p role="status" className="rounded-md px-3 py-2 text-[13px]" style={amber}>{ergProblemText(ride.ergProblem)}</p>}
+      {ride.paused && !ride.trainerLost && <p role="status" className="text-[13px]" style={dim}>Paused</p>}
+      {ride.coasting && <p role="status" className="text-[13px]" style={dim}>Paused at 0 W: the {ride.open ? 'clock' : 'interval'} carries on when you pedal</p>}
+      {cd != null && <p role="status" className="text-[15px] font-semibold" style={{ color: zoneColor(ride.where.next.v) }}>Hard step in {cd}…</p>}
+    </>
+  )
+}

@@ -5,6 +5,8 @@ import { clock } from '../../lib/ride/ride'
 import { RECORD, longEnough, rideToFit, samplesSummary } from '../../lib/ride/rideRecord'
 import { formatTss } from '../../lib/tss'
 import { canSaveRides, downloadFit, saveIndoorRide } from '../../services/indoorRideApi'
+import Logo from '../Logo'
+import Confetti from './Confetti'
 import StravaSend from './StravaSend'
 
 const muted = { color: 'var(--color-text-muted)' }
@@ -21,7 +23,8 @@ function Stat({ label, value, unit }) {
 // After a ride (CIQ-199): what was ridden. It's saved to the rider's rides at once (CIQ-200), so
 // the calendar, readiness and the journal count it; a ride under a minute isn't. Download .fit
 // gives the ride as a FIT file for Garmin Connect and the rest; with Strava connected, the saved
-// ride goes there by itself (CIQ-208). fuel = { rate, eaten, target } from the ride (CIQ-212).
+// ride goes there by itself (CIQ-208). fuel = { rate, target } from the ride (CIQ-226), kept with it.
+// A ride long enough to save gets confetti (CIQ-230).
 export default function RideSummary({ workout, record, fuel, ftp, onClose }) {
   const { user } = useAuth()
   const userId = user?.id ?? null
@@ -40,6 +43,8 @@ export default function RideSummary({ workout, record, fuel, ftp, onClose }) {
 
   return (
     <div className="max-w-xl mx-auto w-full p-4 sm:p-6">
+      {status !== 'short' && <Confetti />}
+      <div className="mb-4"><Logo height={28} /></div>
       <div className="card p-5 space-y-4">
         <div>
           <p className="label">Ride done</p>
@@ -52,7 +57,6 @@ export default function RideSummary({ workout, record, fuel, ftp, onClose }) {
           <Stat label="TSS" value={s.seconds ? formatTss(s.tss, s.tssEstimated) : null} />
           <Stat label="Avg heart rate" value={s.avgHr} unit="bpm" />
           <Stat label="Avg cadence" value={s.avgCadence} unit="rpm" />
-          {fuel?.rate > 0 && <Stat label="Carbs" value={`${fuel.eaten} / ${fuel.target}`} unit="g" />}
         </div>
 
         <div role="status" className="text-[13px]">

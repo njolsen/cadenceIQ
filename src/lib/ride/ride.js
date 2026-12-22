@@ -11,6 +11,9 @@ export const RIDE = {
   BIAS_STEP: 5,         // intensity − / + in percent
   BIAS_MIN: 50,
   BIAS_MAX: 150,
+  HOLD_STEP: 5,         // a free ride's held watts − / +
+  HOLD_MIN: 30,
+  HOLD_MAX: 1000,
   SMOOTH_MS: 3000,      // the big Power number: the average of the last 3 s (one pedal stroke swings it)
   ERG_RESEND_MS: 5000,  // ERG: send the target again this often, so a missed write or a trainer reset recovers
 }
@@ -29,6 +32,9 @@ export const START_RIDE = 'ciq:start-ride'
 export function startRide(workout) {
   window.dispatchEvent(new CustomEvent(START_RIDE, { detail: workout }))
 }
+
+// A ride without a workout (CIQ-228): no steps, no end; the ride view keeps laps instead.
+export const FREE_RIDE = { id: null, name: 'Free ride', openEnded: true, blocks: [] }
 
 // Can this workout be ridden? It needs steps with a length.
 export const rideable = workout => rideSteps(workout?.blocks).length > 0
@@ -65,6 +71,8 @@ export function targetWatts(step, ftp, bias = 100) {
 
 export const clampBias = b => Math.min(RIDE.BIAS_MAX, Math.max(RIDE.BIAS_MIN, b))
 
+export const clampHold = w => Math.min(RIDE.HOLD_MAX, Math.max(RIDE.HOLD_MIN, Math.round(w / RIDE.HOLD_STEP) * RIDE.HOLD_STEP))
+
 // The start of the step to go back to: the current one's start, or the one before if we're
 // within its first few seconds (like a music player).
 export function backTo(steps, t) {
@@ -85,6 +93,13 @@ export function countdown(steps, t) {
   const { next, left, done, step } = stepAt(steps, t)
   if (done || !next || next.v < RIDE.HARD || (step && step.v >= RIDE.HARD)) return null
   return left <= RIDE.COUNTDOWN_S ? left : null
+}
+
+// Which of the workout's hard steps this is: { n, of }, or null on an easy one.
+export function hardInterval(steps, step) {
+  if (!step || step.v < RIDE.HARD) return null
+  const hard = steps.filter(s => s.v >= RIDE.HARD)
+  return { n: hard.findIndex(s => s.index === step.index) + 1, of: hard.length }
 }
 
 // A step in words: 'Z4 · 95% FTP' and its watts when known.
@@ -134,9 +149,6 @@ export function rideSummary(stats, ftp) {
   }
 }
 
-// One reading from every connected device: power from a power meter if there is one, else the
-// trainer; cadence from the trainer, else the power meter, else the cadence sensor; heart rate
-// from the strap. Stale readings (lib/ble/devices.js isStale) are passed in as missing.
 // Is the rider pedaling? The ride's clock runs only then: power above 0, or with no power
 // reading at all, cadence above 0. With neither (only a heart-rate strap) it can't tell, so it runs.
 export function pedaling(reading = {}) {
@@ -145,6 +157,9 @@ export function pedaling(reading = {}) {
   return true
 }
 
+// One reading from every connected device: power from a power meter if there is one, else the
+// trainer; cadence from the trainer, else the power meter, else the cadence sensor; heart rate
+// from the strap. Stale readings (lib/ble/devices.js isStale) are passed in as missing.
 export function combine({ trainer, power, cadence, hr } = {}) {
   const pick = (...vals) => vals.find(v => Number.isFinite(v))
   return {

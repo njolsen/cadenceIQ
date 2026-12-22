@@ -215,6 +215,8 @@ test.describe('signed in', () => {
     await page.goto('/athlete')
     await page.getByRole('tab', { name: /^(Training & Racing )?Calendar$/ }).click()
     await expect(page.getByText('Uploaded · plan.csv')).toBeVisible()
+    // CIQ-225: the plan is one line under the season's weeks, not a box beside an empty area.
+    expect((await page.getByRole('group', { name: 'Training plan' }).boundingBox()).height).toBeLessThan(110)
     await page.getByRole('button', { name: 'Remove plan' }).click()
     const confirm = page.getByRole('group', { name: 'Remove plan' })
     await expect(confirm).toContainText("This deletes the plan's 2 upcoming sessions.")
@@ -405,14 +407,17 @@ test.describe('signed in', () => {
     await hr.getByRole('button', { name: 'Connect' }).click()
     await expect(hr.getByText('bpm')).toBeVisible()
 
-    // CIQ-212: the ride's carbs an hour, from the rule (an hour's easy ride).
+    // CIQ-226: fuel reminders on or off, and grams an hour (suggested for an hour's easy ride: 30).
     await expect(view.getByLabel('Carbs')).toHaveValue('30')
-    await expect(view.getByText(/1 h: about 30 g an hour\. A reminder every 20 minutes/)).toBeVisible()
+    await expect(view.getByText(/A reminder every 20 minutes of riding, about 10 g each/)).toBeVisible()
+    await view.getByRole('switch', { name: 'Fuel reminders' }).click()
+    await expect(view.getByLabel('Carbs')).toHaveCount(0)
+    await expect(view.getByRole('img', { name: 'CadenceIQ' })).toBeVisible()
     await view.getByRole('button', { name: 'Start ride' }).click()
     await expect(view.getByText(/^Step 1 of \d+/)).toBeVisible()
     await expect(view.getByText('Target (ERG)')).toBeVisible()
-    await view.getByRole('button', { name: 'Ate 10 g' }).click()
-    await expect(view.getByLabel('Carbs eaten')).toContainText('10 of')
+    await expect(view.getByRole('region', { name: 'Fuel' })).toHaveCount(0)
+    await expect(view.getByRole('img', { name: 'CadenceIQ' }).locator('visible=true')).toBeVisible()
     await expect(view.getByText('0:02').first()).toBeVisible({ timeout: 5000 })
     // CIQ-211: live power and heart rate in the rider's zones, with time in each.
     await expect(view.getByRole('img', { name: /^Power zone: Z\d/ })).toBeVisible()
@@ -455,50 +460,138 @@ test.describe('signed in', () => {
     await view.getByRole('button', { name: 'End ride' }).last().click()
     await expect(view.getByText('Ride done')).toBeVisible()
     await expect(view.getByText('Avg heart rate')).toBeVisible()
+    await expect(view.getByTestId('confetti')).toHaveCount(0) // under a minute
     await view.getByRole('button', { name: 'Close' }).click()
     await expect(view).toHaveCount(0)
   })
 
-  // CIQ-212: 20 minutes in, a reminder says how many grams to take; Ate it counts them.
-  test('Ride it: fuel reminders', async ({ page }) => {
+  // CIQ-226: 20 minutes in, a reminder says how many grams to take; the bottle shows the grams the
+  // rider should be at. Nothing to log. The ride ends with confetti (CIQ-230).
+  test('Ride it: time to eat and the fuel bottle', async ({ page }) => {
+    test.setTimeout(120000) // 20 minutes of riding, fast-forwarded 10 s at a time
     await page.clock.install()
     await page.goto('/athlete')
     await page.getByRole('button', { name: 'Ride it' }).first().click()
     const view = page.getByRole('dialog', { name: 'Ride' })
+    await view.getByRole('button', { name: '60 g an hour' }).click()
     await view.getByRole('listitem', { name: 'Smart trainer' }).getByRole('button', { name: 'Connect' }).click()
     await view.getByRole('button', { name: 'Start ride' }).click()
     await expect(view.getByRole('alert')).toHaveCount(0)
-    for (let i = 0; i < 125; i++) await page.clock.runFor(10000)
-    await expect(view.getByRole('alert')).toContainText('take 10 g of carbs now')
-    await view.getByRole('button', { name: 'Ate it' }).click()
+    await expect(view.getByRole('region', { name: 'Fuel' })).toContainText('Next 20 g in')
+    for (let i = 0; i < 122; i++) await page.clock.runFor(10000)
+    await expect(view.getByRole('alert')).toContainText('Time to eat: 20 g of carbs')
+    await view.getByRole('button', { name: 'Got it' }).click()
     await expect(view.getByRole('alert')).toHaveCount(0)
-    await expect(view.getByLabel('Carbs eaten')).toContainText('10 of 10 g by now')
-    await expect(view.getByText('On track')).toBeVisible()
+    await expect(view.getByRole('img', { name: 'Fuel bottle: 20 g by now' })).toBeVisible()
     await view.getByRole('button', { name: 'End ride' }).last().click()
-    await expect(view.getByText('Carbs')).toBeVisible()
-    await expect(view.getByText('10 / 10')).toBeVisible()
+    await expect(view.getByText('Ride done')).toBeVisible()
+    await expect(view.getByTestId('confetti')).toBeAttached()
   })
 
-  // CIQ-217: with a lab test switched on for rides, LT1 / LT2 are marked on the zones and the carbs
-  // follow the time below LT1 / between / above LT2; the reminder says why.
-  test('Ride it: fueling follows my lab test', async ({ page }) => {
+  // CIQ-217: a lab test switched on for rides suggests the carbs and marks LT1 / LT2 on the zones.
+  test('Ride it: my lab test suggests the fuel', async ({ page }) => {
     await page.route(`${SUPABASE}/rest/v1/lab_tests**`, r => r.request().method() === 'GET'
       ? r.fulfill({ json: [{ id: 'lab1', kind: 'lactate', source: 'lab', test_date: '2026-12-01', name: 'Lactate step test', lab: null,
         results: { lt1Watts: 150, lt1Hr: 135, lt2Watts: 230, lt2Hr: 165 }, notes: null, report_path: null, report_name: null, use_in_rides: true, created_at: '2026-12-01' }] })
       : r.fallback())
-    await page.clock.install()
     await page.goto('/athlete')
     await page.getByRole('button', { name: 'Ride it' }).first().click()
     const view = page.getByRole('dialog', { name: 'Ride' })
     await expect(view.getByText(/Your lab test \(2026-12-01\): LT1 150 W · 135 bpm, LT2 230 W · 165 bpm\./)).toBeVisible()
-    await expect(view.getByText(/Carbs follow how you ride: 30 g an hour below LT1, 60 between, 90 above LT2/)).toBeVisible()
+    await expect(view.getByText(/From your lab test: about \d+ g an hour for this workout/)).toBeVisible()
     await view.getByRole('listitem', { name: 'Smart trainer' }).getByRole('button', { name: 'Connect' }).click()
     await view.getByRole('button', { name: 'Start ride' }).click()
     await expect(view.getByText('LT1 150 W · LT2 230 W', { exact: false })).toBeVisible()
-    await expect(view.getByText(/g an hour now, (below LT1|between LT1 and LT2|above LT2)/)).toBeVisible({ timeout: 5000 })
-    for (let i = 0; i < 125; i++) await page.clock.runFor(10000)
-    await expect(view.getByRole('alert')).toContainText(/take \d+ g of carbs now/)
-    await expect(view.getByRole('alert')).toContainText(/For your ride so far: \d+ min (below LT1|between LT1 and LT2|above LT2)/)
+  })
+
+  // CIQ-227: the menu while riding: add and disconnect devices, change the workout.
+  test('Ride it: the menu changes devices and the workout', async ({ page }) => {
+    await page.goto('/athlete')
+    await page.getByRole('button', { name: 'Ride it' }).first().click()
+    const view = page.getByRole('dialog', { name: 'Ride', exact: true })
+    await view.getByRole('listitem', { name: 'Smart trainer' }).getByRole('button', { name: 'Connect' }).click()
+    await view.getByRole('button', { name: 'Start ride' }).click()
+    const steps = async () => Number((await view.getByText(/^Step 1 of \d+/).innerText()).match(/of (\d+)/)[1])
+    await expect(view.getByText(/^Step 1 of \d+/)).toBeVisible()
+    const before = await steps()
+    await view.getByRole('button', { name: 'Menu' }).click()
+    const menu = view.getByRole('dialog', { name: 'Ride menu' })
+    await menu.getByRole('listitem', { name: 'Heart-rate strap' }).getByRole('button', { name: 'Connect' }).click()
+    await expect(menu.getByText('CadenceIQ Sim HR')).toBeVisible()
+    // Without the trainer the ride carries on with the strap; with nothing it pauses and says so.
+    await menu.getByRole('listitem', { name: 'Smart trainer' }).getByRole('button', { name: 'Disconnect' }).click()
+    await expect(view.getByText('Lost the trainer', { exact: false })).toHaveCount(0)
+    await menu.getByRole('listitem', { name: 'Heart-rate strap' }).getByRole('button', { name: 'Disconnect' }).click()
+    await expect(view.getByText('No device is connected, so the ride is paused.', { exact: false })).toBeVisible()
+    await menu.getByRole('listitem', { name: 'Smart trainer' }).getByRole('button', { name: /^Connect/ }).click()
+    await expect(view.getByText('No device is connected', { exact: false })).toHaveCount(0, { timeout: 10000 })
+
+    await menu.getByRole('tab', { name: 'Workout' }).click()
+    const first = menu.getByRole('listitem', { name: 'Step 1', exact: true })
+    await expect(first).toContainText('riding now')
+    await expect(first.getByRole('button', { name: 'Step 1: remove' })).toBeDisabled()
+    await first.getByRole('button', { name: 'Step 1 length: more' }).click()
+    await expect(menu.getByText('(+1 min)', { exact: false })).toBeVisible()
+    await menu.getByRole('button', { name: 'Add at the end' }).click()
+    await expect(menu.getByText('(+6 min)', { exact: false })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(menu).toHaveCount(0)
+    expect(await steps()).toBe(before + 1)
+  })
+
+  // CIQ-229: four views of the same ride; the choice is remembered on this browser.
+  test('Ride it: switch between views', async ({ page }) => {
+    await page.goto('/athlete')
+    const open = async () => {
+      await page.getByRole('button', { name: 'Ride it' }).first().click()
+      const view = page.getByRole('dialog', { name: 'Ride' })
+      const connect = view.getByRole('listitem', { name: 'Smart trainer' }).getByRole('button', { name: 'Connect', exact: true })
+      if (await connect.isVisible()) await connect.click()
+      await view.getByRole('button', { name: 'Start ride' }).click()
+      return view
+    }
+    let view = await open()
+    await view.getByRole('button', { name: 'Interval', exact: true }).click()
+    await expect(view.getByRole('img', { name: /left$/ })).toBeVisible()
+    await expect(view.getByRole('img', { name: /^Against target: On target/ })).toBeVisible({ timeout: 10000 })
+    await view.getByRole('button', { name: 'You vs plan' }).click()
+    await expect(view.getByRole('img', { name: 'Your power over the plan' })).toBeVisible()
+    await view.getByRole('button', { name: 'Whole ride' }).click()
+    await expect(view.getByText('Work against plan')).toBeVisible()
+    await page.keyboard.press('4')
+    await expect(view.getByRole('img', { name: /^Terrain of the workout\. (Ahead of|Behind) the plan/ })).toBeVisible()
+    await view.getByRole('button', { name: 'End ride' }).last().click()
+    await view.getByRole('button', { name: 'Close' }).click()
+    view = await open()
+    await expect(view.getByRole('button', { name: 'Terrain' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  // CIQ-228: a ride without a workout: laps, held watts, no end; saved with its laps' time.
+  test('Free ride', async ({ page }) => {
+    await page.clock.install()
+    await page.goto('/athlete')
+    await page.getByRole('button', { name: 'Free ride' }).click()
+    const view = page.getByRole('dialog', { name: 'Ride' })
+    await expect(view.getByText('No workout and no end time.', { exact: false })).toBeVisible()
+    await view.getByRole('listitem', { name: 'Smart trainer' }).getByRole('button', { name: 'Connect' }).click()
+    await expect(view.getByRole('listitem', { name: 'Smart trainer' }).getByText('rpm')).toBeVisible()
+    await view.getByRole('button', { name: 'Start ride' }).click()
+    for (let i = 0; i < 40; i++) await page.clock.runFor(1000)
+    await view.getByRole('button', { name: 'Hold this power' }).click()
+    await view.getByRole('button', { name: 'Hold more' }).click()
+    await expect(view.getByText('Target (ERG)')).toBeVisible()
+    await view.getByRole('button', { name: 'Lap', exact: true }).last().click()
+    for (let i = 0; i < 30; i++) await page.clock.runFor(1000)
+    for (const [name, img] of [['Lap', /^Lap 2/], ['Power', 'Your power'], ['Terrain', 'Terrain from your power']]) {
+      await view.getByRole('group', { name: 'View' }).getByRole('button', { name }).click()
+      await expect(view.getByRole('img', { name: img, exact: true })).toBeVisible()
+      if (name === 'Lap') await expect(view.getByRole('table', { name: 'Laps' })).toContainText('Lap 1')
+    }
+    const saved = page.waitForRequest(r => r.url().includes('/rest/v1/activities') && r.method() === 'POST')
+    await view.getByRole('button', { name: 'End ride' }).last().click()
+    const row = JSON.parse((await saved).postData())
+    expect(row).toMatchObject({ source: 'cadenceiq', name: 'Free ride', trainer: true })
+    await expect(view.getByTestId('confetti')).toBeAttached()
   })
 
   // CIQ-216: My Lab → Do a lactate step test: the protocol from FTP, the ride asks for each step's
