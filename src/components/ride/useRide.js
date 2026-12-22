@@ -4,7 +4,7 @@ import { isStale } from '../../lib/ble/devices'
 import { addZoneSecond } from '../../lib/ride/rideZones'
 import { changeStep, insertAfter, layoutSteps, removeStep, repeatInterval } from '../../lib/ride/editSteps'
 import { addEffortSecond } from '../../lib/cpTest'
-import { addSecond, backTo, pedaling, clampBias, clampHold, combine, emptyStats, RIDE, rideLength, rideSteps, skipTo, stepAt, targetWatts } from '../../lib/ride/ride'
+import { addSecond, backTo, pedaling, clampBias, clampHold, combine, emptyStats, RIDE, rideLength, rideSteps, ergWatts, skipTo, stepAt, targetWatts } from '../../lib/ride/ride'
 
 // One ride of a workout (CIQ-199): the clock, the numbers, ERG and the screen kept awake.
 // The clock runs once a second while riding and only while the rider pedals (power above 0,
@@ -20,7 +20,7 @@ import { addSecond, backTo, pedaling, clampBias, clampHold, combine, emptyStats,
 // without ERG and with no target; each step's power is totalled in `steps` ({ [index]: { sum, n } }).
 // → everything the ride view draws.
 export default function useRide(workout, ftp, zones = {}) {
-  const { devices, erg, releaseErg } = useDevices()
+  const { devices, erg, releaseErg, resetAverage } = useDevices()
   const open = Boolean(workout.openEnded)
   const samples = useRef([])
   const times = useRef({ start: null, end: null })
@@ -43,6 +43,8 @@ export default function useRide(workout, ftp, zones = {}) {
   const free = Boolean(workout.free?.includes(where.step?.index)) && !where.done
   const target = open ? s.hold : free ? null : targetWatts(where.step, ftp, s.bias)
   const ergActive = canErg && s.ergOn && !free && target != null
+  // What the trainer is told: the next step's watts a moment early (RIDE.ERG_LEAD_S).
+  const held = open ? s.hold : ergWatts(steps, s.t, ftp, s.bias, workout.free)
   const seg = open ? s.lap : where.step?.id ?? null
 
   // A clock for the live numbers' freshness, while the view is open.
@@ -94,8 +96,10 @@ export default function useRide(workout, ftp, zones = {}) {
   // RIDE.ERG_RESEND_MS, so a write the trainer missed, a reset or another app taking over recovers.
   const ergBeat = Math.floor(now / RIDE.ERG_RESEND_MS)
   useEffect(() => {
-    if (ergActive && s.started && !done && target != null) erg(target)
-  }, [ergActive, s.started, done, target, trainer?.state, erg, ergBeat])
+    if (ergActive && s.started && !done && held != null) erg(held)
+  }, [ergActive, s.started, done, held, trainer?.state, erg, ergBeat])
+  // A new step: the 3 s power average starts again, so the big number doesn't trail the change.
+  useEffect(() => { resetAverage() }, [seg, resetAverage])
   useEffect(() => {
     if (done || (s.started && (!s.ergOn || free || (open && s.hold == null)))) releaseErg()
   }, [done, s.started, s.ergOn, s.hold, open, free, releaseErg])

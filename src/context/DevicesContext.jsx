@@ -8,7 +8,7 @@ import { bluetoothOn, bluetoothState, chooseDevice, connectError, openDevice, SI
 // simulated, devices: { trainer: { name, state, reading, at, features, control, erg, dropped, error } },
 // (reading.power3s = the last 3 s of power; erg = the trainer's last answer to ERG: { ok, watts | reason }),
 // remembered, connect(kind, { again }), retry(kind), disconnect(kind), forget(kind), erg(watts),
-// releaseErg() }. Remembered devices
+// releaseErg(), resetAverage() }. Remembered devices
 // (name only) are kept in this browser's localStorage. Live readings leave the browser only as a
 // ride the rider records in the ride view (CIQ-200: saved with the names of the devices used).
 const DevicesContext = createContext(null)
@@ -74,6 +74,8 @@ export function DevicesProvider({ children }) {
   // ERG on the trainer (CIQ-199): hold these watts, or let go. → Promise<boolean> (sent or not).
   const erg = useCallback(watts => handles.current.trainer?.targetPower(watts) ?? Promise.resolve(false), [])
   const releaseErg = useCallback(() => handles.current.trainer?.release() ?? Promise.resolve(false), [])
+  // Start every device's 3 s power average afresh (a new step).
+  const resetAverage = useCallback(() => { recent.current = {} }, [])
 
   const disconnect = useCallback(kind => {
     handles.current[kind]?.close()
@@ -90,8 +92,8 @@ export function DevicesProvider({ children }) {
     keep(forget(remembered, kind))
   }, [disconnect, keep, remembered])
 
-  const value = useMemo(() => ({ support, on, simulated: SIMULATED, devices, remembered, connect, retry, disconnect, forget: forgetDevice, erg, releaseErg }),
-    [support, on, devices, remembered, connect, retry, disconnect, forgetDevice, erg, releaseErg])
+  const value = useMemo(() => ({ support, on, simulated: SIMULATED, devices, remembered, connect, retry, disconnect, forget: forgetDevice, erg, releaseErg, resetAverage }),
+    [support, on, devices, remembered, connect, retry, disconnect, forgetDevice, erg, releaseErg, resetAverage])
   return <DevicesContext.Provider value={value}>{children}</DevicesContext.Provider>
 }
 

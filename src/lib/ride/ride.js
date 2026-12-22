@@ -15,6 +15,7 @@ export const RIDE = {
   HOLD_MIN: 30,
   HOLD_MAX: 1000,
   SMOOTH_MS: 3000,      // the big Power number: the average of the last 3 s (one pedal stroke swings it)
+  ERG_LEAD_S: 2,        // ERG: send the next step's watts this early, so the trainer has ramped as the step starts
   ERG_RESEND_MS: 5000,  // ERG: send the target again this often, so a missed write or a trainer reset recovers
 }
 
@@ -42,11 +43,11 @@ export const rideable = workout => rideSteps(workout?.blocks).length > 0
 // The workout's blocks → [{ index, start, dur, end, v }] in seconds; v = share of FTP.
 export function rideSteps(blocks) {
   let start = 0
-  return workoutSegments(blocks)
-    .map(g => ({ dur: Math.round((Number(g.dur) || 0) * 60), v: Number(g.v) || 0 }))
+  return (blocks ?? [])
+    .flatMap((b, block) => workoutSegments([b]).map(g => ({ dur: Math.round((Number(g.dur) || 0) * 60), v: Number(g.v) || 0, block })))
     .filter(g => g.dur > 0)
     .map((g, index) => {
-      const step = { index, start, dur: g.dur, end: start + g.dur, v: g.v }
+      const step = { index, start, dur: g.dur, end: start + g.dur, v: g.v, block: g.block }
       start = step.end
       return step
     })
@@ -95,11 +96,12 @@ export function countdown(steps, t) {
   return left <= RIDE.COUNTDOWN_S ? left : null
 }
 
-// Which of the workout's hard steps this is: { n, of }, or null on an easy one.
-export function hardInterval(steps, step) {
-  if (!step || step.v < RIDE.HARD) return null
-  const hard = steps.filter(s => s.v >= RIDE.HARD)
-  return { n: hard.findIndex(s => s.index === step.index) + 1, of: hard.length }
+// The watts ERG should hold at t: the step's, or from ERG_LEAD_S before its end the next one's
+// (unless that one is ridden free). skip = the indexes of free steps.
+export function ergWatts(steps, t, ftp, bias = 100, skip = []) {
+  const { step, next, left, done } = stepAt(steps, t)
+  const early = !done && next && left <= RIDE.ERG_LEAD_S && !skip.includes(next.index)
+  return targetWatts(early ? next : step, ftp, bias)
 }
 
 // A step in words: 'Z4 · 95% FTP' and its watts when known.
