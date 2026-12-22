@@ -66,6 +66,7 @@ test.describe('signed in', () => {
     await expect(page.getByTestId('card-week').getByRole('button', { name: 'Build my plan' })).toBeVisible()
     await expect(page.getByTestId('card-week').getByRole('button', { name: 'Upload my plan' })).toBeVisible()
     await expect(page.getByTestId('card-body')).toContainText('No wearable yet')
+    await expect(page.getByTestId('card-body').getByRole('button', { name: 'Tell us how you feel' })).toBeVisible()
     await expect(page.getByTestId('stage-week')).toContainText("This week's stage")
     await expect(page.getByTestId('stage-week')).toContainText('Build or upload a plan to see the week ahead')
     await expect(page.getByTestId('stage-week').getByRole('img', { name: 'No recovery yet' }).first()).toBeAttached()

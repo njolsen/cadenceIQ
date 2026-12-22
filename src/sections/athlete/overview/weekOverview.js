@@ -211,17 +211,68 @@ export function weekSummary({ strip, seasonWeeks = [], rides = [], workouts = {}
   }
 }
 
+// How heavy a check-in's answers are (CIQ-239): 0 fine … 3 can't train, per item; a day takes
+// its heaviest. A day counts as a check-in when something other than none was answered.
+export const CHECK_WEIGHT = {
+  stress: { mild: 1, moderate: 2, severe: 3 },
+  illness: { mild: 2, sick: 3, severe: 3 },
+  injury: { minor: 2, severe: 3, major: 3 },
+}
+const CHECK_WORDS = {
+  stress: { mild: 'Mild stress', moderate: 'Stress is up', severe: 'Stress is high' },
+  illness: { mild: 'A head cold', sick: 'You are sick', severe: 'You are very sick' },
+  injury: { minor: 'A minor injury', severe: "An injury that stops training", major: "An injury that stops training" },
+}
+const DOW_SHORT = date => new Date(`${date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short' })
+
+export function checkLevel(d) {
+  return Math.max(0, ...Object.keys(CHECK_WEIGHT).map(k => CHECK_WEIGHT[k][d?.[k]] ?? 0))
+}
+
+// Without a wearable: the answer from the last 7 days' check-ins. Struggling = a day that
+// stops training in the last 3, or 3+ heavy days (level 2+); Holding up = any heavy day or
+// 3+ light ones; else Absorbing it. No check-ins: ask for one.
+export function checkInSummary({ checkIns = [], day }) {
+  const week = Array.from({ length: 7 }, (_, i) => addDays(day, i - 6))
+  const byDate = Object.fromEntries(checkIns.filter(d => d?.date).map(d => [d.date, d]))
+  const checks = week.map(date => ({ date, level: byDate[date] && checkLevel(byDate[date]) > 0 ? checkLevel(byDate[date]) : null }))
+  const said = checks.filter(c => c.level != null)
+  const none = { points: [], band: null, details: [], checks }
+  if (!said.length) {
+    return { ...none, state: 'none', answer: 'No wearable yet', sub: 'Tell us how you feel each morning, or connect a wearable' }
+  }
+  const heavy = said.filter(c => c.level >= 2).length
+  const stopped = said.some(c => c.level >= 3 && c.date >= addDays(day, -2))
+  const answer = stopped || heavy >= 3 ? 'Struggling' : heavy >= 1 || said.length >= 3 ? 'Holding up' : 'Absorbing it'
+  // The one thing to name: the heaviest answer on the latest day that had one.
+  const latest = [...said].sort((a, b) => b.level - a.level || b.date.localeCompare(a.date))[0]
+  const d = byDate[latest.date]
+  const key = Object.keys(CHECK_WEIGHT).sort((a, b) => (CHECK_WEIGHT[b][d[b]] ?? 0) - (CHECK_WEIGHT[a][d[a]] ?? 0))[0]
+  const when = latest.date === day ? 'today' : `on ${DOW_SHORT(latest.date)}`
+  return {
+    ...none, state: 'checkin', answer, sub: `${CHECK_WORDS[key][d[key]] ?? 'Something to watch'} ${when}`,
+    details: [
+      ...Object.keys(CHECK_WEIGHT).map(k => {
+        const days = said.filter(c => (CHECK_WEIGHT[k][byDate[c.date][k]] ?? 0) > 0).map(c => DOW_SHORT(c.date))
+        const name = { stress: 'Stress', illness: 'Illness', injury: 'Injury' }[k]
+        return days.length ? `${name}: ${days.join(', ')}` : `${name}: none this week`
+      }),
+      'From your check-ins. A wearable adds HRV, resting heart rate and sleep.',
+    ],
+  }
+}
+
 // bodySummary({ recoveries, today, day }) → { state: 'none' | 'baseline' | 'ok', answer, sub,
-//   points: [{ date, hrv }] (the last 7 days), band: [lo, hi] | null, details }
+//   points: [{ date, hrv }] (the last 7 days), band: [lo, hi] | null, details,
+//   checks: [{ date, level }] (no wearable: the last 7 check-in days) }
 // recoveries: { date: saved wearable day } (the last 30 days); today: today's live wearable
 // day | null. HRV is read against the rider's own normal: the 30-day mean ± one SD (at least
 // HRV_MIN_SPREAD).
+// checkIns: the saved days (schedule_days) of the last 7 days, read only without a wearable.
 // Rules only: wearable data never goes to an AI model here.
-export function bodySummary({ recoveries = null, today = null, day }) {
+export function bodySummary({ recoveries = null, today = null, day, checkIns = [] }) {
   const all = [...Object.values(recoveries ?? {}).filter(r => r.date < day), ...(today ? [{ ...today, date: day }] : [])]
-  if (!all.length) {
-    return { state: 'none', answer: 'No wearable yet', sub: 'Connect Whoop, Oura or Garmin to see how your body is handling the load', points: [], band: null, details: [] }
-  }
+  if (!all.length) return checkInSummary({ checkIns, day })
   const hrvs = all.map(r => r.hrv).filter(v => v != null)
   const avg = mean(hrvs)
   const sd = Math.max(HRV_MIN_SPREAD * avg, hrvs.length > 1 ? Math.sqrt(mean(hrvs.map(v => (v - avg) ** 2))) : 0)
@@ -235,7 +286,8 @@ export function bodySummary({ recoveries = null, today = null, day }) {
   const band = [round1(avg - sd), round1(avg + sd)]
   const low = recent.filter(r => r.hrv != null && r.hrv < band[0]).length
   const answer = low >= 3 ? 'Struggling' : low >= 1 ? 'Holding up' : 'Absorbing it'
-  // The one signal that matters most: short sleep, then HRV, then resting HR.
+  // The one signal that matters most: short sleep, then HRV, then resting HR (HRV first when
+  // it's 3+ low days).
   const sleeps = all.map(r => r.sleep).filter(v => v != null)
   const sleepAvg = mean(sleeps)
   const sleepWeek = mean(recent.map(r => r.sleep).filter(v => v != null))
@@ -243,7 +295,8 @@ export function bodySummary({ recoveries = null, today = null, day }) {
   const rhrWeek = mean(recent.map(r => r.rhr).filter(v => v != null))
   const signals = []
   if (sleepAvg != null && sleepWeek != null && sleepWeek < sleepAvg - 0.5) signals.push('Sleep is running short')
-  if (low) signals.push(`HRV under your normal on ${low} of 7 days`)
+  // When HRV is what makes it Struggling, that's the one to name.
+  if (low) signals[low >= 3 ? 'unshift' : 'push'](`HRV under your normal on ${low} of 7 days`)
   if (rhrAvg != null && rhrWeek != null && rhrWeek > rhrAvg + 3) signals.push('Resting heart rate is up')
   const fmt = (v, unit, d = 0) => (v == null ? '—' : `${d ? round1(v) : Math.round(v)}${unit}`)
   return {
