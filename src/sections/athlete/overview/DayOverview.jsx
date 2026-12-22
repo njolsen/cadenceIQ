@@ -1,22 +1,20 @@
 import { useEffect, useState, useCallback } from 'react'
 import { createPortal } from 'react-dom'
-import { scoreDay, readinessSnapshot, internalHealth } from './readiness'
+import { readinessSnapshot, internalHealth } from './readiness'
 import StoryHeader from './StoryHeader'
 import TodayOptions from './TodayOptions'
 import DayTimeline from './DayTimeline'
 import { plannedWorkout } from './todayPlan'
-import { todayOptions } from './todayOptions'
+import { dayChoices, pickOption, undoPickOption } from './dayChoices'
 import { coachTake } from './coachTake'
 import { adviceFactors, adviceChanges } from './adviceWhy'
 import { yesterdayStory, todayStory } from './story'
-import { nextRace } from '../../../lib/races'
 import { storyFacts, withAiStory } from './aiStory'
 import { useAiStory } from './useAiStory'
 import DaySchedule from './DaySchedule'
 import FtpTestResult from '../../../components/FtpTestResult'
 import { isFtpTest } from '../../../lib/ftpTest'
 import TimeOffPlan from './TimeOffPlan'
-import { choiceLimit } from './planAdjust'
 
 // One day on the Overview as a story: the story header (the day, the ring and the call, CIQ-82,
 // with how readiness is built and how the rider is, CIQ-122), then Today: the day's timeline
@@ -46,8 +44,8 @@ export default function DayOverview({ children, day, readOnly, onSave, recapStat
   // Past (training load), present (this morning) and future (the plan and the next race):
   // scoreDay → dayScores, the same math as the journal and the calendar's Today strip (CIQ-123).
   const recapReady = recapState.status === 'ready'
-  const load = context?.load ?? null
-  const { wake, bed: effectiveBed, scores } = scoreDay(day, whoop, readOnly, context ?? {})
+  const { wake, bed: effectiveBed, scores, plannedItem, race, offStatus, options } =
+    dayChoices({ day, whoop, readOnly, context, dayItems, races, forecasts, week, timeOff })
   const save = patch => onSave({ wake: whoop.wakeTime ?? day.wake, ...patch })
 
   // Today saves what it shows (score + advice) for the readiness journal (CIQ-19), again
@@ -61,18 +59,9 @@ export default function DayOverview({ children, day, readOnly, onSave, recapStat
     save({ readiness: snapshot })
   }, [snapshotKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Three options for today; past days only show what was advised and picked.
-  // The planned bike workout: not the one an earlier pick added.
-  const plannedItem = dayItems.find(i => i.type === 'bike' && i.id !== day.choice?.workoutId)
-    ?? dayItems.find(i => i.type === 'rest') ?? null // a plan's Rest day: Plan says rest (CIQ-222)
-  // Today's next race carries its projected race-day form (CIQ-142); a past day's doesn't.
-  const next = nextRace(races, day.date)
-  const race = next && !readOnly && forecasts?.[next.id] ? { ...next, forecast: forecasts[next.id] } : next
+  // Three options for today (dayChoices); past days only show what was advised and picked.
   // An FTP test today (CIQ-138): Enter your result under the choices.
   const ftpTest = readOnly ? null : dayItems.find(i => i.type === 'bike' && isFtpTest(i.name)) ?? null
-  // Time off (CIQ-182): no choices on a day off; easing back caps them.
-  const offStatus = timeOff?.plan.status[day.date] ?? null
-  const options = readOnly || offStatus === 'off' ? null : todayOptions({ scores, load, planned: plannedItem, race, week, limit: choiceLimit(offStatus) })
 
   // Why the advice is what it is, and what would change it (CIQ-21).
   const factors = adviceFactors({ scores, whoop, baseline, scoreless: true }) // no score on the Overview (CIQ-234)
@@ -92,33 +81,14 @@ export default function DayOverview({ children, day, readOnly, onSave, recapStat
   const yesterday = { status: recapState.status, story: recapReady ? yesterdayStory(recapState.recap.yesterday, !readOnly) : null, onRetry: recapState.retry }
 
   // The workout an earlier pick added, while it's still on the calendar.
-  const addedId = day.choice?.workoutId && dayItems.some(i => i.id === day.choice.workoutId) ? day.choice.workoutId : null
-
-  // "Do this": swap the earlier pick's workout for this one (rest and planned options add
-  // nothing), then save the pick with the day. A failed save stops here; the page shows why.
+  // "Do this" and Undo (dayChoices.js): the pick's workout on the calendar, the pick saved with the day.
   async function pick(option) {
     setPicking(true)
-    try {
-      if (addedId && !(await onRemoveWorkout(day.date, addedId))) return
-      let workoutId = null
-      if (option.workout) {
-        const added = await onAddWorkout(day.date, option.workout)
-        if (!added) return
-        workoutId = added.id
-      }
-      await save({ choice: { option: option.role, kind: option.kind, label: option.name, minutes: option.minutes, tss: option.tss, zones: option.zones, workoutId, at: new Date().toISOString() } })
-    } finally {
-      setPicking(false)
-    }
+    try { await pickOption({ day, dayItems, option, save, onAddWorkout, onRemoveWorkout }) } finally { setPicking(false) }
   }
   async function undoPick() {
     setPicking(true)
-    try {
-      if (addedId && !(await onRemoveWorkout(day.date, addedId))) return
-      await save({ choice: null })
-    } finally {
-      setPicking(false)
-    }
+    try { await undoPickOption({ day, dayItems, save, onRemoveWorkout }) } finally { setPicking(false) }
   }
 
   // The day as one timeline (CIQ-193): yesterday → this morning → the coach's call → the choices.

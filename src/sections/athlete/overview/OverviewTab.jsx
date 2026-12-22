@@ -22,6 +22,10 @@ import StageWeek from './StageWeek'
 import { stageWeek, stageDetails } from './stageWeek'
 import { weekRings } from './recoveryRing'
 import { overviewHeader, fitnessSummary, weekSummary, bodySummary, todayBar } from './weekOverview'
+import { internalHealth } from './readiness'
+import { dayChoices, pickOption, undoPickOption } from './dayChoices'
+import { fatigueCall, todaySwap } from './todayCall'
+import { TODAY_DETAIL_ID } from './TodayBar'
 
 const shiftDate = (iso, days) => {
   const d = new Date(iso + 'T12:00:00')
@@ -89,16 +93,39 @@ export default function OverviewTab({ homeTick = 0, todayDate, today, todayStatu
   const recapState = useRecap({ userId, day: viewDate, rides, liveRecovery })
   // Overview v3 (CIQ-234): today opens on the week at a glance; the day's detail follows.
   const seasonWeek = useMemo(() => (seasonWeeks ?? []).find(w => w.start <= todayDate && todayDate <= w.end) ?? null, [seasonWeeks, todayDate])
+  // The today bar (CIQ-241): the plan stands unless fatigue is off the rider's normal; its swap
+  // is today's Easier or Push yourself (dayChoices(), the same as the choices below).
+  const todayRides = activityByDate[todayDate]
+  const connected = ridesStatus === 'loading' || ridesStatus === 'error' || rides.length > 0 || Boolean(whoopStatus?.connected || whoopLive)
+  const choices = useMemo(() => (isToday && today && todayStatus === 'ready'
+    ? dayChoices({ day: today, whoop: internalHealth(whoopLive), context, dayItems: workouts[todayDate] ?? [], races, forecasts, week: strip, timeOff })
+    : null), [isToday, today, todayStatus, whoopLive, context, workouts, todayDate, races, forecasts, strip, timeOff])
+  const swap = choices ? todaySwap({ call: fatigueCall({ scores: choices.scores, day: today }), result: choices.options, choice }) : null
+  const [barBusy, setBarBusy] = useState(false)
+  async function barPick(run) {
+    if (!today) return
+    const save = patch => onSaveToday({ wake: internalHealth(whoopLive).wakeTime ?? today.wake, ...patch })
+    const args = { day: today, dayItems: workouts[todayDate] ?? [], save, onAddWorkout, onRemoveWorkout }
+    setBarBusy(true)
+    try { await run(args) } finally { setBarBusy(false) }
+  }
+  const todayActions = {
+    swap, busy: barBusy,
+    onPick: option => barPick(args => pickOption({ ...args, option })),
+    onKeep: () => choices?.options && barPick(args => pickOption({ ...args, option: choices.options.options[1] })),
+    onUndo: () => barPick(undoPickOption),
+  }
+
   const glance = useMemo(() => (isToday ? {
     header: overviewHeader({ day: todayDate, seasonWeeks, races }),
     fitness: fitnessSummary({ rides, day: todayDate, seasonWeek }),
     week: weekSummary({ strip, seasonWeeks, rides, workouts }),
     body: bodySummary({ recoveries: recoveryHistory, today: liveRecovery, day: todayDate, checkIns }),
-    today: todayBar({ items: workouts[todayDate] ?? [], choice }),
+    today: todayBar({ items: workouts[todayDate] ?? [], choice, rides: todayRides ?? [], hasPlan: Boolean(trainingPlan), connected }),
     stage: stageWeek({ strip, workouts, rides, day: todayDate, ftp }),
     rings: weekRings({ dates: strip.days.map(d => d.date), recoveries: recoveryHistory ?? {}, today: todayDate, live: liveRecovery, checkIns: morningScores(checkIns) }),
     checkedIn: morningScore(today?.morning) != null,
-  } : null), [isToday, todayDate, seasonWeeks, races, rides, strip, seasonWeek, workouts, recoveryHistory, liveRecovery, choice, ftp, checkIns, today])
+  } : null), [isToday, todayDate, seasonWeeks, races, rides, strip, seasonWeek, workouts, recoveryHistory, liveRecovery, choice, ftp, checkIns, today, todayRides, trainingPlan, connected])
 
   const nav = {
     date: viewDate, isToday,
@@ -110,12 +137,13 @@ export default function OverviewTab({ homeTick = 0, todayDate, today, todayStatu
   return (
     <div className="space-y-4">
       {glance && (
-        <WeekOverview {...glance} onOpenCalendar={onOpenCalendar} onBuildPlan={onBuildPlan} onUploadPlan={onUploadPlan} onCheckIn={canCheckIn ? () => setMorningOpen(true) : null}>
+        <WeekOverview {...glance} onOpenCalendar={onOpenCalendar} onBuildPlan={onBuildPlan} onUploadPlan={onUploadPlan} onCheckIn={canCheckIn ? () => setMorningOpen(true) : null} todayActions={todayActions}>
           <StageWeek stage={glance.stage} rings={glance.rings} details={stageDetails(glance.stage, strip)} onOpenCalendar={onOpenCalendar} onCheckIn={canCheckIn ? () => setMorningOpen(true) : null} />
         </WeekOverview>
       )}
       {morningOpen && canCheckIn && <MorningCheckIn day={today} save={onSaveToday} onClose={closeMorning} />}
       {status === 'ready' && day ? (
+        <div id={TODAY_DETAIL_ID} className="space-y-4 scroll-mt-4">
         <DayOverview
           key={viewDate}
           day={day}
@@ -154,6 +182,7 @@ export default function OverviewTab({ homeTick = 0, todayDate, today, todayStatu
             <button onClick={() => onOpenAnalytics('Load')} className="font-semibold" style={{ color: 'var(--color-blue-text)' }}>fitness and form in Load</button>
           </p>
         </DayOverview>
+        </div>
       ) : (
         <>
           <DayNav {...nav} />

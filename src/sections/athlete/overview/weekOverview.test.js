@@ -197,6 +197,15 @@ describe('todayBar', () => {
     expect(todayBar({ items: [{ type: 'rest' }] }).state).toBe('rest')
     expect(todayBar({}).state).toBe('none')
   })
+  it('shows the ride once ridden, nothing connected, and no plan (CIQ-241)', () => {
+    const rides = [{ name: 'Morning spin', moving_time_s: 1800, est_tss: 20 }, { name: 'Group ride', moving_time_s: 5400, est_tss: 80.4 }]
+    expect(todayBar({ items: [{ type: 'bike', name: 'Plan' }], rides })).toMatchObject({ state: 'ridden', name: 'Group ride', length: '2h', tss: 100 })
+    expect(todayBar({ connected: false })).toMatchObject({ state: 'empty', name: 'Nothing connected yet' })
+    expect(todayBar({ items: [{ type: 'rest' }], connected: false }).state).toBe('rest')
+    expect(todayBar({ hasPlan: true })).toMatchObject({ state: 'none', hasPlan: true })
+    expect(todayBar({ items: [{ type: 'bike', name: 'Plan' }], choice: { option: 'easier', kind: 'rest', label: 'Rest day', workoutId: null } }))
+      .toMatchObject({ state: 'rest', name: 'Rest day', picked: true })
+  })
 })
 
 describe('body card without a wearable (CIQ-239)', () => {
