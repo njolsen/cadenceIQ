@@ -51,7 +51,8 @@ export function riddenZone(rides) {
 
 const itemTss = item => plannedWorkout(item).tss ?? (item.blocks?.length ? asWorkout('', item.blocks).tss : null)
 
-// stageWeek({ strip, workouts, rides, day, ftp }) → { days, header, plan, dayOfWeek }
+// stageWeek({ strip, workouts, rides, day, ftp }) → { days, header, plan, byTss, namesTss, dayOfWeek }
+// namesTss: the header shows TSS, so Details explains it.
 // strip: weekStrip() for the week holding day; workouts: { date: [items] }; rides: merged rides.
 // Each day: { date, dow, today, past, session, time, done, planned, unplanned, zone, load, role }.
 //   load: TSS (minutes without an FTP), the ride's when ridden, else the plan's; 0 = flat.
@@ -74,7 +75,7 @@ export function stageWeek({ strip, workouts = {}, rides = [], day, ftp = null })
     const minutes = done ? actual.seconds / 60 : item ? plannedWorkout(item).minutes : null
     return {
       date: d.date, dow: d.dow, today: Boolean(d.today), past: Boolean(d.past),
-      session: d.race ? d.label : done && !item ? d.label : item ? item.name || 'Planned ride' : d.kind === 'gym' ? d.label : d.past || plan ? 'Rest' : null,
+      session: d.race ? d.label : done && !item ? d.label : item ? item.name || 'Planned ride' : d.kind === 'gym' ? d.label : (d.past && rides.length) || plan ? 'Rest' : null,
       time: minutes ? minutesText(Math.round(minutes)) : null,
       done, planned: Boolean(item), unplanned: done && !item,
       zone: load > 0 ? zone : null, load: Math.round(load), key: Boolean(d.key && item), role: null,
@@ -90,13 +91,17 @@ export function stageWeek({ strip, workouts = {}, rides = [], day, ftp = null })
   const doneLoad = days.reduce((s, d) => s + (d.done ? d.load : 0), 0)
   const plannedLoad = days.reduce((s, d) => s + (d.done ? d.load : d.planned && !d.past ? d.load : 0), 0)
   const dayOfWeek = days.findIndex(d => d.date === day) + 1
-  const amount = byTss
+  // Nothing ridden and nothing planned: no amount, just the day (CIQ-242).
+  const shown = plan || doneLoad > 0
+  const amount = !shown ? null : byTss
     ? `${Math.round(doneLoad)}${plan ? ` of ${Math.round(plannedLoad)}` : ''} TSS`
     : `${minutesText(Math.round(doneLoad))}${plan ? ` of ${minutesText(Math.round(plannedLoad))}` : ''}`
-  return { days, plan, byTss, dayOfWeek, header: `${amount}${dayOfWeek ? ` · day ${dayOfWeek} of 7` : ''}` }
+  const header = [amount, dayOfWeek ? `day ${dayOfWeek} of 7` : null].filter(Boolean).join(' · ')
+  return { days, plan, byTss, namesTss: Boolean(amount && byTss), dayOfWeek, header }
 }
 
 // The stage's Details: what KEY and ABSORB mean (when shown), any missed session, next week.
+export const TSS_LINE = "TSS is a ride's training load: an hour as hard as you can hold, at your FTP, is 100."
 export function stageDetails(stage, strip) {
   const keys = stage.days.filter(d => d.role === 'key').map(d => d.dow)
   const absorb = stage.days.filter(d => d.role === 'absorb').map(d => d.dow)
@@ -106,5 +111,7 @@ export function stageDetails(stage, strip) {
     ...(absorb.length ? [`${absorb.join(', ')}: lighter, after a hard day, so the work sinks in.`] : []),
     ...(missed.length ? [`Missed: ${missed.join(', ')}.`] : []),
     ...(stage.plan && strip?.nextWeek ? [strip.nextWeek] : []),
+    // The header names TSS, so Details says what it is (CIQ-242).
+    ...(stage.namesTss ? [TSS_LINE] : []),
   ]
 }

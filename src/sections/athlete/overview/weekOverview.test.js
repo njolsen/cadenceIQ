@@ -21,7 +21,11 @@ const ridesEvery = (days, tss, from = DAY) => Array.from({ length: days }, (_, i
 
 describe('fitnessSummary', () => {
   it('asks to connect with no rides', () => {
-    expect(fitnessSummary({ rides: [], day: DAY })).toMatchObject({ state: 'none', points: [] })
+    expect(fitnessSummary({ rides: [], day: DAY })).toMatchObject({ state: 'none', answer: 'No rides yet', rideDays: 0, points: [] })
+  })
+  // CIQ-242: a plan but no rides yet is a baseline still to build, with the same one step.
+  it('builds a baseline with a plan and no rides', () => {
+    expect(fitnessSummary({ rides: [], day: DAY, hasPlan: true })).toMatchObject({ state: 'baseline', answer: 'Building your baseline', rideDays: 0, details: [] })
   })
   it('builds a baseline before two weeks of rides', () => {
     const f = fitnessSummary({ rides: ridesEvery(FITNESS_MIN_DAYS - 2, 60), day: DAY })

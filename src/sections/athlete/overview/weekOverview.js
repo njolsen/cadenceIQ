@@ -42,16 +42,22 @@ export function overviewHeader({ day, seasonWeeks = [], races = [] }) {
 export const PLANNED_DIP = ['taper', 'race', 'recovery', 'transition']
 const plannedDip = week => Boolean(week && (week.easeOff || PLANNED_DIP.includes(week.phase)))
 
-// fitnessSummary({ rides, day, seasonWeek }) → { state: 'none' | 'baseline' | 'ok', answer, sub,
+// fitnessSummary({ rides, day, seasonWeek, hasPlan }) → { state: 'none' | 'baseline' | 'ok', answer, sub,
 //   ctl, change, points: [{ date, ctl }] (weekly, 8 weeks to day), details: [string], rideDays,
 //   estimated }
 // Fitness is CTL, the 42-day average of daily load (lib/pmc.js), from each ride's est_tss:
 // measured from power with an FTP, else estimated from the ride's time (lib/tss.js). When any
 // of the last 6 weeks' load is estimated, the card says so. seasonWeek: the plan's week holding
 // the day | null; in an easier, taper, race, recovery or transition week a dip is as planned.
-export function fitnessSummary({ rides = [], day, seasonWeek = null }) {
+// No rides yet (CIQ-242): with a plan, fitness is 'Building your baseline' (it starts with the
+// first rides); with nothing at all, 'No rides yet'. Either way the card's one step is to
+// connect where the rider rides (rideDays 0).
+export function fitnessSummary({ rides = [], day, seasonWeek = null, hasPlan = false }) {
   const first = rides.reduce((m, r) => (r.date && r.date <= day && (!m || r.date < m) ? r.date : m), null)
   const rideDays = new Set(rides.filter(r => r.date && r.date <= day).map(r => r.date)).size
+  if (!first && hasPlan) {
+    return { state: 'baseline', answer: 'Building your baseline', sub: 'Your fitness starts with your first rides', rideDays: 0, points: [], details: [] }
+  }
   if (!first) {
     return { state: 'none', answer: 'No rides yet', sub: 'Connect Garmin or Zwift, or upload ride files', rideDays: 0, points: [], details: [] }
   }

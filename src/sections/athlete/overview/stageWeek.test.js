@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { zoneOf, plannedZone, riddenZone, stageWeek, stageDetails, MAIN_ZONE_MIN } from './stageWeek'
+import { zoneOf, plannedZone, riddenZone, stageWeek, stageDetails, MAIN_ZONE_MIN, TSS_LINE } from './stageWeek'
 import { addDays } from '../../../lib/pmc'
 
 const steady = (min, pct) => ({ type: 'steady', durationMin: min, ftpPct: pct })
@@ -81,6 +81,20 @@ describe('stageWeek', () => {
     const d = stageDetails(s, strip(day))
     expect(d[0]).toBe("Key sessions: Tue. These carry the week's work.")
     expect(d[1]).toMatch(/^Wed: lighter/)
-    expect(d.at(-1)).toBe('Next week: 4 sessions.')
+    expect(d.at(-2)).toBe('Next week: 4 sessions.')
+  })
+  // CIQ-242: TSS is only named where Details explains it.
+  it('explains TSS in Details when the header shows it', () => {
+    expect(stageDetails(s, strip(day)).at(-1)).toBe(TSS_LINE)
+    const byTime = stageWeek({ strip: strip(day), workouts: {}, rides, day, ftp: null })
+    expect(byTime.header).not.toMatch(/TSS/)
+    expect(stageDetails(byTime, strip(day))).not.toContain(TSS_LINE)
+  })
+  it('with nothing ridden and no plan, shows only the day', () => {
+    const w = stageWeek({ strip: strip(day, { planned: false }), workouts: {}, rides: [], day, ftp: 250 })
+    expect(w.header).toBe('day 3 of 7')
+    expect(w.namesTss).toBe(false)
+    expect(w.days.every(d => d.session === null)).toBe(true)
+    expect(stageDetails(w, strip(day, { planned: false }))).toEqual([])
   })
 })

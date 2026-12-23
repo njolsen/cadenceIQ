@@ -8,11 +8,12 @@ import { scoreColor } from './readiness'
 // session's main zone; ridden days solid, planned days the same colour lighter, today pink.
 // Under each day, that morning's recovery ring (CIQ-238). stage: stageWeek(); rings: weekRings()
 // ({ date: recoveryRing() }) | null; details: lines for the dropdown; onOpenCalendar; onCheckIn:
-// today's ring opens the morning check-in (CIQ-240).
+// today's ring opens the morning check-in (CIQ-240); onBuildPlan: the empty state's one step
+// when there's no plan (CIQ-242).
 const PLANNED_OPACITY = 0.38
 const H = 120, PHONE_H = 90, EDGE = 14, FLOOR = 6, TOP = 8
 
-export default function StageWeek({ stage, rings = null, details = [], onOpenCalendar, onCheckIn = null }) {
+export default function StageWeek({ stage, rings = null, details = [], onOpenCalendar, onBuildPlan = null, onCheckIn = null }) {
   const legend = rings ? ringLegend(rings) : null
   const max = Math.max(1, ...stage.days.map(d => d.load))
   const heightOf = (d, h) => (d.load > 0 ? Math.max(FLOOR, (d.load / max) * (h - TOP)) : FLOOR / 2)
@@ -37,7 +38,10 @@ export default function StageWeek({ stage, rings = null, details = [], onOpenCal
       </div>
       {legend && <p className="sm:hidden text-[12px]" style={{ color: 'var(--color-text-muted)' }}>Rings: {legend}</p>}
       {!stage.plan && (
-        <p className="text-[13px]" style={{ color: 'var(--color-text-muted)' }}>Build or upload a plan to see the week ahead.</p>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="stage-empty">
+          <p className="text-[13px]" style={{ color: 'var(--color-text-muted)' }}>Build or upload a plan to see the week ahead.</p>
+          {onBuildPlan && <button onClick={onBuildPlan} className="text-[13px] font-semibold" style={{ color: 'var(--color-blue-text)' }}>Build my plan</button>}
+        </div>
       )}
       {(details.length > 0 || onOpenCalendar) && (
         <details className="group border-t pt-1" style={{ borderColor: 'var(--color-line)' }}>
