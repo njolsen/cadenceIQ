@@ -7,7 +7,7 @@ import { supabase } from './supabase'
 // photo and upcoming races only. Signed-in only: local-only mode has nobody to share with.
 
 const GROUP_COLUMNS = 'id, user_id, name, description, invite_code, created_at'
-const EVENT_COLUMNS = 'id, group_id, user_id, title, kind, starts_at, location, details, url, created_at, route_id, group_event_segments(segment_id, voided)'
+const EVENT_COLUMNS = 'id, group_id, user_id, title, kind, starts_at, location, details, url, created_at, route_id, category, speed_min, speed_max, group_event_segments(segment_id, voided)'
 
 export const socialAvailable = userId => Boolean(supabase && userId)
 
@@ -125,18 +125,23 @@ const raceFromRow = r => ({
 export const eventFromRow = e => ({
   id: e.id, groupId: e.group_id, userId: e.user_id, title: e.title, kind: e.kind,
   startsAt: e.starts_at, location: e.location ?? '', details: e.details ?? '', url: e.url ?? '',
+  createdAt: e.created_at, category: e.category ?? null,
+  speedMin: e.speed_min == null ? null : Number(e.speed_min), speedMax: e.speed_max == null ? null : Number(e.speed_max),
   routeId: e.route_id ?? null, segmentIds: (e.group_event_segments ?? []).map(s => s.segment_id),
   voidedIds: (e.group_event_segments ?? []).filter(s => s.voided).map(s => s.segment_id),
 })
 
-// Events from `since` (ISO instant) on, in every group the rider is in (RLS) or one group,
-// with everyone's answers. → [{ ...event, rsvps: [{ userId, status }] }]
+// Events from `since` (ISO instant) on that the rider can see (RLS: their groups' and their
+// friends' and their own) or one group's, with everyone's answers. → [{ ...event, rsvps: [{ userId, status }] }]
 export async function loadEvents({ since, groupId } = {}) {
   let q = supabase.from('group_events').select(EVENT_COLUMNS).gte('starts_at', since).order('starts_at').limit(200)
   if (groupId) q = q.eq('group_id', groupId)
   const { data, error } = await q
   if (error) throw fail('Couldn’t load events', error)
-  const events = data.map(eventFromRow)
+  return withAnswers(data.map(eventFromRow))
+}
+
+async function withAnswers(events) {
   if (!events.length) return []
   const { data: rsvps, error: rErr } = await supabase.from('group_event_rsvps')
     .select('event_id, user_id, status').in('event_id', events.map(e => e.id))
@@ -145,6 +150,26 @@ export async function loadEvents({ since, groupId } = {}) {
     ...e,
     rsvps: rsvps.filter(r => r.event_id === e.id).map(r => ({ userId: r.user_id, status: r.status })),
   }))
+}
+
+// Who posted and answered these events, for the ones posted outside a group (CIQ-270):
+// [{ userId, firstName, lastInitial, avatarUrl }], as a roster.
+export async function loadEventRiders(eventIds) {
+  if (!eventIds.length) return []
+  const { data, error } = await supabase.rpc('event_riders', { ids: eventIds })
+  if (error) throw fail('Couldn’t load who’s going', error)
+  return (data ?? []).map(memberFromRow)
+}
+
+// The feed's posted events: the last 30 days', newest first, with answers and who they are.
+//   → { events, riders }
+export async function loadPostedEvents() {
+  const { data, error } = await supabase.from('group_events').select(EVENT_COLUMNS)
+    .gte('created_at', new Date(Date.now() - 30 * 86400000).toISOString())
+    .order('created_at', { ascending: false }).limit(50)
+  if (error) throw fail('Couldn’t load events', error)
+  const events = await withAnswers(data.map(eventFromRow))
+  return { events, riders: await loadEventRiders(events.map(e => e.id)) }
 }
 
 // One group's members, upcoming events and shared races.
@@ -167,6 +192,7 @@ export async function loadRosters(groupIds) {
 }
 
 // row: from eventRow() (social/groups.js)
+// groupId: null posts it outside any group, for the rider's friends.
 export async function addEvent(groupId, row) {
   const { data, error } = await supabase.from('group_events').insert({ ...row, group_id: groupId }).select(EVENT_COLUMNS).single()
   if (error) throw fail('Couldn’t save the event', error)

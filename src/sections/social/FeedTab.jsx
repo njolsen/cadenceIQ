@@ -6,8 +6,9 @@ import WahooNotice from '../../components/WahooNotice'
 import { useProfile } from '../../context/ProfileContext'
 import { useLoad } from '../../hooks/useLoad'
 import { loadRideFeed } from '../../services/feedApi'
-import { loadEventRoutes, loadRecentRides } from '../../services/groupRideApi'
-import { loadFeed, setReaction } from '../../services/socialApi'
+import { loadRecentRides } from '../../services/groupRideApi'
+import { loadFeed, loadPostedEvents, setReaction } from '../../services/socialApi'
+import FeedEvent from './FeedEvent'
 import FeedRow from './FeedRow'
 import RideCard from './RideCard'
 import RideResultRow from './RideResultRow'
@@ -47,15 +48,14 @@ function Feed({ userId, groups, onOpenGroups, onOpenFriends, onSharing }) {
   const groupKey = groups.status === 'ready' ? groups.list.map(g => g.id).join(',') : null
   const events = useLoad(groupKey ? `${userId}:${groupKey}` : null, loadFeed, { keep: true })
   const results = useLoad(groupKey ? `results:${userId}:${groupKey}` : null, () => loadRecentRides())
-  // The maps for posted events with a route (CIQ-269).
-  const posted = events.status === 'ready' ? (events.value?.rows ?? []).filter(r => r.kind === 'event').map(r => r.item_key.slice(6)) : []
-  const routes = useLoad(posted.length ? posted.join(',') : null, () => loadEventRoutes(posted))
+  // Events the rider can see, in their groups and from friends (CIQ-270).
+  const posted = useLoad(`posted:${userId}`, loadPostedEvents, { keep: true })
   const [mine, setMine] = useState(null) // { for: the loaded events, summary }: reactions as tapped
   const [error, setError] = useState(null)
   const [loadingMore, setLoadingMore] = useState(false)
   const [now] = useState(() => Date.now())
 
-  const failed = [rides, events, results, groups].find(l => l.status === 'error')
+  const failed = [rides, events, results, posted, groups].find(l => l.status === 'error')
   if (failed) {
     return (
       <div className="card px-5 py-4 text-sm flex items-center gap-3">
@@ -64,14 +64,19 @@ function Feed({ userId, groups, onOpenGroups, onOpenFriends, onSharing }) {
       </div>
     )
   }
-  if (rides.status !== 'ready' || groups.status === 'loading' || (groups.list.length > 0 && (events.status !== 'ready' || results.status !== 'ready'))) {
+  if (rides.status !== 'ready' || groups.status === 'loading' || posted.status !== 'ready' || (groups.list.length > 0 && (events.status !== 'ready' || results.status !== 'ready'))) {
     return <p className="text-sm" style={muted}>Loading the feed…</p>
   }
 
-  const eventItems = events.value ? events.value.rows.map(feedItem) : []
+  // group_feed() still keys a group event's reactions; its card is built from the event itself.
+  const eventItems = events.value ? events.value.rows.filter(r => r.kind !== 'event').map(feedItem) : []
+  const postedItems = posted.value.events.map(e => ({
+    kind: 'event', key: `event:${e.id}`, at: e.createdAt, event: e, riders: posted.value.riders,
+    groupId: e.groupId, groupName: groups.list.find(g => g.id === e.groupId)?.name ?? '',
+  }))
   const resultItems = (results.value ?? [])
     .map(e => ({ kind: 'result', key: `result:${e.id}`, at: e.startsAt, event: e }))
-  const items = mergeFeed([...eventItems, ...resultItems], rides.value.rides, rides.value.more)
+  const items = mergeFeed([...eventItems, ...postedItems, ...resultItems], rides.value.rides, rides.value.more)
   if (!items.length) return <Empty onOpenGroups={onOpenGroups} onOpenFriends={onOpenFriends} onSharing={onSharing} />
 
   const summary = mine && mine.for === events.value ? mine.summary : reactionSummary(events.value?.reactions, userId)
@@ -97,11 +102,6 @@ function Feed({ userId, groups, onOpenGroups, onOpenFriends, onSharing }) {
   return (
     <div className="space-y-4">
       {error && <p className="text-sm" role="alert" style={{ color: 'var(--color-bad-text)' }}>{error}</p>}
-      {routes.status === 'error' && (
-        <p className="text-xs" style={{ color: 'var(--color-bad-text)' }}>
-          {routes.error} <button type="button" className="underline" onClick={routes.reload}>Retry</button>
-        </p>
-      )}
       {feedByDay(items).map(day => (
         <section key={day.date} className="space-y-3" aria-label={day.title}>
           <h2 className="section-title">{day.title}</h2>
@@ -109,9 +109,12 @@ function Feed({ userId, groups, onOpenGroups, onOpenFriends, onSharing }) {
             ? <RideCard key={item.key} ride={item.ride} units={profile.units} now={now} onChange={patch => change(item.ride.id, patch)} />
             : item.kind === 'result' ? (
               <RideResultRow key={item.key} event={item.event} userId={userId} group={groups.list.find(g => g.id === item.event.groupId)} />
+            ) : item.kind === 'event' ? (
+              <FeedEvent key={item.key} item={item} userId={userId} units={profile.units} showGroup={groups.list.length > 1}
+                now={now} reactions={summary[item.key]} onReact={react} onChanged={posted.reload} />
             ) : (
               <ul key={`${item.groupId}:${item.key}`}>
-                <FeedRow item={item} route={item.kind === 'event' ? routes.value?.[item.key.slice(6)] : undefined} reactions={summary[item.key]} showGroup={groups.list.length > 1} now={now} onReact={react} />
+                <FeedRow item={item} reactions={summary[item.key]} showGroup={groups.list.length > 1} now={now} onReact={react} />
               </ul>
             )))}
         </section>

@@ -445,30 +445,56 @@ test.describe('signed in', () => {
     await expect(page.getByTestId('route-map')).toHaveAttribute('data-ready', 'true')
   })
 
-  // CIQ-269: a group ride's route shows on a map in Events, before it's opened.
-  test('Social: an event with a route shows it on a map, in the feed and in Events', async ({ page }) => {
+  // CIQ-269 / CIQ-270: a posted event's card in the feed and in Events: what it is, how hard and
+  // fast, the description, the route on a map and as a download.
+  test('Social: an event with its details and route, in the feed and in Events', async ({ page }) => {
     const rows = body => route => (route.request().method() === 'GET' ? route.fulfill({ json: body }) : route.fallback())
-    const one = body => route => route.fulfill({ json: (route.request().headers().accept ?? '').includes('pgrst.object') ? body : [body] })
     const starts = new Date(Date.now() + 2 * 86400e3).toISOString()
-    await page.route(`${SUPABASE}/rest/v1/groups**`, rows([{ id: 'g1', user_id: ME, name: 'Crew', description: null, invite_code: 'abc', created_at: starts }]))
-    await page.route(`${SUPABASE}/rest/v1/group_members**`, rows([{ group_id: 'g1', role: 'owner', share_races: false, share_rides: false }]))
-    await page.route(`${SUPABASE}/rest/v1/group_events**`, rows([{ id: 'e1', group_id: 'g1', user_id: ME, title: 'Sunday climb', kind: 'ride', starts_at: starts,
-      location: null, details: null, url: null, created_at: starts, route_id: 'r1', group_event_segments: [] }]))
-    await page.route(`${SUPABASE}/rest/v1/rpc/group_*`, route => route.fulfill({ json: [] }))
-    await page.route(`${SUPABASE}/rest/v1/group_routes**`, route => (route.request().url().includes('id=eq.r1')
-      ? one({ line: '_p~iF~ps|U_ulLnnqC_mqNvxq`@' })(route) : route.fulfill({ status: 400, json: { message: 'bad id' } })))
-    // The event posted in the feed, and its route asked for by its id.
-    const id = '55555555-5555-4555-8555-555555555555'
-    await page.route(`${SUPABASE}/rest/v1/rpc/group_feed`, route => route.fulfill({ json: [{ item_key: `event:${id}`, kind: 'event', group_id: 'g1', group_name: 'Crew', user_id: ME,
-      first_name: 'Test', last_initial: 'R', avatar_url: null, at: new Date().toISOString(), detail: { title: 'Sunday climb', startsAt: starts } }] }))
-    await page.route(`${SUPABASE}/rest/v1/group_events**`, route => (route.request().url().includes(id)
-      ? route.fulfill({ json: [{ id, group_routes: { line: '_p~iF~ps|U_ulLnnqC_mqNvxq`@' } }] }) : route.fallback()))
+    await page.route(`${SUPABASE}/rest/v1/group_events**`, rows([{ id: 'e1', group_id: null, user_id: ME, title: 'Airport loop', kind: 'invite', starts_at: starts,
+      location: 'Coffee shop', details: 'Easy out, hard home.', url: null, created_at: new Date().toISOString(), route_id: 'r1',
+      category: 'B', speed_min: '8.494', speed_max: '9.388', group_event_segments: [] }]))
+    await page.route(`${SUPABASE}/rest/v1/rpc/event_riders`, route => route.fulfill({ json: [{ user_id: ME, first_name: 'Test', last_initial: 'R', avatar_url: null }] }))
+    await page.route(`${SUPABASE}/rest/v1/group_routes**`, route => {
+      const row = { id: 'r1', group_id: null, user_id: ME, name: 'Airport loop', line: '_p~iF~ps|U_ulLnnqC_mqNvxq`@', elevations: null, length_m: 30000, climb_m: null, group_segments: [] }
+      return route.fulfill({ json: (route.request().headers().accept ?? '').includes('pgrst.object') ? row : [row] })
+    })
     await page.goto('/social')
-    const posted = page.getByRole('listitem').filter({ hasText: 'Sunday climb' })
+    const posted = page.getByRole('article', { name: 'Airport loop' })
+    await expect(posted.getByText('Ride', { exact: true })).toBeVisible()
+    await expect(posted.getByText('B · 30.6–33.8 km/h')).toBeVisible()
+    await expect(posted.getByText('Easy out, hard home.')).toBeVisible()
     await expect(posted.getByTestId('route-map')).toHaveAttribute('data-ready', 'true')
+    const download = page.waitForEvent('download')
+    await posted.getByRole('button', { name: 'Download route (.gpx)' }).click()
+    expect((await download).suggestedFilename()).toBe('Airport-loop.gpx')
     await page.getByRole('tab', { name: 'Events' }).click()
-    await expect(page.getByText('Sunday climb')).toBeVisible()
+    await expect(page.getByText('Easy out, hard home.')).toBeVisible()
     await expect(page.getByTestId('route-map')).toHaveAttribute('data-ready', 'true')
+  })
+
+  // CIQ-270: an event is posted from Events, for friends, with its tag, intensity and speed.
+  test('Social: post an event', async ({ page }) => {
+    let posted = null
+    await page.route(`${SUPABASE}/rest/v1/group_events**`, route => {
+      if (route.request().method() !== 'POST') return route.fulfill({ json: [] })
+      posted = route.request().postDataJSON()
+      return route.fulfill({ status: 201, json: { id: 'new', user_id: ME, ...posted, group_event_segments: [] } })
+    })
+    await page.goto('/social')
+    await page.getByRole('tab', { name: 'Events' }).click()
+    await page.getByRole('button', { name: 'Create event' }).click()
+    await expect(page.getByLabel('Who sees it')).toHaveValue('')
+    await page.getByLabel('Title').fill('Turkey cross')
+    await page.getByLabel('Tag').selectOption('race')
+    await page.getByLabel(/Intensity/).selectOption('A')
+    await page.getByLabel(/Speed, at least/).fill('23')
+    await page.getByRole('button', { name: 'Post event' }).click()
+    await expect(page.getByText(/needs its BikeReg link/)).toBeVisible()
+    await page.getByLabel('BikeReg link').fill('https://www.bikereg.com/turkey-cross')
+    await page.getByRole('button', { name: 'Post event' }).click()
+    await expect(page.getByRole('button', { name: 'Post event' })).toHaveCount(0)
+    expect(posted).toMatchObject({ group_id: null, kind: 'race', category: 'A', speed_max: null })
+    expect(posted.speed_min).toBe(6.389) // 23 km/h: the test rider is metric
   })
 
   // CIQ-223: drag a planned ride to another day (mouse, and a held finger), then clear the week.
@@ -848,10 +874,11 @@ test.describe('signed in', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Social' })).toBeVisible()
     await expect(page.getByTestId('social-hint')).toHaveText('Rides from you, your groups and your friends.')
     await page.getByRole('tab', { name: 'Events' }).click()
-    await expect(page.getByTestId('social-hint')).toHaveText('What’s coming up across your groups.')
+    await expect(page.getByTestId('social-hint')).toHaveText('Races and rides coming up, from your friends and groups.')
     const events = page.getByTestId('events-empty')
-    await expect(events.getByRole('heading', { name: 'No events yet' })).toBeVisible()
-    await events.getByRole('button', { name: 'Start or join a group' }).click()
+    await expect(events.getByRole('heading', { name: 'Nothing coming up' })).toBeVisible()
+    await expect(events.getByRole('button', { name: 'Create event' })).toBeVisible()
+    await page.getByRole('tab', { name: 'Groups' }).click()
     await expect(page.getByRole('tab', { name: 'Groups' })).toHaveAttribute('aria-selected', 'true')
     await expect(page.getByTestId('groups-empty')).toBeVisible()
     await expect(page.getByRole('button', { name: 'New group' })).toHaveAttribute('aria-pressed', 'true')

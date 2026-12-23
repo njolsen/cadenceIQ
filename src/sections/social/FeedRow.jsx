@@ -1,16 +1,14 @@
-import { CalendarCheck, CalendarPlus, Flag, Flame, PartyPopper, ThumbsUp } from 'lucide-react'
+import { CalendarCheck, CalendarPlus, Flag } from 'lucide-react'
 import Avatar from '../../components/Avatar'
-import EventMap from './EventMap'
-import { REACTIONS, actorName, feedText, timeAgo } from './feed'
+import FeedReactions from './FeedReactions'
+import { actorName, feedText, timeAgo } from './feed'
 
 const KIND_ICON = { event: CalendarPlus, rsvp: CalendarCheck, race: Flag }
-const REACTION_ICON = { nice: ThumbsUp, fire: Flame, cheer: PartyPopper }
 
 // One line of the feed, GitHub-style: photo, 'Sam K. is going to Tuesday hammer', the group and
-// how long ago, then the reactions (tap to add yours, tap again to take it back).
-// route: a posted event's route, encoded (CIQ-269).
+// how long ago, then the reactions. A posted event has its own card (FeedEvent).
 // item: from feedItem(); reactions: { [kind]: { count, mine } }; showGroup: the rider is in more than one group.
-export default function FeedRow({ item, reactions = {}, showGroup, now, onReact, route }) {
+export default function FeedRow({ item, reactions, showGroup, now, onReact }) {
   const Icon = KIND_ICON[item.kind] ?? CalendarPlus
   const text = feedText(item)
   const name = actorName(item)
@@ -33,26 +31,7 @@ export default function FeedRow({ item, reactions = {}, showGroup, now, onReact,
           {[text.note, showGroup && item.groupName].filter(Boolean).join(' · ')}
           {text.note || showGroup ? ' · ' : ''}<time dateTime={item.at} title={new Date(item.at).toLocaleString()}>{timeAgo(item.at, now)}</time>
         </p>
-        {route && <div className="mt-2"><EventMap line={route} /></div>}
-        <div className="flex flex-wrap gap-1.5 mt-2">
-          {REACTIONS.map(r => {
-            const RIcon = REACTION_ICON[r.kind]
-            const state = reactions[r.kind] ?? { count: 0, mine: false }
-            return (
-              <button key={r.kind} type="button" aria-pressed={state.mine} onClick={() => onReact(item, r.kind, !state.mine)}
-                aria-label={`${r.label}${state.count ? `, ${state.count}` : ''}`} title={r.label}
-                className="inline-flex items-center gap-1 rounded px-2 h-7 text-[12px] data-value"
-                style={{
-                  border: state.mine ? '1px solid rgb(var(--rgb-blue) / 0.5)' : 'var(--border)',
-                  backgroundColor: state.mine ? 'rgb(var(--rgb-blue) / 0.08)' : 'var(--color-surface)',
-                  color: state.mine ? 'var(--color-blue-text)' : 'var(--color-icon)',
-                }}>
-                <RIcon size={13} strokeWidth={1.75} />
-                {state.count > 0 && <span>{state.count}</span>}
-              </button>
-            )
-          })}
-        </div>
+        <div className="mt-2"><FeedReactions item={item} reactions={reactions} onReact={onReact} /></div>
       </div>
     </li>
   )

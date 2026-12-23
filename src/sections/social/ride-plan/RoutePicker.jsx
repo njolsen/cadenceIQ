@@ -16,7 +16,7 @@ export default function RoutePicker({ userId, groupId, routes, units, busy, onCh
   function save(name, route) {
     if (route.error) { setError(route.error); return }
     setError(null)
-    onChosen(() => saveRoute(groupId, name || 'Group ride', route))
+    onChosen(() => saveRoute(groupId, name || 'Route', route))
   }
 
   async function fromFile(e) {
@@ -44,7 +44,7 @@ export default function RoutePicker({ userId, groupId, routes, units, busy, onCh
       <p className="label">Add the route</p>
       {routes.length > 0 && (
         <label className="block text-xs" style={{ color: 'var(--color-text-muted)' }}>
-          One your group has ridden
+          {groupId ? 'One your group has ridden' : 'One you’ve used before'}
           <select className={select} style={style} value="" disabled={busy}
             onChange={e => { const r = routes.find(x => x.id === e.target.value); if (r) onChosen(async () => r.id) }}>
             <option value="">Choose…</option>

@@ -5,7 +5,7 @@ import { loadEvents } from './socialApi'
 import { weeklyStarts } from '../lib/groupRoute'
 import { timeKey } from '../lib/groupScore'
 
-// A registered group ride (CIQ-251): a group event with a route and the segments that score.
+// An event's route, and (CIQ-251) a group ride's segments that score.
 // Row-level security decides who reads and writes (migration 20261224140000_group_rides.sql).
 
 const ROUTE_COLUMNS = 'id, group_id, user_id, name, line, elevations, length_m, climb_m, created_at, ' +
@@ -29,27 +29,21 @@ const routeFromRow = r => ({
     .sort((a, b) => a.startM - b.startM),
 })
 
-// The group's saved routes, newest first, each with its segments.
-export async function loadRoutes(groupId) {
-  const { data, error } = await supabase.from('group_routes').select(ROUTE_COLUMNS)
-    .eq('group_id', groupId).order('created_at', { ascending: false }).limit(50)
-  if (error) throw fail('Couldn’t load the group’s routes', error)
+// The group's saved routes, newest first, each with its segments. No group: the rider's own
+// routes for events posted outside one.
+export async function loadRoutes(groupId, userId) {
+  let q = supabase.from('group_routes').select(ROUTE_COLUMNS)
+  q = groupId ? q.eq('group_id', groupId) : q.is('group_id', null).eq('user_id', userId)
+  const { data, error } = await q.order('created_at', { ascending: false }).limit(50)
+  if (error) throw fail('Couldn’t load the routes', error)
   return data.map(routeFromRow)
 }
 
-// The routes of the events among these that have one: { eventId: encoded line } (CIQ-269).
-export async function loadEventRoutes(eventIds) {
-  if (!eventIds.length) return {}
-  const { data, error } = await supabase.from('group_events').select('id, group_routes(line)')
-    .in('id', eventIds).not('route_id', 'is', null)
-  if (error) throw fail('Couldn’t load the events’ routes', error)
-  return Object.fromEntries((data ?? []).filter(e => e.group_routes?.line).map(e => [e.id, e.group_routes.line]))
-}
-
-export async function loadRouteLine(routeId) {
-  const { data, error } = await supabase.from('group_routes').select('line').eq('id', routeId).maybeSingle()
+// One route, whoever's event it's on (CIQ-269): its map and its .gpx download.
+export async function loadRoute(routeId) {
+  const { data, error } = await supabase.from('group_routes').select(ROUTE_COLUMNS).eq('id', routeId).maybeSingle()
   if (error) throw fail('Couldn’t load the route', error)
-  return data?.line ?? null
+  return data ? routeFromRow(data) : null
 }
 
 // route: from routeFromPoints() / routeFromRide()
@@ -101,6 +95,7 @@ export async function repeatWeekly(event, weeks) {
   const { data, error } = await supabase.from('group_events').insert(starts.map(startsAt => ({
     group_id: event.groupId, title: event.title, kind: event.kind, starts_at: startsAt,
     location: event.location || null, details: event.details || null, url: event.url || null,
+    category: event.category, speed_min: event.speedMin, speed_max: event.speedMax,
   }))).select('id')
   if (error) throw fail('Couldn’t post the weekly rides', error)
   const ids = data.map(d => d.id)

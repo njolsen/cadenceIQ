@@ -7,10 +7,11 @@ import EventItem from './EventItem'
 // A group's upcoming events with answers; any member posts, the poster edits, poster or owner deletes.
 export default function GroupEvents({ userId, groupId, isOwner, events, members, onChanged }) {
   const [editing, setEditing] = useState(null) // 'new' | event id
+  const [added, setAdded] = useState(null)     // the event just posted: its route panel opens
   const [error, setError] = useState(null)
 
   async function save(row) {
-    if (editing === 'new') await addEvent(groupId, row)
+    if (editing === 'new') setAdded((await addEvent(groupId, row)).id)
     else await updateEvent(editing, row)
     setEditing(null)
     await onChanged()
@@ -35,14 +36,14 @@ export default function GroupEvents({ userId, groupId, isOwner, events, members,
       {editing === 'new' && <EventForm onSave={save} onCancel={() => setEditing(null)} />}
       {events.length === 0 && editing !== 'new' && (
         <p className="px-5 py-3 text-sm" style={{ borderTop: 'var(--border)', color: 'var(--color-text-muted)' }}>
-          Nothing planned. Post a group ride and see who’s in.
+          Nothing planned. Post a ride or a race and see who’s in.
         </p>
       )}
       <ul>
         {events.map(e => editing === e.id
           ? <EventForm key={e.id} event={e} onSave={save} onCancel={() => setEditing(null)} />
           : (
-            <EventItem key={e.id} event={e} roster={members} userId={userId} isOwner={isOwner}
+            <EventItem key={e.id} event={e} roster={members} startOpen={added === e.id} userId={userId} isOwner={isOwner}
               canEdit={e.userId === userId} canDelete={e.userId === userId || isOwner}
               onEdit={() => setEditing(e.id)} onDelete={() => remove(e)} onChanged={onChanged} />
           ))}

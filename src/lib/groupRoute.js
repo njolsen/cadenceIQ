@@ -192,3 +192,21 @@ export function weeklyStarts(startsAt, weeks) {
     return d.toISOString()
   })
 }
+
+// A route as a .gpx track, which Garmin Connect and the Wahoo app both import (CIQ-270).
+export function routeGpx({ name, line, elevations }) {
+  const points = decodeRoute(line)
+  const ele = elevations?.length === points.length ? elevations : null
+  const title = String(name).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
+  const track = points.map(([lat, lon], i) =>
+    `<trkpt lat="${lat.toFixed(5)}" lon="${lon.toFixed(5)}">${ele ? `<ele>${ele[i]}</ele>` : ''}</trkpt>`).join('\n')
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="CadenceIQ" xmlns="http://www.topografix.com/GPX/1/1">
+<trk><name>${title}</name><trkseg>
+${track}
+</trkseg></trk>
+</gpx>
+`
+}
+
+export const gpxFileName = name => `${String(name).replace(/[^\p{L}\p{N} _-]+/gu, '').trim().replace(/\s+/g, '-') || 'route'}.gpx`
