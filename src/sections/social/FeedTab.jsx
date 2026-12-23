@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Users } from 'lucide-react'
+import { Settings2, Users } from 'lucide-react'
+import SocialEmpty from './SocialEmpty'
 import GarminNotice from '../../components/GarminNotice'
 import WahooNotice from '../../components/WahooNotice'
 import { useProfile } from '../../context/ProfileContext'
@@ -30,7 +31,9 @@ export default function FeedTab({ userId, groups, onOpenGroups, onOpenFriends })
   return (
     <div className="space-y-4">
       <div className="flex justify-end">
-        <button type="button" className="btn-ghost text-xs min-h-[36px]" onClick={() => setSharing(true)}>Ride sharing</button>
+        <button type="button" className="btn-ghost text-xs min-h-[36px] inline-flex items-center gap-1.5 shrink-0" onClick={() => setSharing(true)}>
+          <Settings2 size={14} strokeWidth={1.75} aria-hidden="true" /> Ride sharing
+        </button>
       </div>
       <Feed key={version} userId={userId} groups={groups}
         onOpenGroups={onOpenGroups} onOpenFriends={onOpenFriends} onSharing={() => setSharing(true)} />
@@ -118,19 +121,13 @@ function Feed({ userId, groups, onOpenGroups, onOpenFriends, onSharing }) {
 
 function Empty({ onOpenGroups, onOpenFriends, onSharing }) {
   return (
-    <div className="card px-5 py-6 flex flex-col items-start gap-3">
-      <Users size={20} strokeWidth={1.75} style={{ color: 'var(--color-icon)' }} />
-      <div>
-        <p className="section-title">No rides here yet</p>
-        <p className="text-sm mt-1" style={muted}>
-          Your rides show here as you record or import them. Rides from groups and friends appear once they share them.
-        </p>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className="btn-primary" onClick={onSharing}>Share your rides</button>
-        <button type="button" className="btn-ghost" onClick={onOpenGroups}>Groups</button>
-        <button type="button" className="btn-ghost" onClick={onOpenFriends}>Find friends</button>
-      </div>
-    </div>
+    <SocialEmpty icon={Users} title="No rides here yet" testId="feed-empty"
+      actions={<>
+        <button type="button" className="btn-primary text-xs" onClick={onSharing}>Share your rides</button>
+        <button type="button" className="btn-ghost text-xs" onClick={onOpenGroups}>Groups</button>
+        <button type="button" className="btn-ghost text-xs" onClick={onOpenFriends}>Find friends</button>
+      </>}>
+      <p>Your rides show here as you record or import them. Rides from groups and friends appear once they share them.</p>
+    </SocialEmpty>
   )
 }

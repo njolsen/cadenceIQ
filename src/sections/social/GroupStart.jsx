@@ -44,11 +44,15 @@ export default function GroupStart({ initialCode, empty, onDone }) {
 
   return (
     <div className="card px-4 py-3 space-y-3">
-      <div className="flex gap-2">
-        <button className={mode === 'create' ? 'btn-primary text-xs flex-1' : 'btn-ghost text-xs flex-1'}
-          onClick={() => { setMode('create'); setError(null) }}>New group</button>
-        <button className={mode === 'join' ? 'btn-primary text-xs flex-1' : 'btn-ghost text-xs flex-1'}
-          onClick={() => { setMode('join'); setError(null) }}>Join with a code</button>
+      <div className="grid grid-cols-2 p-0.5 rounded-lg" role="group" aria-label="Start or join a group"
+        style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)' }}>
+        {[['create', 'New group'], ['join', 'Join with a code']].map(([key, label]) => (
+          <button key={key} type="button" aria-pressed={mode === key} onClick={() => { setMode(key); setError(null) }}
+            className="text-xs font-semibold px-2 py-1.5 rounded-md whitespace-nowrap transition-colors"
+            style={mode === key
+              ? { backgroundColor: 'var(--color-white)', color: 'var(--color-text)', boxShadow: '0 1px 2px rgb(var(--rgb-ink) / 0.12)' }
+              : { color: 'var(--color-text-muted)' }}>{label}</button>
+        ))}
       </div>
 
       {mode === 'create' && (

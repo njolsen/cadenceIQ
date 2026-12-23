@@ -24,8 +24,8 @@ export default function FriendsTab({ userId, friends, inviteCode, onInviteDone }
 
   const { incoming, friends: accepted, outgoing, blocked } = splitFriends(list)
   const action = (label, onClick, danger) => (
-    <button className="text-xs underline min-h-8" disabled={busy} onClick={onClick}
-      style={{ color: danger ? 'var(--color-bad-text)' : 'var(--color-blue-text)' }}>{label}</button>
+    <button type="button" className="btn-ghost text-xs min-h-8" disabled={busy} onClick={onClick}
+      style={danger ? { color: 'var(--color-bad-text)' } : undefined}>{label}</button>
   )
   const block = f => action('Block', () => run(() => blockRider(f.userId),
     `Block ${memberName(f)}? You stop being friends, and they won’t see your shared races or rides. They aren’t told.`), true)

@@ -771,6 +771,25 @@ test.describe('signed in', () => {
     await expect(card.getByRole('button', { name: 'Retire this bike' })).toBeVisible()
   })
 
+  // CIQ-260: one header for every tab, and empty states that lead somewhere.
+  test('Social header and empty states', async ({ page }) => {
+    await page.goto('/social')
+    await expect(page.getByRole('heading', { level: 1, name: 'Social' })).toBeVisible()
+    await expect(page.getByTestId('social-hint')).toHaveText('Rides from you, your groups and your friends.')
+    await page.getByRole('tab', { name: 'Events' }).click()
+    await expect(page.getByTestId('social-hint')).toHaveText('What’s coming up across your groups.')
+    const events = page.getByTestId('events-empty')
+    await expect(events.getByRole('heading', { name: 'No events yet' })).toBeVisible()
+    await events.getByRole('button', { name: 'Start or join a group' }).click()
+    await expect(page.getByRole('tab', { name: 'Groups' })).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByTestId('groups-empty')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'New group' })).toHaveAttribute('aria-pressed', 'true')
+    await page.getByRole('button', { name: 'Join with a code' }).click()
+    await expect(page.getByRole('button', { name: 'Join with a code' })).toHaveAttribute('aria-pressed', 'true')
+    await page.getByRole('tab', { name: 'Scoreboard' }).click()
+    await expect(page.getByTestId('scoreboard-empty').getByRole('heading', { name: 'No points yet' })).toBeVisible()
+  })
+
   // CIQ-125: the feed shows shared rides with their route; kudos, comments and Ride sharing.
   test('Social', async ({ page }) => {
     await page.goto('/social')

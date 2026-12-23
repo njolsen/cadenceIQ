@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Users } from 'lucide-react'
 import GroupStart from './GroupStart'
 import GroupDetail from './GroupDetail'
+import SocialEmpty from './SocialEmpty'
 
 // Groups: the rider's groups down the side, the open one beside it; create or join below the list.
 export default function GroupsTab({ userId, groups, joinCode, friends }) {
@@ -63,14 +64,13 @@ export default function GroupsTab({ userId, groups, joinCode, friends }) {
 
 function EmptyGroups() {
   return (
-    <div className="card px-5 py-6 text-sm space-y-2">
-      <p className="section-title">Ride with your people</p>
-      <p style={{ color: 'var(--color-text-muted)' }}>
+    <SocialEmpty icon={Users} title="Ride with your people" testId="groups-empty">
+      <p>
         A group is your club, team or Tuesday crew. Post group rides and see who’s coming, and share the races you’re
         targeting so you can plan them together. Members see your first name, last initial and photo, and nothing
         about your rides or health.
       </p>
-      <p style={{ color: 'var(--color-text-muted)' }}>Start one, or join with the code a group’s owner sent you.</p>
-    </div>
+      <p>Start one with the form, or join with the code a group’s owner sent you.</p>
+    </SocialEmpty>
   )
 }

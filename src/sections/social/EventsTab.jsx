@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import { loadEvents, loadRosters } from '../../services/socialApi'
+import { CalendarDays } from 'lucide-react'
 import EventItem from './EventItem'
+import SocialEmpty from './SocialEmpty'
 import { eventsByDay, eventsSince } from './groups'
 
 const dayTitle = iso => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })
 
 // Everything coming up across the rider's groups, by day, with Going / Maybe.
-export default function EventsTab({ userId, groups }) {
+export default function EventsTab({ userId, groups, onOpenGroups }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
   const groupIds = groups.list.map(g => g.id).join(',')
@@ -38,11 +40,13 @@ export default function EventsTab({ userId, groups }) {
 
   if (!groups.list.length || !days.length) {
     return (
-      <div className="card px-5 py-6 text-sm" style={{ color: 'var(--color-text-muted)' }}>
-        {groups.list.length
-          ? 'Nothing coming up in your groups. Post a ride from a group’s page.'
-          : 'Events come from your groups. Start or join one on the Groups tab.'}
-      </div>
+      <SocialEmpty icon={CalendarDays} testId="events-empty"
+        title={groups.list.length ? 'Nothing coming up' : 'No events yet'}
+        actions={onOpenGroups && <button type="button" className="btn-primary text-xs" onClick={onOpenGroups}>{groups.list.length ? 'Post a group ride' : 'Start or join a group'}</button>}>
+        <p>{groups.list.length
+          ? 'Group rides and events your groups post show here, soonest first. Post one from a group’s page.'
+          : 'Events come from your groups: club rides, team sessions and races you plan together.'}</p>
+      </SocialEmpty>
     )
   }
 
