@@ -1,4 +1,4 @@
-import { Wrench } from 'lucide-react'
+import { Wrench, PlayCircle } from 'lucide-react'
 // Links to YouTube searches for common maintenance jobs.
 const DIY_TASKS = [
   { title: 'Fix a flat — tube',        query: 'how+to+fix+flat+tube+road+bike' },
@@ -15,27 +15,24 @@ const DIY_TASKS = [
 
 export default function DIYMaintenance() {
   return (
-    <div className="card p-5 flex-1 min-w-0">
+    <div className="card p-5 min-w-0">
       <p className="section-title mb-0.5">Do it yourself</p>
-      <p className="text-xs mb-4" style={{ color: 'var(--color-text-muted)' }}>Step-by-step video guides for key maintenance tasks</p>
-      <div className="space-y-1.5">
+      <p className="text-xs mb-3" style={{ color: 'var(--color-text-muted)' }}>Video guides on YouTube for the usual jobs.</p>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
         {DIY_TASKS.map(task => (
           <a
             key={task.title}
             href={`https://www.youtube.com/results?search_query=${task.query}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors group"
+            className="flex items-center gap-2.5 px-3 py-2 rounded-lg transition-colors"
             style={{ border: '0.5px solid rgb(var(--rgb-ink) / 0.08)', backgroundColor: 'rgb(var(--rgb-ink) / 0.02)' }}
             onMouseEnter={e => e.currentTarget.style.backgroundColor = 'rgb(var(--rgb-ink) / 0.05)'}
             onMouseLeave={e => e.currentTarget.style.backgroundColor = 'rgb(var(--rgb-ink) / 0.02)'}
           >
-            <Wrench size={15} className="shrink-0" style={{ color: 'var(--color-icon)' }} />
-            <span className="text-sm font-medium flex-1" style={{ color: 'var(--color-text)' }}>{task.title}</span>
-            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style={{ color: 'var(--color-bad-text)', shrink: 0 }}>
-              <path d="M9 6L4.5 3v6L9 6z" fill="currentColor"/>
-              <rect x="1" y="1" width="10" height="10" rx="2.5" stroke="currentColor" strokeWidth="1.2"/>
-            </svg>
+            <Wrench size={14} className="shrink-0" style={{ color: 'var(--color-icon)' }} />
+            <span className="text-xs font-medium flex-1 min-w-0" style={{ color: 'var(--color-text)' }}>{task.title}</span>
+            <PlayCircle size={13} className="shrink-0" aria-hidden="true" style={{ color: 'var(--color-text-muted)' }} />
           </a>
         ))}
       </div>

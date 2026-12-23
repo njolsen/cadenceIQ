@@ -5,6 +5,7 @@ import { BIKE_TYPES } from './garageData'
 import { BUILD_TEMPLATES } from './partsData'
 import PartsInventory from './PartsInventory'
 import BuildCard from './BuildCard'
+import GarageSection, { AddButton } from './GarageSection'
 
 const fieldStyle = { border: 'var(--border)', backgroundColor: 'var(--color-white)', color: 'var(--color-text)' }
 
@@ -55,15 +56,8 @@ export default function PartsAndBuilds() {
   })
 
   return (
-    <div className="mt-6">
-      <div className="flex items-center justify-between mb-2">
-        <p className="section-title">Parts &amp; builds</p>
-        {status === 'ready' && !newBuild && (
-          <button onClick={() => setNewBuild({ name: '', bikeType: 'Road', budget: '' })} className="text-[11px] font-medium px-3 py-1 rounded"
-            style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }}>+ New build</button>
-        )}
-      </div>
-
+    <GarageSection title="Parts & builds" hint="Spare parts, your wishlist and the bikes you're planning."
+      action={status === 'ready' && !newBuild ? <AddButton onClick={() => setNewBuild({ name: '', bikeType: 'Road', budget: '' })}>+ New build</AddButton> : null}>
       {error && (
         <div className="mb-3 px-4 py-3 rounded-xl text-sm flex items-center justify-between"
           style={{ backgroundColor: 'rgb(var(--rgb-bad) / 0.1)', color: 'var(--color-bad-text)', border: '0.5px solid rgb(var(--rgb-bad) / 0.25)' }}>
@@ -122,6 +116,6 @@ export default function PartsAndBuilds() {
             onAdd={handleAddPart} onUpdate={handleUpdatePart} onRemove={handleRemovePart} />
         </div>
       )}
-    </div>
+    </GarageSection>
   )
 }
