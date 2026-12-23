@@ -4,7 +4,8 @@
 // npm run backup (CIQ-108): an encrypted backup of CadenceIQ, made on the owner's Mac.
 //
 //   1. the database's data (pg_dump, data only: public, private and the auth accounts),
-//   2. every file in the private Storage buckets (with the service key),
+//   2. every file in the private Storage buckets (with the service key), each encrypted on its own
+//      and reused from the file cache when Storage still has it unchanged (CIQ-263, fileCache.cjs),
 //   3. a manifest: when, which project, the migrations it matches, row and file counts,
 // packed with tar and encrypted with age to the owner's public key, then the plain copy is
 // deleted. Backups older than 8 weeks are deleted (the privacy policy's promise). Settings
@@ -19,7 +20,8 @@ const path = require('path')
 const { spawn, spawnSync } = require('child_process')
 const { BACKUP, checkSettingsFile, readSettings, pgEnv, projectRef, dumpArgs, countsQuery, parseCounts,
   backupName, toPrune, safeFilePath } = require('./backupLib.cjs')
-const { listFiles } = require('./storageFiles.cjs')
+const { listEntries } = require('./storageFiles.cjs')
+const { INDEX, readIndex, planFiles, staleBlobs, encryptBytes } = require('./fileCache.cjs')
 
 const REPO = path.resolve(__dirname, '../..')
 const SETTINGS = process.env.CIQ_BACKUP_SETTINGS || path.join(os.homedir(), '.cadenceiq', 'backup.env')
@@ -47,29 +49,46 @@ function run(cmd, args, env) {
   return r.stdout
 }
 
-async function backupFiles(settings, dir) {
-  if (!settings.SUPABASE_URL || !settings.SUPABASE_SECRET_KEY) {
-    console.log('Files: skipped (no SUPABASE_URL / SUPABASE_SECRET_KEY in the settings file)')
-    return null
-  }
+function storageClient(settings) {
+  if (!settings.SUPABASE_URL || !settings.SUPABASE_SECRET_KEY) return null
   const { createClient } = require('@supabase/supabase-js')
-  const db = createClient(settings.SUPABASE_URL, settings.SUPABASE_SECRET_KEY, { auth: { persistSession: false } })
+  return createClient(settings.SUPABASE_URL, settings.SUPABASE_SECRET_KEY, { auth: { persistSession: false } })
+}
+
+// Every bucket's files into dir/files/<bucket>/<path>.age, each encrypted to the recipient.
+// A file Storage still lists with the same tag is copied from the cache; the rest are downloaded
+// and encrypted straight from memory into the cache first (CIQ-263). The cache's index is saved
+// and files gone from Storage are dropped only after every bucket has been read.
+async function backupFiles({ db, recipient, dir, cacheDir }) {
+  fs.mkdirSync(cacheDir, { recursive: true, mode: 0o700 })
+  fs.chmodSync(cacheDir, 0o700)
+  const index = readIndex(cacheDir, recipient)
+  const next = { version: 1, recipient, files: {} }
   const { data: buckets, error } = await db.storage.listBuckets()
   if (error) throw new Error(`Couldn’t list the storage buckets (${error.message})`)
   const counts = {}
   for (const b of buckets) {
     const api = db.storage.from(b.id)
-    const paths = await listFiles(api)
-    for (const p of paths) {
-      if (!safeFilePath(p)) throw new Error(`An unexpected file name in ${b.id}`)
-      const { data, error: dlError } = await api.download(p)
+    const entries = (await listEntries(api)).map(e => ({ ...e, bucket: b.id }))
+    for (const e of entries) if (!safeFilePath(e.path)) throw new Error(`An unexpected file name in ${b.id}`)
+    const { reuse, fetch } = planFiles(entries, index, blob => fs.existsSync(path.join(cacheDir, blob)))
+    for (const e of fetch) {
+      const { data, error: dlError } = await api.download(e.path)
       if (dlError) throw new Error(`Couldn’t download a file from ${b.id} (${dlError.message})`)
-      const out = path.join(dir, 'files', b.id, p)
-      fs.mkdirSync(path.dirname(out), { recursive: true, mode: 0o700 })
-      fs.writeFileSync(out, Buffer.from(await data.arrayBuffer()), { mode: 0o600 })
+      encryptBytes(Buffer.from(await data.arrayBuffer()), recipient, path.join(cacheDir, e.blob))
     }
-    counts[b.id] = { files: paths.length, public: !!b.public }
+    for (const e of [...reuse, ...fetch]) {
+      const out = path.join(dir, 'files', b.id, `${e.path}.age`)
+      fs.mkdirSync(path.dirname(out), { recursive: true, mode: 0o700 })
+      fs.copyFileSync(path.join(cacheDir, e.blob), out)
+      next.files[`${b.id}/${e.path}`] = { tag: e.tag, blob: e.blob }
+    }
+    counts[b.id] = { files: entries.length, public: !!b.public, downloaded: fetch.length, reused: reuse.length }
   }
+  fs.writeFileSync(path.join(cacheDir, `${INDEX}.partial`), JSON.stringify(next), { mode: 0o600 })
+  fs.renameSync(path.join(cacheDir, `${INDEX}.partial`), path.join(cacheDir, INDEX))
+  const stale = staleBlobs(fs.readdirSync(cacheDir), Object.values(next.files).map(f => f.blob))
+  for (const n of stale) fs.rmSync(path.join(cacheDir, n), { force: true })
   return counts
 }
 
@@ -113,11 +132,16 @@ async function main() {
     const totalRows = Object.values(rows).reduce((s, n) => s + n, 0)
     console.log(`Database: ${Object.keys(rows).length} tables, ${totalRows} rows`)
 
-    const files = await backupFiles(settings, tmp)
-    if (files) console.log(`Files: ${Object.values(files).reduce((s, b) => s + b.files, 0)} in ${Object.keys(files).length} buckets`)
+    const db = storageClient(settings)
+    if (!db) console.log('Files: skipped (no SUPABASE_URL / SUPABASE_SECRET_KEY in the settings file)')
+    const files = db ? await backupFiles({ db, recipient: settings.BACKUP_AGE_RECIPIENT, dir: tmp, cacheDir: path.join(outDir, '.file-cache') }) : null
+    if (files) {
+      const sum = k => Object.values(files).reduce((s, b) => s + b[k], 0)
+      console.log(`Files: ${sum('files')} in ${Object.keys(files).length} buckets (${sum('downloaded')} downloaded, ${sum('reused')} reused)`)
+    }
 
     const manifest = {
-      app: 'cadenceiq', version: 1, at: new Date().toISOString(),
+      app: 'cadenceiq', version: 2, at: new Date().toISOString(), fileEncryption: 'age-per-file',
       project: projectRef(settings.SUPABASE_DB_URL) ?? projectRef(settings.SUPABASE_URL),
       migrationsHead: migrationsHead(), pgDump: dumpVersion, schemas: BACKUP.SCHEMAS, excluded: BACKUP.EXCLUDE,
       rows, files,
@@ -142,4 +166,4 @@ if (require.main === module) {
   main().catch(err => { console.error(`Backup failed: ${err.message}`); process.exit(1) })
 }
 
-module.exports = { main, encrypt }
+module.exports = { main, encrypt, backupFiles }

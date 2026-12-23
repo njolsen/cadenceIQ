@@ -6,7 +6,8 @@
 //   1. decrypts it with the owner's age key into a private temporary folder,
 //   2. applies the repo's migrations (the schema) unless --skip-migrations,
 //   3. loads the data in one transaction (triggers off: session_replication_role = replica),
-//   4. uploads the files to the same buckets,
+//   4. uploads the files to the same buckets (decrypting each one first in backups made since
+//      CIQ-263, whose files are encrypted one by one; older backups hold them plain),
 //   5. compares every table's rows and every bucket's files with the manifest.
 // Settings in ~/.cadenceiq/restore.env (chmod 600): SCRATCH_DB_URL, SCRATCH_SUPABASE_URL,
 // SCRATCH_SECRET_KEY, BACKUP_AGE_KEY (the path to the age identity file). See docs/backups.md.
@@ -18,6 +19,7 @@ const { spawn, spawnSync } = require('child_process')
 const { checkSettingsFile, readSettings, pgEnv, projectRef, countsQuery, parseCounts, compareCounts,
   restoreTargetError, safeFilePath } = require('./backupLib.cjs')
 const { listFiles } = require('./storageFiles.cjs')
+const { decryptFile } = require('./fileCache.cjs')
 
 const REPO = path.resolve(__dirname, '../..')
 const SETTINGS = process.env.CIQ_RESTORE_SETTINGS || path.join(os.homedir(), '.cadenceiq', 'restore.env')
@@ -46,6 +48,36 @@ function decrypt(file, keyFile, dir) {
 }
 
 const isLocal = url => { try { return /^(localhost|127\.0\.0\.1)$/.test(new URL(url).hostname) } catch { return false } }
+
+// The backup's files into the scratch project's buckets, each decrypted first when the backup
+// encrypts them one by one (CIQ-263). → [{ bucket, want, there, ok }]
+async function restoreFiles({ db, dir, manifest, keyFile }) {
+  const perFile = manifest.fileEncryption === 'age-per-file'
+  const out = []
+  for (const [bucket, info] of Object.entries(manifest.files)) {
+    const { data: existing } = await db.storage.getBucket(bucket)
+    if (!existing) {
+      const { error } = await db.storage.createBucket(bucket, { public: !!info.public })
+      if (error) throw new Error(`Couldn’t make the bucket ${bucket} (${error.message})`)
+    }
+    const root = path.join(dir, 'files', bucket)
+    const local = fs.existsSync(root) ? fs.readdirSync(root, { recursive: true }).filter(p => fs.statSync(path.join(root, p)).isFile()) : []
+    for (const p of local) {
+      let key = p.split(path.sep).join('/')
+      if (perFile) {
+        if (!key.endsWith('.age')) throw new Error(`An unencrypted file in ${bucket}`)
+        key = key.slice(0, -'.age'.length)
+      }
+      if (!safeFilePath(key)) throw new Error(`An unexpected file name in ${bucket}`)
+      const body = perFile ? decryptFile(path.join(root, p), keyFile) : fs.readFileSync(path.join(root, p))
+      const { error } = await db.storage.from(bucket).upload(key, body, { upsert: true })
+      if (error) throw new Error(`Couldn’t upload a file to ${bucket} (${error.message})`)
+    }
+    const there = (await listFiles(db.storage.from(bucket))).length
+    out.push({ bucket, want: info.files, there, ok: there >= info.files })
+  }
+  return out
+}
 
 async function main(argv = process.argv.slice(2)) {
   const file = argv.find(a => !a.startsWith('--'))
@@ -94,24 +126,9 @@ async function main(argv = process.argv.slice(2)) {
       if (!s.SCRATCH_SUPABASE_URL || !s.SCRATCH_SECRET_KEY) throw new Error('The backup has files: add SCRATCH_SUPABASE_URL and SCRATCH_SECRET_KEY to the settings file')
       const { createClient } = require('@supabase/supabase-js')
       const db = createClient(s.SCRATCH_SUPABASE_URL, s.SCRATCH_SECRET_KEY, { auth: { persistSession: false } })
-      for (const [bucket, info] of Object.entries(manifest.files)) {
-        const { data: existing } = await db.storage.getBucket(bucket)
-        if (!existing) {
-          const { error } = await db.storage.createBucket(bucket, { public: !!info.public })
-          if (error) throw new Error(`Couldn’t make the bucket ${bucket} (${error.message})`)
-        }
-        const root = path.join(tmp, 'files', bucket)
-        const local = fs.existsSync(root) ? fs.readdirSync(root, { recursive: true }).filter(p => fs.statSync(path.join(root, p)).isFile()) : []
-        for (const p of local) {
-          const key = p.split(path.sep).join('/')
-          if (!safeFilePath(key)) throw new Error(`An unexpected file name in ${bucket}`)
-          const { error } = await db.storage.from(bucket).upload(key, fs.readFileSync(path.join(root, p)), { upsert: true })
-          if (error) throw new Error(`Couldn’t upload a file to ${bucket} (${error.message})`)
-        }
-        const there = (await listFiles(db.storage.from(bucket))).length
-        const ok = there >= info.files
-        filesOk &&= ok
-        console.log(`Files: ${bucket} ${there} of ${info.files}${ok ? '' : '  MISSING'}`)
+      for (const r of await restoreFiles({ db, dir: tmp, manifest, keyFile: expandHome(s.BACKUP_AGE_KEY) })) {
+        filesOk &&= r.ok
+        console.log(`Files: ${r.bucket} ${r.there} of ${r.want}${r.ok ? '' : '  MISSING'}`)
       }
     }
 
@@ -131,4 +148,4 @@ if (require.main === module) {
   main().catch(err => { console.error(`Restore failed: ${err.message}`); process.exit(1) })
 }
 
-module.exports = { main, decrypt }
+module.exports = { main, decrypt, restoreFiles }

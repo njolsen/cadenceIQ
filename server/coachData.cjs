@@ -101,10 +101,18 @@ async function ridesBetween(db, userId, start, end, columns = RIDE_COLUMNS, noAi
 // out and the rest re-averaged; CIQ-123 snapshots had signed points and CIQ-122 ones a
 // 'yesterday' deduction, taken back off the score. A capped score stays the cap. With rides
 // counted, no advice either.
+// Google Calendar's Limited Use (CIQ-265): nothing worked out from the rider's calendar reaches
+// the coach. The calendar's points come off the life part (rescored from its other items) and
+// the score, and the day's free hours are left out.
 function readinessForCoach(r, noRecovery = false) {
   if (!r) return null
-  const parts = Array.isArray(r.parts) ? r.parts
-    : (Array.isArray(r.deductions) ? r.deductions : []).map(d => ({ group: d.key === 'yesterday' ? 'past' : 'present', key: d.key, points: -d.points }))
+  const lifeItems = Array.isArray(r.life) ? r.life.filter(i => i.key !== 'calendar') : undefined
+  const legacy = Array.isArray(r.parts) ? null : (Array.isArray(r.deductions) ? r.deductions : [])
+  const parts = (legacy
+    ? legacy.filter(d => d.key !== 'calendar').map(d => ({ group: d.key === 'yesterday' ? 'past' : 'present', key: d.key, points: -d.points }))
+    : r.parts.map(p => (p.key === 'life' && lifeItems && p.score != null
+      ? { ...p, score: Math.max(0, 100 + lifeItems.reduce((n, i) => n + (i.points ?? 0), 0)) }
+      : p)))
   const past = parts.filter(p => p.group === 'past')
   const present = parts.filter(p => p.group !== 'past' && !(noRecovery && p.key === 'recovery'))
   // A cap from the recovery (red recovery) says something about it: dropped with it.
@@ -117,15 +125,15 @@ function readinessForCoach(r, noRecovery = false) {
     const w = present.reduce((s, p) => s + p.weight, 0)
     score = w ? Math.round(present.reduce((s, p) => s + p.score * p.weight, 0) / w) : null
   } else if (!cap) {
-    score = Math.max(0, Math.min(100, r.score - past.reduce((s, p) => s + (p.points ?? 0), 0)))
+    const calendar = (legacy ?? []).filter(d => d.key === 'calendar').reduce((n, d) => n + d.points, 0)
+    score = Math.max(0, Math.min(100, r.score - past.reduce((s, p) => s + (p.points ?? 0), 0) + calendar))
   }
   return {
     score,
     recovery: noRecovery ? null : r.recovery ?? null,
     parts: present.map(({ key, score: s, points }) => (s != null ? { key, score: s } : { key, points })),
-    life: Array.isArray(r.life) ? r.life : undefined,
+    life: lifeItems,
     phase: r.phase ?? null,
-    available_hours: r.availHours ?? null,
     advice: past.some(p => p.weight != null || p.points) ? null : r.rec?.label ?? null,
   }
 }
