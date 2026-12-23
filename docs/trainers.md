@@ -65,4 +65,4 @@ The story asks for at least 3 brands ridden end to end before public launch.
 
 | Brand and model | Ridden | ERG | Notes |
 |---|---|---|---|
-| (the owner's trainer: CIQ-198 / CIQ-199) | not yet | | |
+| Wahoo KICKR MOVE (the owner's) | Yes: planned workouts of 90–150 minutes in Chrome, with a heart-rate strap, December 2026 | In use; not yet measured with the trainer test | ERG off didn't let go at first (fixed for all trainers, CIQ-245). These rides predate the trainer details kept on each ride; the next one records them |
