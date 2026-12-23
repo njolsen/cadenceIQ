@@ -1,7 +1,7 @@
 import { Unzip, UnzipInflate, unzipSync, gzipSync, strFromU8 } from 'fflate'
 import { rideFileKind, isStravaCsv, stravaActivities, preSkip, judgeRide, IMPORT } from '../lib/exportArchive'
 import { uploadRideFile } from './activitiesApi'
-import { saveRides, loadUploadIds, loadUploadIdsWithoutRoute, ridesChanged } from './ridesApi'
+import { saveRides, loadUploadIds, loadUploadIdsMissing, ridesChanged } from './ridesApi'
 
 // Ride history from an export file (CIQ-148). The archive is opened in the browser as a stream,
 // so a Strava export full of photos never sits in memory: only its ride files (.fit, .gpx, .tcx,
@@ -85,7 +85,7 @@ function join(chunks) {
 // (Stop): rides already saved stay. → results [{ name, status, reason?, text }].
 export async function importRides({ files, strava, userId, ftp, timezone, since, onProgress, signal, wait = pause }) {
   const existing = await loadUploadIds(userId)
-  const noRoute = await loadUploadIdsWithoutRoute(userId)
+  const missing = await loadUploadIdsMissing(userId)
   const seen = new Set(), results = [], batch = []
   let done = 0, next = 0, saveError = null
   const total = files.length
@@ -129,12 +129,16 @@ export async function importRides({ files, strava, userId, ftp, timezone, since,
           const { activity } = await uploadWaiting(f.gz ? f.data : gzipSync(f.data))
           const verdict = judgeRide(activity, { since, existing, seen })
           if (verdict.status === 'added') { seen.add(verdict.id); batch.push(activity) }
-          // Already in, but saved before routes were kept (CIQ-247): save it again with one.
+          // Already in, but saved before routes (CIQ-247) or charts (CIQ-248) were kept: save it again.
           const id = String(activity.id).replace(/^upload_/, '')
-          if (verdict.status === 'already' && activity.route && noRoute.delete(id)) {
-            batch.push(activity)
-            verdict.routed = true
-            verdict.text = `${activity.date}: route added`
+          if (verdict.status === 'already') {
+            const route = Boolean(activity.route) && missing.route.delete(id)
+            const series = Boolean(activity.series) && missing.series.delete(id)
+            if (route || series) {
+              batch.push(activity)
+              verdict.updated = true
+              verdict.text = `${activity.date}: ${[route && 'route', series && 'charts'].filter(Boolean).join(' and ')} added`
+            }
           }
           results.push({ name: f.name, ...verdict, text: verdict.text ?? `${activity.date} · ${activity.duration}` })
           if (batch.length >= IMPORT.BATCH) await flush()
@@ -151,7 +155,7 @@ export async function importRides({ files, strava, userId, ftp, timezone, since,
 
   await Promise.all(Array.from({ length: IMPORT.CONCURRENCY }, work))
   if (!saveError) await flush().catch(e => { saveError = e })
-  if (results.some(r => r.status === 'added' || r.routed)) ridesChanged()
+  if (results.some(r => r.status === 'added' || r.updated)) ridesChanged()
   if (saveError) {
     const err = new Error("Couldn't save the rides. Run it again: rides already in are skipped.")
     err.results = results

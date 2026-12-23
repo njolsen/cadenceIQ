@@ -26,6 +26,7 @@ export function loadRideFeed(scope = 'all', before = null) {
   return call(`?${q}`)
 }
 
+export const loadRide = rideId => call(`/${encodeURIComponent(rideId)}`)
 export const setKudos = (rideId, on) => call(`/${rideId}/kudos`, { method: on ? 'POST' : 'DELETE' })
 export const loadComments = rideId => call(`/${rideId}/comments`).then(r => r.comments)
 export const addComment = (rideId, text) => call(`/${rideId}/comments`, { method: 'POST', body: { body: text } })

@@ -17,7 +17,7 @@ vi.mock('./activitiesApi', () => ({
 const saved = []
 vi.mock('./ridesApi', () => ({
   loadUploadIds: vi.fn(async () => new Set(['100'])),
-  loadUploadIdsWithoutRoute: vi.fn(async () => new Set(['100'])),
+  loadUploadIdsMissing: vi.fn(async () => ({ route: new Set(['100']), series: new Set() })),
   saveRides: vi.fn(async (_u, rides) => { saved.push(...rides) }),
   ridesChanged: vi.fn(),
 }))
@@ -63,7 +63,7 @@ describe('importing ride history from an export (CIQ-148)', () => {
     expect(uploads).toHaveLength(8) // the run was skipped from Strava's list
     expect(uploads[0]).toMatchObject({ ftp: 250, tz: 'America/Denver' })
     const by = Object.fromEntries(results.map(r => [r.name, r]))
-    expect(by['c.fit']).toMatchObject({ status: 'already', routed: true })
+    expect(by['c.fit']).toMatchObject({ status: 'already', updated: true })
     expect(by['dup.fit'].status).toBe('already')
     expect(by['d.fit'].reason).toBe('notRide')
     expect(by['e.fit'].reason).toBe('old')

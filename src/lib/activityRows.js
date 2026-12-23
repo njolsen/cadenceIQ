@@ -9,7 +9,8 @@ import { cleanEfforts } from './bestEfforts.js'
 //   elevation_ft | elevation_m, heart_rate, max_hr, cadence, calories, avg_power,
 //   normalized_power, est_tss, tss_estimated, intensity_factor, strain, gear_id, trainer, device,
 //   best_efforts (CIQ-146: only rides read from samples; left out of the row when there are none),
-//   route (CIQ-247: an encoded polyline, outdoor rides read from GPS positions; left out likewise), ... }
+//   route (CIQ-247: an encoded polyline, outdoor rides read from GPS positions; left out likewise),
+//   series (CIQ-248: the chart series of a ride read from a file, lib/rideSeries.js; saved, never read back by the screens), ... }
 
 const M_PER_MI = 1609.344
 const FT_PER_M = 3.28084
@@ -48,6 +49,7 @@ export function activityRow(userId, a) {
     device:           a.device ?? null,
     ...(cleanEfforts(a.best_efforts) ? { best_efforts: cleanEfforts(a.best_efforts) } : {}),
     ...(a.route && a.source !== 'strava' ? { route: a.route } : {}),
+    ...(a.series && a.source !== 'strava' ? { series: a.series } : {}),
   }
 }
 
@@ -57,7 +59,7 @@ export function activityRow(userId, a) {
 export function upsertBatches(rows) {
   const groups = new Map()
   for (const row of rows) {
-    const key = `${'best_efforts' in row} ${'route' in row}`
+    const key = `${'best_efforts' in row} ${'route' in row} ${'series' in row}`
     if (!groups.has(key)) groups.set(key, [])
     groups.get(key).push(row)
   }

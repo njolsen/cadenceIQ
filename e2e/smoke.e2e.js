@@ -723,6 +723,25 @@ test.describe('signed in', () => {
     await expect(page.getByRole('tab', { name: 'Groups' })).toHaveAttribute('aria-selected', 'true')
   })
 
+  // CIQ-248: a ride opens from the feed; moving through it shows each value at that point.
+  test('Social: a ride', async ({ page }) => {
+    await page.goto('/social')
+    await page.getByRole('article', { name: 'Alex R.: Canyon loop' }).getByRole('link', { name: 'Canyon loop' }).click()
+    await expect(page).toHaveURL(/social\?ride=/)
+    const ride = page.getByRole('article', { name: 'Alex R.: Canyon loop' })
+    await expect(ride.getByText('Norm. power')).toBeVisible()
+    await expect(ride.getByRole('img', { name: /Elevation/ })).toBeVisible()
+    await expect(ride.getByRole('img', { name: /Power/ })).toBeVisible()
+    await expect(ride.getByRole('img', { name: /Heart rate/ })).toHaveCount(0)
+    await expect(ride.getByText(/start and finish is hidden/)).toBeVisible()
+    await ride.getByRole('slider', { name: 'Move through the ride' }).fill('50')
+    await expect(ride.getByText(/^at .* (mi|km): .* W$/)).toBeVisible()
+    await expect(ride.getByRole('heading', { name: 'Best efforts' })).toBeVisible()
+    await expect(ride.getByText('Big day out')).toBeVisible()
+    await page.getByRole('button', { name: 'Back to the feed' }).click()
+    await expect(page.getByRole('tab', { name: 'Feed' })).toHaveAttribute('aria-selected', 'true')
+  })
+
   // CIQ-253: a friend link offers to send a request; requests waiting show on the tab.
   test('Social: friends', async ({ page }) => {
     await page.goto('/social?friend=3f9a0c21b7d4')

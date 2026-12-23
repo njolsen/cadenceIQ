@@ -4,7 +4,7 @@
 // activity shape the app uses. Shared by the Zwift folder scan and manual uploads.
 
 const FitParser = require('fit-file-parser').default
-const { fmtTime, metersToMiles, metersToFeet, loadEfforts, loadPlatforms, loadRoutes } = require('./utils.cjs')
+const { fmtTime, metersToMiles, metersToFeet, loadEfforts, loadPlatforms, loadRoutes, loadSeries } = require('./utils.cjs')
 
 const MIN_SECONDS = 300 // recordings under 5 minutes aren't counted as rides
 
@@ -84,9 +84,15 @@ async function rideFromFit(buf, { ftp, rideLoad, timezone }) {
 
   // Where it went (CIQ-247). A virtual ride's positions are made-up places: none is kept.
   const { routeFrom } = await loadRoutes()
+  const { seriesFrom } = await loadSeries()
   const route = virtual ? null : routeFrom((data.records || []).map(r => [r.position_lat, r.position_long]))
+  const series = seriesFrom((data.records || []).filter(r => r.timestamp instanceof Date).map(r => ({
+    t: r.timestamp.getTime() / 1000, dist: r.distance, alt: r.enhanced_altitude ?? r.altitude, speed: r.enhanced_speed ?? r.speed,
+    power: r.power, hr: r.heart_rate, cad: r.cadence, ...(virtual ? {} : { lat: r.position_lat, lon: r.position_long }),
+  })))
   return {
     route,
+    series,
     sport: sport === 'cycling' || sport === 'e_biking' ? 'cycling' : sport,
     sport_type: virtual ? 'virtual_ride' : sport,
     date: localStartDate(start, data.activity, timezone),
