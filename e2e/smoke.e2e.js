@@ -1391,6 +1391,25 @@ test.describe('signed in', () => {
     await expect(row.getByText('deletes the rides it saved from Wahoo', { exact: false })).toBeVisible()
   })
 
+  // CIQ-177: a Garmin watch as the wearable, through the Garmin Connect connection.
+  test('Settings: Garmin watch under Wearables', async ({ page }) => {
+    const garmin = { connected: true, configured: true, name: 'Garmin Connect', connectedAt: '2026-12-20T10:00:00Z', activities: true, healthApi: true, health: true, lastDay: '2026-12-22' }
+    await page.route('**/api/garmin/status', route => route.fulfill({ json: garmin }))
+    await page.goto('/athlete?settings=connections')
+    const wearables = page.getByRole('region', { name: 'Wearables' })
+    const row = wearables.getByRole('listitem').filter({ hasText: 'Garmin watch' })
+    await expect(row.getByText('Through Garmin Connect')).toBeVisible()
+    await expect(row.getByText('Last day received Dec 22, 2026')).toBeVisible()
+    await expect(row.getByRole('button', { name: 'Disconnect' })).toHaveCount(0)
+  })
+
+  test('Settings: Garmin watch with health sharing off', async ({ page }) => {
+    await page.route('**/api/garmin/status', route => route.fulfill({ json: { connected: true, configured: true, activities: true, healthApi: true, health: false } }))
+    await page.goto('/athlete?settings=connections')
+    const row = page.getByRole('region', { name: 'Wearables' }).getByRole('listitem').filter({ hasText: 'Garmin watch' })
+    await expect(row.getByText('Health data sharing is off in Garmin Connect', { exact: false })).toBeVisible()
+  })
+
   // CIQ-190: a rider (ME is not in app_admins) sees no owner card once the check has answered.
   test('Settings: no admin cards for a rider', async ({ page }) => {
     const checked = page.waitForResponse(r => r.url().includes('/rest/v1/app_admins'))

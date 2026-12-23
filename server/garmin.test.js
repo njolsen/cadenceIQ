@@ -9,6 +9,7 @@ const garmin = require('./garmin.cjs')
 const { pkceVerifier, createState, takeState } = require('./oauthState.cjs')
 const { handlePush, pushRouter, pushKey, pushUrls, realDeps } = require('./garminPush.cjs')
 const { rideLoad } = await import('../src/lib/tss.js')
+const { healthColumns, healthRows, saveHealthDays, canExportHealth } = require('./garminHealth.cjs')
 
 describe('Garmin OAuth 2.0 PKCE (CIQ-39)', () => {
   it('derives a 43-character verifier from the login nonce, and its S256 challenge', () => {
@@ -119,7 +120,7 @@ describe('Garmin activities', () => {
 })
 
 // Fake deps: Garmin user g1 is rider u1; g2 is nobody.
-function fakeDeps({ status = 200, canExport = true } = {}) {
+function fakeDeps({ status = 200, canExport = true, canExportHealth = true } = {}) {
   const log = []
   return {
     log,
@@ -129,6 +130,8 @@ function fakeDeps({ status = 200, canExport = true } = {}) {
     status: async userId => { log.push(`ask ${userId}`); return status },
     forget: async userId => { log.push(`forget ${userId}`) },
     refreshPermissions: async userId => { log.push(`permissions ${userId}`) },
+    canExportHealth: async () => canExportHealth,
+    saveHealth: async (userId, kind, items) => { log.push(`health ${kind} ${userId} ${items.length}`); return items.length },
   }
 }
 
@@ -197,7 +200,7 @@ describe('Garmin push routes', () => {
 
   it('lists one address per data type, each holding the key', () => {
     const urls = pushUrls('https://example.test/')
-    expect(Object.keys(urls)).toEqual(['activities', 'activity-details', 'deregistrations', 'permissions'])
+    expect(Object.keys(urls)).toEqual(['activities', 'activity-details', 'deregistrations', 'permissions', 'dailies', 'sleeps', 'hrv'])
     for (const u of Object.values(urls)) expect(u).toMatch(new RegExp(`^https://example.test/api/garmin/push/${pushKey()}/`))
   })
 })
@@ -220,5 +223,68 @@ describe('Garmin push saves (best efforts)', () => {
     expect(upserts[0].rows.map(r => [r.external_id, r.best_efforts])).toEqual([['1', { 5: 300, 60: 300, 300: 300 }]])
     expect(upserts[1].rows.map(r => r.external_id)).toEqual(['2'])
     expect('best_efforts' in upserts[1].rows[0]).toBe(false)
+  })
+})
+
+// CIQ-177: a Garmin watch as the wearable.
+describe('Garmin watch health days', () => {
+  const today = new Date('2026-12-23T15:00:00Z')
+
+  it('maps a daily summary to resting heart rate and the day\'s calories', () => {
+    expect(healthColumns('dailies', { calendarDate: '2026-12-22', restingHeartRateInBeatsPerMinute: 48, activeKilocalories: 820, bmrKilocalories: 1710 }, today))
+      .toEqual({ date: '2026-12-22', resting_hr: 48, calories: 2530 })
+  })
+
+  it('maps a night\'s sleep to hours, efficiency and Garmin\'s sleep score', () => {
+    expect(healthColumns('sleeps', { calendarDate: '2026-12-23', durationInSeconds: 27000, awakeDurationInSeconds: 1800, overallSleepScore: { value: 81 } }, today))
+      .toEqual({ date: '2026-12-23', sleep_hours: 7.5, sleep_efficiency: 94, sleep_performance: 81 })
+  })
+
+  it('maps last night\'s HRV', () => {
+    expect(healthColumns('hrv', { calendarDate: '2026-12-23', lastNightAvg: 62.4 }, today)).toEqual({ date: '2026-12-23', hrv_ms: 62 })
+  })
+
+  it('drops bad dates, naps, out-of-range values and empty summaries', () => {
+    expect(healthColumns('hrv', { calendarDate: '23/12/2026', lastNightAvg: 60 }, today)).toBeNull()
+    expect(healthColumns('hrv', { calendarDate: '2026-12-26', lastNightAvg: 60 }, today)).toBeNull() // future
+    expect(healthColumns('hrv', { calendarDate: '2026-09-01', lastNightAvg: 60 }, today)).toBeNull() // too old
+    expect(healthColumns('sleeps', { calendarDate: '2026-12-23', durationInSeconds: 1500 }, today)).toBeNull()
+    expect(healthColumns('dailies', { calendarDate: '2026-12-23', restingHeartRateInBeatsPerMinute: 400 }, today)).toBeNull()
+    expect(healthColumns('hrv', { calendarDate: '2026-12-23' }, today)).toBeNull()
+    expect(healthColumns('stress', { calendarDate: '2026-12-23', lastNightAvg: 60 }, today)).toBeNull()
+  })
+
+  it('keeps one row per date, the later summary winning', () => {
+    expect(healthRows('hrv', [{ calendarDate: '2026-12-23', lastNightAvg: 50 }, { calendarDate: '2026-12-23', lastNightAvg: 55 }, null], today))
+      .toEqual([{ date: '2026-12-23', hrv_ms: 55 }])
+  })
+
+  it('upserts only the columns each row has, as source garmin', async () => {
+    const upserts = []
+    const db = { from: table => ({ upsert: async (rows, opts) => { upserts.push({ table, rows, opts }); return { error: null } } }) }
+    const n = await saveHealthDays(db, 'u1', 'dailies', [
+      { calendarDate: '2026-12-22', restingHeartRateInBeatsPerMinute: 48, activeKilocalories: 800, bmrKilocalories: 1700 },
+      { calendarDate: '2026-12-23', restingHeartRateInBeatsPerMinute: 50 },
+    ], { now: today })
+    expect(n).toBe(2)
+    expect(upserts).toHaveLength(2)
+    expect(upserts.every(u => u.table === 'recovery_days' && u.opts.onConflict === 'user_id,date,source')).toBe(true)
+    expect(upserts[1].rows).toEqual([{ date: '2026-12-23', resting_hr: 50, user_id: 'u1', source: 'garmin', updated_at: today.toISOString() }])
+    expect('calories' in upserts[1].rows[0]).toBe(false)
+  })
+
+  it('saves health only for riders who share it with us', async () => {
+    const deps = fakeDeps()
+    expect((await handlePush('sleeps', { sleeps: [{ userId: 'g1' }, { userId: 'g2' }] }, deps)).done).toEqual(['unknown rider', 'saved 1'])
+    expect(deps.log).toEqual(['health sleeps u1 1'])
+    const off = fakeDeps({ canExportHealth: false })
+    expect((await handlePush('hrv', { hrv: [{ userId: 'g1' }] }, off)).done).toEqual(['not shared'])
+    expect(off.log).toEqual([])
+  })
+
+  it('reads the HEALTH_EXPORT permission', () => {
+    expect(canExportHealth({ profile: { permissions: ['ACTIVITY_EXPORT', 'HEALTH_EXPORT'] } })).toBe(true)
+    expect(canExportHealth({ profile: { permissions: ['ACTIVITY_EXPORT'] } })).toBe(false)
+    expect(canExportHealth(null)).toBe(false)
   })
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BUCKETS, SOURCES, WEARABLES, byBucket, healthSource, connectedCount, connectionRows, STRAVA_FULL, STRAVA_INSTEAD, STRAVA_LIMIT_HINT, STRAVA_OPEN, STRAVA_RECONNECT, landingStatus } from './connections'
+import { BUCKETS, SOURCES, WEARABLES, GARMIN_HEALTH_OFF, byBucket, healthSource, connectedCount, connectionRows, STRAVA_FULL, STRAVA_INSTEAD, STRAVA_LIMIT_HINT, STRAVA_OPEN, STRAVA_RECONNECT, landingStatus } from './connections'
 
 const byKey = rows => Object.fromEntries(rows.map(r => [r.key, r]))
 const notConnected = { connected: false, configured: true }
@@ -29,7 +29,7 @@ describe('buckets (CIQ-166)', () => {
     expect(byBucket(SOURCES.filter(s => s.bucket === 'wearable')).map(b => b.key)).toEqual(['wearable'])
   })
   it('wearables are the only health sources', () => {
-    expect(WEARABLES).toEqual(['whoop', 'oura', 'apple', 'fitbit'])
+    expect(WEARABLES).toEqual(['whoop', 'oura', 'apple', 'garmin', 'fitbit'])
   })
   it('one wearable counts for health: the pick while connected, else the first connected, else none', () => {
     const row = (key, state) => ({ key, bucket: 'wearable', state })
@@ -38,6 +38,8 @@ describe('buckets (CIQ-166)', () => {
     expect(healthSource([row('whoop', 'connected'), row('oura', 'connected')], 'oura')).toBe('oura')
     expect(healthSource([row('whoop', 'connected'), row('oura', 'available')], 'oura')).toBe('whoop')
     expect(healthSource([{ key: 'strava', bucket: 'extra', state: 'connected' }], 'strava')).toBeNull()
+    // A Garmin watch's row counts as its health source, 'garmin' (CIQ-177).
+    expect(healthSource([{ key: 'garmin_watch', health: 'garmin', bucket: 'wearable', state: 'connected' }], null)).toBe('garmin')
   })
 })
 
@@ -186,5 +188,30 @@ describe('Strava at its athlete limit (CIQ-140)', () => {
   it('tells a rider who asked, once Strava has room again', () => {
     const rows = byKey(connectionRows({ strava: { connected: false, configured: true, limit: 2, full: false } }, { stravaWaiting: true }))
     expect(rows.strava).toMatchObject({ state: 'available', canConnect: true, line: STRAVA_OPEN })
+  })
+})
+
+describe('Garmin watch as a wearable (CIQ-177)', () => {
+  const watch = garmin => byKey(connectionRows({ garmin })).garmin_watch
+  it('is a wearable that comes through Garmin Connect, never to AI', () => {
+    const s = SOURCES.find(x => x.key === 'garmin_watch')
+    expect(s).toMatchObject({ bucket: 'wearable', kind: 'linked', link: 'garmin', health: 'garmin' })
+    expect(s.note).toMatch(/never sent to the AI coach/)
+    expect(landingStatus(s)).toBe('Coming soon')
+  })
+  it('is coming soon until our app has Garmin\'s health data on', () => {
+    expect(watch(undefined).state).toBe('checking')
+    expect(watch(null).state).toBe('unreachable')
+    expect(watch({ connected: true, healthApi: false, health: true }).state).toBe('soon')
+  })
+  it('connects through Garmin Connect, and counts only while health sharing is on', () => {
+    expect(watch({ connected: false, configured: true, healthApi: true })).toMatchObject({ state: 'available', canConnect: true, connectKey: 'garmin' })
+    expect(watch({ connected: true, healthApi: true, health: false })).toMatchObject({ state: 'not_set_up', line: GARMIN_HEALTH_OFF })
+    const on = watch({ connected: true, healthApi: true, health: true, lastDay: '2026-12-22' })
+    expect(on).toMatchObject({ state: 'connected', line: 'Through Garmin Connect', canDisconnect: false, detail: 'Last day received Dec 22, 2026' })
+    expect(watch({ connected: true, healthApi: true, health: true }).detail).toMatch(/arrive when your watch syncs/)
+  })
+  it('isn\'t counted twice as a connected app', () => {
+    expect(connectedCount(connectionRows({ garmin: { connected: true, healthApi: true, health: true } }))).toBe(1)
   })
 })

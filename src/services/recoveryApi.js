@@ -23,7 +23,8 @@ const SOURCE       = 'whoop'
 const BACKFILL_DAYS = 180
 const OVERLAP_DAYS  = 3   // re-fetch the last few days: today's strain grows, late scores land
 // The wearables readiness reads (CIQ-168): one per date, the rider's pick first, else this order.
-const WEARABLE_SOURCES = ['whoop', 'oura', 'apple']
+// A Garmin watch's days (CIQ-177) are saved by the server from Garmin's pushes.
+const WEARABLE_SOURCES = ['whoop', 'oura', 'apple', 'garmin']
 const COLUMNS = 'date, source, recovery_score, hrv_ms, resting_hr, sleep_hours, sleep_efficiency, sleep_performance, strain, calories, wake_time'
 
 const inDb = userId => Boolean(supabase && userId)

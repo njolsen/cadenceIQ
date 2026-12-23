@@ -40,7 +40,7 @@ export default function ConnectionRow({ row, error, manage, onConnect, onDisconn
           )}
         </div>
         {(row.canConnect || (row.reconnect && onConnect)) && (
-          <button onClick={() => onConnect(row.key)} className="min-h-[36px] text-[12px] px-3 rounded font-semibold shrink-0" style={pill.blue}>{row.reconnect ? 'Reconnect' : 'Connect'}</button>
+          <button onClick={() => onConnect(row.connectKey ?? row.key)} className="min-h-[36px] text-[12px] px-3 rounded font-semibold shrink-0" style={pill.blue}>{row.reconnect ? 'Reconnect' : 'Connect'}</button>
         )}
         {connected && row.canDisconnect && manage && (
           <button onClick={() => setConfirming(v => !v)} className="min-h-[36px] text-[12px] px-3 rounded font-medium shrink-0" style={pill.bad}>

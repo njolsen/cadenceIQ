@@ -7,6 +7,8 @@
 // POST /api/garmin/push/<key>/activity-details  { activityDetails: [{ activityId, summary, samples }, …] }
 // POST /api/garmin/push/<key>/deregistrations   { deregistrations: [{ userId }] }
 // POST /api/garmin/push/<key>/permissions       { userPermissionsChange: [{ userId, permissions }] }
+// POST /api/garmin/push/<key>/dailies | sleeps | hrv   { dailies | sleeps | hrv: [summary, …] }
+//   a Garmin watch's health days (CIQ-177, garminHealth.cjs) → recovery_days source 'garmin'
 //
 // Pushes aren't signed. <key> is a secret derived from OAUTH_STATE_SECRET and only given to
 // Garmin (the owner copies the URLs from Settings → Beta testers), so others can't post rides.
@@ -19,6 +21,7 @@
 const crypto  = require('crypto')
 const express = require('express')
 const garmin  = require('./garmin.cjs')
+const health  = require('./garminHealth.cjs')
 const { asRider } = require('./riderState.cjs')
 const { getAdmin } = require('./supabaseAdmin.cjs')
 const { debugLog } = require('./utils.cjs')
@@ -28,7 +31,9 @@ const KINDS = {
   'activity-details': 'activityDetails',
   'deregistrations':  'deregistrations',
   'permissions':      'userPermissionsChange',
+  ...health.KIND_FIELDS, // dailies, sleeps, hrv (CIQ-177)
 }
+const HEALTH_KINDS = Object.keys(health.KIND_FIELDS)
 
 function pushKey(secret = process.env.OAUTH_STATE_SECRET) {
   if (!secret) return 'local'
@@ -48,6 +53,7 @@ const pushUrls = frontendOrigin => Object.fromEntries(Object.keys(KINDS).map(kin
 //   riderFor(garminUserId) → CadenceIQ user id or null
 //   canExport(userId) → the rider shares activities with us (their saved permissions)
 //   saveActivities(userId, items) → how many were saved
+//   canExportHealth(userId), saveHealth(userId, kind, items) → the same for health days (CIQ-177)
 //   status(userId) → Garmin's HTTP status for the rider's registration (401: gone)
 //   forget(userId), refreshPermissions(userId)
 // → { done: what happened per item } (tests and debug logs only).
@@ -73,14 +79,21 @@ async function handlePush(kind, body, deps) {
       byRider.get(userId).push(item)
     }
   }
+  const isHealth = HEALTH_KINDS.includes(kind)
   for (const [userId, list] of byRider) {
-    if (!(await deps.canExport(userId))) { done.push('not shared'); continue }
-    done.push(`saved ${await deps.saveActivities(userId, list)}`)
+    if (!(await (isHealth ? deps.canExportHealth(userId) : deps.canExport(userId)))) { done.push('not shared'); continue }
+    done.push(`saved ${await (isHealth ? deps.saveHealth(userId, kind, list) : deps.saveActivities(userId, list))}`)
   }
   return { done }
 }
 
 function realDeps(db) {
+  async function tokenRow(userId) {
+    const { data, error } = await db.from('integration_tokens').select('profile')
+      .eq('provider', 'garmin').eq('user_id', userId).maybeSingle()
+    if (error) throw new Error('Could not read integration_tokens')
+    return data
+  }
   return {
     async riderFor(garminUser) {
       const { data, error } = await db.from('integration_tokens').select('user_id')
@@ -89,11 +102,12 @@ function realDeps(db) {
       return data[0]?.user_id ?? null
     },
     async canExport(userId) {
-      const { data, error } = await db.from('integration_tokens').select('profile')
-        .eq('provider', 'garmin').eq('user_id', userId).maybeSingle()
-      if (error) throw new Error('Could not read integration_tokens')
-      return garmin.canExportActivities(data)
+      return garmin.canExportActivities(await tokenRow(userId))
     },
+    async canExportHealth(userId) {
+      return health.canExportHealth(await tokenRow(userId))
+    },
+    saveHealth: (userId, kind, items) => health.saveHealthDays(db, userId, kind, items),
     async saveActivities(userId, items) {
       const { data: profile } = await db.from('profiles').select('ftp, threshold_hr').eq('id', userId).maybeSingle()
       const activities = await garmin.activitiesFromPush(items, { ftp: profile?.ftp ?? null, thresholdHr: profile?.threshold_hr ?? null })

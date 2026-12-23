@@ -140,6 +140,7 @@ async function getAccessToken() {
   return st.session.accessToken
 }
 
+const { canExportHealth, healthOn } = require('./garminHealth.cjs')
 const canExportActivities = session => (session?.profile?.permissions ?? []).includes('ACTIVITY_EXPORT')
 
 async function getGarminStatus() {
@@ -151,6 +152,10 @@ async function getGarminStatus() {
     name:        'Garmin Connect',
     connectedAt: s.connectedAt ?? null,
     activities:  canExportActivities(s), // false: the rider turned off activity sharing at Garmin
+    // The watch as a wearable (CIQ-177): healthApi = our app has Garmin's health summaries on
+    // (GARMIN_HEALTH); health = this rider shares health data with us.
+    healthApi:   healthOn(),
+    health:      canExportHealth(s),
   }
 }
 
@@ -195,6 +200,9 @@ async function registrationStatus() {
 async function forgetGarminRider(db, userId) {
   const rides = await db.from('activities').delete().eq('user_id', userId).eq('source', 'garmin')
   if (rides.error) throw new Error('Could not delete the rides saved from Garmin. Try again')
+  // The watch's health days (CIQ-177) go too: Garmin data isn't kept once access ends.
+  const days = await db.from('recovery_days').delete().eq('user_id', userId).eq('source', 'garmin')
+  if (days.error) throw new Error('Could not delete the health days saved from Garmin. Try again')
   const tokens = await db.from('integration_tokens').delete().eq('user_id', userId).eq('provider', 'garmin')
   if (tokens.error) throw new Error('Could not remove garmin tokens')
 }

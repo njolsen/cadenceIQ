@@ -8,7 +8,7 @@ import { SCORE_GOOD, SCORE_MEDIUM } from './readiness'
 export const RING_SOURCES = {
   whoop: 'Whoop recovery',
   oura: 'Oura readiness',
-  garmin: 'Garmin Body Battery',
+  garmin: 'Garmin watch recovery, worked out by CadenceIQ',
   apple: 'Apple Watch recovery, worked out by CadenceIQ',
 }
 export const CHECK_IN_LABEL = 'from your check-in'

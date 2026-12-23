@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useProfile } from '../../context/ProfileContext'
-import { healthSource } from '../../lib/connections'
+import { healthSource, healthKey } from '../../lib/connections'
 
 // With two or more wearables connected, which one counts for health (CIQ-166): the wearable is
 // the one source of truth for recovery, HRV, sleep and calories, so days never mix two.
@@ -26,7 +26,7 @@ export default function HealthSourceChoice({ rows }) {
       <div className="flex flex-wrap gap-3">
         {connected.map(r => (
           <label key={r.key} className="flex items-center gap-1.5 text-[13px]">
-            <input type="radio" name="health-source" checked={current === r.key} onChange={() => pick(r.key)} />
+            <input type="radio" name="health-source" checked={current === healthKey(r)} onChange={() => pick(healthKey(r))} />
             {r.name}
           </label>
         ))}
