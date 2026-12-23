@@ -1,9 +1,10 @@
 import { useState } from 'react'
+import { HardHat, Footprints, Gauge, Bike as BikeIcon } from 'lucide-react'
 import Locked from '../../components/Locked'
 import { useProfile } from '../../context/ProfileContext'
 import { distanceUnit, distanceToDisplay, distanceFromDisplay, formatDistance } from '../../lib/units'
 import { todayIso } from '../../lib/dates'
-import { BIKE_TYPES, GROUPSET_BRANDS, GROUPSET_GROUPS, GROUPSET_ACTUATION, STATUS, isAgeBased, deriveStatus, deriveAgeStatus, computeOwned, componentWear, mostWorn } from './garageData'
+import { BIKE_TYPES, GROUPSET_BRANDS, GROUPSET_GROUPS, GROUPSET_ACTUATION, STATUS, isAgeBased, computeOwned, mostWorn, partStatuses } from './garageData'
 import ComponentRow from './ComponentRow'
 import BikeDiagram from './BikeDiagram'
 import BikeFitPanel from './BikeFitPanel'
@@ -25,6 +26,40 @@ function BlurInput({ value, onSave, type = 'text', className, style, placeholder
   )
 }
 
+const ITEM_ICONS = { Helmet: HardHat, Shoes: Footprints, Trainer: Gauge, 'Stationary Bike': BikeIcon }
+
+// Equipment's picture (CIQ-268): an icon for its type on a soft tile, the size of a bike's photo row.
+function ItemIcon({ type }) {
+  const Icon = ITEM_ICONS[type] ?? Gauge
+  return (
+    <span className="w-12 h-12 rounded-lg inline-flex items-center justify-center shrink-0" aria-hidden="true"
+      style={{ backgroundColor: 'rgb(var(--rgb-blue) / 0.1)', color: 'var(--color-blue-text)' }}>
+      <Icon size={24} strokeWidth={1.75} />
+    </span>
+  )
+}
+
+// The bike's type as a small badge.
+function TypeBadge({ type }) {
+  return (
+    <span className="text-[10px] px-1.5 py-0.5 rounded font-semibold uppercase tracking-wide whitespace-nowrap"
+      style={{ backgroundColor: 'rgb(var(--rgb-navy) / 0.08)', color: 'var(--color-icon)' }}>{type}</span>
+  )
+}
+
+// One segment per part, coloured by its wear (CIQ-268), so a glance shows the bike's state.
+function PartsStrip({ parts }) {
+  return (
+    <span className="flex gap-0.5 mt-2 max-w-xs" role="img"
+      aria-label={parts.map(p => `${p.name}: ${STATUS[p.status].label}`).join(', ')}>
+      {parts.map(p => (
+        <span key={p.id} title={`${p.name}: ${STATUS[p.status].label}${p.pct != null ? ` (${Math.min(p.pct, 999)}%)` : ''}`}
+          className="h-1.5 flex-1 rounded-full" style={{ backgroundColor: STATUS[p.status].bar }} />
+      ))}
+    </span>
+  )
+}
+
 // One bike or piece of equipment (CIQ-259: a calmer card). Closed: photo, name, type and
 // odometer, the most worn part and whether anything needs attention. Open: three tabs, Wear
 // (the diagram and parts, where it opens), Fit (bikes) and Details (name, odometer, purchase
@@ -40,7 +75,8 @@ export default function BikeCard({ bike, components, fits, weightKg, photo, open
   const [tab, setTab] = useState('wear')
   const isBike = BIKE_TYPES.includes(bike.type)
   const ageBased = isAgeBased(bike)
-  const statuses = components.map(c => (ageBased ? deriveAgeStatus(bike.purchasedOn) : deriveStatus(componentWear(c, bike).miles, c.limit)))
+  const parts = partStatuses(bike, components)
+  const statuses = parts.map(p => p.status)
   const hasUrgent = statuses.some(s => s === 'overdue' || s === 'now')
   const issueCount = statuses.filter(s => s !== 'good').length
   const healthColor = hasUrgent ? 'var(--color-bad-text)' : statuses.includes('soon') ? 'var(--color-medium-text)' : 'var(--color-good-text)'
@@ -59,13 +95,17 @@ export default function BikeCard({ bike, components, fits, weightKg, photo, open
     <div id={`bike-${bike.id}`} className="card overflow-hidden scroll-mt-4" data-testid="bike-card"
       style={open ? { boxShadow: '0 2px 12px rgb(var(--rgb-ink) / 0.09)' } : undefined}>
 
-      {/* ── Header: the glance ── */}
+      {/* ── Header: the glance (CIQ-268: a bigger photo, the type, the defaults and a strip of every part's wear) ── */}
       <button type="button" aria-expanded={open} onClick={() => { onToggle(); setOpenComp(null); setConfirmRetire(false); setTab('wear') }}
-        className="w-full px-4 sm:px-5 py-3.5 flex items-center gap-3 text-left transition-colors hover:bg-[rgb(var(--rgb-ink)/0.02)]">
-        {isBike && <BikeThumb url={photo.url} name={bike.name} width={56} height={36} />}
+        className="w-full px-4 sm:px-5 py-3.5 flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-2 sm:gap-4 text-left transition-colors hover:bg-[rgb(var(--rgb-ink)/0.02)]"
+        style={{ borderLeft: `3px solid ${hasUrgent ? 'var(--color-bad)' : statuses.includes('soon') ? 'var(--color-medium)' : 'var(--color-good)'}` }}>
+        {isBike ? <BikeThumb url={photo.url} name={bike.name} width={76} height={48} /> : <ItemIcon type={bike.type} />}
         <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-2 min-w-0">
-            <span className="font-semibold text-sm truncate" style={{ color: 'var(--color-text)' }}>{bike.name}</span>
+          <span className="flex items-center gap-2 min-w-0 flex-wrap">
+            <span className="font-semibold text-[15px] truncate" style={{ color: 'var(--color-text)' }}>{bike.name}</span>
+            <TypeBadge type={bike.type} />
+            {bike.defaultOutdoor && <span className="text-[10px] px-1.5 py-0.5 rounded font-semibold whitespace-nowrap" style={{ backgroundColor: 'rgb(var(--rgb-good) / 0.12)', color: 'var(--color-good-text)' }}>Outdoor default</span>}
+            {bike.defaultIndoor && <span className="text-[10px] px-1.5 py-0.5 rounded font-semibold whitespace-nowrap" style={{ backgroundColor: 'rgb(var(--rgb-pink) / 0.1)', color: 'var(--color-pink-text)' }}>Indoor default</span>}
             {isBike && (gs.brand || ws.brand) && (
               <span className="hidden lg:flex items-center gap-1.5 min-w-0">
                 {gs.brand && <span className="text-[10px] px-2 py-0.5 rounded font-medium whitespace-nowrap" style={chip}>{gs.brand} {gs.group}{gs.actuation ? ` · ${gs.actuation}` : ''}</span>}
@@ -74,8 +114,10 @@ export default function BikeCard({ bike, components, fits, weightKg, photo, open
             )}
           </span>
           <span className="block data-value text-[11px] mt-0.5" style={{ color: 'var(--color-text-muted)' }}>
-            {bike.type} · {formatDistance(bike.miles, units)}
+            {ageBased && computeOwned(bike.purchasedOn) ? `${computeOwned(bike.purchasedOn)} old` : formatDistance(bike.miles, units)}
+            {parts.length > 0 && ` · ${parts.length} part${parts.length === 1 ? '' : 's'} tracked`}
           </span>
+          {parts.length > 0 && <PartsStrip parts={parts} />}
         </span>
         {worn && (
           <span className="hidden md:flex flex-col items-end gap-1 w-40 shrink-0" data-testid="most-worn">
@@ -87,7 +129,7 @@ export default function BikeCard({ bike, components, fits, weightKg, photo, open
             </span>
           </span>
         )}
-        <span className="text-[11px] font-medium whitespace-nowrap shrink-0 sm:w-28 text-right" style={{ color: healthColor }}>
+        <span className="order-last sm:order-none basis-full sm:basis-auto text-[11px] font-medium whitespace-nowrap shrink-0 sm:w-28 sm:text-right" style={{ color: healthColor }}>
           {issueCount > 0 ? `${issueCount} need${issueCount > 1 ? '' : 's'} attention` : 'All good'}
         </span>
         <svg width="10" height="6" viewBox="0 0 10 6" fill="none" aria-hidden="true" className="shrink-0 transition-transform"

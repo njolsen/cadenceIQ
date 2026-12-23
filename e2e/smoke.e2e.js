@@ -307,6 +307,17 @@ test.describe('signed in', () => {
     await expect(bar.getByRole('button', { name: 'Ride it' })).toBeVisible()
   })
 
+  // CIQ-268: an empty garage draws a bike and offers both ways in.
+  test('empty garage', async ({ page }) => {
+    await page.goto('/equipment')
+    const empty = page.getByTestId('garage-empty')
+    await expect(empty.getByRole('heading', { name: 'Your garage is empty' })).toBeVisible()
+    await expect(page.getByTestId('garage-summary')).toHaveText('Your bikes, their parts and what needs doing.')
+    await expect(empty.getByRole('button', { name: 'Use example garage' })).toBeVisible()
+    await empty.getByRole('button', { name: 'Add a bike' }).click()
+    await expect(page.getByText('Add to Bikes')).toBeVisible()
+  })
+
   // CIQ-187: the logo is home, from another page, another tab or an earlier day.
   // CIQ-191: the tour replays from the avatar menu over today's Overview; Esc ends it.
   test('Take the tour', async ({ page }) => {
@@ -774,6 +785,11 @@ test.describe('signed in', () => {
       : r.fallback())
     await page.goto('/equipment')
     await expect(page.getByTestId('garage-summary')).toHaveText('1 bike · 1 piece of equipment · 2 parts need attention')
+    // CIQ-268: the header's numbers, the health ring and each bike's strip of parts.
+    const hero = page.getByTestId('garage-hero')
+    await expect(hero.getByText('Parts', { exact: true })).toBeVisible()
+    await expect(hero.getByRole('img', { name: '0% of parts in good shape' })).toBeVisible()
+    await expect(page.locator('#bike-b1').getByRole('img', { name: 'Chain: Overdue, Rear tyre: Overdue' })).toBeVisible()
     const headings = await page.getByRole('heading', { level: 2 }).allInnerTexts()
     expect(headings.map(h => h.replace(/\s*\d+$/, ''))).toEqual(['Bikes', 'Equipment', 'Parts & builds', 'Did that upgrade make me faster?', 'Maintenance help'])
 

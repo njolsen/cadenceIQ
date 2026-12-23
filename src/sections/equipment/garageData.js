@@ -375,3 +375,31 @@ export function garageSummary(active, reminders) {
   ]
   return bits.filter(Boolean).join(' · ')
 }
+
+// Each part's status on one bike or item (CIQ-268): age for helmets, wear against the limit
+// otherwise. → [{ id, name, status, pct }] in the parts' order; pct is null without a limit.
+export function partStatuses(bike, components, today = todayIso()) {
+  const ageBased = isAgeBased(bike)
+  return components.map(c => {
+    if (ageBased) return { id: c.id, name: c.name, status: deriveAgeStatus(bike.purchasedOn), pct: null }
+    const miles = componentWear(c, bike, today).miles
+    return { id: c.id, name: c.name, status: deriveStatus(miles, c.limit), pct: c.limit ? Math.round((miles / c.limit) * 100) : null }
+  })
+}
+
+// The garage header's numbers (CIQ-268), from the active bikes and items and their parts:
+// { bikes, gear, miles (the bikes' odometers added up), parts, attention, healthy (0–100, or
+// null with no parts) }.
+export function garageStats(active, componentsByBike, today = todayIso()) {
+  const bikes = active.filter(b => BIKE_TYPES.includes(b.type))
+  const all = active.flatMap(b => partStatuses(b, componentsByBike[b.id] ?? [], today))
+  const good = all.filter(p => p.status === 'good').length
+  return {
+    bikes: bikes.length,
+    gear: active.length - bikes.length,
+    miles: Math.round(bikes.reduce((sum, b) => sum + (Number(b.miles) || 0), 0)),
+    parts: all.length,
+    attention: all.length - good,
+    healthy: all.length ? Math.round((good / all.length) * 100) : null,
+  }
+}

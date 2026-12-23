@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { ChevronRight, X } from 'lucide-react'
+import { ChevronRight, X, Bike, HardHat, TrendingUp, Wrench } from 'lucide-react'
 import { distanceInText } from '../../lib/units'
 import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
@@ -9,7 +9,7 @@ import { photosAvailable, attachPhoto, removePhoto, photoUrls } from '../../serv
 import { attachReport, removeReport, reportsAvailable } from '../../services/fitReportsApi'
 import { todayIso } from '../../lib/dates'
 import { assignRides, ridesByBike, bikeLinked } from '../../lib/rideBikes'
-import { BIKE_TYPES, EQUIPMENT_TYPES, defaultComponents, EXAMPLE_GARAGE, gearRides, garageSummary } from './garageData'
+import { BIKE_TYPES, EQUIPMENT_TYPES, defaultComponents, EXAMPLE_GARAGE, gearRides, garageSummary, garageStats } from './garageData'
 import AddBikeModal from './AddBikeModal'
 import BikeCard from './BikeCard'
 import PartsAndBuilds from './PartsAndBuilds'
@@ -17,14 +17,16 @@ import UpgradeGains from './UpgradeGains'
 import LocalBikeShops from './LocalBikeShops'
 import DIYMaintenance from './DIYMaintenance'
 import GarageSection, { AddButton } from './GarageSection'
+import GarageHero from './GarageHero'
+import GarageEmpty from './GarageEmpty'
 import ServiceReminders from '../../components/ServiceReminders'
 import { serviceReminders } from './serviceReminders'
 import Locked from '../../components/Locked'
 import { useFeature } from '../../hooks/useTier'
 
 const GROUPS = [
-  { label: 'Bikes', types: BIKE_TYPES, add: '+ Add bike', none: 'No bikes yet.' },
-  { label: 'Equipment', types: EQUIPMENT_TYPES, add: '+ Add equipment', none: 'Helmets, shoes and trainers go here, so their age and wear are tracked too.' },
+  { label: 'Bikes', icon: Bike, types: BIKE_TYPES, add: '+ Add bike', none: 'No bikes yet.' },
+  { label: 'Equipment', icon: HardHat, types: EQUIPMENT_TYPES, add: '+ Add equipment', none: 'Helmets, shoes and trainers go here, so their age and wear are tracked too.' },
 ]
 const monthYear = iso => new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
 
@@ -158,16 +160,12 @@ export default function EquipmentSection() {
   const retired = bikesWithRides.filter(b => b.retiredOn)
 
   const reminders = serviceReminders(garage)
-  const headline = status !== 'ready' ? null : garageSummary(active, reminders)
+  const headline = status !== 'ready' || garage.bikes.length === 0 ? null : garageSummary(active, reminders)
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6">
-      <header className="mb-6">
-        <h1 className="text-2xl font-semibold">My Garage</h1>
-        <p className="text-sm mt-1" style={{ color: 'var(--color-text-muted)' }} data-testid="garage-summary">
-          {headline ?? 'Your bikes, their parts and what needs doing.'}
-        </p>
-      </header>
+      <GarageHero summary={headline} units={profile.units}
+        stats={status === 'ready' && garage.bikes.length > 0 ? garageStats(active, garage.components) : null} />
 
       {error && (
         <div className="mb-4 px-4 py-3 rounded-xl text-sm flex items-center justify-between"
@@ -194,15 +192,7 @@ export default function EquipmentSection() {
         <>
           <ServiceReminders reminders={reminders} onOpen={openFromReminder} max={8} />
           {garage.bikes.length === 0 && (
-            <div className="card px-5 py-4 flex flex-wrap items-center justify-between gap-4">
-              <p className="text-sm" style={{ color: 'var(--color-text-muted)' }}>
-                Your garage is empty. Add your bikes below, or start from an example garage you can edit.
-              </p>
-              <button onClick={handleAddExample} disabled={addingExample} className="text-[11px] font-semibold px-3 py-1.5 rounded-lg shrink-0"
-                style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text)', opacity: addingExample ? 0.5 : 1 }}>
-                {addingExample ? 'Adding…' : 'Use example garage'}
-              </button>
-            </div>
+            <GarageEmpty onAddBike={() => setAddingTo('Bikes')} onExample={handleAddExample} addingExample={addingExample} />
           )}
           {GROUPS.map(group => {
             const bikes = active.filter(b => group.types.includes(b.type))
@@ -213,7 +203,7 @@ export default function EquipmentSection() {
               ? <Locked compact feature="garage" note={`Free keeps ${limit} bikes`} />
               : <AddButton onClick={() => setAddingTo(group.label)}>{group.add}</AddButton>
             return (
-              <GarageSection key={group.label} title={group.label} count={bikes.length || null} action={action}>
+              <GarageSection key={group.label} icon={group.icon} title={group.label} count={bikes.length || null} action={action}>
                 <div className="space-y-2">
                   {bikes.map((bike, i) => (
                     <BikeCard key={bike.id} readOnly={limit != null && i >= limit} bike={bike} components={garage.components[bike.id] ?? []} fits={garage.fits[bike.id] ?? []}
@@ -259,12 +249,12 @@ export default function EquipmentSection() {
       <PartsAndBuilds />
 
       {status === 'ready' && garage.bikes.length > 0 && (
-        <GarageSection title="Did that upgrade make me faster?" hint="A short test: one course, ridden the same way before and after the change.">
+        <GarageSection icon={TrendingUp} title="Did that upgrade make me faster?" hint="A short test: one course, ridden the same way before and after the change.">
           <UpgradeGains garage={garage} units={profile.units} userId={userId} />
         </GarageSection>
       )}
 
-      <GarageSection title="Maintenance help" hint="Find a shop nearby, or do the job yourself.">
+      <GarageSection icon={Wrench} title="Maintenance help" hint="Find a shop nearby, or do the job yourself.">
         <div className="grid gap-4 md:grid-cols-2 items-start">
           <LocalBikeShops />
           <DIYMaintenance />
