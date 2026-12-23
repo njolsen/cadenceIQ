@@ -347,7 +347,8 @@ under Audience → Test users before they can connect.
 While the app is in Testing, Google shows an "unverified app" warning on the consent screen
 (continue past it) and **expires the connection after 7 days**: reconnect from Settings when
 the Overview's Schedule says access expired. Publishing the app for beta riders needs Google's
-verification of the calendar scope (free, takes a while); that's a beta-phase step.
+verification of the calendar scope (free, takes a while); the steps, the answers to paste and
+the demo video's script are in `docs/google-verification.md` (CIQ-265).
 
 ## Encrypting the saved tokens (CIQ-29)
 
