@@ -263,7 +263,7 @@ How it works: `server/wahoo.cjs` (OAuth 2.0, rotating refresh tokens kept in
 `integration_tokens` like Garmin's, refreshed only right before a call; `account_id` = Wahoo's
 user id). Wahoo POSTs each new workout summary to `/api/wahoo/webhook` (`server/wahooWebhook.cjs`):
 calls without the token are refused, and the workout is read back from Wahoo as the rider before
-it's saved, with its .fit file for best efforts, the route and charts. Sync now and the nightly
+it's saved, with its .fit file for best efforts and charts (no route or positions: Wahoo's API Agreement bars storing location from its API). Sync now and the nightly
 job read the workouts list for anything missed. Rides are `activities` with `source = 'wahoo'`,
 the outdoor record like Garmin's (`mergeActivities.js`). Disconnect revokes at Wahoo
 (`DELETE /v1/permissions`) and deletes the Wahoo rides and tokens. Workouts other apps send to

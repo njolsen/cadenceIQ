@@ -39,7 +39,13 @@ describe('Wahoo workouts → rides (CIQ-149)', () => {
     const trainer = mapWorkout(workout({ workout_type_id: 61 }), { scoring: {}, rideLoad, fromFit })
     expect(trainer).toMatchObject({ trainer: true, sport_type: 'indoor_ride', route: null, best_efforts: { '20m': 230 }, max_hr: 171 })
     expect(mapWorkout(workout({ workout_type_id: 68 }), { scoring: {}, rideLoad })).toMatchObject({ trainer: true, sport_type: 'virtual_ride' })
-    expect(mapWorkout(workout(), { scoring: {}, rideLoad, fromFit }).route).toBe('abc')
+  })
+
+  it('keeps no route or GPS positions, even outdoors (Wahoo API Agreement)', () => {
+    const series = { v: 1, t: [0, 1], power: [200, 210], lat: [40.1, 40.2], lon: [-75.1, -75.2] }
+    const r = mapWorkout(workout(), { scoring: {}, rideLoad, fromFit: { route: 'abc', series } })
+    expect(r.route).toBeNull()
+    expect(r.series).toEqual({ v: 1, t: [0, 1], power: [200, 210] })
   })
 
   it('leaves out what isn\'t a finished ride', () => {

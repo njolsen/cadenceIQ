@@ -4,7 +4,8 @@
 // recorded on a Wahoo ELEMNT or in Wahoo's apps reach us two ways: Wahoo's webhook as each
 // workout is uploaded (wahooWebhook.cjs), and a sync of the workouts list (on connect, Sync now
 // and the nightly job). Each becomes an `activities` row with source 'wahoo'; the summary gives
-// the numbers, the workout's .fit file (when there is one) its best efforts, route and charts.
+// the numbers, the workout's .fit file (when there is one) its best efforts and charts. No route or
+// GPS positions are kept: Wahoo's API Agreement bars storing location information from its API.
 //
 // Needs WAHOO_CLIENT_ID / WAHOO_CLIENT_SECRET (server only) and WAHOO_REDIRECT_URI; until then
 // the row says "Not set up on this server yet". A Sandbox app has small rate limits (25 calls
@@ -187,6 +188,13 @@ const num = v => {
 }
 const within = (v, lo, hi) => (v != null && v >= lo && v <= hi ? v : null)
 
+// A chart series without its lat / lon columns (see mapWorkout).
+function withoutPositions(series) {
+  if (!series || typeof series !== 'object') return null
+  const { lat: _lat, lon: _lon, ...rest } = series
+  return rest
+}
+
 // The rider's local date of an instant, in Wahoo's time_zone for the workout (else UTC).
 function localDate(instant, timeZone) {
   if (timeZone) {
@@ -245,10 +253,11 @@ function mapWorkout(workout, { scoring, rideLoad, fromFit = null }) {
     intensity_factor: load.intensityFactor,
     trainer:          indoor,
     device:           fromFit?.device || 'Wahoo',
-    // From the .fit file (CIQ-146, CIQ-247, CIQ-248); an indoor ride's positions aren't places.
+    // From the .fit file (CIQ-146, CIQ-248). No route and no positions: Wahoo's API Agreement bars
+    // storing location information from its API, so only the charts' other columns are kept.
     best_efforts:     fromFit?.best_efforts ?? null,
-    route:            indoor ? null : fromFit?.route ?? null,
-    series:           fromFit?.series ?? null,
+    route:            null,
+    series:           withoutPositions(fromFit?.series),
   }
 }
 
