@@ -33,7 +33,8 @@ export default function RouteMap({ points, pieces, marker, highlight, onPick, st
         container: box.current,
         style: MAP_STYLE_URL,
         bounds: routeBounds(pieces ? pieces.flat() : points),
-        fitBoundsOptions: { padding: 24 },
+        // A still map's credit stays open, so the route is fitted above it.
+        fitBoundsOptions: { padding: still ? { top: 20, left: 20, right: 20, bottom: 68 } : 24 },
         cooperativeGestures: true, // one finger scrolls the ride's detail, not the map
         dragRotate: false,
         attributionControl: { compact: still },
@@ -59,8 +60,8 @@ export default function RouteMap({ points, pieces, marker, highlight, onPick, st
       m.addLayer({ id: 'route', type: 'line', source: 'route', layout: round, paint: { 'line-color': token('--color-blue'), 'line-width': 4.5 } })
       m.addLayer({
         id: 'route-way', type: 'symbol', source: 'route',
-        layout: { 'symbol-placement': 'line', 'symbol-spacing': 90, 'text-field': '›', 'text-font': ['Noto Sans Bold'], 'text-size': 18, 'text-keep-upright': false, 'text-offset': [0, -0.1] },
-        paint: { 'text-color': token('--color-surface') },
+        layout: { 'symbol-placement': 'line', 'symbol-spacing': 60, 'text-field': '›', 'text-font': ['Noto Sans Bold'], 'text-size': 22, 'text-keep-upright': false, 'text-offset': [0, -0.1], 'text-allow-overlap': true, 'text-ignore-placement': true },
+        paint: { 'text-color': token('--color-navy'), 'text-halo-color': token('--color-surface'), 'text-halo-width': 1.5 },
       })
       m.addLayer({
         id: 'ends', type: 'circle', source: 'ends',
