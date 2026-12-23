@@ -1,8 +1,8 @@
 import { toIsoDate } from '../../lib/dates'
 import { memberName, eventWhen } from './groups'
 
-// The Social feed (CIQ-194): what the rider's groups are up to, from group_feed() (the last 30
-// days: events posted, who's going, races members share, rides members share). Pure helpers.
+// The Social feed: the groups' events from group_feed() (CIQ-194: the last 30 days of events
+// posted, who's going and races members share) and rides from the server (CIQ-125). Pure helpers.
 
 // A few fixed reactions, no comments. The icons are drawn by FeedRow.
 export const REACTIONS = [
@@ -12,7 +12,6 @@ export const REACTIONS = [
 ]
 
 const PRIORITY = { A: 'A race', B: 'B race', C: 'C race' }
-const RIDE_GAP_MS = 15 * 60 * 1000
 
 // A row from group_feed() → a feed item.
 export function feedItem(r) {
@@ -30,22 +29,49 @@ export function rideTime(seconds) {
   return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`
 }
 
-// The ride's numbers in the rider's units: '1h 30m · 42 km · 600 m up · indoor'.
-export function rideLine(d, units) {
+const SOURCE_LABELS = { cadenceiq: 'Ridden in CadenceIQ', zwift: 'Zwift', upload: 'Uploaded file', manual: 'Added by hand' }
+const round1 = v => Math.round(v * 10) / 10
+
+// A ride card's line under the name: 'Ridden in CadenceIQ · Indoor · Tuesday crew · Friend'.
+export function rideSubline(ride) {
+  return [SOURCE_LABELS[ride.source], ride.indoor && 'Indoor', ...(ride.groups ?? []), ride.friend && 'Friend']
+    .filter(Boolean).join(' · ')
+}
+
+// The numbers a card shows, in the rider's units: [{ label, value, unit }]. Only what the server
+// sent, so only what the ride's owner shares.
+export function rideStats(ride, units) {
   const metric = units === 'metric'
-  const parts = []
-  if (d.movingS) parts.push(rideTime(d.movingS))
-  if (d.distanceM) {
-    const v = metric ? d.distanceM / 1000 : d.distanceM / 1609.344
-    parts.push(`${v >= 100 ? Math.round(v) : Math.round(v * 10) / 10} ${metric ? 'km' : 'mi'}`)
+  const out = []
+  const add = (label, value, unit = '') => out.push({ label, value, unit })
+  if (ride.distanceM) {
+    const d = metric ? ride.distanceM / 1000 : ride.distanceM / 1609.344
+    add('Distance', String(d >= 100 ? Math.round(d) : round1(d)), metric ? 'km' : 'mi')
   }
-  if (d.climbM >= 1) parts.push(`${Math.round(metric ? d.climbM : d.climbM * 3.28084).toLocaleString('en-US')} ${metric ? 'm' : 'ft'} up`)
-  if (d.indoor) parts.push('indoor')
-  return parts.join(' · ')
+  if (ride.movingS) add(ride.distanceM && !ride.indoor ? 'Moving time' : 'Time', rideTime(ride.movingS))
+  if (ride.climbM >= 1 && !ride.indoor) {
+    add('Climbing', Math.round(metric ? ride.climbM : ride.climbM * 3.28084).toLocaleString('en-US'), metric ? 'm' : 'ft')
+  }
+  if (ride.distanceM && ride.movingS && !ride.indoor) {
+    const v = ride.distanceM / ride.movingS * (metric ? 3.6 : 2.236936)
+    add('Avg speed', String(round1(v)), metric ? 'km/h' : 'mph')
+  }
+  if (ride.tss && ride.indoor) add('TSS', String(Math.round(ride.tss)))
+  if (ride.avgPower) add('Avg power', String(Math.round(ride.avgPower)), 'W')
+  if (ride.avgHr) add('Heart rate', String(Math.round(ride.avgHr)), 'bpm')
+  return out
+}
+
+// Rides (a page at a time) and the groups' events in one list by day. While older rides are
+// still to load, events older than the oldest ride shown wait for them.
+export function mergeFeed(events, rides, more) {
+  const rideItems = rides.map(r => ({ kind: 'ride', key: `ride:${r.id}`, at: r.at, ride: r }))
+  const oldest = more && rides.length ? new Date(rides[rides.length - 1].at) : null
+  return [...rideItems, ...events.filter(e => e.kind !== 'ride' && (!oldest || new Date(e.at) >= oldest))]
 }
 
 // What the row says after the name: { action, what, note }. 'is going to' · 'Tuesday hammer' · 'Sat 14 Dec · 7:00 am'.
-export function feedText(item, units, locale) {
+export function feedText(item, locale) {
   const d = item.detail
   switch (item.kind) {
     case 'event': return { action: 'posted', what: d.title, note: d.startsAt ? eventWhen(d.startsAt, locale) : '' }
@@ -54,7 +80,6 @@ export function feedText(item, units, locale) {
       const day = d.date ? new Date(`${d.date}T12:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' }) : ''
       return { action: 'is racing', what: d.name, note: [PRIORITY[d.priority], day].filter(Boolean).join(' · ') }
     }
-    case 'ride': return { action: 'rode', what: '', note: rideLine(d, units) }
     default: return { action: '', what: '', note: '' }
   }
 }
@@ -69,18 +94,6 @@ export function timeAgo(at, now = Date.now(), locale) {
   if (s < 3600) return `${Math.floor(s / 60)}m ago`
   if (s < 86400) return `${Math.floor(s / 3600)}h ago`
   return new Date(at).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })
-}
-
-// The same ride saved twice (a Zwift file and its upload) shows once: a rider's rides in a group
-// that start within 15 minutes of each other are one.
-export function dedupeRides(items) {
-  const kept = []
-  for (const it of items) {
-    if (it.kind === 'ride' && kept.some(k => k.kind === 'ride' && k.userId === it.userId && k.groupId === it.groupId
-      && Math.abs(new Date(k.at) - new Date(it.at)) < RIDE_GAP_MS)) continue
-    kept.push(it)
-  }
-  return kept
 }
 
 // Newest first, in days: [{ date, title: 'Today' | 'Yesterday' | 'Mon, Dec 14', items }].

@@ -1,19 +1,19 @@
-import { Bike, CalendarCheck, CalendarPlus, Flag, Flame, PartyPopper, ThumbsUp } from 'lucide-react'
+import { CalendarCheck, CalendarPlus, Flag, Flame, PartyPopper, ThumbsUp } from 'lucide-react'
 import Avatar from '../../components/Avatar'
 import { REACTIONS, actorName, feedText, timeAgo } from './feed'
 
-const KIND_ICON = { event: CalendarPlus, rsvp: CalendarCheck, race: Flag, ride: Bike }
+const KIND_ICON = { event: CalendarPlus, rsvp: CalendarCheck, race: Flag }
 const REACTION_ICON = { nice: ThumbsUp, fire: Flame, cheer: PartyPopper }
 
 // One line of the feed, GitHub-style: photo, 'Sam K. is going to Tuesday hammer', the group and
 // how long ago, then the reactions (tap to add yours, tap again to take it back).
 // item: from feedItem(); reactions: { [kind]: { count, mine } }; showGroup: the rider is in more than one group.
-export default function FeedRow({ item, reactions = {}, units, showGroup, now, onReact }) {
-  const Icon = KIND_ICON[item.kind] ?? Bike
-  const text = feedText(item, units)
+export default function FeedRow({ item, reactions = {}, showGroup, now, onReact }) {
+  const Icon = KIND_ICON[item.kind] ?? CalendarPlus
+  const text = feedText(item)
   const name = actorName(item)
   return (
-    <li className="flex gap-3 px-5 py-3" style={{ borderTop: 'var(--border)' }}>
+    <li className="card flex gap-3 px-5 py-3">
       <div className="relative shrink-0">
         <Avatar firstName={item.firstName} lastName={item.lastInitial} avatarUrl={item.avatarUrl} size={32} />
         <span className="absolute -bottom-1 -right-1 w-[18px] h-[18px] rounded-full flex items-center justify-center"

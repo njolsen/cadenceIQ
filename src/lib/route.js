@@ -120,6 +120,17 @@ export function routeFrom(positions) {
   return encodeRoute(work.filter((_, i) => keep[i]).map(i => points[i]))
 }
 
+// Several pieces of one route (a shared route with its ends cut off, CIQ-125) in one box:
+// → one SVG path, or null.
+export function routeShapes(pieces, width, height, pad = 6) {
+  const all = pieces.flat()
+  const shape = routeShape(all, width, height, pad)
+  if (!shape) return null
+  const commands = shape.d.match(/[ML][^ML]+/g)
+  let i = 0
+  return pieces.map(p => p.map((_, j) => `${j ? 'L' : 'M'}${commands[i++].slice(1)}`).join('')).join('')
+}
+
 // The route's shape in a width × height box, north up, for drawing it without a map:
 // → { d (SVG path), start: [x, y], end: [x, y] } or null.
 export function routeShape(points, width, height, pad = 6) {

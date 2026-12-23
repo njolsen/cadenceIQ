@@ -56,6 +56,10 @@ export const EXPORT_TABLES = [
   { table: 'friendships', either: ['user_id', 'friend_id'], order: ['user_id', 'friend_id'] },
   { table: 'rider_blocks', order: ['blocked_id'] },
   { table: 'friend_codes', order: ['user_id'] },
+  // The ride feed (CIQ-125): sharing choices, the kudos and comments the rider wrote.
+  { table: 'ride_sharing', order: ['user_id'] },
+  { table: 'ride_kudos', order: ['activity_id'] },
+  { table: 'ride_comments', order: ['id'] },
 ]
 const BUCKETS = ['bike-photos', 'fit-reports', 'feedback', 'ride-samples', 'lab-reports']
 

@@ -29,6 +29,8 @@ const RULES = {
   ai:      { by: 'rider', limit: 20,  window: 10 * MIN },
   // Connect buttons and manual syncs, which call the providers.
   connect: { by: 'rider', limit: 30,  window: 10 * MIN },
+  // Kudos, comments and hiding rides in the feed.
+  social:  { by: 'rider', limit: 60,  window: 5 * MIN },
   // BikeReg's public search, which we proxy.
   bikereg: { by: 'rider', limit: 30,  window: MIN },
 }

@@ -36,6 +36,7 @@ const { reviewRouter }                                                          
 const { planAiRouter }                                                              = require('./planAi.cjs')
 const { requireFeature }                                                            = require('./tierGate.cjs')
 const { rateLimit }                                                                 = require('./rateLimit.cjs')
+const { feedRouter }                                                                = require('./feed.cjs')
 const { unsubscribeRouter } = require('./unsubscribe.cjs')
 const { debugLog }                                                                  = require('./utils.cjs')
 
@@ -112,9 +113,11 @@ app.post(['/api/activities/upload', '/api/strava/upload/:externalId'], rateLimit
 app.post(['/api/strava/connect', '/api/garmin/connect', '/api/oura/connect', '/api/google/connect', '/api/whoop/connect',
   '/api/oura/sync', '/api/apple/key', '/api/admin/invite'], rateLimit('connect'))
 app.get('/api/bikereg/search', rateLimit('bikereg'))
+app.use('/api/feed', POST_ONLY(rateLimit('social'))) // kudos and comments (CIQ-125)
 
 // The owner's Testers card (CIQ-28): invite, list, remove / restore testers.
 app.use('/api/admin', adminRouter({ frontendOrigin: FRONTEND_ORIGIN }))
+app.use('/api/feed', feedRouter()) // the Social feed of rides (CIQ-125)
 app.use('/api/calendars', calendarFeedsRouter()) // calendars added by ICS link (CIQ-81)
 app.use('/api/apple', appleRouter()) // the rider's Apple Health key: status, make one, disconnect (CIQ-168)
 
