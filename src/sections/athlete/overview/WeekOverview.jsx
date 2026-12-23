@@ -6,7 +6,7 @@ import { OPEN_SETTINGS } from '../../../lib/connections'
 import TodayBar from './TodayBar'
 
 const openConnections = () => window.dispatchEvent(new CustomEvent(OPEN_SETTINGS, { detail: 'connections' }))
-// Tell us how you feel: the day's check-in, further down the Overview.
+// Tell us how you feel: How are you today?, further down the Overview (TodayCheckIn).
 const openCheckIn = () => {
   const el = document.getElementById(CHECK_IN_ID)
   el?.scrollIntoView({ behavior: 'smooth', block: 'start' })

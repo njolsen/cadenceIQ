@@ -1,10 +1,6 @@
-import { Play, ChevronDown, TriangleAlert, Zap } from 'lucide-react'
+import { Play, TriangleAlert, Zap } from 'lucide-react'
 import { rideable, startRide } from '../../../lib/ride/ride'
 import { todayIso } from '../../../lib/dates'
-
-export const TODAY_DETAIL_ID = 'today-detail'
-// Opening the bar shows today's detail further down (the story, the timeline and the choices).
-const openDetail = () => document.getElementById(TODAY_DETAIL_ID)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 
 const muted = { color: 'rgb(var(--rgb-white) / 0.6)' }
 const link = 'shrink-0 text-[14px] font-semibold'
@@ -12,7 +8,7 @@ const link = 'shrink-0 text-[14px] font-semibold'
 // The today bar (CIQ-234; states and the fatigue line CIQ-241): today's session as written and
 // Ride it. Only when fatigue is clearly off the rider's normal does a line offer a swap
 // (todaySwap(): amber for easier, blue for harder) with Keep the plan; one tap saves either as
-// the day's pick, like Do this below. Pinned to the bottom on a phone (room on the right for
+// the day's pick. Pinned to the bottom on a phone (room on the right for
 // the Feedback pill).
 // today: todayBar(); swap: todaySwap() | null; busy: a pick is saving; onPick(option), onKeep(),
 // onUndo() (back to the plan after a pick); onBuildPlan / onOpenCalendar / onConnect.
@@ -36,16 +32,15 @@ export default function TodayBar({ today, swap = null, busy = false, onPick, onK
   const tone = swap?.kind === 'easier' ? 'var(--color-medium)' : 'var(--color-blue)'
 
   return (
-    <div data-testid="today-bar" className="fixed sm:static bottom-0 inset-x-0 z-20 sm:z-auto sm:rounded-lg pl-4 pr-28 sm:px-6 py-3 sm:py-4"
+    <div data-testid="today-bar" data-tour="today" className="fixed sm:static bottom-0 inset-x-0 z-20 sm:z-auto sm:rounded-lg pl-4 pr-28 sm:px-6 py-3 sm:py-4"
       style={{ backgroundColor: 'var(--color-navy)', color: 'var(--color-white)' }}>
       <div className="flex items-center gap-3">
-        <button onClick={openDetail} className="min-w-0 flex-1 text-left" aria-label={`Today: ${today.name}. Show today's detail`}>
-          <span className="flex items-center gap-1 text-[11px] font-semibold tracking-wider uppercase" style={muted}>
+        <div className="min-w-0 flex-1">
+          <span className="block text-[11px] font-semibold tracking-wider uppercase" style={muted}>
             {today.state === 'ridden' ? 'Today · ridden' : 'Today'}
-            <ChevronDown size={12} strokeWidth={2} aria-hidden="true" />
           </span>
           <span className="block text-[15px] sm:text-[17px] font-bold leading-snug line-clamp-2">{today.name}{detail ? ` · ${detail}` : ''}</span>
-        </button>
+        </div>
         {today.picked && onUndo && (
           <button onClick={onUndo} disabled={busy} className="shrink-0 text-[13px] font-semibold underline disabled:opacity-50" style={muted}>Back to the plan</button>
         )}

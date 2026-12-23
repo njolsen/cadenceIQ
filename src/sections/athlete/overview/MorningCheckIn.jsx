@@ -7,8 +7,8 @@ import { CHECK_IN_ID } from './CheckIn'
 
 // The three-tap morning check-in (CIQ-240): sleep, legs, energy, one tap each; the third tap
 // saves it (save({ morning })) and closes. A dialog over the page (a sheet on a phone); Esc or
-// the cross closes without saving. Stress, illness and injury stay in the day's check-in below:
-// the link closes this and goes there.
+// the cross closes without saving. Stress, illness and injury are in How are you today? below
+// (TodayCheckIn): the link closes this and goes there.
 // day: today's saved day (its morning answers start the form); save(patch); onClose().
 export default function MorningCheckIn({ day, save, onClose }) {
   const [answers, setAnswers] = useState({})
