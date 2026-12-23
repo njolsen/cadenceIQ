@@ -112,6 +112,8 @@ const POST_ONLY = mw => (req, res, next) => (req.method === 'POST' ? mw(req, res
 app.use(['/api/coach/ask', '/api/coach/story', '/api/coach/review', '/api/plan-ai/read', '/api/plan-ai/build'], POST_ONLY(rateLimit('ai')))
 // What the rider's tier includes (CIQ-158, lib/tiers.js FEATURES): enforced here, before the AI runs.
 app.use('/api/coach/ask', POST_ONLY(requireFeature('coachChat')))
+// The AI's wording of the day (CIQ-71) left the plans with the old Overview (CIQ-258): no tier
+// lists it, so requireFeature refuses it for every rider (allowed only with no database, locally).
 app.use('/api/coach/story', POST_ONLY(requireFeature('aiStory')))
 app.use('/api/coach/review', POST_ONLY(requireFeature('weeklyReview')))
 app.use(['/api/plan-ai/read', '/api/plan-ai/build'], POST_ONLY(requireFeature('aiPlans')))

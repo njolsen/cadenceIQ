@@ -50,10 +50,12 @@ describe('the server gate (CIQ-158)', () => {
     expect(locked.body.error).toContain('part of Base')
     expect(await riderHas(db, 'base', 'upgradeTest')).toBe(true)
     expect(await riderHas(db, 'free', 'upgradeTest')).toBe(false)
+    // The AI's wording of the day left the plans (CIQ-258): refused even on Peak.
+    expect(await riderHas(db, 'peak', 'aiStory')).toBe(false)
   })
 
   it('fails closed when the plan can\'t be read', async () => {
-    const r = await call(requireFeature('aiStory', { getDb: () => fakeDb({ fail: true }) }), 'u1')
+    const r = await call(requireFeature('weeklyReview', { getDb: () => fakeDb({ fail: true }) }), 'u1')
     expect(r).toMatchObject({ passed: false, status: 503 })
   })
 })

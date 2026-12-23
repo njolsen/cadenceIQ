@@ -111,8 +111,9 @@ describe('what each tier includes (CIQ-156)', () => {
     expect(limitFor('peak', 'aiPlans')).toBe(null)
     expect(limitFor('free', 'garage')).toBe(2)
     expect(limitFor('base', 'garage')).toBe(null)
-    expect(limitFor('base', 'readiness')).toBe(null)
+    expect(limitFor('base', 'overview')).toBe(null)
     expect(includes('base', 'nonsense')).toBe(false)
+    expect(includes('peak', 'aiStory')).toBe(false) // removed with the old Overview (CIQ-258)
     expect(limitFor(undefined, 'coachChat')).toBe(3)
     expect(tierFor('nonsense')).toBe(null)
   })
@@ -166,7 +167,7 @@ describe('the gate (CIQ-158)', () => {
     expect(unlockTier('earlyAccess').key).toBe('peak')
     expect(unlockTier('garage').key).toBe('base')
     expect(unlockTier('coachChat').key).toBe('base')
-    expect(unlockTier('readiness')).toBeNull()
+    expect(unlockTier('overview')).toBeNull()
     expect(unlockTier('nope')).toBeNull()
   })
   it('finds a feature by key, and nothing for an unknown one', () => {
@@ -183,7 +184,7 @@ describe('the comparison riders see (CIQ-161)', async () => {
     expect(priceLine('peak')).toBe('$22 a month or $199 a year')
   })
   it('gives each cell a yes / no and the amount for a limit', () => {
-    expect(compareCell('free', 'readiness')).toEqual({ has: true, text: null, coming: false })
+    expect(compareCell('free', 'overview')).toEqual({ has: true, text: null, coming: false })
     expect(compareCell('free', 'weeklyReview').has).toBe(false)
     expect(compareCell('free', 'garage').text).toBe('2 bikes')
     expect(compareCell('base', 'garage').text).toBe('No limit')
@@ -195,7 +196,7 @@ describe('the comparison riders see (CIQ-161)', async () => {
   it('lists what each tier adds over the one below', () => {
     const base = tierHighlights('base').map(h => h.key)
     expect(base).toEqual(expect.arrayContaining(['weeklyReview', 'coachChat', 'garage', 'analytics', 'aiPlans']))
-    expect(base).not.toContain('readiness')
+    expect(base).not.toContain('overview')
     const peak = tierHighlights('peak')
     expect(peak.map(h => h.key)).toEqual(expect.arrayContaining(['coachChat', 'aiPlans', 'raceStrategy', 'earlyAccess']))
     expect(peak.map(h => h.key)).not.toContain('garage') // no limit on Base already
