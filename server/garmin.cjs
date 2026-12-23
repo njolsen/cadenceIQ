@@ -14,7 +14,7 @@
 
 const crypto = require('crypto')
 const path   = require('path')
-const { fmtTime, metersToMiles, metersToFeet, loadTss, loadEfforts, debugLog, upstreamError } = require('./utils.cjs')
+const { fmtTime, metersToMiles, metersToFeet, loadTss, loadEfforts, loadRoutes, debugLog, upstreamError } = require('./utils.cjs')
 const { freshAccessToken } = require('./tokenStore.cjs')
 const { riderStates } = require('./riderState.cjs')
 const { getAdmin } = require('./supabaseAdmin.cjs')
@@ -248,7 +248,7 @@ function normalizedPower(samples) {
 // push, with its samples) → the API's activity shape (lib/activityRows.js turns it into a row).
 // Field names follow Garmin's Activity API; anything missing is left empty, never guessed.
 // efforts: src/lib/bestEfforts.js, to keep the ride's best efforts from its samples (CIQ-146).
-function mapActivity(summary, { samples, ftp, rideLoad, efforts = null }) {
+function mapActivity(summary, { samples, ftp, rideLoad, efforts = null, routes = null }) {
   const a = summary ?? {}
   const id = a.activityId ?? a.summaryId
   if (id == null || !Number.isFinite(a.startTimeInSeconds)) return null
@@ -287,6 +287,10 @@ function mapActivity(summary, { samples, ftp, rideLoad, efforts = null }) {
     intensity_factor: load.intensityFactor,
     trainer:          INDOOR.has(type),
     device:           a.deviceName ? String(a.deviceName).slice(0, 80) : null, // Garmin's attribution names it
+    // Where it went (CIQ-247), from a details push's samples. Indoor positions are made-up places.
+    route:            routes && !INDOOR.has(type)
+      ? routes.routeFrom((samples ?? []).map(s => [s?.latitudeInDegree, s?.longitudeInDegree]))
+      : null,
     best_efforts:     efforts && samples?.length
       ? efforts.bestEfforts(efforts.perSecond(samples.map(s => ({ t: s?.startTimeInSeconds, w: s?.powerInWatts }))))
       : null,
@@ -298,8 +302,9 @@ function mapActivity(summary, { samples, ftp, rideLoad, efforts = null }) {
 async function activitiesFromPush(items, ftp) {
   const { rideLoad } = await loadTss()
   const efforts = await loadEfforts()
+  const routes = await loadRoutes()
   return (items ?? [])
-    .map(item => (item?.summary ? mapActivity({ ...item.summary, activityId: item.activityId ?? item.summary.activityId }, { samples: item.samples, ftp, rideLoad, efforts })
+    .map(item => (item?.summary ? mapActivity({ ...item.summary, activityId: item.activityId ?? item.summary.activityId }, { samples: item.samples, ftp, rideLoad, efforts, routes })
                                 : mapActivity(item, { ftp, rideLoad })))
     .filter(Boolean)
 }

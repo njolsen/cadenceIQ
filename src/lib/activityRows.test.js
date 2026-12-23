@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { activityRow, stravaActivityRow, rowToActivity } from './activityRows'
+import { activityRow, upsertBatches, stravaActivityRow, rowToActivity } from './activityRows'
 import { rideLoad } from './tss'
 
 const zw = {
@@ -70,5 +70,20 @@ describe('rides without power, scored from heart rate (CIQ-243)', () => {
   it('gives the same score as the shared formula', () => {
     const load = rideLoad({ seconds: 5400, avgHr: 136, thresholdHr: 170 })
     expect(rowToActivity(row, { ftp: null, thresholdHr: 170 }).est_tss).toBe(load.tss)
+  })
+})
+
+describe('routes (CIQ-247)', () => {
+  const ride = extra => ({ id: 'upload_1', source: 'upload', date: '2026-06-01', ...extra })
+
+  it('keeps a route, never a Strava one', () => {
+    expect(activityRow('u', ride({ route: 'abc' })).route).toBe('abc')
+    expect('route' in activityRow('u', ride({ route: null }))).toBe(false)
+    expect('route' in activityRow('u', ride({ source: 'strava', route: 'abc' }))).toBe(false)
+  })
+
+  it('upserts rows with and without one apart, so neither blanks the other', () => {
+    const rows = [activityRow('u', ride({ route: 'abc' })), activityRow('u', ride({})), activityRow('u', ride({ route: 'def' }))]
+    expect(upsertBatches(rows).map(g => g.length)).toEqual([2, 1])
   })
 })

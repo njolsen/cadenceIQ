@@ -35,6 +35,7 @@ async function rideFromTrack(text, { ftp, rideLoad, timezone }) {
   if (!t) return null
   const load = rideLoad({ seconds: t.movingSeconds, normalizedPower: t.normalizedPower || t.avgPower, ftp, avgHr: t.hr || null })
   return {
+    route: t.route,
     sport: t.sport,
     sport_type: t.virtual ? 'virtual_ride' : t.sport,
     date: localDate(t.start, timezone),

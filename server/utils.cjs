@@ -52,6 +52,13 @@ function loadPlatforms() {
   return platformsModule
 }
 
+// A ride's route from its GPS positions (CIQ-247).
+let routeModule
+function loadRoutes() {
+  routeModule ??= import('../src/lib/route.js')
+  return routeModule
+}
+
 // GPX / TCX ride files (CIQ-148).
 let tracksModule
 function loadTracks() {
@@ -59,4 +66,4 @@ function loadTracks() {
   return tracksModule
 }
 
-module.exports = { fmtTime, metersToMiles, metersToFeet, loadTss, loadEfforts, loadPlatforms, loadTracks, debugLog, upstreamError }
+module.exports = { fmtTime, metersToMiles, metersToFeet, loadTss, loadEfforts, loadPlatforms, loadTracks, loadRoutes, debugLog, upstreamError }
