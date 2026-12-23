@@ -56,3 +56,5 @@ playwright-report/
 # Backups (CIQ-108): kept outside the repo; never commit one
 *.tar.age
 *.tar.age.partial
+.file-cache/
+*.age
