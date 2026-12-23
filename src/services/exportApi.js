@@ -54,6 +54,7 @@ export const EXPORT_TABLES = [
   { table: 'group_routes', order: ['id'] },
   { table: 'group_segments', order: ['id'] },
   { table: 'group_event_segments', order: ['event_id', 'segment_id'] },
+  { table: 'group_ride_times', order: ['event_id', 'segment_id'] },
   // The feed's reactions the rider gave (CIQ-194).
   { table: 'group_feed_reactions', order: ['group_id', 'item_key'] },
   // Friends (CIQ-253): requests both ways, riders the rider blocked, their invite code.

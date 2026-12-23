@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { loadGroup } from '../../services/socialApi'
 import GroupHeader from './GroupHeader'
 import GroupEvents from './GroupEvents'
+import PastRides from './PastRides'
 import GroupMembers from './GroupMembers'
 import TeamRaces from './TeamRaces'
 import { eventsSince } from './groups'
@@ -38,6 +39,7 @@ export default function GroupDetail({ userId, group, friends, onChanged, onGone 
         <>
           <GroupEvents userId={userId} groupId={group.id} isOwner={isOwner} events={data.events}
             members={data.members} onChanged={reload} />
+          <PastRides userId={userId} groupId={group.id} isOwner={isOwner} members={data.members} />
           <TeamRaces userId={userId} races={data.races} members={data.members} sharing={group.mine.shareRaces} />
           <GroupMembers userId={userId} groupId={group.id} isOwner={isOwner} members={data.members}
             friends={friends} onChanged={reload} />

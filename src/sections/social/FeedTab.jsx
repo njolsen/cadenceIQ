@@ -3,9 +3,11 @@ import { Users } from 'lucide-react'
 import { useProfile } from '../../context/ProfileContext'
 import { useLoad } from '../../hooks/useLoad'
 import { loadRideFeed } from '../../services/feedApi'
+import { loadRecentRides } from '../../services/groupRideApi'
 import { loadFeed, setReaction } from '../../services/socialApi'
 import FeedRow from './FeedRow'
 import RideCard from './RideCard'
+import RideResultRow from './RideResultRow'
 import RideSharing from './RideSharing'
 import { feedByDay, feedItem, mergeFeed, reactionSummary, toggleReaction } from './feed'
 
@@ -51,12 +53,13 @@ function Feed({ userId, scope, groups, onOpenGroups, onOpenFriends, onSharing })
   const groupKey = groups.status === 'ready' ? groups.list.map(g => g.id).join(',') : null
   const withEvents = scope === 'all' || scope === 'groups'
   const events = useLoad(withEvents && groupKey ? `${userId}:${groupKey}` : null, loadFeed, { keep: true })
+  const results = useLoad(withEvents && groupKey ? `results:${userId}:${groupKey}` : null, () => loadRecentRides())
   const [mine, setMine] = useState(null) // { for: the loaded events, summary }: reactions as tapped
   const [error, setError] = useState(null)
   const [loadingMore, setLoadingMore] = useState(false)
   const [now] = useState(() => Date.now())
 
-  const failed = [rides, events, groups].find(l => l.status === 'error')
+  const failed = [rides, events, results, groups].find(l => l.status === 'error')
   if (failed) {
     return (
       <div className="card px-5 py-4 text-sm flex items-center gap-3">
@@ -65,12 +68,14 @@ function Feed({ userId, scope, groups, onOpenGroups, onOpenFriends, onSharing })
       </div>
     )
   }
-  if (rides.status !== 'ready' || (withEvents && (groups.status === 'loading' || (groups.list.length && events.status !== 'ready')))) {
+  if (rides.status !== 'ready' || (withEvents && (groups.status === 'loading' || (groups.list.length && (events.status !== 'ready' || results.status !== 'ready'))))) {
     return <p className="text-sm" style={muted}>Loading the feed…</p>
   }
 
   const eventItems = withEvents && events.value ? events.value.rows.map(feedItem) : []
-  const items = mergeFeed(eventItems, rides.value.rides, rides.value.more)
+  const resultItems = (withEvents && results.value ? results.value : [])
+    .map(e => ({ kind: 'result', key: `result:${e.id}`, at: e.startsAt, event: e }))
+  const items = mergeFeed([...eventItems, ...resultItems], rides.value.rides, rides.value.more)
   if (!items.length) return <Empty onOpenGroups={onOpenGroups} onOpenFriends={onOpenFriends} onSharing={onSharing} />
 
   const summary = mine && mine.for === events.value ? mine.summary : reactionSummary(events.value?.reactions, userId)
@@ -101,7 +106,9 @@ function Feed({ userId, scope, groups, onOpenGroups, onOpenFriends, onSharing })
           <h2 className="section-title">{day.title}</h2>
           {day.items.map(item => (item.kind === 'ride'
             ? <RideCard key={item.key} ride={item.ride} units={profile.units} now={now} onChange={patch => change(item.ride.id, patch)} />
-            : (
+            : item.kind === 'result' ? (
+              <RideResultRow key={item.key} event={item.event} userId={userId} group={groups.list.find(g => g.id === item.event.groupId)} />
+            ) : (
               <ul key={`${item.groupId}:${item.key}`}>
                 <FeedRow item={item} reactions={summary[item.key]} showGroup={groups.list.length > 1} now={now} onReact={react} />
               </ul>

@@ -5,6 +5,7 @@ import { loadRoutes, removeRoute, removeSegment, repeatWeekly, setEventRoute, se
 import { openRoute } from '../../../lib/groupRoute'
 import { decodeRoute } from '../../../lib/route'
 import RouteMapBox from '../../../components/RouteMapBox'
+import RideResults from './RideResults'
 import RoutePicker from './RoutePicker'
 import SegmentForm from './SegmentForm'
 import SegmentList from './SegmentList'
@@ -15,8 +16,9 @@ const muted = { color: 'var(--color-text-muted)' }
 
 // A group ride's route and scoring segments, under its event (CIQ-251). Everyone in the group
 // sees them; whoever posted the ride picks the route, marks segments and repeats it weekly,
-// until it starts.
-export default function GroupRide({ event, userId, canPlan, onChanged }) {
+// until it starts. From then on it shows the results (CIQ-252). organiser: the poster or the
+// group's owner, who can void a segment.
+export default function GroupRide({ event, roster, userId, canPlan, organiser, onChanged }) {
   const { profile } = useProfile()
   const units = profile.units
   const routes = useLoad(event.groupId, () => loadRoutes(event.groupId), { keep: true })
@@ -31,7 +33,8 @@ export default function GroupRide({ event, userId, canPlan, onChanged }) {
   const open = useMemo(() => (route ? openRoute(route) : null), [route])
   const chosen = route?.segments.find(s => s.id === shown)
   const highlight = useMemo(() => marking ?? (chosen ? decodeRoute(chosen.line) : null), [marking, chosen])
-  const planning = canPlan && new Date(event.startsAt) > new Date(now)
+  const started = new Date(event.startsAt) <= new Date(now)
+  const planning = canPlan && !started
 
   // Every change saves, then reloads the routes and the event.
   async function change(work) {
@@ -63,6 +66,10 @@ export default function GroupRide({ event, userId, canPlan, onChanged }) {
       {route ? (
         <>
           <p className="text-xs"><span className="font-semibold">{route.name}</span> <span className="data-value" style={muted}>{routeWords(route, units)}</span></p>
+          {started && event.segmentIds.length > 0 && (
+            <RideResults event={event} segments={route.segments.filter(s => event.segmentIds.includes(s.id))}
+              roster={roster} userId={userId} organiser={organiser} onChanged={onChanged} />
+          )}
           <RouteMapBox points={open.points} highlight={highlight} onPick={planning ? setPick : undefined} className="h-56" />
           <SegmentList segments={route.segments} scoring={event.segmentIds} shown={shown} units={units} busy={busy}
             planning={planning} userId={userId}
