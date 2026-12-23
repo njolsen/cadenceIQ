@@ -12,10 +12,11 @@ import { byBucket } from '../../lib/connections'
 // calendars added by link). With two wearables connected, one is picked for health.
 // connections: useConnections().
 export default function ConnectionsList({ connections, manage, calendarLinks = null }) {
-  const { rows, errors, connect, disconnect, notify, runStravaSync, canSaveStrava, stravaSyncing, appleKey, hideAppleKey } = connections
+  const { rows, errors, connect, disconnect, notify, runStravaSync, canSaveStrava, stravaSyncing, runWahooSync, wahooSyncing, appleKey, hideAppleKey } = connections
   const row = r => (
     <ConnectionRow key={r.key} row={r} error={errors[r.key]} manage={manage} onConnect={connect} onDisconnect={disconnect} onNotify={notify}
-      onSync={r.key === 'strava' && canSaveStrava ? runStravaSync : null} syncing={r.key === 'strava' && stravaSyncing}>
+      onSync={r.key === 'strava' && canSaveStrava ? runStravaSync : r.key === 'wahoo' && r.state === 'connected' ? runWahooSync : null}
+      syncing={(r.key === 'strava' && stravaSyncing) || (r.key === 'wahoo' && wahooSyncing)}>
       {r.key === 'upload' && <HistoryImport />}
       {r.key === 'apple' && <AppleSetup appleKey={appleKey} connected={r.state === 'connected'} onNewKey={() => connect('apple')} onHide={hideAppleKey} />}
     </ConnectionRow>

@@ -13,6 +13,7 @@
 .garmin-oauth-session.json
 # Oura Ring (CIQ-170), local only
 .oura-session.json
+.wahoo-session.json
 
 # Logs
 logs
