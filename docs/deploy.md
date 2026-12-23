@@ -197,7 +197,9 @@ and variables → Actions as `RESEND_API_KEY` (only there: not Vercel, not a `VI
 `DIGEST_FROM` (default `CadenceIQ <no-reply@cadenceiqcycling.com>`), `APP_URL` (default the
 domain). It goes only to riders who turned it on in Settings, at most once a week, only when a part
 is at 80%+ of its limit; it counts against Resend's free tier (100 a day, 3,000 a month) with the
-sign-in email. To rotate: a new key, replace the secret, delete the old key.
+sign-in email. To rotate: a new key, replace the secret, delete the old key. Each email also has a
+one-click unsubscribe link and the matching headers (CIQ-254); their key comes from
+`TOKEN_ENCRYPTION_KEY`, which the job and Vercel already have, so there is nothing to set up.
 
 **Supabase → Authentication → Emails → SMTP settings:** enable custom SMTP; host `smtp.resend.com`,
 port `465`, username `resend`, password = a Resend API key with **Sending access only, limited to

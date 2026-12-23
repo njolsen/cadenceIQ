@@ -9,6 +9,8 @@ export const DIGEST = {
   MAX_ITEMS: 12,          // the rest is "and N more" with the link
   SETTINGS_PATH: '/athlete?settings=email', // where it's turned off (TopNav opens that section)
   GARAGE_PATH: '/equipment',
+  UNSUBSCRIBE_PAGE: '/unsubscribe',            // the page with the one-click button (CIQ-254); the token goes after '#'
+  UNSUBSCRIBE_API: '/api/email/unsubscribe',   // where mail apps' own Unsubscribe button posts (RFC 8058)
 }
 
 const DAY_MS = 86400000
@@ -33,8 +35,9 @@ export function digestLine(r, units) {
 
 // The email for a rider's reminders (serviceReminders()), or null when there's nothing to say.
 // No name or other personal details: the address it goes to is all it needs. appUrl: the site's
-// origin, e.g. https://cadenceiqcycling.com.
-export function digestEmail({ reminders, units, appUrl }) {
+// origin, e.g. https://cadenceiqcycling.com. unsubToken: the rider's one-click unsubscribe token
+// (server/unsubscribe.cjs), or null: then the email links to Settings only and has no headers.
+export function digestEmail({ reminders, units, appUrl, unsubToken = null }) {
   if (!reminders?.length) return null
   const due = reminders.filter(r => r.level === 'due').length
   const shown = reminders.slice(0, DIGEST.MAX_ITEMS)
@@ -47,12 +50,18 @@ export function digestEmail({ reminders, units, appUrl }) {
   const lines = shown.map(r => digestLine(r, units))
   const intro = 'These parts are at 80% or more of their limit in My Garage:'
   const off = 'You get this because the weekly parts email is on. Turn it off in Settings:'
+  const stop = unsubToken ? `${appUrl}${DIGEST.UNSUBSCRIBE_PAGE}#${encodeURIComponent(unsubToken)}` : null
   const text = [intro, '', ...lines.map(l => `- ${l}`), ...(more ? [`- and ${more} more`] : []), '',
-    `Open My Garage: ${garage}`, '', `${off} ${settings}`].join('\n')
+    `Open My Garage: ${garage}`, '', `${off} ${settings}`, ...(stop ? [`Or stop it with one click: ${stop}`] : [])].join('\n')
   const li = lines.map(l => `<li style="margin:0 0 6px">${escapeHtml(l)}</li>`).join('')
   const html = `<div style="font-family:Inter,Arial,sans-serif;font-size:14px;line-height:1.5;color:#18212C">` +
     `<p>${intro}</p><ul style="padding-left:18px">${li}${more ? `<li>and ${more} more</li>` : ''}</ul>` +
     `<p><a href="${escapeHtml(garage)}" style="color:#1F63D6;font-weight:600">Open My Garage</a></p>` +
-    `<p style="font-size:12px;color:#5A6573">${off} <a href="${escapeHtml(settings)}" style="color:#1F63D6">Settings</a>.</p></div>`
-  return { subject, text, html }
+    `<p style="font-size:12px;color:#5A6573">${off} <a href="${escapeHtml(settings)}" style="color:#1F63D6">Settings</a>` +
+    `${stop ? `, or <a href="${escapeHtml(stop)}" style="color:#1F63D6">unsubscribe with one click</a>` : ''}.</p></div>`
+  const headers = unsubToken ? {
+    'List-Unsubscribe': `<${appUrl}${DIGEST.UNSUBSCRIBE_API}?t=${encodeURIComponent(unsubToken)}>`,
+    'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+  } : null
+  return { subject, text, html, ...(headers ? { headers } : {}) }
 }

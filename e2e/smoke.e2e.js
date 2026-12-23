@@ -58,6 +58,32 @@ test.describe('signed out', () => {
     await page.goto('/privacy')
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Privacy')
   })
+
+  // CIQ-254: the parts email's one-click link works signed out, asks first, and says when a link is spent.
+  test('unsubscribe from the parts email', async ({ page }) => {
+    const posted = []
+    await page.route('**/api/email/unsubscribe', route => {
+      const t = route.request().postDataJSON()?.t
+      posted.push(t)
+      return route.fulfill({ json: { off: t === 'good.tok-en.x_1' } })
+    })
+    await page.goto('/unsubscribe#good.tok-en.x_1')
+    await expect(page.getByRole('heading', { name: 'Stop the weekly parts email?' })).toBeVisible()
+    expect(posted).toEqual([]) // opening the link changes nothing
+    await expect(page).toHaveURL(/\/unsubscribe$/) // the token is out of the address
+    await page.getByRole('button', { name: 'Turn it off' }).click()
+    await expect(page.getByRole('heading', { name: 'The weekly parts email is off' })).toBeVisible()
+    expect(posted).toEqual(['good.tok-en.x_1'])
+
+    // A link from an email always loads the page afresh (a # change alone wouldn't).
+    await page.goto('about:blank')
+    await page.goto('/unsubscribe#used.tok-en.x_1')
+    await page.getByRole('button', { name: 'Turn it off' }).click()
+    await expect(page.getByRole('heading', { name: 'This link doesn’t work any more' })).toBeVisible()
+    await page.goto('about:blank')
+    await page.goto('/unsubscribe')
+    await expect(page.getByRole('heading', { name: 'This link doesn’t work any more' })).toBeVisible()
+  })
 })
 
 test.describe('signed in', () => {
