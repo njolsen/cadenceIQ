@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { componentWear, deriveStatus, gearRides, outdoorOnly, mostWorn, garageSummary } from './garageData'
+import { componentWear, deriveStatus, gearRides, outdoorOnly, mostWorn, garageSummary, partStatuses, garageStats } from './garageData'
 
 describe('componentWear', () => {
   const bike = { purchasedOn: '2026-01-01', miles: 3650 }
@@ -110,5 +110,25 @@ describe('garageSummary (CIQ-259)', () => {
   it('leaves equipment out when there is none and says when all is well', () => {
     expect(garageSummary([b('Road')], [])).toBe('1 bike · nothing needs attention')
     expect(garageSummary([b('Road'), b('Shoes'), b('Helmet')], [{}])).toBe('1 bike · 2 pieces of equipment · 1 part needs attention')
+  })
+})
+
+describe('garage header numbers (CIQ-268)', () => {
+  const today = '2026-12-23'
+  const road = { id: 'b1', type: 'Road', miles: 4000, purchasedOn: '2025-01-01' }
+  const gravel = { id: 'b2', type: 'Gravel Bike', miles: 1000.4, purchasedOn: '2025-01-01' }
+  const helmet = { id: 'h1', type: 'Helmet', miles: 0, purchasedOn: '2016-01-01' }
+  const part = (id, miles, limit) => ({ id, name: id, miles, limit, lastReplaced: '2026-12-23' })
+
+  it('gives each part its status and share of its limit', () => {
+    expect(partStatuses(road, [part('chain', 2400, 2500), part('tape', 100, 2000), part('bell', 50, null)], today))
+      .toEqual([{ id: 'chain', name: 'chain', status: 'now', pct: 96 }, { id: 'tape', name: 'tape', status: 'good', pct: 5 }, { id: 'bell', name: 'bell', status: 'good', pct: null }])
+    expect(partStatuses(helmet, [part('shell', 0, null)], today)[0]).toMatchObject({ status: 'overdue', pct: null })
+  })
+
+  it('adds up the bikes, their distance and how healthy the parts are', () => {
+    const stats = garageStats([road, gravel, helmet], { b1: [part('chain', 2400, 2500), part('tape', 100, 2000)], b2: [part('chain', 10, 2500)], h1: [part('shell', 0, null)] }, today)
+    expect(stats).toEqual({ bikes: 2, gear: 1, miles: 5000, parts: 4, attention: 2, healthy: 50 })
+    expect(garageStats([], {}, today)).toEqual({ bikes: 0, gear: 0, miles: 0, parts: 0, attention: 0, healthy: null })
   })
 })

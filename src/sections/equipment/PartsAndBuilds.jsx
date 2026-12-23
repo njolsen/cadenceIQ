@@ -1,3 +1,4 @@
+import { Package } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import { loadParts, addPart, updatePart, removePart, addBuild, updateBuild, removeBuild } from '../../services/partsApi'
@@ -56,7 +57,7 @@ export default function PartsAndBuilds() {
   })
 
   return (
-    <GarageSection title="Parts & builds" hint="Spare parts, your wishlist and the bikes you're planning."
+    <GarageSection icon={Package} title="Parts & builds" hint="Spare parts, your wishlist and the bikes you're planning."
       action={status === 'ready' && !newBuild ? <AddButton onClick={() => setNewBuild({ name: '', bikeType: 'Road', budget: '' })}>+ New build</AddButton> : null}>
       {error && (
         <div className="mb-3 px-4 py-3 rounded-xl text-sm flex items-center justify-between"
