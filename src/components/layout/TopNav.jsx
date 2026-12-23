@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
+import { SUPPORT_EMAIL } from '../../sections/legal/legalText'
 import { useProfile } from '../../context/ProfileContext'
 import Avatar from '../Avatar'
 import Logo from '../Logo'
@@ -97,6 +98,8 @@ function LegalLinks() {
       <a href="/privacy" target="_blank" rel="noreferrer" className="underline" style={link}>Privacy policy</a>
       {' · '}
       <a href="/terms" target="_blank" rel="noreferrer" className="underline" style={link}>Terms of use</a>
+      {' · Help: '}
+      <a href={`mailto:${SUPPORT_EMAIL}`} className="underline" style={link}>{SUPPORT_EMAIL}</a>
       {profile.consentAt && ` · You agreed on ${new Date(profile.consentAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`}
     </p>
   )

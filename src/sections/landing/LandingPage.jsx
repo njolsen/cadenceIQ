@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { SUPPORT_EMAIL } from '../legal/legalText'
 import LandingHero from './LandingHero'
 import LandingFeatures from './LandingFeatures'
 import ConnectsTo from './ConnectsTo'
@@ -73,6 +74,7 @@ export default function LandingPage() {
           {signedIn ? <Link to="/account">Account</Link> : <Link to="/athlete">Sign in</Link>}
           <Link to="/privacy">Privacy policy</Link>
           <Link to="/terms">Terms</Link>
+          <a href={`mailto:${SUPPORT_EMAIL}`}>Help</a>
         </nav>
       </footer>
     </div>

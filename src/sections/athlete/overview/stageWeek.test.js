@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { zoneOf, plannedZone, riddenZone, stageWeek, stageDetails, MAIN_ZONE_MIN, TSS_LINE } from './stageWeek'
+import { zoneOf, plannedZone, riddenZone, stageWeek, stageDetails, MAIN_ZONE_MIN, TSS_LINE, REST_LABEL } from './stageWeek'
 import { addDays } from '../../../lib/pmc'
 
 const steady = (min, pct) => ({ type: 'steady', durationMin: min, ftpPct: pct })
@@ -48,14 +48,21 @@ describe('stageWeek', () => {
 
   it('draws done days solid in the plan\'s zone and planned days lighter', () => {
     expect(s.days[0]).toMatchObject({ done: true, planned: true, zone: 2, load: 95, time: '2h' })
-    expect(s.days[1]).toMatchObject({ done: true, zone: 5, load: 90, role: 'key' })
+    expect(s.days[1]).toMatchObject({ done: true, zone: 5, load: 90, key: true })
     expect(s.days[2]).toMatchObject({ today: true, done: false, planned: true, zone: 1, session: 'Spin' })
     expect(s.days[2].load).toBeGreaterThan(0)
   })
-  it('marks ABSORB on a much easier day after a hard one', () => {
-    expect(s.days[2].role).toBe('absorb')
-    expect(s.days[3]).toMatchObject({ load: 0, zone: null, session: 'Rest', role: null }) // after an easy day
-    expect(s.days[4].role).toBe(null)
+  it('says Rest Day on a day without riding, and only key sessions are key', () => {
+    expect(s.days[3]).toMatchObject({ load: 0, zone: null, session: REST_LABEL, key: false })
+    expect(s.days.filter(d => d.key).map(d => d.dow)).toEqual(['Tue'])
+    expect(s.days[0]).not.toHaveProperty('role')
+  })
+  it('follows a Rest day logged in the calendar, with or without a plan', () => {
+    const logged = { ...workouts, '2026-12-26': [{ type: 'rest', name: 'Rest day' }] }
+    const w = stageWeek({ strip: strip(day, { planned: false }), workouts: logged, rides, day, ftp: 250 })
+    expect(w.days[5].session).toBe(REST_LABEL)
+    expect(w.days[6].session).toBe(null) // nothing logged, no plan: unknown
+    expect(w.days[2].session).toBe('Spin')
   })
   it('heads it with TSS done of planned and the day of the week', () => {
     expect(s.header).toMatch(/^185 of \d+ TSS · day 3 of 7$/)
@@ -77,10 +84,10 @@ describe('stageWeek', () => {
     expect(w.days.slice(3).every(d => d.load === 0 && d.session === null)).toBe(true)
     expect(w.header).toBe('185 TSS · day 3 of 7')
   })
-  it('explains KEY and ABSORB in Details', () => {
+  it('names the key sessions in Details', () => {
     const d = stageDetails(s, strip(day))
     expect(d[0]).toBe("Key sessions: Tue. These carry the week's work.")
-    expect(d[1]).toMatch(/^Wed: lighter/)
+    expect(d.some(t => /lighter/.test(t))).toBe(false)
     expect(d.at(-2)).toBe('Next week: 4 sessions.')
   })
   // CIQ-242: TSS is only named where Details explains it.

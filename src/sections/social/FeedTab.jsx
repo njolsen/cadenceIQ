@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Users } from 'lucide-react'
 import GarminNotice from '../../components/GarminNotice'
+import WahooNotice from '../../components/WahooNotice'
 import { useProfile } from '../../context/ProfileContext'
 import { useLoad } from '../../hooks/useLoad'
 import { loadRideFeed } from '../../services/feedApi'
@@ -105,6 +106,7 @@ function Feed({ userId, groups, onOpenGroups, onOpenFriends, onSharing }) {
         </section>
       ))}
       <GarminNotice rides={rides.value.rides} />
+      <WahooNotice rides={rides.value.rides} />
       {rides.value.more && (
         <button type="button" className="btn-ghost w-full" onClick={more} disabled={loadingMore}>
           {loadingMore ? 'Loading…' : 'Show older rides'}

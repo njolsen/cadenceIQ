@@ -2,6 +2,7 @@
 // "Garmin <device model>" ("Garmin" when the model isn't known) next to the ride's title, and
 // anything worked out partly from it says so (GARMIN_DERIVED). Pure, shared by every screen.
 import { platformFromText, platformName } from './indoorPlatforms.js'
+import { fromWahoo, wahooLabel, WAHOO_NAME } from './wahoo.js'
 
 export const GARMIN_DERIVED = 'Insights derived in part from Garmin device-sourced data.'
 
@@ -28,6 +29,7 @@ export function sourceLabel(src, act) {
   // A ride an indoor app synced to Garmin Connect (CIQ-128): the app recorded it, Garmin carried it.
   if (src === 'garmin') return platform ? `${platform} (via Garmin Connect)` : act?.sport_type === 'virtual_ride' ? 'Zwift (via Garmin Connect)' : garminDevice(act)
   if (src === 'whoop')  return 'Whoop'
+  if (src === 'wahoo')  return WAHOO_NAME // CIQ-255
   if (src === 'strava') return platform ? `${platform} (via Strava)` : act?.sport_type === 'virtual_ride' ? 'Zwift (via Strava)' : 'Strava' // CIQ-120
   if (src === 'upload') return platform ? `Uploaded .fit (${platform})` : 'Uploaded .fit'
   return src ?? 'Unknown'
@@ -36,5 +38,9 @@ export function sourceLabel(src, act) {
 // Every source that recorded a ride, e.g. "Zwift + Garmin Edge 840 + Whoop".
 export const sourcesLabel = act => (act?.sources ?? [act?.source]).map(src => sourceLabel(src, act)).join(' + ')
 
-// An activities row for the data export, with the attribution beside a Garmin row.
-export const exportRow = r => (r.source === 'garmin' ? { ...r, attribution: garminLabel(r) } : r)
+// An activities row for the data export, with the attribution beside a Garmin or Wahoo row (CIQ-255).
+export function exportRow(r) {
+  if (r.source === 'garmin') return { ...r, attribution: garminLabel(r) }
+  if (fromWahoo(r)) return { ...r, attribution: wahooLabel(r) }
+  return r
+}

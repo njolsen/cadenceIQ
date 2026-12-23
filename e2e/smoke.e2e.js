@@ -6,7 +6,7 @@ import { gzipSync } from 'node:zlib'
 import { strToU8, zipSync } from 'fflate'
 import { test as base, expect } from '@playwright/test'
 import { routeFromPoints } from '../src/lib/groupRoute.js'
-import { ME, SUPABASE, grantRoute, mockApi, mockSupabase, sessionScript } from './mock.js'
+import { ME, SUPABASE, grantRoute, mockApi, mockRides, mockSupabase, sessionScript } from './mock.js'
 
 const test = base.extend({
   signedIn: [true, { option: true }],
@@ -49,6 +49,8 @@ test.describe('signed out', () => {
     await plans.getByText('Compare every feature').click()
     await expect(plans.getByRole('table')).toBeVisible()
     await expect(plans.getByText('Coming').first()).toBeVisible()
+    // CIQ-255: a support contact in the footer.
+    await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Help' })).toHaveAttribute('href', 'mailto:hello@cadenceiqcycling.com')
   })
 
   test('sign-in screen', async ({ page }) => {
@@ -59,6 +61,7 @@ test.describe('signed out', () => {
   test('privacy policy', async ({ page }) => {
     await page.goto('/privacy')
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Privacy')
+    await expect(page.getByRole('link', { name: 'hello@cadenceiqcycling.com' })).toBeVisible() // CIQ-255
   })
 
   // CIQ-254: the parts email's one-click link works signed out, asks first, and says when a link is spent.
@@ -118,7 +121,8 @@ test.describe('signed in', () => {
     // today stays, and still saves.
     await expect(page.getByRole('list', { name: 'How the day stands' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Previous day' })).toHaveCount(0)
-    const checkIn = page.getByRole('region', { name: 'How you are today' })
+    // How are you today? is part of the navy Today section, under the today bar (desktop).
+    const checkIn = page.getByTestId('today-section').getByRole('region', { name: 'How you are today' })
     await checkIn.getByRole('group', { name: 'Stress' }).getByRole('button', { name: 'Mild' }).click()
     await expect(checkIn.getByRole('group', { name: 'Stress' }).getByRole('button', { name: 'Mild' })).toHaveAttribute('aria-pressed', 'true')
     await expect(checkIn.getByRole('button', { name: /Schedule/ })).toBeVisible()
@@ -173,6 +177,11 @@ test.describe('signed in', () => {
       await expect(stage(page)).toContainText(/\d+ of \d+ TSS/)
       await expect(page.getByTestId('stage-empty')).toHaveCount(0)
       await expect(stage(page).getByRole('img', { name: /: \d+$/ }).first()).toBeAttached()
+      // No KEY / ABSORB tags: Key is in the key day's text, a day without riding says Rest Day.
+      await expect(stage(page)).not.toContainText(/KEY|ABSORB/)
+      await expect(page.getByTestId('stage-Fri')).toContainText('Rest Day')
+      await expect(page.getByTestId('stage-Tue')).toContainText(/Tue( · today)? · Key/)
+      if (test.info().project.name === 'phone') await expect(page.getByTestId('stage-Tue').getByTestId('stage-key')).toBeVisible()
       await stage(page).getByText('Details').click()
       await expect(stage(page).getByText(/TSS is a ride's training load/)).toBeVisible()
       await expect(page.getByTestId('week-overview').getByRole('button', { name: /Connect/ })).toHaveCount(0)
@@ -656,6 +665,23 @@ test.describe('signed in', () => {
     await expect(page.getByRole('table')).toHaveCount(0)
     await page.getByRole('button', { name: 'Show every day' }).click()
     await expect(page.getByRole('button', { name: 'Hide every day' })).toBeVisible()
+  })
+
+  // CIQ-255: Analytics worked out partly from a Wahoo ride says so, with a link to Wahoo; without one, nothing.
+  test('Analytics: Wahoo attribution', async ({ page }) => {
+    await page.goto('/athlete')
+    await page.getByRole('tab', { name: 'Analytics', exact: true }).click()
+    await expect(page.getByText('Performance management chart')).toBeVisible()
+    await expect(page.getByTestId('wahoo-notice')).toHaveCount(0)
+    const wahooRide = { ...mockRides[0], id: 'w1', source: 'wahoo', external_id: '991', name: 'Morning ride', sport_type: 'ride', trainer: false, best_efforts: null }
+    await page.route(`${SUPABASE}/rest/v1/activities**`, route => route.request().method() === 'GET'
+      ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([...mockRides.slice(1), wahooRide]) })
+      : route.fallback())
+    await page.reload()
+    await page.getByRole('tab', { name: 'Analytics', exact: true }).click()
+    const notice = page.getByTestId('wahoo-notice')
+    await expect(notice).toContainText('Ride data from Wahoo.')
+    await expect(notice.getByRole('link', { name: 'wahoofitness.com' })).toHaveAttribute('href', 'https://www.wahoofitness.com')
   })
 
   // CIQ-215: My Lab: add a lactate test with its report, then switch it on for rides.
@@ -1356,6 +1382,9 @@ test.describe('signed in', () => {
     const row = page.getByRole('listitem').filter({ has: page.getByText('Rides direct from your Wahoo', { exact: false }).or(page.getByText('Every ride from your Wahoo', { exact: false })) }).first()
     await expect(row.getByText('Connected · since', { exact: false })).toBeVisible()
     await expect(row.getByText('New rides arrive when your Wahoo uploads')).toBeVisible()
+    // CIQ-255: Wahoo's API Agreement: a clear link to the rider's Wahoo account, and a support contact.
+    await expect(row.getByRole('link', { name: 'Your Wahoo account' })).toHaveAttribute('href', 'https://www.wahoofitness.com/customer/account/login')
+    await expect(page.getByRole('link', { name: 'hello@cadenceiqcycling.com' })).toHaveAttribute('href', 'mailto:hello@cadenceiqcycling.com')
     await row.getByRole('button', { name: 'Sync now' }).click()
     await expect.poll(() => synced).toBe(1)
     await row.getByRole('button', { name: 'Disconnect' }).click()

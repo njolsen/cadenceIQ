@@ -10,9 +10,8 @@ import { asWorkout } from './planVariants'
 export const ZONE_TOPS = [0.55, 0.75, 0.90, 1.05, 1.20, 1.50]
 // A zone is a session's main zone once it holds this many minutes (the hardest such zone wins).
 export const MAIN_ZONE_MIN = 5
-// A day is drawn as absorbing the work when it follows a hard day at no more than this share
-// of that day's load (a rest day always does).
-export const ABSORB_SHARE = 0.5
+// A day with no riding, ridden or planned, reads as this (a planned Rest day, CIQ-221, too).
+export const REST_LABEL = 'Rest Day'
 // The legend: what each zone colour means on the stage (zones 5 to 7 share one entry).
 export const STAGE_LEGEND = [
   { zone: 1, label: 'Recovery' }, { zone: 2, label: 'Endurance' }, { zone: 3, label: 'Tempo' },
@@ -54,16 +53,20 @@ const itemTss = item => plannedWorkout(item).tss ?? (item.blocks?.length ? asWor
 // stageWeek({ strip, workouts, rides, day, ftp }) → { days, header, plan, byTss, namesTss, dayOfWeek }
 // namesTss: the header shows TSS, so Details explains it.
 // strip: weekStrip() for the week holding day; workouts: { date: [items] }; rides: merged rides.
-// Each day: { date, dow, today, past, session, time, done, planned, unplanned, zone, load, role }.
+// Each day: { date, dow, today, past, session, time, done, planned, unplanned, zone, load, key }.
 //   load: TSS (minutes without an FTP), the ride's when ridden, else the plan's; 0 = flat.
 //   done: ridden (solid); planned: from the plan (lighter until ridden); unplanned: ridden with
-//   nothing planned (solid, its own zone); role: 'key' (the plan's key session) | 'absorb' | null.
+//   nothing planned (solid, its own zone); key: the plan's key session (said under the day).
+//   session: a day with no riding says REST_LABEL: one the calendar holds a Rest day on, else,
+//   with a plan, any day without a ride; without one, a past day without a ride (once any rides).
 // Without a plan, only the days ridden are drawn (plan: false).
 export function stageWeek({ strip, workouts = {}, rides = [], day, ftp = null }) {
   const byTss = Number(ftp) > 0
   const plan = Boolean(strip.planned)
   const days = strip.days.map(d => {
-    const items = (workouts[d.date] ?? []).filter(i => i.type === 'bike')
+    const all = workouts[d.date] ?? []
+    const items = all.filter(i => i.type === 'bike')
+    const restDay = !items.length && all.some(i => i.type === 'rest')
     const ridden = d.past || d.today ? rides.filter(r => r.date === d.date) : []
     const actual = ridden.length ? actualDay(ridden) : null
     const done = Boolean(actual) && actual.kind !== 'rest'
@@ -75,18 +78,11 @@ export function stageWeek({ strip, workouts = {}, rides = [], day, ftp = null })
     const minutes = done ? actual.seconds / 60 : item ? plannedWorkout(item).minutes : null
     return {
       date: d.date, dow: d.dow, today: Boolean(d.today), past: Boolean(d.past),
-      session: d.race ? d.label : done && !item ? d.label : item ? item.name || 'Planned ride' : d.kind === 'gym' ? d.label : (d.past && rides.length) || plan ? 'Rest' : null,
+      session: d.race ? d.label : done && !item ? d.label : item ? item.name || 'Planned ride' : d.kind === 'gym' ? d.label : restDay || (d.past && rides.length) || plan ? REST_LABEL : null,
       time: minutes ? minutesText(Math.round(minutes)) : null,
       done, planned: Boolean(item), unplanned: done && !item,
-      zone: load > 0 ? zone : null, load: Math.round(load), key: Boolean(d.key && item), role: null,
+      zone: load > 0 ? zone : null, load: Math.round(load), key: Boolean(d.key && item),
     }
-  })
-  // KEY over the plan's key sessions; ABSORB over a rest or much easier day after a hard one.
-  const hard = d => d.key || (d.zone ?? 0) >= 4
-  days.forEach((d, i) => {
-    const prev = days[i - 1]
-    if (d.key) d.role = 'key'
-    else if (prev && hard(prev) && prev.load > 0 && d.load <= prev.load * ABSORB_SHARE && (plan || d.past || d.today)) d.role = 'absorb'
   })
   const doneLoad = days.reduce((s, d) => s + (d.done ? d.load : 0), 0)
   const plannedLoad = days.reduce((s, d) => s + (d.done ? d.load : d.planned && !d.past ? d.load : 0), 0)
@@ -100,15 +96,13 @@ export function stageWeek({ strip, workouts = {}, rides = [], day, ftp = null })
   return { days, plan, byTss, namesTss: Boolean(amount && byTss), dayOfWeek, header }
 }
 
-// The stage's Details: what KEY and ABSORB mean (when shown), any missed session, next week.
+// The stage's Details: which days are key (when any), any missed session, next week.
 export const TSS_LINE = "TSS is a ride's training load: an hour as hard as you can hold, at your FTP, is 100."
 export function stageDetails(stage, strip) {
-  const keys = stage.days.filter(d => d.role === 'key').map(d => d.dow)
-  const absorb = stage.days.filter(d => d.role === 'absorb').map(d => d.dow)
+  const keys = stage.days.filter(d => d.key).map(d => d.dow)
   const missed = stage.days.filter(d => d.past && d.planned && !d.done).map(d => d.dow)
   return [
     ...(keys.length ? [`Key sessions: ${keys.join(', ')}. These carry the week's work.`] : []),
-    ...(absorb.length ? [`${absorb.join(', ')}: lighter, after a hard day, so the work sinks in.`] : []),
     ...(missed.length ? [`Missed: ${missed.join(', ')}.`] : []),
     ...(stage.plan && strip?.nextWeek ? [strip.nextWeek] : []),
     // The header names TSS, so Details says what it is (CIQ-242).

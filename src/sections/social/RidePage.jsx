@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import Avatar from '../../components/Avatar'
 import GarminNotice from '../../components/GarminNotice'
+import WahooNotice from '../../components/WahooNotice'
 import RouteMapBox from '../../components/RouteMapBox'
 import { useProfile } from '../../context/ProfileContext'
 import { useLoad } from '../../hooks/useLoad'
@@ -72,6 +73,7 @@ function Ride({ data, onChange }) {
         <RideStats stats={stats} />
         {ride.stravaId && <StravaRideLink id={ride.stravaId} />}
         <GarminNotice rides={[ride]} />
+        <WahooNotice rides={[ride]} />
         {shared && <p className="text-[12px]" style={muted}>{ownerNote(shared, ride)}</p>}
       </div>
 
