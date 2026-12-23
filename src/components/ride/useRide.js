@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useDevices } from '../../context/DevicesContext'
 import { isStale } from '../../lib/ble/devices'
+import { trainerInfo } from '../../lib/ride/trainerTest'
 import { addZoneSecond } from '../../lib/ride/rideZones'
 import { changeStep, insertAfter, layoutSteps, removeStep, repeatInterval } from '../../lib/ride/editSteps'
 import { addEffortSecond } from '../../lib/cpTest'
@@ -30,6 +31,7 @@ export default function useRide(workout, ftp, zones = {}, { weightKg = null } = 
   const open = Boolean(workout.openEnded)
   const samples = useRef([])
   const times = useRef({ start: null, end: null })
+  const dropsAt = useRef(null) // the trainer's dropouts when the ride started (CIQ-203)
   const [s, setS] = useState(() => ({
     steps: layoutSteps(rideSteps(workout.blocks)), started: false, paused: false, ended: false, t: 0, bias: 100, ergOn: true,
     stats: emptyStats(), inZone: { power: [], hr: [] }, byStep: {}, trace: [], lap: 0, hold: null,
@@ -91,6 +93,7 @@ export default function useRide(workout, ftp, zones = {}, { weightKg = null } = 
       ? Array.from({ length: s.lap + 1 }, (_, i) => ({ dur: samples.current.filter(x => x.seg === i).length, v: 0 }))
       : steps.map(x => ({ dur: x.dur, v: x.v })),
     devices: Object.values(devices).filter(d => d?.state === 'connected').map(d => d.name),
+    trainer: trainerInfo(trainer, dropsAt.current),
   })
   const tick = useEffectEvent(() => {
     const reading = readingAt(Date.now())
@@ -152,6 +155,7 @@ export default function useRide(workout, ftp, zones = {}, { weightKg = null } = 
     live,
     start: () => {
       times.current = { start: Date.now(), end: null }
+      dropsAt.current = trainer?.drops ?? null
       samples.current = []
       setS(p => ({ ...p, started: true }))
     },
