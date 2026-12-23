@@ -3,6 +3,7 @@ import { supabase } from './supabase'
 import { apiFetch } from './apiFetch'
 import { loadEvents } from './socialApi'
 import { weeklyStarts } from '../lib/groupRoute'
+import { timeKey } from '../lib/groupScore'
 
 // A registered group ride (CIQ-251): a group event with a route and the segments that score.
 // Row-level security decides who reads and writes (migration 20261224140000_group_rides.sql).
@@ -123,11 +124,50 @@ export async function loadRecentRides({ groupId, days = 30, before = new Date().
   return events.filter(e => e.kind === 'ride' && e.segmentIds.length && e.startsAt < before).reverse()
 }
 
-export async function loadRideTimes(eventId) {
-  const { data, error } = await supabase.from('group_ride_times')
-    .select('segment_id, user_id, elapsed_s').eq('event_id', eventId)
-  if (error) throw fail('Couldn’t load the times', error)
-  return data.map(t => ({ segmentId: t.segment_id, userId: t.user_id, elapsedS: Number(t.elapsed_s) }))
+const PAGE = 1000
+
+// Every row of a query, a page at a time.
+export async function allRows(query, message) {
+  const rows = []
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await query().range(from, from + PAGE - 1)
+    if (error) throw fail(message, error)
+    rows.push(...data)
+    if (data.length < PAGE) return rows
+  }
+}
+
+export const timeFromRow = t => ({
+  eventId: t.event_id, segmentId: t.segment_id, userId: t.user_id, elapsedS: Number(t.elapsed_s), startedAt: t.started_at,
+})
+
+// A ride's segment times, plus those on the same segments from other rides (for personal bests)
+// and the ones the organiser took out (CIQ-262). segmentIds: the ride's scoring segments.
+//   → { times, history, removed: Set of timeKey(eventId, segmentId, userId) }
+export async function loadRideTimes(eventId, segmentIds) {
+  const message = 'Couldn’t load the times'
+  const [history, removed] = await Promise.all([
+    allRows(() => supabase.from('group_ride_times').select('event_id, segment_id, user_id, elapsed_s, started_at')
+      .in('segment_id', segmentIds).order('event_id').order('segment_id').order('user_id'), message),
+    allRows(() => supabase.from('group_ride_removed_times').select('event_id, segment_id, user_id')
+      .order('event_id').order('segment_id').order('user_id'), message),
+  ])
+  const rows = history.map(timeFromRow)
+  return {
+    times: rows.filter(t => t.eventId === eventId),
+    history: rows,
+    removed: new Set(removed.map(r => timeKey(r.event_id, r.segment_id, r.user_id))),
+  }
+}
+
+// The organiser takes one rider's time out of a ride's results, or puts it back.
+export async function setTimeRemoved(event, segmentId, userId, removed) {
+  const { error } = removed
+    ? await supabase.from('group_ride_removed_times')
+      .insert({ event_id: event.id, segment_id: segmentId, group_id: event.groupId, user_id: userId })
+    : await supabase.from('group_ride_removed_times').delete()
+      .eq('event_id', event.id).eq('segment_id', segmentId).eq('user_id', userId)
+  if (error) throw fail('Couldn’t change that time', error)
 }
 
 // The rider's own ride file, read by the server for their segment times. → { timed, of }

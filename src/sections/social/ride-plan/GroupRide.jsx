@@ -70,6 +70,9 @@ export default function GroupRide({ event, roster, userId, canPlan, organiser, o
             <RideResults event={event} segments={route.segments.filter(s => event.segmentIds.includes(s.id))}
               roster={roster} userId={userId} organiser={organiser} onChanged={onChanged} />
           )}
+          {event.segmentIds.length > 0 && (
+            <p className="text-[12px]" style={muted}>Obey traffic laws. No segment time is worth running a light or stop sign: you ride at your own risk.</p>
+          )}
           <RouteMapBox points={open.points} highlight={highlight} onPick={planning ? setPick : undefined} className="h-56" />
           <SegmentList segments={route.segments} scoring={event.segmentIds} shown={shown} units={units} busy={busy}
             planning={planning} userId={userId}

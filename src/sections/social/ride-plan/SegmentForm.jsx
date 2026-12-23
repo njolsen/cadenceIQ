@@ -30,7 +30,7 @@ export default function SegmentForm({ event, route, open, units, pick, onPreview
   if (!form) {
     return (
       <button className="btn-ghost text-xs inline-flex items-center gap-1"
-        onClick={() => setForm({ name: '', startM: Math.round(length * 0.25), endM: Math.round(Math.min(length, length * 0.25 + 1000)), end: 'startM', flat: false })}>
+        onClick={() => setForm({ name: '', startM: Math.round(length * 0.25), endM: Math.round(Math.min(length, length * 0.25 + 1000)), end: 'startM', flat: false, safe: false })}>
         <Plus size={12} strokeWidth={1.75} /> New segment
       </button>
     )
@@ -43,6 +43,7 @@ export default function SegmentForm({ event, route, open, units, pick, onPreview
     e.preventDefault()
     if (problem) { setError(problem); return }
     if (unchecked && !form.flat) { setError('Tick that this stretch isn’t a descent.'); return }
+    if (!form.safe) { setError('Tick that this stretch is safe to ride hard.'); return }
     setBusy(true)
     setError(null)
     try {
@@ -85,6 +86,10 @@ export default function SegmentForm({ event, route, open, units, pick, onPreview
           This route has no elevation, so we can’t check: this stretch isn’t a descent.
         </label>
       )}
+      <label className="flex items-start gap-2 text-xs">
+        <input type="checkbox" checked={form.safe} onChange={e => setForm({ ...form, safe: e.target.checked })} />
+        Nobody has to run a light or stop sign, or cross traffic, to ride this stretch hard.
+      </label>
       {(error || (problem && form.name)) && <p className="text-xs" role="alert" style={{ color: 'var(--color-bad-text)' }}>{error ?? problem}</p>}
       <div className="flex gap-2">
         <button className="btn-primary text-xs" disabled={busy}>{busy ? 'Saving…' : 'Save segment'}</button>
