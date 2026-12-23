@@ -24,6 +24,14 @@ const test = base.extend({
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
+// Today's planned ride (an hour, easy), so the Overview's today bar offers Ride it (CIQ-234):
+// the ride tests start there.
+const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+const planToday = page => page.route(`${SUPABASE}/rest/v1/workouts**`, route => (route.request().method() === 'GET'
+  ? route.fulfill({ json: [{ id: 'today1', date: localToday(), kind: 'bike', name: 'Endurance hour', plan_id: null, key_session: false,
+    structure: { blocks: [{ id: 1, type: 'warmup', durationMin: 10, ftpPct: 55 }, { id: 2, type: 'recovery', durationMin: 40, ftpPct: 68 }, { id: 3, type: 'cooldown', durationMin: 10, ftpPct: 50 }], totalMin: 60, tss: 45 } }] })
+  : route.fallback()))
+
 test.describe('signed out', () => {
   test.use({ signedIn: false })
 
@@ -78,12 +86,14 @@ test.describe('signed in', () => {
     await expect(fitness.getByText(/average daily training load/)).toBeHidden()
     await fitness.getByText('Details').click()
     await expect(fitness.getByText(/average daily training load/)).toBeVisible()
-    // CIQ-193: the day as one timeline over the choices, and no second story in the header
-    const timeline = page.getByRole('list', { name: 'How the day stands' })
-    for (const step of ['Yesterday', 'This morning', 'The coach says', 'Pick one for today']) {
-      await expect(timeline.getByText(step, { exact: true })).toBeVisible()
-    }
-    await expect(page.getByText('So today', { exact: true })).toHaveCount(0)
+    // The old day view is gone (no timeline, no three choices, no other days); how the rider is
+    // today stays, and still saves.
+    await expect(page.getByRole('list', { name: 'How the day stands' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Previous day' })).toHaveCount(0)
+    const checkIn = page.getByRole('region', { name: 'How you are today' })
+    await checkIn.getByRole('group', { name: 'Stress' }).getByRole('button', { name: 'Mild' }).click()
+    await expect(checkIn.getByRole('group', { name: 'Stress' }).getByRole('button', { name: 'Mild' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(checkIn.getByRole('button', { name: /Schedule/ })).toBeVisible()
   })
 
   // CIQ-242: the Overview with and without each source. Each card and the stage has its own
@@ -243,7 +253,7 @@ test.describe('signed in', () => {
     await expect(page).toHaveURL(/\/athlete$/)
     await expect(tour.getByText(/Tour · 1 of \d/)).toBeVisible()
     await tour.getByRole('button', { name: 'Next' }).click()
-    await expect(page.getByRole('dialog', { name: "Today's choices" })).toBeVisible()
+    await expect(page.getByRole('dialog', { name: "This week's stage" })).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(page.getByRole('dialog')).toHaveCount(0)
   })
@@ -259,18 +269,13 @@ test.describe('signed in', () => {
     await logo.click()
     await expect(page.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true')
 
-    await page.getByRole('button', { name: 'Previous day' }).first().click()
-    await expect(page.getByRole('button', { name: 'Next day' }).first()).toBeEnabled()
-    await logo.focus()
-    await page.keyboard.press('Enter')
-    await expect(page.getByRole('button', { name: 'Next day' }).first()).toBeDisabled()
   })
 
   // CIQ-134: left open over midnight, the Overview moves on to the new day.
   test('today rolls over at midnight', async ({ page }) => {
     const now = new Date()
     const late = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 40)
-    const day = d => `${d.toLocaleDateString('en-US', { weekday: 'long' })}, ${d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}`
+    const day = d => d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }) // the Overview header's date
     await page.clock.install({ time: late })
     await page.goto('/athlete')
     await expect(page.getByTestId('week-overview')).toBeVisible()
@@ -676,6 +681,7 @@ test.describe('signed in', () => {
   // trainer (VITE_BLE_SIM) first, then ride with live numbers and ERG; a drop pauses the workout
   // until the trainer reconnects; ending shows the summary.
   test('Ride it: connect, ride, end', async ({ page }) => {
+    await planToday(page)
     await page.goto('/athlete')
     await page.getByRole('button', { name: 'Ride it' }).first().click()
     const view = page.getByRole('dialog', { name: 'Ride' })
@@ -753,6 +759,7 @@ test.describe('signed in', () => {
   test('Ride it: time to eat and the fuel bottle', async ({ page }) => {
     test.setTimeout(120000) // 20 minutes of riding, fast-forwarded 10 s at a time
     await page.clock.install()
+    await planToday(page)
     await page.goto('/athlete')
     await page.getByRole('button', { name: 'Ride it' }).first().click()
     const view = page.getByRole('dialog', { name: 'Ride' })
@@ -777,6 +784,7 @@ test.describe('signed in', () => {
       ? r.fulfill({ json: [{ id: 'lab1', kind: 'lactate', source: 'lab', test_date: '2026-12-01', name: 'Lactate step test', lab: null,
         results: { lt1Watts: 150, lt1Hr: 135, lt2Watts: 230, lt2Hr: 165 }, notes: null, report_path: null, report_name: null, use_in_rides: true, created_at: '2026-12-01' }] })
       : r.fallback())
+    await planToday(page)
     await page.goto('/athlete')
     await page.getByRole('button', { name: 'Ride it' }).first().click()
     const view = page.getByRole('dialog', { name: 'Ride' })
@@ -789,6 +797,7 @@ test.describe('signed in', () => {
 
   // CIQ-227: the menu while riding: add and disconnect devices, change the workout.
   test('Ride it: the menu changes devices and the workout', async ({ page }) => {
+    await planToday(page)
     await page.goto('/athlete')
     await page.getByRole('button', { name: 'Ride it' }).first().click()
     const view = page.getByRole('dialog', { name: 'Ride', exact: true })
@@ -824,6 +833,7 @@ test.describe('signed in', () => {
 
   // CIQ-229: four views of the same ride; the choice is remembered on this browser.
   test('Ride it: switch between views', async ({ page }) => {
+    await planToday(page)
     await page.goto('/athlete')
     const open = async () => {
       await page.getByRole('button', { name: 'Ride it' }).first().click()
@@ -852,6 +862,7 @@ test.describe('signed in', () => {
   // CIQ-228: a ride without a workout: laps, held watts, no end; saved with its laps' time.
   test('Free ride', async ({ page }) => {
     await page.clock.install()
+    await planToday(page)
     await page.goto('/athlete')
     await expect(page.getByRole('button', { name: 'Ride it' }).first()).toBeVisible()
     await expect(page.getByRole('button', { name: 'Free ride' })).toHaveCount(0) // the calendar only
@@ -975,7 +986,7 @@ test.describe('signed in', () => {
       : route.fallback()))
     await page.clock.install()
     await page.goto('/athlete')
-    await expect(page.getByRole('button', { name: /^Today: Hills by feel/ })).toBeVisible()
+    await expect(page.getByTestId('today-bar')).toContainText('Hills by feel')
     await page.getByRole('button', { name: 'Ride it' }).first().click()
     const view = page.getByRole('dialog', { name: 'Ride' })
     await expect(view.getByText('Hills by feel')).toBeVisible()
@@ -1079,6 +1090,7 @@ test.describe('signed in', () => {
   // is fast-forwarded a second at a time, so the simulated trainer keeps sending.
   test('Ride it: the ride is saved and downloads as .fit', async ({ page }) => {
     await page.clock.install()
+    await planToday(page)
     await page.goto('/athlete')
     await page.getByRole('button', { name: 'Ride it' }).first().click()
     const view = page.getByRole('dialog', { name: 'Ride' })
@@ -1117,6 +1129,7 @@ test.describe('signed in', () => {
       return route.fulfill({ json: { state: 'sent', uploadId: '7', activityId: '12345' } })
     })
     await page.clock.install()
+    await planToday(page)
     await page.goto('/athlete')
     await page.getByRole('button', { name: 'Ride it' }).first().click()
     const view = page.getByRole('dialog', { name: 'Ride' })
@@ -1136,6 +1149,7 @@ test.describe('signed in', () => {
 
   // CIQ-200: ended before a minute of pedaling, nothing is saved.
   test('Ride it: a ride under a minute is not saved', async ({ page }) => {
+    await planToday(page)
     await page.goto('/athlete')
     await page.getByRole('button', { name: 'Ride it' }).first().click()
     const view = page.getByRole('dialog', { name: 'Ride' })

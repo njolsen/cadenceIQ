@@ -7,8 +7,6 @@ export const START_TOUR = 'ciq:start-tour'
 export const TOUR_STEPS = [
   { target: 'glance', title: 'Your week at a glance',
     body: 'Three cards answer three questions each morning: are you getting fitter, what is this week for, and how is your body taking it. Details opens the numbers.' },
-  { target: 'choices', title: "Today's choices",
-    body: 'Easier, what the plan says, or push yourself: each a real workout with what it costs tomorrow. Do this puts it on your calendar.' },
   { target: 'week', title: "This week's stage",
     body: 'Your week drawn like a race stage: peaks are the work, valleys are where it sinks in. Solid days are done, lighter ones planned.' },
   { target: 'tab-calendar', title: 'Training & racing calendar',
@@ -17,6 +15,8 @@ export const TOUR_STEPS = [
     body: 'Fitness and fatigue, power, health, and the journal of advice against what you did.' },
   { target: 'coach', title: 'Ask the coach',
     body: 'Questions about your training, answered from your own numbers.' },
+  { target: 'today', title: 'Today',
+    body: "Today's session, with Ride it to ride it on your trainer. When you're clearly more tired or fresher than usual, it offers an easier or harder version." },
   { target: 'feedback', title: 'Tell us',
     body: 'Something wrong or missing? Feedback sends a note with a picture of the screen.' },
 ]
