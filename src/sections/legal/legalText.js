@@ -9,6 +9,11 @@ export const POLICY_DATE = 'December 23, 2026'
 // Shown on the pages when set (VITE_CONTACT_EMAIL); otherwise riders use the Feedback button.
 export const CONTACT_EMAIL = import.meta.env.VITE_CONTACT_EMAIL || ''
 
+// Help with the app (CIQ-255: Wahoo's API Agreement asks for an easy-to-find support contact):
+// a Cloudflare Email Routing forward to the owner (CIQ-104), shown in Settings, the landing
+// page's footer and these pages.
+export const SUPPORT_EMAIL = 'hello@cadenceiqcycling.com'
+
 // Signed-in riders agree to the current version before using the app; local-only mode has no
 // accounts and keeps everything on the machine, so it doesn't ask.
 export const needsConsent = (profile, signedIn) => Boolean(signedIn) && profile?.consentVersion !== POLICY_VERSION

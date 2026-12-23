@@ -1,4 +1,5 @@
 import GarminNotice from '../../components/GarminNotice'
+import WahooNotice from '../../components/WahooNotice'
 import RidesStatus from '../../components/RidesStatus'
 import { garminLabel } from '../../lib/garmin'
 import { rideRecords } from '../../lib/rideRecords'
@@ -44,6 +45,7 @@ export default function RideRecords({ rides, status, units, onRetry }) {
         </ul>
       )}
       <GarminNotice rides={records} className="px-5 py-2" />
+      <WahooNotice rides={records} className="px-5 pb-2" />
     </section>
   )
 }

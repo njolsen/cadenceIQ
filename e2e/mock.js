@@ -26,6 +26,9 @@ const rides = Array.from({ length: 42 }, (_, i) => i + 1).filter(n => n % 7 !== 
   ...(n % 3 ? {} : { best_efforts: { 5: 820 - n, 60: 420, 300: 330, 480: 310, 1200: 285, 3600: 240 } }),
 }))
 
+// The same rides, for a test that adds one of its own (CIQ-255).
+export const mockRides = rides
+
 const DB = {
   profiles: {
     id: ME, first_name: 'Test', last_name: 'Rider', location: null, ftp: 260, weight_kg: 70, units: 'metric', threshold_hr: 170, max_hr: null,
