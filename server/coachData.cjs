@@ -73,7 +73,7 @@ async function readAll(query) {
 }
 
 async function profile(db, userId) {
-  const { data, error } = await db.from('profiles').select('ftp, weight_kg, zones, units, timezone, race_categories').eq('id', userId).maybeSingle()
+  const { data, error } = await db.from('profiles').select('ftp, threshold_hr, weight_kg, zones, units, timezone, race_categories').eq('id', userId).maybeSingle()
   if (error) throw new Error('Could not read the profile')
   return data ?? {}
 }
@@ -141,7 +141,7 @@ const LOOKUPS = {
       const [{ rowToActivity }, p] = await Promise.all([import('../src/lib/activityRows.js'), profile(db, userId)])
       const rows = await ridesBetween(db, userId, start, end, RIDE_COLUMNS, noAiHealth)
       return { start, end, rides: rows.map(r => {
-        const a = rowToActivity({ ...r, external_id: '' }, p.ftp ?? null)
+        const a = rowToActivity({ ...r, external_id: '' }, { ftp: p.ftp ?? null, thresholdHr: p.threshold_hr ?? null })
         return {
           date: r.date, source: r.source, sport: r.sport_type || r.sport, indoor: r.trainer === true,
           moving_min: Math.round((r.moving_time_s ?? 0) / 60), distance_km: r.distance_m ? +(r.distance_m / 1000).toFixed(1) : null,
@@ -161,7 +161,7 @@ const LOOKUPS = {
       const [{ ACTIVITY_COLUMNS }, { pmcFromRows, historyStart }, p] = await Promise.all([
         import('../src/lib/activityRows.js'), import('../src/lib/pmc.js'), profile(db, userId)])
       const rows = await ridesBetween(db, userId, historyStart(end), end, ACTIVITY_COLUMNS, noAiHealth)
-      const series = pmcFromRows(rows, p.ftp ?? null, end).filter(d => d.date >= start)
+      const series = pmcFromRows(rows, { ftp: p.ftp ?? null, thresholdHr: p.threshold_hr ?? null }, end).filter(d => d.date >= start)
       return { start, end, ftp: p.ftp ?? null, days: series.map(({ date, tss, ctl, atl, tsb }) => ({ date, tss, ctl, atl, tsb })) }
     },
   },

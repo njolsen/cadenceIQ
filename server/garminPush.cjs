@@ -95,8 +95,8 @@ function realDeps(db) {
       return garmin.canExportActivities(data)
     },
     async saveActivities(userId, items) {
-      const { data: profile } = await db.from('profiles').select('ftp').eq('id', userId).maybeSingle()
-      const activities = await garmin.activitiesFromPush(items, profile?.ftp ?? null)
+      const { data: profile } = await db.from('profiles').select('ftp, threshold_hr').eq('id', userId).maybeSingle()
+      const activities = await garmin.activitiesFromPush(items, { ftp: profile?.ftp ?? null, thresholdHr: profile?.threshold_hr ?? null })
       if (!activities.length) return 0
       const { activityRow } = await import('../src/lib/activityRows.js')
       const rows = activities.map(a => activityRow(userId, a))

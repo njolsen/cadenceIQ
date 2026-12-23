@@ -79,11 +79,12 @@ export default function AthleteSection() {
   // This morning's wearable values (Whoop live, or the Apple Health Shortcut's day, CIQ-168).
   const { whoopStatus, whoopLive, whoopLoadFailed, whoopError, setWhoopError, fetchWhoopRecovery } = useWearable(userId, todayDate, profile.healthSource)
 
-  // TSS is scored with the athlete's FTP, so a new FTP means rescoring every ride.
+  // TSS is scored with the athlete's FTP (and, without power, their threshold heart rate,
+  // CIQ-243), so a new FTP or threshold means rescoring every ride.
   // A new day (CIQ-134) reads up to the new today.
   useEffect(() => {
     refreshActivities()
-  }, [profile.ftp, todayDate]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [profile.ftp, profile.thresholdHr, todayDate]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Strava rides are read from the database, so reload once a Strava import finishes.
   // A disconnect deletes the rides saved from Strava (CIQ-40), so reload then too.
@@ -101,7 +102,7 @@ export default function AthleteSection() {
     const reload = () => refreshActivities()
     window.addEventListener(RIDES_CHANGED, reload)
     return () => window.removeEventListener(RIDES_CHANGED, reload)
-  }, [userId, profile.ftp]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [userId, profile.ftp, profile.thresholdHr]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function refreshActivities() {
     const today = new Date()
@@ -112,7 +113,7 @@ export default function AthleteSection() {
     // A newer request (e.g. after an FTP change) wins over a slower older one.
     const request = ++ridesRequest.current
     setRidesStatus('loading')
-    loadRides(userId, start, end, profile.ftp)
+    loadRides(userId, start, end, { ftp: profile.ftp, thresholdHr: profile.thresholdHr })
       .then(data => {
         if (request !== ridesRequest.current) return
         setActivityByDate(data.byDate)

@@ -202,6 +202,7 @@ function mapWorkout(w, rideLoad) {
     calories:   score.kilojoule ? Math.round(score.kilojoule * 0.239006) : 0,
     est_tss:    load.tss,
     tss_estimated: load.tssEstimated,
+    tss_method: load.tssMethod,
   }
 }
 

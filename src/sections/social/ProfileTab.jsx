@@ -29,10 +29,10 @@ export default function ProfileTab({ userId }) {
     const end = new Date()
     const start = new Date(end)
     start.setFullYear(end.getFullYear() - 2)
-    loadRides(userId, toIsoDate(start), toIsoDate(end), profile.ftp)
+    loadRides(userId, toIsoDate(start), toIsoDate(end), { ftp: profile.ftp, thresholdHr: profile.thresholdHr })
       .then(data => setRides({ list: Object.values(data.byDate ?? {}).flat(), status: data.status }))
       .catch(() => setRides({ list: [], status: 'error' }))
-  }, [userId, profile.ftp])
+  }, [userId, profile.ftp, profile.thresholdHr])
 
   useEffect(() => { fetchRaces() }, [fetchRaces])
   useEffect(() => { fetchRides() }, [fetchRides])

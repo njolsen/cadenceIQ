@@ -276,7 +276,7 @@ function mapActivity(a, ftp, rideLoad, platforms) {
   const measured = Boolean(a.device_watts)
   const avgPower = measured ? Math.round(a.average_watts || 0) : 0
   const np       = measured ? Math.round(a.weighted_average_watts || 0) : 0
-  const load     = rideLoad({ seconds: a.moving_time || 0, normalizedPower: np || null, avgPower: avgPower || null, ftp })
+  const load     = rideLoad({ seconds: a.moving_time || 0, normalizedPower: np || null, avgPower: avgPower || null, ftp, avgHr: a.average_heartrate || null })
   return {
     id:               `strava_${a.id}`,
     external_id:      String(a.id),
@@ -303,6 +303,7 @@ function mapActivity(a, ftp, rideLoad, platforms) {
     normalized_power: np,
     est_tss:          load.tss,
     tss_estimated:    load.tssEstimated,
+    tss_method:       load.tssMethod,
     intensity_factor: load.intensityFactor,
     gear_id:          a.gear_id || null,
     trainer:          Boolean(a.trainer),
@@ -321,7 +322,7 @@ const CACHE_TTL = 15 * 60 * 1000
 
 async function getStravaActivities(start, end, ftp) {
   if (!(await getSession())) return { activities: [], connected: false }
-  const key = `${start}|${end}|${ftp}`
+  const key = `${start}|${end}|${JSON.stringify(ftp)}`
   const { activityCache } = riders.current()
   const hit = activityCache.get(key)
   if (hit && Date.now() - hit.ts < CACHE_TTL) return { activities: hit.activities, connected: true }

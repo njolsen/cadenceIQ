@@ -33,7 +33,7 @@ async function rideFromTrack(text, { ftp, rideLoad, timezone }) {
   const { readTrack, localDate } = await loadTracks()
   const t = readTrack(text)
   if (!t) return null
-  const load = rideLoad({ seconds: t.movingSeconds, normalizedPower: t.normalizedPower || t.avgPower, ftp })
+  const load = rideLoad({ seconds: t.movingSeconds, normalizedPower: t.normalizedPower || t.avgPower, ftp, avgHr: t.hr || null })
   return {
     sport: t.sport,
     sport_type: t.virtual ? 'virtual_ride' : t.sport,
@@ -51,6 +51,7 @@ async function rideFromTrack(text, { ftp, rideLoad, timezone }) {
     normalized_power: t.normalizedPower && t.normalizedPower !== t.avgPower ? t.normalizedPower : null,
     est_tss: load.tss,
     tss_estimated: load.tssEstimated,
+    tss_method: load.tssMethod,
     intensity_factor: load.intensityFactor,
     best_efforts: t.efforts,
     device: null,
@@ -69,7 +70,7 @@ function openBody(buf) {
 }
 
 async function readUpload(file, ftp, rideLoad) {
-  const key = `${file}|${ftp}`
+  const key = `${file}|${JSON.stringify(ftp)}`
   if (cache.has(key)) return cache.get(key)
   let buf
   try { buf = fs.readFileSync(path.join(UPLOAD_DIR, file)) } catch { return null }

@@ -1,4 +1,5 @@
 import { plannedWorkout } from '../overview/todayPlan'
+import { methodText } from '../../../lib/tss'
 
 export const MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December']
 
@@ -49,6 +50,7 @@ export function daySummary(acts) {
     count: acts.length,
     totalTSS: Math.round(totalTSS),
     tssEstimated: acts.some(a => a.tss_estimated), // any ride scored without power → show as "~"
+    tssMethod: methodText(acts), // how, in words (heart rate or ride time, CIQ-243), or null
     totalDuration: fmtSecs(totalSecs),
     totalDist: totalDist.toFixed(1),
     primary: sorted[0],

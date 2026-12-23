@@ -165,6 +165,13 @@ async function fetchSources(start, end, ftp, { strava = true } = {}) {
   return { zwift, whoop, uploads, strava: stravaResult }
 }
 
+// How the app asks rides to be scored: ?ftp= (watts) and ?hr= (threshold heart rate, bpm,
+// CIQ-243), each dropped when it isn't a believable number.
+function scoringFrom(query) {
+  const num = (v, lo, hi) => { const n = parseInt(v, 10); return n >= lo && n <= hi ? n : null }
+  return { ftp: num(query.ftp, 1, 2000), thresholdHr: num(query.hr, 100, 230) }
+}
+
 async function buildActivities(start, end, ftp) {
   const r = await fetchSources(start, end, ftp)
   const all = [...r.zwift.activities, ...r.whoop.activities, ...r.uploads.activities, ...r.strava.activities]
@@ -178,16 +185,16 @@ async function buildActivities(start, end, ftp) {
       whoop:  { connected: r.whoop.connected,  count: r.whoop.activities.length, error: r.whoop.error },
       uploads: { count: r.uploads.activities.length },
       strava: { connected: r.strava.connected, count: r.strava.activities.length, error: r.strava.error },
-      ftp,
+      ftp: ftp?.ftp ?? null,
     },
   }
 }
 
 app.get('/api/activities', async (req, res) => {
-  const { start, end, ftp: ftpStr } = req.query
-  const ftp = parseInt(ftpStr, 10) || null  // no FTP → duration estimates
+  const { start, end } = req.query
+  const ftp = scoringFrom(req.query)  // no FTP → heart rate or duration estimates
 
-  const key = `${req.userId}|${start}|${end}|${ftp}`
+  const key = `${req.userId}|${start}|${end}|${JSON.stringify(ftp)}`
 
   if (activityCache?.key === key && Date.now() - activityCache.ts < ACTIVITY_CACHE_TTL) {
     return res.json(activityCache.data)
@@ -211,8 +218,8 @@ app.get('/api/activities', async (req, res) => {
 // .fit files), unmerged, for the app to save to the activities table (CIQ-66). Each has
 // `source` and `external_id` (its id in that source). Strava is saved by its own import.
 app.get('/api/activities/local', async (req, res) => {
-  const { start, end, ftp: ftpStr } = req.query
-  const ftp = parseInt(ftpStr, 10) || null
+  const { start, end } = req.query
+  const ftp = scoringFrom(req.query)
   try {
     const r = await fetchSources(start, end, ftp, { strava: false })
     const activities = [...r.zwift.activities, ...r.whoop.activities, ...r.uploads.activities]
@@ -228,7 +235,7 @@ app.get('/api/activities/local', async (req, res) => {
 // kept in data/uploads/ and the activity cache is cleared so the next load includes it;
 // hosted it's only read (Vercel takes request bodies up to about 4.5 MB).
 app.post('/api/activities/upload', express.raw({ type: '*/*', limit: '25mb' }), async (req, res) => {
-  const ftp = parseInt(req.query.ftp, 10) || null
+  const ftp = scoringFrom(req.query)
   const timezone = typeof req.query.tz === 'string' && /^[A-Za-z_]+(\/[A-Za-z0-9_+-]+){0,2}$/.test(req.query.tz) ? req.query.tz : null
   try {
     const result = await saveUpload(req.body, ftp, { keep: !HOSTED, timezone })
@@ -324,7 +331,7 @@ app.post('/api/strava/disconnect', async (_req, res) => {
 app.get('/api/strava/history', async (req, res) => {
   const since = /^\d{4}-\d{2}-\d{2}$/.test(req.query.since || '') ? req.query.since : null
   if (!since) return res.status(400).json({ error: 'since=YYYY-MM-DD required' })
-  const ftp = parseInt(req.query.ftp, 10) || null
+  const ftp = scoringFrom(req.query)
   try {
     res.json({ activities: await getStravaHistory(since, ftp) })
   } catch (err) {
