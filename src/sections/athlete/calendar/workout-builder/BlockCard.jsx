@@ -164,6 +164,12 @@ export default function BlockCard({ block, ftp, onUpdate, onRemove, handleProps,
             </div>
           </>
         )}
+
+        {/* CIQ-202: ride this block on a gradient (no ERG); its % FTP stays as a guide */}
+        <label className="flex items-center gap-2 text-[11px] pt-1" style={{ color: 'var(--color-text-muted)' }}>
+          <input type="checkbox" checked={Boolean(block.feel)} onChange={e => onUpdate({ feel: e.target.checked || undefined })} />
+          Ride by feel: a gradient you change with − / +, no ERG
+        </label>
       </div>
     </div>
   )

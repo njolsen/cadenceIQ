@@ -20,5 +20,8 @@ export const cscCrank = crank => view([1 << 1, ...u16(crank.revs), ...u16(crank.
 // Heart Rate Measurement, 8-bit.
 export const heartRate = hr => view([0, hr])
 
-// Fitness Machine Feature: cadence and power measured; power, resistance and simulation targets.
-export const ftmsFeatures = () => view([...u16((1 << 1) | (1 << 14)), 0, 0, ...u16((1 << 2) | (1 << 3) | (1 << 13)), 0, 0])
+// Fitness Machine Feature: cadence and power measured; power, resistance, simulation and spin-down targets.
+export const ftmsFeatures = () => view([...u16((1 << 1) | (1 << 14)), 0, 0, ...u16((1 << 2) | (1 << 3) | (1 << 13) | (1 << 15)), 0, 0])
+
+// Supported Resistance Level Range: min, max, step in 0.1 levels.
+export const resistanceRange = ({ min = 0, max = 25.4, step = 0.1 } = {}) => view([...u16(Math.round(min * 10)), ...u16(Math.round(max * 10)), ...u16(Math.round(step * 10))])

@@ -868,7 +868,7 @@ test.describe('signed in', () => {
     await expect(menu.getByRole('listitem', { name: 'Smart trainer' }).getByText('rpm')).toBeVisible()
     await page.keyboard.press('Escape')
     for (let i = 0; i < 40; i++) await page.clock.runFor(1000)
-    await view.getByRole('button', { name: 'Hold this power' }).click()
+    await view.getByRole('group', { name: 'Trainer mode' }).getByRole('button', { name: 'ERG' }).click()
     await view.getByRole('button', { name: 'Hold more' }).click()
     await expect(view.getByText('Target (ERG)')).toBeVisible()
     await view.getByRole('button', { name: 'Lap', exact: true }).last().click()
@@ -883,6 +883,86 @@ test.describe('signed in', () => {
     const row = JSON.parse((await saved).postData())
     expect(row).toMatchObject({ source: 'cadenceiq', name: 'Free ride', trainer: true })
     await expect(view.getByTestId('confetti')).toBeAttached()
+  })
+
+  // CIQ-202: a free ride on a gradient (speed at the rider's weight), a resistance level or ERG, each
+  // with − / +; the trainer asks to be calibrated and runs its spin-down steps; power match with a meter.
+  test('Free ride: gradient, resistance, ERG and calibration', async ({ page }) => {
+    await page.clock.install()
+    await page.goto('/athlete')
+    await page.getByRole('tab', { name: /^(Training & Racing )?Calendar$/ }).click()
+    await page.getByRole('button', { name: 'Free ride' }).click()
+    const view = page.getByRole('dialog', { name: 'Ride' })
+    const trainer = view.getByRole('listitem', { name: 'Smart trainer' })
+    await trainer.getByRole('button', { name: 'Connect' }).click()
+    await expect(trainer.getByRole('region', { name: 'Calibration' })).toContainText('keeps the trainer\'s power accurate')
+    await view.getByRole('listitem', { name: 'Power meter' }).getByRole('button', { name: 'Connect' }).click()
+    await expect(view.getByRole('region', { name: 'Power match' })).toContainText('ERG follows your power meter')
+    await view.getByRole('button', { name: 'Start ride' }).click()
+    for (let i = 0; i < 5; i++) await page.clock.runFor(1000)
+    const sim = () => page.evaluate(() => window.__ciqBleSim.trainer())
+    const modes = view.getByRole('group', { name: 'Trainer mode' })
+
+    await modes.getByRole('button', { name: 'Gradient' }).click()
+    for (let i = 0; i < 4; i++) await view.getByRole('button', { name: 'Steeper' }).click()
+    await expect(view.getByTitle('Gradient')).toContainText('+2.0%')
+    await expect(view.getByTitle('Gradient')).toContainText(/\d+(\.\d)? (mph|km\/h)/)
+    await expect.poll(sim).toMatchObject({ mode: 'gradient', grade: 2 })
+
+    await modes.getByRole('button', { name: 'Resistance' }).click()
+    await view.getByRole('button', { name: 'More resistance' }).click()
+    await expect(view.getByTitle(/^Resistance/)).toHaveText('35%')
+    await expect.poll(sim).toMatchObject({ mode: 'resistance', level: 8.9 })
+
+    await modes.getByRole('button', { name: 'Free' }).click()
+    await expect.poll(sim).toMatchObject({ mode: 'gradient', grade: 0 }) // let go: a flat road
+    await modes.getByRole('button', { name: 'ERG' }).click()
+    await expect(modes.getByRole('button', { name: 'ERG' })).toHaveAttribute('aria-pressed', 'true')
+    await expect.poll(async () => (await sim()).mode).toBe('erg')
+
+    // The trainer asks; the rider calibrates from the menu and follows its steps.
+    await page.evaluate(() => window.__ciqBleSim.askCalibration())
+    await expect(view.getByText('Your trainer asks to be calibrated.')).toBeVisible()
+    await view.getByRole('button', { name: 'Calibrate', exact: true }).click()
+    const menu = view.getByRole('dialog', { name: 'Ride menu' })
+    const cal = menu.getByRole('region', { name: 'Calibration' })
+    await cal.getByRole('button', { name: 'Calibrate now' }).click()
+    await expect(cal.getByText(/^Pedal up to \d+(\.\d)?–\d+(\.\d)? (mph|km\/h) and/)).toBeVisible()
+    await expect(cal.getByRole('listitem').filter({ hasText: 'Pedal up to speed' })).toHaveAttribute('aria-current', 'step')
+    await page.clock.runFor(3100)
+    await expect(cal.getByText(/^Stop pedaling now/)).toBeVisible()
+    await page.clock.runFor(3100)
+    await expect(cal.getByText(/^Calibrated\./)).toBeVisible()
+    await cal.getByRole('button', { name: 'Close' }).click()
+    await expect(cal.getByRole('button', { name: 'Calibrate' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect.poll(async () => (await sim()).mode, { timeout: 10000 }).toBe('erg') // ERG again after
+    await view.getByRole('button', { name: 'End ride' }).last().click()
+  })
+
+  // CIQ-202: a workout block ridden by feel: on a gradient, no ERG, the grade changed with − / +.
+  test('Ride it: a block ridden by feel', async ({ page }) => {
+    const d = new Date()
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    await page.route(`${SUPABASE}/rest/v1/workouts**`, route => (route.request().method() === 'GET'
+      ? route.fulfill({ json: [{ id: 'feel1', date: today, kind: 'bike', name: 'Hills by feel', structure: { blocks: [{ id: 1, type: 'recovery', durationMin: 5, ftpPct: 55 }, { id: 2, type: 'hard', durationMin: 10, ftpPct: 85, feel: true }], totalMin: 15, tss: 15 } }] })
+      : route.fallback()))
+    await page.clock.install()
+    await page.goto('/athlete')
+    await expect(page.getByRole('button', { name: /^Today: Hills by feel/ })).toBeVisible()
+    await page.getByRole('button', { name: 'Ride it' }).first().click()
+    const view = page.getByRole('dialog', { name: 'Ride' })
+    await expect(view.getByText('Hills by feel')).toBeVisible()
+    await view.getByRole('listitem', { name: 'Smart trainer' }).getByRole('button', { name: 'Connect' }).click()
+    await expect(view.getByRole('listitem', { name: 'Smart trainer' }).getByText('rpm')).toBeVisible()
+    await view.getByRole('button', { name: 'Start ride' }).click()
+    const sim = () => page.evaluate(() => window.__ciqBleSim.trainer())
+    await expect.poll(async () => (await sim()).mode).toBe('erg')
+    await view.getByRole('button', { name: 'Skip step' }).click()
+    await expect(view.getByText('By feel', { exact: true })).toBeVisible()
+    await expect(view.getByRole('button', { name: /^ERG (on|off)$/ })).toHaveCount(0)
+    await view.getByRole('button', { name: 'Steeper' }).click()
+    await expect.poll(sim).toMatchObject({ mode: 'gradient', grade: 0.5 })
   })
 
   // CIQ-216: My Lab → Do a lactate step test: the protocol from FTP, the ride asks for each step's

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { OP, reset, setResistance, setSimulation, requestControl, setTargetPower, startOrResume, stop, pause, parseControlResponse, parseMachineStatus } from './ftmsControl'
+import { OP, reset, setResistance, setSimulation, requestControl, setTargetPower, startOrResume, stop, pause, parseControlResponse, parseMachineStatus, spinDownStart, spinDownIgnore, parseSpinDownStatus, spinDownTargets, parseResistanceRange } from './ftmsControl'
 
 const bytes = a => Array.from(a)
 const dv = (...b) => new DataView(Uint8Array.from(b).buffer)
@@ -30,9 +30,9 @@ describe('leaving ERG', () => {
 
 describe('parseControlResponse', () => {
   it('reads the answer to a command', () => {
-    expect(parseControlResponse(dv(0x80, OP.setPower, 0x01))).toEqual({ op: OP.setPower, result: 'ok' })
-    expect(parseControlResponse(dv(0x80, OP.requestControl, 0x05))).toEqual({ op: OP.requestControl, result: 'not permitted' })
-    expect(parseControlResponse(dv(0x80, OP.setPower, 0x09))).toEqual({ op: OP.setPower, result: 'failed' })
+    expect(parseControlResponse(dv(0x80, OP.setPower, 0x01))).toEqual({ op: OP.setPower, result: 'ok', params: [] })
+    expect(parseControlResponse(dv(0x80, OP.requestControl, 0x05))).toEqual({ op: OP.requestControl, result: 'not permitted', params: [] })
+    expect(parseControlResponse(dv(0x80, OP.setPower, 0x09))).toEqual({ op: OP.setPower, result: 'failed', params: [] })
   })
 
   it('is null for anything that is not an answer', () => {
@@ -47,5 +47,35 @@ describe('parseMachineStatus', () => {
     expect(parseMachineStatus(dv(0x01))).toBe('reset')
     expect(parseMachineStatus(dv(0x08, 0xc8, 0x00))).toBeNull() // target power changed: nothing to do
     expect(parseMachineStatus(new DataView(new ArrayBuffer(0)))).toBeNull()
+  })
+})
+
+describe('calibration (CIQ-202)', () => {
+  it('starts or ignores a spin-down', () => {
+    expect(bytes(spinDownStart())).toEqual([0x13, 0x01])
+    expect(bytes(spinDownIgnore())).toEqual([0x13, 0x02])
+  })
+  it('reads the speeds the answer asks for', () => {
+    const answer = parseControlResponse(dv(0x80, OP.spinDown, 0x01, 0xb8, 0x0b, 0xac, 0x0d))
+    expect(answer).toMatchObject({ op: OP.spinDown, result: 'ok' })
+    expect(spinDownTargets(answer.params)).toEqual({ lowKmh: 30, highKmh: 35 })
+    expect(spinDownTargets([])).toBeNull()
+    expect(spinDownTargets([0, 0, 0, 0])).toBeNull()
+  })
+  it('reads the spin-down status', () => {
+    expect(parseSpinDownStatus(dv(0x14, 0x01))).toBe('requested')
+    expect(parseSpinDownStatus(dv(0x14, 0x04))).toBe('stop pedaling')
+    expect(parseSpinDownStatus(dv(0x14, 0x02))).toBe('success')
+    expect(parseSpinDownStatus(dv(0x14, 0x03))).toBe('error')
+    expect(parseSpinDownStatus(dv(0x01))).toBeNull()
+    expect(parseMachineStatus(dv(0x14, 0x01))).toBeNull() // not a reason to ask for control again
+  })
+})
+
+describe('parseResistanceRange', () => {
+  it('reads the trainer\'s levels', () => {
+    expect(parseResistanceRange(dv(0, 0, 0xfe, 0, 1, 0))).toEqual({ min: 0, max: 25.4, step: 0.1 })
+    expect(parseResistanceRange(dv(0, 0, 0, 0, 1, 0))).toBeNull()
+    expect(parseResistanceRange(dv(0, 0))).toBeNull()
   })
 })

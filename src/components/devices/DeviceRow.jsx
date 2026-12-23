@@ -31,8 +31,8 @@ function numbers(kind, r, units) {
 
 // One kind of device in the ride view's Trainer and sensors: what it is, its state, live numbers and
 // Connect / Disconnect. device: useDevices().devices[kind] or undefined; saved: the remembered
-// one; now: for staleness (ticks each second).
-export default function DeviceRow({ kind, device, saved, now, units, onConnect, onRetry, onDisconnect, onForget }) {
+// one; now: for staleness (ticks each second); children: more under it (the trainer's calibration, CIQ-202).
+export default function DeviceRow({ kind, device, saved, now, units, onConnect, onRetry, onDisconnect, onForget, children }) {
   const Icon = ICONS[kind.icon] ?? Bike
   const live = Boolean(device?.state)
   const line = live ? stateLine(device) : null
@@ -89,6 +89,8 @@ export default function DeviceRow({ kind, device, saved, now, units, onConnect, 
           ))}
         </dl>
       )}
+
+      {children}
 
       {device?.error && <p role="alert" className="text-xs rounded px-3 py-2 mt-3" style={{ backgroundColor: 'rgb(var(--rgb-bad) / 0.08)', color: 'var(--color-bad-text)' }}>{device.error}</p>}
     </li>

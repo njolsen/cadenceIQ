@@ -90,11 +90,11 @@ describe('openDevice', () => {
     await vi.advanceTimersByTimeAsync(10)
     device.state.refuse = true
     expect(await handle.targetPower(200)).toBe(false)
-    expect(ergs.at(-1)).toEqual({ ok: false, reason: 'not permitted' })
+    expect(ergs.at(-1)).toMatchObject({ ok: false, reason: 'not permitted' })
     expect(device.state.target).toBeUndefined()
     device.state.refuse = false
     expect(await handle.targetPower(200)).toBe(true)
-    expect(ergs.at(-1)).toEqual({ ok: true, watts: 200 })
+    expect(ergs.at(-1)).toEqual({ ok: true, mode: 'erg', watts: 200 })
     expect(device.state.target).toBe(200)
     handle.close()
   })
@@ -107,6 +107,65 @@ describe('openDevice', () => {
     const sent = Promise.all([handle.targetPower(150), handle.targetPower(200), handle.targetPower(250)])
     expect(await sent).toEqual([false, false, true])
     expect(device.state.target).toBe(250)
+    handle.close()
+  })
+
+  it('gradient and resistance (CIQ-202): the trainer rides what it was told; its levels are read', async () => {
+    vi.useFakeTimers()
+    const device = await simBluetooth().requestDevice({ filters: [{ services: [GATT.ftms] }] })
+    const ergs = [], ranges = []
+    const handle = openDevice(device, 'trainer', { ...watch().handlers, onErg: e => ergs.push(e), onRange: r => ranges.push(r) })
+    await vi.advanceTimersByTimeAsync(10)
+    expect(ranges[0]).toEqual({ min: 0, max: 25.4, step: 0.1 })
+    expect(await handle.drive({ mode: 'gradient', grade: 4.5 })).toBe(true)
+    expect(device.state).toMatchObject({ mode: 'gradient', grade: 4.5, target: null })
+    expect(ergs.at(-1)).toEqual({ ok: true, mode: 'gradient', grade: 4.5 })
+    expect(await handle.drive({ mode: 'resistance', level: 7.6 })).toBe(true)
+    expect(device.state).toMatchObject({ mode: 'resistance', level: 7.6 })
+    expect(await handle.drive({ mode: 'erg', watts: 210 })).toBe(true)
+    expect(device.state).toMatchObject({ mode: 'erg', target: 210 })
+    expect(await handle.release()).toBe(true)
+    expect(device.state).toMatchObject({ mode: 'gradient', grade: 0 })
+    handle.close()
+  })
+
+  it('calibration (CIQ-202): a spin-down with the trainer\'s steps; nothing else is sent meanwhile', async () => {
+    vi.useFakeTimers()
+    const device = await simBluetooth().requestDevice({ filters: [{ services: [GATT.ftms] }] })
+    const steps = []
+    const handle = openDevice(device, 'trainer', { ...watch().handlers, onCalibration: c => steps.push(c) })
+    await vi.advanceTimersByTimeAsync(10)
+    const spin = handle.spinDown()
+    handle.targetPower(180) // an ERG re-send meanwhile doesn't cut the answer short
+    expect(await spin).toBe(true)
+    expect(steps.map(c => c.step)).toEqual(['starting', 'speed up'])
+    expect(steps.at(-1)).toMatchObject({ lowKmh: 30, highKmh: 35 })
+    expect(await handle.targetPower(200)).toBe(false) // calibrating
+    await vi.advanceTimersByTimeAsync(3100)
+    expect(steps.at(-1)).toEqual({ step: 'stop pedaling' })
+    await vi.advanceTimersByTimeAsync(3100)
+    expect(steps.at(-1)).toEqual({ step: 'done' })
+    expect(await handle.targetPower(200)).toBe(true) // asks for control again, then holds it
+    expect(device.state.target).toBe(200)
+    handle.close()
+  })
+
+  it('calibration: the trainer asks for one; a failed one says so; Not now ignores it', async () => {
+    vi.useFakeTimers()
+    const device = await simBluetooth().requestDevice({ filters: [{ services: [GATT.ftms] }] })
+    const steps = []
+    const handle = openDevice(device, 'trainer', { ...watch().handlers, onCalibration: c => steps.push(c) })
+    await vi.advanceTimersByTimeAsync(10)
+    device.chars[GATT.ftmsStatus].emit(0x14, 0x01)
+    expect(steps.at(-1)).toEqual({ step: 'requested' })
+    expect(await handle.skipSpinDown()).toBe(true)
+    device.state.failSpin = true
+    await handle.spinDown()
+    await vi.advanceTimersByTimeAsync(6100)
+    expect(steps.at(-1)).toEqual({ step: 'failed', reason: 'error' })
+    device.state.unsupported = [0x13]
+    await handle.spinDown()
+    expect(steps.at(-1)).toEqual({ step: 'failed', reason: 'not supported' })
     handle.close()
   })
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ergProblemText, averagePower, keepRecent, addSecond, backTo, pedaling, clampBias, clock, combine, countdown, emptyStats, rideLength, rideSteps, rideSummary, rideable, skipTo, stepAt, stepLabel, targetWatts } from './ride'
+import { ergProblemText, ergWatts, averagePower, keepRecent, addSecond, backTo, pedaling, clampBias, clock, combine, countdown, emptyStats, rideLength, rideSteps, rideSummary, rideable, skipTo, stepAt, stepLabel, targetWatts } from './ride'
 
 // 10 min warm-up at 60%, then 2 × (4 min at 105% / 2 min at 50%).
 const BLOCKS = [
@@ -9,6 +9,11 @@ const BLOCKS = [
 const steps = rideSteps(BLOCKS)
 
 describe('rideSteps', () => {
+  it('marks the steps of a block ridden by feel (CIQ-202)', () => {
+    const feel = rideSteps([{ type: 'warmup', durationMin: 5, ftpPct: 60 }, { type: 'hard_easy', sets: 2, workMin: 4, restMin: 2, feel: true }])
+    expect(feel.map(s => Boolean(s.feel))).toEqual([false, true, true, true, true])
+    expect(ergWatts(feel, 298, 250, 100, feel.filter(s => s.feel).map(s => s.index))).toBe(150) // no early ERG into a by-feel step
+  })
   it('times every step in seconds, back to back', () => {
     expect(steps.map(s => [s.start, s.dur, s.v])).toEqual([[0, 600, 0.6], [600, 240, 1.05], [840, 120, 0.5], [960, 240, 1.05], [1200, 120, 0.5]])
     expect(rideLength(steps)).toBe(1320)

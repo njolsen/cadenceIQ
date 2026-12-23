@@ -5,11 +5,15 @@
 // SteadyState, warmup / cooldown as Zwift's Warmup / Cooldown at the block's level, work /
 // rest repeats as IntervalsT, 3-step repeats and step ramps as their steady steps.
 
+import { blockMinutes } from './workoutMath'
+
 const sec = min => Math.max(1, Math.round(min * 60))
 const pw = pct => (Math.round(pct * 10) / 1000).toFixed(3) // 95 (%) → "0.950"
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
 function blockXml(b) {
+  // A block ridden by feel (CIQ-202): Zwift's free ride for its length, no target.
+  if (b.feel) return [`<FreeRide Duration="${sec(blockMinutes(b))}"/>`]
   switch (b.type) {
     case 'warmup':
     case 'cooldown': {
