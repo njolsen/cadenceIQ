@@ -17,8 +17,8 @@ done (CIQ-165) and added to both.
 
 | Feature | Free | Base | Peak |
 |---|---|---|---|
-| Readiness score, with the formula written out | Yes | Yes | Yes |
-| Today's choices and the coach's take, in CadenceIQ's own words | Yes | Yes | Yes |
+| Your week at a glance: fitness, what the week is for and how your body is taking it | Yes | Yes | Yes |
+| Today's call: your plan stands, with an easier or harder swap when fatigue is off your normal | Yes | Yes | Yes |
 | Training calendar and workout builder | Yes | Yes | Yes |
 | Ride your workouts in Zwift or on a Garmin | Yes | Yes | Yes |
 | Ride indoors with your trainer, in CadenceIQ | Yes | Yes | Yes |
@@ -33,7 +33,6 @@ done (CIQ-165) and added to both.
 | A weekly email of parts to replace | Yes | Yes | Yes |
 | Social: groups, events and the group feed | Yes | Yes | Yes |
 | Ask the AI coach · questions a month | 3 | 100 | 150 |
-| The morning's call worded by the AI coach | — | Yes | Yes |
 | A written review of every week | — | Yes | Yes |
 | AI reads any plan file, or builds your plan · plans a season | — | 2 | Unlimited |
 | What the coach remembers about you | — | Yes | Yes |
@@ -93,15 +92,12 @@ Every ride's second-by-second detail is kept on every tier for as long as the ac
 again past 5,000 riders or 50 GB of recordings. If group workouts or riding a route's profile are
 built, the proposal is Base.
 
-### Listed today but no longer in the app
+### Rows changed with the new Overview (CIQ-258)
 
-The Overview was rebuilt (CIQ-234), and these rows in `FEATURES` (and the landing page's example of
-three choices) still describe the old one (CIQ-258):
-
-- **Readiness score, with the formula written out** (Free): the score is no longer shown.
-- **Today's choices and the coach's take** (Free): replaced by the today bar, which offers a swap
-  only when fatigue is off the rider's normal.
-- **The morning's call worded by the AI coach** (Base): the app no longer asks for it.
+The Overview was rebuilt (CIQ-234). The Free rows for the readiness score and for today's choices
+and the coach's take became **Your week at a glance** and **Today's call** (what the Overview does
+now), and the Base row for the morning's call worded by the AI coach was removed (owner,
+2026-12-23): the app no longer asks for it, so `/api/coach/story` is refused on every plan.
 
 ## AI allowances and models by tier (CIQ-160)
 
@@ -111,11 +107,11 @@ three choices) still describe the old one (CIQ-258):
   - Ask the AI coach: questions a **calendar month** (UTC): Free 3, Base 100, Peak 150.
   - AI plans (read a file, or build one): a **season**, counted since the rider's current season
     started, at most a year back (no season: the last year): Base 2, Peak no limit.
-  - The morning's wording and the weekly review have none: one a day, one a week.
+  - The weekly review has none: one a week.
   - A call that wrote nothing (it failed before Claude answered) isn't counted.
 - **At the limit** the route answers 429 `reason: 'allowance'` with when it comes back. The coach
   panel says so, shows the meter and which plan has more (Compare plans), and points to the
-  Overview's rules-written coach's take, which keeps working. Build my plan and Upload my plan say
+  Overview's today bar, which keeps working. Build my plan and Upload my plan say
   the same for AI plans; CadenceIQ's own Build my plan and Copy prompt still work.
 - **What the rider sees:** Settings → Your AI allowance (questions left this month, AI plans left
   this season, also while the coach is off) and the coach panel's meter (`AllowanceMeter.jsx`,
@@ -159,7 +155,7 @@ words say only what the app does today; a feature that isn't built stays `coming
 One check, two places, both reading `FEATURES` in `src/lib/tiers.js`:
 
 - **The server enforces it** (`server/tierGate.cjs`): `requireFeature(key)` sits in front of every
-  AI route (`/api/coach/ask` coachChat, `/api/coach/story` aiStory, `/api/coach/review`
+  AI route (`/api/coach/ask` coachChat, `/api/coach/story` aiStory (in no tier since CIQ-258, so refused), `/api/coach/review`
   weeklyReview, `/api/plan-ai/read` and `/build` aiPlans). It reads the rider's grants and
   `app_admins` with the service key; a tier without the feature gets 403 `{ code: 'tier', feature,
   needs }`, and a plan it can't read gets 503 (it never guesses Free or Peak). The overnight weekly
@@ -179,7 +175,6 @@ What's locked where:
 
 | Feature | Locked | Stays, on every plan |
 |---|---|---|
-| aiStory | the AI's wording is never asked for | the rules wording; a story already saved |
 | weeklyReview | Write this week's review | the week's numbers; reviews already written |
 | aiPlans | Build it for me, Let AI read it | Build my plan (CadenceIQ's own), Copy prompt, upload |
 | coachMemory | adding a fact | the list, deleting |
@@ -189,7 +184,7 @@ What's locked where:
 | garage (Free: 2) | Add bike and Restore at 2 bikes | bikes past the first 2, read-only, with their wear; Retire |
 | analytics (Free: 90 days) | the 6M and 1Y ranges | 4W, 12W and the Journal's last 90 days; every ride stays saved |
 
-Nothing inside the readiness score, today's choices, time off or anything about safety is ever locked.
+Nothing inside the readiness score, today's call, time off or anything about safety is ever locked.
 
 ## Beta testers (CIQ-159)
 

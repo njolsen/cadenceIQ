@@ -121,8 +121,8 @@ export const PRICES = {
 // `stories` = where it was built. A new feature is placed here when its story is done (CIQ-165).
 export const FEATURES = [
   // Free: train on your own. Nothing here calls AI except the 3 questions.
-  { key: 'readiness', name: 'Readiness score, with the formula written out', tier: 'free', stories: ['CIQ-122', 'CIQ-124'] },
-  { key: 'todayChoices', name: "Today's choices and the coach's take, in CadenceIQ's own words", tier: 'free', stories: ['CIQ-83'] },
+  { key: 'overview', name: 'Your week at a glance: fitness, what the week is for and how your body is taking it', tier: 'free', stories: ['CIQ-234', 'CIQ-235', 'CIQ-236', 'CIQ-237', 'CIQ-238', 'CIQ-239', 'CIQ-240'] },
+  { key: 'todayCall', name: "Today's call: your plan stands, with an easier or harder swap when fatigue is off your normal", tier: 'free', stories: ['CIQ-241'] },
   { key: 'calendar', name: 'Training calendar and workout builder', tier: 'free', stories: ['CIQ-9'] },
   { key: 'workoutExport', name: 'Ride your workouts in Zwift or on a Garmin', tier: 'free', stories: ['CIQ-24', 'CIQ-25'] },
   // Owner 2026-12-23 (CIQ-206): no AI on a Free rider's indoor rides (server/coachData.cjs); a
@@ -140,7 +140,6 @@ export const FEATURES = [
   { key: 'social', name: 'Social: groups, events and the group feed', tier: 'free', stories: ['CIQ-55', 'CIQ-194'] },
   { key: 'coachChat', name: 'Ask the AI coach', blurb: 'Ask the coach about your training, from your own numbers.', tier: 'free', ai: true, limit: { free: 3, base: 100, peak: 150 }, per: 'questions a month', stories: ['CIQ-72'] },
   // Base: your coach every morning.
-  { key: 'aiStory', name: "The morning's call worded by the AI coach", blurb: 'The AI coach writes your morning in a short paragraph, from the same numbers the score uses.', tier: 'base', ai: true, stories: ['CIQ-71'] },
   { key: 'weeklyReview', name: 'A written review of every week', blurb: 'Every finished week, the coach writes what went well, what to watch and what next week needs.', tier: 'base', ai: true, stories: ['CIQ-74', 'CIQ-154'] },
   { key: 'aiPlans', name: 'AI reads any plan file, or builds your plan', blurb: 'Send any plan file to the AI to put it in the CadenceIQ format, or have it build a plan from your answers.', tier: 'base', ai: true, limit: { free: 0, base: 2, peak: null }, per: 'plans a season', stories: ['CIQ-88', 'CIQ-93'] },
   { key: 'coachMemory', name: 'What the coach remembers about you', blurb: "Tell the coach what to keep in mind: an old injury, the days you can't ride, how you like to train.", tier: 'base', stories: ['CIQ-73'] },
