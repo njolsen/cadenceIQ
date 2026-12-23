@@ -4,6 +4,7 @@
 import { gzipSync } from 'node:zlib'
 import { strToU8, zipSync } from 'fflate'
 import { test as base, expect } from '@playwright/test'
+import { routeFromPoints } from '../src/lib/groupRoute.js'
 import { ME, SUPABASE, grantRoute, mockApi, mockSupabase, sessionScript } from './mock.js'
 
 const test = base.extend({
@@ -740,6 +741,38 @@ test.describe('signed in', () => {
     await expect(ride.getByText('Big day out')).toBeVisible()
     await page.getByRole('button', { name: 'Back to the feed' }).click()
     await expect(page.getByRole('tab', { name: 'Feed' })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  // CIQ-251: the poster of a group ride sees its route and marks a segment that scores.
+  test('Social: a group ride and its segments', async ({ page }) => {
+    const gid = '44444444-4444-4444-8444-444444444444'
+    // Due north, up for 2 km, then down.
+    const points = Array.from({ length: 41 }, (_, i) => ({ lat: 40 + i * 0.001, lon: -111, ele: i <= 20 ? 1500 + i * 5 : 1600 - (i - 20) * 10 }))
+    const route = routeFromPoints(points)
+    const segment = { id: 's1', user_id: ME, name: 'The wall', start_m: 400, end_m: 1600, line: route.line, grade: 4.5 }
+    const serve = (table, rows) => page.route(`${SUPABASE}/rest/v1/${table}?**`, r => (r.request().method() === 'GET' ? r.fulfill({ json: rows }) : r.fallback()))
+    await serve('groups', [{ id: gid, user_id: ME, name: 'Tuesday crew', description: null, invite_code: '0123456789ab', created_at: '2026-12-01T00:00:00Z' }])
+    await serve('group_members', [{ group_id: gid, role: 'owner', share_races: false, share_rides: false }])
+    await serve('group_events', [{ id: 'e1', group_id: gid, user_id: ME, title: 'Saturday hills', kind: 'ride', starts_at: new Date(Date.now() + 2 * 86400e3).toISOString(),
+      location: null, details: null, url: null, created_at: '2026-12-01T00:00:00Z', route_id: 'r1', group_event_segments: [{ segment_id: 's1' }] }])
+    await page.route(`${SUPABASE}/rest/v1/rpc/group_roster`, r => r.fulfill({ json: [{ user_id: ME, first_name: 'Test', last_initial: 'R', avatar_url: null, role: 'owner' }] }))
+    await serve('group_routes', [{ id: 'r1', group_id: gid, user_id: ME, name: 'Canyon loop', line: route.line, elevations: route.elevations,
+      length_m: route.lengthM, climb_m: route.climbM, created_at: '2026-12-01T00:00:00Z', group_segments: [segment] }])
+
+    await page.goto('/social')
+    await page.getByRole('tab', { name: 'Events' }).click()
+    await page.getByRole('button', { name: 'Route · 1 scoring segment' }).click()
+    await expect(page.getByRole('list', { name: 'Scoring segments' }).getByText('The wall')).toBeVisible()
+    await page.getByRole('button', { name: 'New segment' }).click()
+    await page.getByLabel('Segment name').fill('The drop')
+    await page.getByRole('slider', { name: 'Start' }).fill('2500')
+    await page.getByRole('slider', { name: 'Finish' }).fill('3500')
+    await expect(page.getByText(/goes downhill/)).toBeVisible()
+    await page.getByRole('slider', { name: 'Start' }).fill('200')
+    await page.getByRole('slider', { name: 'Finish' }).fill('1800')
+    await expect(page.getByText(/goes downhill/)).toHaveCount(0)
+    await page.getByRole('button', { name: 'Save segment' }).click()
+    await expect(page.getByRole('button', { name: 'New segment' })).toBeVisible()
   })
 
   // CIQ-253: a friend link offers to send a request; requests waiting show on the tab.

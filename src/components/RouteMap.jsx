@@ -13,11 +13,15 @@ const token = name => getComputedStyle(document.documentElement).getPropertyValu
 // The route on a map (CIQ-247). Loaded only when a ride with a route is opened (RouteMapBox.jsx),
 // so MapLibre isn't in the app's main bundle. points: a whole route, with its start and finish;
 // or pieces: a shared one, cut near its ends. marker: a [lat, lon] on it (CIQ-248).
+// highlight: [[lat, lon]], a part of the route to mark; onPick([lat, lon]): a tap (CIQ-251).
 // onFail(): the map's style couldn't be loaded.
-export default function RouteMap({ points, pieces, marker, onFail }) {
+export default function RouteMap({ points, pieces, marker, highlight, onPick, onFail }) {
   const box = useRef(null)
   const map = useRef(null)
   const [ready, setReady] = useState(false)
+  const pick = useRef(onPick)
+
+  useEffect(() => { pick.current = onPick }, [onPick])
 
   useEffect(() => {
     const lines = (pieces ?? [points]).map(p => p.map(([lat, lon]) => [lon, lat]))
@@ -55,6 +59,8 @@ export default function RouteMap({ points, pieces, marker, onFail }) {
           'circle-color': ['case', ['==', ['get', 'end'], 0], token('--color-surface'), token('--color-navy')],
         },
       })
+      m.addSource('part', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
+      m.addLayer({ id: 'part', type: 'line', source: 'part', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': token('--color-navy'), 'line-width': 5 } })
       m.addSource('at', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
       m.addLayer({
         id: 'at', type: 'circle', source: 'at',
@@ -63,6 +69,7 @@ export default function RouteMap({ points, pieces, marker, onFail }) {
       map.current = m
       setReady(true)
     })
+    m.on('click', e => pick.current?.([e.lngLat.lat, e.lngLat.lng]))
     return () => { map.current = null; m.remove() }
   }, [points, pieces, onFail])
 
@@ -72,6 +79,15 @@ export default function RouteMap({ points, pieces, marker, onFail }) {
       features: marker ? [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [marker[1], marker[0]] } }] : [],
     })
   }, [marker, ready])
+
+  useEffect(() => {
+    map.current?.getSource('part')?.setData({
+      type: 'FeatureCollection',
+      features: highlight?.length > 1
+        ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: highlight.map(([lat, lon]) => [lon, lat]) } }]
+        : [],
+    })
+  }, [highlight, ready])
 
   return <div ref={box} className="w-full h-full" data-testid="route-map" data-ready={ready || undefined} />
 }

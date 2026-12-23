@@ -13,7 +13,8 @@ class MapBoundary extends Component {
 
 // A route on a map, or drawn on its own while the map loads and when it can't (CIQ-247).
 // points: one whole route; or pieces: a shared one, cut near its ends. marker: [lat, lon].
-export default function RouteMapBox({ points, pieces, marker, className = 'h-48' }) {
+// highlight: a part of it to mark; onPick([lat, lon]): the map was tapped (CIQ-251).
+export default function RouteMapBox({ points, pieces, marker, highlight, onPick, className = 'h-48' }) {
   const [failed, setFailed] = useState(false)
   const [RouteMap, setRouteMap] = useState(loadMap)
   const onFail = useCallback(() => setFailed(true), [])
@@ -23,14 +24,14 @@ export default function RouteMapBox({ points, pieces, marker, className = 'h-48'
     setFailed(false)
   }
 
-  const line = <RouteLine points={points} pieces={pieces} />
+  const line = <RouteLine points={points} pieces={pieces} highlight={highlight} />
   return (
     <div>
       <div className={`${className} rounded overflow-hidden`} style={{ border: 'var(--border)' }}>
         {failed ? line : (
           <MapBoundary onFail={onFail}>
             <Suspense fallback={line}>
-              <RouteMap points={points} pieces={pieces} marker={marker} onFail={onFail} />
+              <RouteMap points={points} pieces={pieces} marker={marker} highlight={highlight} onPick={onPick} onFail={onFail} />
             </Suspense>
           </MapBoundary>
         )}

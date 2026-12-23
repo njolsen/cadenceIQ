@@ -50,6 +50,10 @@ export const EXPORT_TABLES = [
   { table: 'group_members', order: ['group_id'] },
   { table: 'group_events', order: ['id'] },
   { table: 'group_event_rsvps', order: ['event_id'] },
+  // Group rides (CIQ-251): routes and segments the rider added, and the scoring picks.
+  { table: 'group_routes', order: ['id'] },
+  { table: 'group_segments', order: ['id'] },
+  { table: 'group_event_segments', order: ['event_id', 'segment_id'] },
   // The feed's reactions the rider gave (CIQ-194).
   { table: 'group_feed_reactions', order: ['group_id', 'item_key'] },
   // Friends (CIQ-253): requests both ways, riders the rider blocked, their invite code.
