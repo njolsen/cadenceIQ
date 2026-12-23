@@ -128,6 +128,34 @@ test.describe('signed in', () => {
     await expect(checkIn.getByRole('button', { name: /Schedule/ })).toBeVisible()
   })
 
+  // CIQ-266: Sick offers time off; the rider sets the days, the plan adjusts, and the days can
+  // be changed later on the time-off card.
+  test('sick: set the days off and change them', async ({ page }) => {
+    await page.goto('/athlete')
+    const checkIn = page.getByTestId('today-section').getByRole('region', { name: 'How you are today' })
+    await checkIn.getByRole('group', { name: 'Illness' }).getByRole('button', { name: 'Sick', exact: true }).click()
+    const ask = checkIn.getByRole('group', { name: 'Sick: need time off?' })
+    await expect(ask).toBeVisible()
+    await expect(ask.getByRole('spinbutton', { name: 'Days off' })).toHaveValue('3')
+    await ask.getByRole('button', { name: 'One day more' }).click()
+    await expect(ask.getByRole('spinbutton', { name: 'Days off' })).toHaveValue('4')
+    await ask.getByRole('button', { name: 'Help me estimate' }).click()
+    await ask.getByRole('group', { name: 'Fever?' }).getByRole('button', { name: 'Yes' }).click()
+    await ask.getByRole('button', { name: 'Use this estimate' }).click()
+    await expect(ask.getByRole('spinbutton', { name: 'Days off' })).toHaveValue('7')
+    await ask.getByRole('button', { name: 'Adjust my plan' }).click()
+    await expect(checkIn.getByLabel('Sick: time off')).toContainText('no training through')
+    await expect(checkIn.getByLabel('Sick: time off')).toContainText('(7 days)')
+    const card = page.getByRole('region', { name: 'Time off: illness' })
+    await expect(card).toBeVisible()
+    await expect(card.getByRole('spinbutton', { name: 'Days off' })).toHaveValue('7')
+    await card.getByRole('button', { name: 'One day fewer' }).click()
+    await expect(card.getByRole('spinbutton', { name: 'Days off' })).toHaveValue('6')
+    await expect(checkIn.getByLabel('Sick: time off')).toContainText('(6 days)')
+    await card.getByRole('button', { name: 'Easy riding only' }).click()
+    await expect(checkIn.getByLabel('Sick: time off')).toContainText('easy riding only')
+  })
+
   // CIQ-242: the Overview with and without each source. Each card and the stage has its own
   // empty state with one step; nothing is blank and nothing asks twice for what's connected.
   test.describe('Overview by what is connected', () => {

@@ -76,9 +76,66 @@ export function timeOffRecord(kind, answers, from) {
   return est ? { kind, answers: cleanAnswers(kind, answers), ...est, from } : null
 }
 
-// The patch for a new level: below the most severe, that item's time off goes.
+// ── The rider's own days (CIQ-266). These levels offer Need time off?, with a days counter
+// the rider sets; the questions above only help fill it in.
+export const TIME_OFF_LEVELS = { illness: ['sick', 'severe'], injury: ['minor', 'severe'], stress: ['severe'] }
+export const offersTimeOff = (kind, level) => (TIME_OFF_LEVELS[kind] ?? []).includes(level)
+// The most days one time off can be set to.
+export const MAX_DAYS = 42
+export const clampDays = n => Math.min(MAX_DAYS, Math.max(1, Math.round(Number(n) || 1)))
+// Before any answer: the lighter levels start smaller than the cautious estimate.
+export const LIGHT_START = { illness: { days: ILLNESS_DAYS.aboveNeck, mode: 'off' }, injury: { days: INJURY_DAYS.easyOnly, mode: 'easy' } }
+
+// What the counter starts at: the estimate from the answers, else a start for the level.
+export function suggestTimeOff(kind, level, answers = {}) {
+  const asked = Object.keys(cleanAnswers(kind, answers)).length > 0
+  if (!asked && !isSevere(kind, level) && LIGHT_START[kind]) return { ...LIGHT_START[kind] }
+  const est = estimateTimeOff(kind, answers)
+  return est && { days: est.days, mode: est.mode }
+}
+
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`
+export const chosenReason = (days, mode) => `You set ${plural(days, 'day')} ${mode === 'easy' ? 'of easy riding only' : 'off training'}.`
+
+// The patch saving the rider's days and mode for one item, from `from`. Answers given are kept
+// with it; Undo and race decisions stay; a new count starts the end afresh.
+export function chosenPatch(day, kind, { days, mode, answers }, from) {
+  const was = day?.timeOff?.[kind]
+  const n = clampDays(days)
+  const m = mode === 'easy' ? 'easy' : 'off'
+  const rec = { kind, answers: cleanAnswers(kind, answers ?? was?.answers), days: n, mode: m, reason: chosenReason(n, m), from, chosen: true }
+  for (const k of ['undone', 'races']) if (was?.[k] != null) rec[k] = was[k]
+  return { timeOff: { ...(day?.timeOff ?? {}), [kind]: rec } }
+}
+
+// No time off for this item: kept, so the question doesn't come back today.
+export function declinePatch(day, kind, from) {
+  return { timeOff: { ...(day?.timeOff ?? {}), [kind]: { kind, declined: true, from } } }
+}
+
+// Changing a saved time off later (the Overview's time-off card): the days count from its start.
+// The end can't be set before yesterday (today is then the first day back).
+export function fewestDays(record, today) {
+  return Math.max(1, Math.round((new Date(`${today}T12:00:00`) - new Date(`${record.from}T12:00:00`)) / 864e5))
+}
+export function withDays(record, days, today) {
+  const n = Math.max(today ? fewestDays(record, today) : 1, clampDays(days))
+  const { endsOn: _endsOn, ...rest } = record
+  return { ...rest, days: n, reason: chosenReason(n, record.mode), chosen: true }
+}
+export function withMode(record, mode) {
+  const m = mode === 'easy' ? 'easy' : 'off'
+  return { ...record, mode: m, reason: chosenReason(totalDays(record), m), chosen: true }
+}
+// How many days the time off runs now (the morning check-ins can have moved its end).
+export function totalDays(record) {
+  const end = timeOffEnd(record)
+  return end ? Math.round((new Date(`${end}T12:00:00`) - new Date(`${record.from}T12:00:00`)) / 864e5) + 1 : record.days
+}
+
+// The patch for a new level: a level that offers time off keeps it; below that, it goes.
 export function levelPatch(day, kind, level) {
-  if (isSevere(kind, level)) return { [kind]: level }
+  if (offersTimeOff(kind, level)) return { [kind]: level }
   const rest = Object.fromEntries(Object.entries(day?.timeOff ?? {}).filter(([k]) => k !== kind))
   return { [kind]: level, timeOff: Object.keys(rest).length ? rest : null }
 }
@@ -141,4 +198,4 @@ export function needsCheckIn(record, today) {
   return Boolean(end && today > record.from && today <= shift(end, 1) && !record.checks?.[today])
 }
 
-export const NOT_MEDICAL = 'A rule of thumb, not medical advice. Change your answers as things change.'
+export const NOT_MEDICAL = 'A rule of thumb, not medical advice. Change the days as things change.'
