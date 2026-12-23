@@ -48,7 +48,12 @@ describe('connectionRows', () => {
     expect(loading.zwift.state).toBe('checking')
     expect(loading.upload.state).toBe('available')
     expect(loading.garmin.state).toBe('checking')
-    expect(loading.wahoo.state).toBe('soon')
+    expect(loading.wahoo.state).toBe('checking')
+    // Wahoo (CIQ-149): a bike computer with its own login; Sync now while connected.
+    expect(byKey(connectionRows({ wahoo: { connected: false, configured: false } })).wahoo.state).toBe('not_set_up')
+    const wahoo = byKey(connectionRows({ wahoo: { connected: true, configured: true, name: null, connectedAt: '2026-12-20T10:00:00Z' } })).wahoo
+    expect(wahoo).toMatchObject({ state: 'connected', canDisconnect: true, detail: 'New rides arrive when your Wahoo uploads' })
+    expect(wahoo.leaving).toMatch(/deletes the rides it saved from Wahoo/)
 
     const rows = byKey(connectionRows({ strava: notConnected, whoop: { connected: false, configured: false }, google: null, zwift: { hosted: true } }))
     expect(rows.strava).toMatchObject({ state: 'available', canConnect: true, line: 'Not connected' })

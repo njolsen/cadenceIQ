@@ -1262,6 +1262,21 @@ test.describe('signed in', () => {
     await expect(view.getByText("Rides under 1 minute of pedaling aren't saved.")).toBeVisible()
   })
 
+  // CIQ-149: Wahoo, connected: Sync now asks the server for new rides, Disconnect says what goes.
+  test('Settings: Wahoo connected, Sync now and Disconnect', async ({ page }) => {
+    let synced = 0
+    await page.route('**/api/wahoo/status', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ connected: true, configured: true, name: null, connectedAt: '2026-12-20T10:00:00Z' }) }))
+    await page.route('**/api/wahoo/sync', route => { synced++; return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ connected: true, saved: 0 }) }) })
+    await page.goto('/athlete?settings=connections')
+    const row = page.getByRole('listitem').filter({ has: page.getByText('Rides direct from your Wahoo', { exact: false }).or(page.getByText('Every ride from your Wahoo', { exact: false })) }).first()
+    await expect(row.getByText('Connected · since', { exact: false })).toBeVisible()
+    await expect(row.getByText('New rides arrive when your Wahoo uploads')).toBeVisible()
+    await row.getByRole('button', { name: 'Sync now' }).click()
+    await expect.poll(() => synced).toBe(1)
+    await row.getByRole('button', { name: 'Disconnect' }).click()
+    await expect(row.getByText('deletes the rides it saved from Wahoo', { exact: false })).toBeVisible()
+  })
+
   // CIQ-190: a rider (ME is not in app_admins) sees no owner card once the check has answered.
   test('Settings: no admin cards for a rider', async ({ page }) => {
     const checked = page.waitForResponse(r => r.url().includes('/rest/v1/app_admins'))

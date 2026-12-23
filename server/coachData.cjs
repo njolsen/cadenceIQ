@@ -10,7 +10,8 @@
 // aren't merged with their Strava copies, so no field is borrowed from one. Garmin and Zwift
 // rides that reach us only through Strava are Strava's too and are left out. Rides from
 // Garmin Connect (source 'garmin') are left out the same way: the owner's Garmin app says Garmin
-// data never goes to AI (CIQ-39).
+// data never goes to AI (CIQ-39). Wahoo rides (source 'wahoo', CIQ-149) are left out too until
+// the owner has read Wahoo's API agreement.
 //
 // Whoop (owner's decision 2026-12-17, CIQ-40): WHOOP's API terms bar using WHOOP Data to
 // create, develop, test, train, fine-tune or improve AI models. Reading a rider's own Whoop days
@@ -37,7 +38,7 @@ const RIDE_COLUMNS = 'source, sport, sport_type, start_time, date, moving_time_s
   'avg_cadence, avg_hr, max_hr, avg_power, normalized_power, strain, trainer'
 
 // Rows a lookup may pass on: never one from Strava or Garmin, whatever the query returned.
-const NO_AI_SOURCES = ['strava', 'garmin'] // Strava's terms; Garmin's: never to AI (CIQ-39)
+const NO_AI_SOURCES = ['strava', 'garmin', 'wahoo'] // Strava's terms; Garmin's: never to AI (CIQ-39); Wahoo's not yet read (CIQ-149)
 const withoutStrava = rows => rows.filter(r => !NO_AI_SOURCES.includes(r.source))
 const NO_AI_HEALTH = ['oura'] // Oura's API agreement: never to AI (CIQ-170)
 
@@ -82,7 +83,7 @@ async function profile(db, userId) {
 // CIQ-154): their workouts are dropped and the strain they lent a ride is blanked.
 async function ridesBetween(db, userId, start, end, columns = RIDE_COLUMNS, noAiHealth = []) {
   const rows = withoutStrava(await readAll(() => db.from('activities').select(columns)
-    .eq('user_id', userId).neq('source', 'strava').neq('source', 'garmin').gte('date', start).lte('date', end).order('start_time')))
+    .eq('user_id', userId).neq('source', 'strava').neq('source', 'garmin').neq('source', 'wahoo').gte('date', start).lte('date', end).order('start_time')))
   if (!noAiHealth.length) return rows
   return rows.filter(r => !noAiHealth.includes(r.source)).map(r => (noAiHealth.includes('whoop') ? { ...r, strain: null } : r))
 }

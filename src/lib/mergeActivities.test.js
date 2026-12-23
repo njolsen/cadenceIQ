@@ -39,6 +39,16 @@ describe('mergeActivities', () => {
     expect(out[0].sources).toEqual(['garmin', 'strava'])
   })
 
+  it('a Wahoo ride is the record outdoors, over its Strava copy, and ends Strava-only outdoor rides after it (CIQ-149)', () => {
+    const wa = { ...ga, id: 'wahoo_1', source: 'wahoo', avg_power: 205, device: 'Wahoo' }
+    const out = mergeActivities([st, wa])
+    expect(out).toHaveLength(1)
+    expect(out[0]).toMatchObject({ id: 'wahoo_1', source: 'wahoo' })
+    expect(out[0].sources).toEqual(['wahoo', 'strava'])
+    const later = { ...st, id: 'strava_later', date: '2026-12-05', start_time: '2026-12-05T12:00:00Z' }
+    expect(mergeActivities([wa, later]).map(r => r.id)).toEqual(['wahoo_1'])
+  })
+
   it('a Whoop workout only lends a ride its calories and strain, never its heart rate (CIQ-120)', () => {
     const [r] = mergeActivities([wh, { ...ga, heart_rate: 0, calories: 650 }])
     expect(r).toMatchObject({ source: 'garmin', strain: 12.3, calories: 700, heart_rate: 0 })

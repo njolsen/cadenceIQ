@@ -36,6 +36,7 @@ Supabase key with that prefix is the publishable one.
 | `SUPABASE_SECRET_KEY` | Supabase → API Keys → **Secret** key | API only: never a `VITE_` variable |
 | `WHOOP_CLIENT_ID`, `WHOOP_CLIENT_SECRET` | developer.whoop.com app | API |
 | `WHOOP_REDIRECT_URI` | `https://<your-domain>/auth/whoop/callback` | API |
+| `WAHOO_CLIENT_ID`, `WAHOO_CLIENT_SECRET`, `WAHOO_REDIRECT_URI`, `WAHOO_WEBHOOK_TOKEN` | the Wahoo Cloud API app (CIQ-149, see Wahoo below); redirect `https://<your-domain>/auth/wahoo/callback`; the webhook token is a random value you make | API (the client ID and secret also Actions) |
 | `OURA_CLIENT_ID`, `OURA_CLIENT_SECRET`, `OURA_REDIRECT_URI` | the Oura API app (CIQ-170, see Oura Ring below); redirect `https://<your-domain>/auth/oura/callback` | API |
 | `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` | strava.com/settings/api | API |
 | `STRAVA_REDIRECT_URI` | `https://<your-domain>/auth/strava/callback` | API |
@@ -234,6 +235,39 @@ nonce cookie, nothing stored), `server/garminPush.cjs` (the pushes; the address 
 derived from `OAUTH_STATE_SECRET`, so changing that secret changes the addresses: re-enter them).
 Disconnect and Delete my account deregister the rider at Garmin, then delete their Garmin rides
 and tokens. Rides show "Garmin <device model>" under the title (Garmin's brand rules).
+
+## Wahoo (CIQ-149)
+
+Wahoo's Cloud API is free. A new app starts in **Sandbox** (25 calls in 5 minutes, 100 an hour,
+250 a day for the whole app) until Wahoo reviews it for Production (200 / 1000 / 5000).
+
+1. **Apply** at developers.wahooligan.com (signed in with a Wahoo account) and create an app:
+   name "CadenceIQ", the privacy and terms links (`https://<your-domain>/privacy`, `/terms`),
+   Redirect URI `https://<your-domain>/auth/wahoo/callback` (and
+   `http://localhost:3001/auth/wahoo/callback` for local work), as a confidential app. Scopes:
+   **user_read, workouts_read, offline_data** only.
+2. **Read the API agreement and terms** in the portal and write down in `docs/security.md`
+   (section 7, the Wahoo row) what they say about AI, sharing, keeping data and attribution.
+   Until then Wahoo rides stay out of the AI coach and the ride feed.
+3. **Webhook:** make a random token (`openssl rand -hex 32`, on your own computer). In the app's
+   settings turn the webhook on with URL `https://<your-domain>/api/wahoo/webhook` and that token.
+4. Put the client ID and secret into Vercel (Production, **Sensitive** for the secret) as
+   `WAHOO_CLIENT_ID` / `WAHOO_CLIENT_SECRET`, plus `WAHOO_REDIRECT_URI` =
+   `https://<your-domain>/auth/wahoo/callback` and `WAHOO_WEBHOOK_TOKEN` = the token; the ID and
+   secret as **Actions secrets** too, for the nightly sync; locally in `.env`. Never in chat, the
+   repo or a `VITE_` variable. Redeploy.
+5. Settings → Connections → **Connect** on Wahoo. The first sync saves the last 90 days.
+6. Log steps 1–4 in `docs/security.md` section 8, then ask Wahoo for Production before the beta.
+
+How it works: `server/wahoo.cjs` (OAuth 2.0, rotating refresh tokens kept in
+`integration_tokens` like Garmin's, refreshed only right before a call; `account_id` = Wahoo's
+user id). Wahoo POSTs each new workout summary to `/api/wahoo/webhook` (`server/wahooWebhook.cjs`):
+calls without the token are refused, and the workout is read back from Wahoo as the rider before
+it's saved, with its .fit file for best efforts, the route and charts. Sync now and the nightly
+job read the workouts list for anything missed. Rides are `activities` with `source = 'wahoo'`,
+the outdoor record like Garmin's (`mergeActivities.js`). Disconnect revokes at Wahoo
+(`DELETE /v1/permissions`) and deletes the Wahoo rides and tokens. Workouts other apps send to
+Wahoo aren't shared by Wahoo (since April 2025).
 
 ## Oura Ring (CIQ-170)
 

@@ -9,7 +9,7 @@
 // source are never merged: those are separate rides.
 //
 // One source of truth per kind of data (CIQ-120), so sources never overlap:
-//   - outdoor rides: the device that recorded them (Garmin; Wahoo later), or a file the rider uploaded;
+//   - outdoor rides: the device that recorded them (Garmin or Wahoo, CIQ-149), or a file the rider uploaded;
 //   - indoor rides: a ride recorded in CadenceIQ itself (CIQ-200: it held the trainer, so it's the
 //     record ahead of any copy also sent to Garmin, Strava or a platform), else the indoor platform (Zwift, MyWhoosh, Rouvy: lib/indoorPlatforms.js, CIQ-172),
 //     whichever copy names it (Zwift's folder or a .fit upload, then Garmin, then Strava); a Garmin
@@ -27,12 +27,12 @@ const START_WINDOW_MS = 15 * 60 * 1000
 const MIN_OVERLAP     = 0.6   // share of the longer activity's duration
 
 export const WEARABLES = ['whoop']
-const OUTDOOR_DEVICES  = ['garmin']
+const OUTDOOR_DEVICES  = ['garmin', 'wahoo']
 // Which copy of a ride is the record, by kind of ride.
-const OUTDOOR_ORDER = ['garmin', 'upload', 'zwift', 'strava']
-const INDOOR_ORDER  = ['zwift', 'strava', 'upload', 'garmin']
+const OUTDOOR_ORDER = ['garmin', 'wahoo', 'upload', 'zwift', 'strava']
+const INDOOR_ORDER  = ['zwift', 'strava', 'upload', 'garmin', 'wahoo']
 // Among the copies that name the indoor platform (CIQ-172): Strava last, since it's only a carrier.
-const PLATFORM_ORDER = ['zwift', 'upload', 'garmin', 'strava']
+const PLATFORM_ORDER = ['zwift', 'upload', 'garmin', 'wahoo', 'strava']
 
 // Ride fields the record takes from another ride source when it has none of its own.
 const FILL_FIELDS = ['heart_rate', 'max_hr', 'distance_mi', 'elevation_ft', 'cadence', 'device',

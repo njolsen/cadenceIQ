@@ -1,7 +1,8 @@
 # CIQ-14: pull new Strava rides and Whoop / Oura recovery into Supabase every morning.
 # Secrets (repo Settings → Secrets and variables → Actions): SUPABASE_URL, SUPABASE_SECRET_KEY,
 # WHOOP_CLIENT_ID, WHOOP_CLIENT_SECRET, STRAVA_CLIENT_ID, STRAVA_CLIENT_SECRET, OURA_CLIENT_ID,
-# OURA_CLIENT_SECRET (CIQ-170, once the Oura app exists), and
+# OURA_CLIENT_SECRET (CIQ-170, once the Oura app exists), WAHOO_CLIENT_ID, WAHOO_CLIENT_SECRET
+# (CIQ-149, once the Wahoo app exists), and
 # TOKEN_ENCRYPTION_KEY once tokens are encrypted (CIQ-29: the same key as the server's), and
 # ANTHROPIC_API_KEY (CIQ-154, optional: weekly reviews written overnight through the Batch API,
 # only while the coach is switched on; unset = skipped). REVIEW_MODEL is a repo variable if set.
@@ -45,6 +46,8 @@ jobs:
           STRAVA_CLIENT_SECRET: ${{ secrets.STRAVA_CLIENT_SECRET }}
           OURA_CLIENT_ID: ${{ secrets.OURA_CLIENT_ID }}
           OURA_CLIENT_SECRET: ${{ secrets.OURA_CLIENT_SECRET }}
+          WAHOO_CLIENT_ID: ${{ secrets.WAHOO_CLIENT_ID }}
+          WAHOO_CLIENT_SECRET: ${{ secrets.WAHOO_CLIENT_SECRET }}
           TOKEN_ENCRYPTION_KEY: ${{ secrets.TOKEN_ENCRYPTION_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           REVIEW_MODEL: ${{ vars.REVIEW_MODEL }}

@@ -8,13 +8,14 @@ import { getGarminStatus, connectGarmin, disconnectGarmin } from '../services/ga
 import { getZwiftStatus } from '../services/activitiesApi'
 import { getAppleStatus, createAppleKey, disconnectApple } from '../services/appleHealthApi'
 import { getOuraStatus, connectOura, disconnectOura } from '../services/ouraApi'
+import { getWahooStatus, connectWahoo, disconnectWahoo, syncWahooNow } from '../services/wahooApi'
 import { loadLastSyncs } from '../services/syncRunsApi'
 import { connectionRows } from '../lib/connections'
 
 // Every source's status for the Connections list (CIQ-94), with connect / disconnect.
 // Strava's comes from StravaContext (which also runs its import); the others are checked here.
 // A connect leaves the app for the provider's login; errors come back as `errors[key]`.
-const OAUTH_ERRORS = ['whoop', 'google', 'garmin', 'oura']
+const OAUTH_ERRORS = ['whoop', 'google', 'garmin', 'oura', 'wahoo']
 
 export function useConnections() {
   const { user } = useAuth()
@@ -27,6 +28,8 @@ export function useConnections() {
   const [garmin, setGarmin] = useState(undefined)
   const [apple, setApple] = useState(undefined)
   const [oura, setOura] = useState(undefined)
+  const [wahoo, setWahoo] = useState(undefined)
+  const [wahooSyncing, setWahooSyncing] = useState(false)
   const [appleKey, setAppleKey] = useState(null) // a new Apple Health key, shown once (CIQ-168)
   const [lastRuns, setLastRuns] = useState({})
   // A login that failed or was declined comes back as ?<provider>_error=…: show it on its row.
@@ -43,6 +46,15 @@ export function useConnections() {
     getGarminStatus().then(setGarmin).catch(() => setGarmin(null))
     getAppleStatus().then(setApple).catch(() => setApple(null))
     getOuraStatus().then(setOura).catch(() => setOura(null))
+    // Back from connecting Wahoo (?wahoo=connected): its last 90 days come in now, not overnight.
+    const wahooBack = new URLSearchParams(window.location.search).get('wahoo') === 'connected'
+    getWahooStatus().then(st => {
+      setWahoo(st)
+      if (wahooBack && st?.connected) {
+        setWahooSyncing(true)
+        syncWahooNow().catch(err => setErrors(e => ({ ...e, wahoo: err.message }))).finally(() => setWahooSyncing(false))
+      }
+    }).catch(() => setWahoo(null))
     const offWhoop = () => setWhoop(s => (s ? { ...s, connected: false, name: null, connectedAt: null } : s))
     const offGoogle = () => setGoogle(s => (s ? { ...s, connected: false, name: null } : s))
     window.addEventListener(WHOOP_DISCONNECTED, offWhoop)
@@ -56,17 +68,18 @@ export function useConnections() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     const found = OAUTH_ERRORS.filter(key => params.has(`${key}_error`))
-    const back = params.has('garmin') || params.has('oura')
+    const back = params.has('garmin') || params.has('oura') || params.has('wahoo')
     params.delete('garmin') // ?garmin=connected / ?oura=connected: the status above already shows it
     params.delete('oura')
+    params.delete('wahoo')
     for (const key of found) params.delete(`${key}_error`)
     if (!found.length && !back) return
     const rest = params.toString()
     window.history.replaceState({}, '', window.location.pathname + (rest ? `?${rest}` : ''))
   }, [])
 
-  const rows = useMemo(() => connectionRows({ strava: strava.status, whoop, google, zwift, garmin, apple, oura }, { stravaSync: strava.sync, lastRuns, stravaWaiting }),
-    [strava.status, strava.sync, whoop, google, zwift, garmin, apple, oura, lastRuns, stravaWaiting])
+  const rows = useMemo(() => connectionRows({ strava: strava.status, whoop, google, zwift, garmin, apple, oura, wahoo }, { stravaSync: strava.sync, lastRuns, stravaWaiting }),
+    [strava.status, strava.sync, whoop, google, zwift, garmin, apple, oura, wahoo, lastRuns, stravaWaiting])
 
   const fail = (key, err) => setErrors(e => ({ ...e, [key]: err.message }))
   const connect = useCallback(key => {
@@ -76,6 +89,7 @@ export function useConnections() {
     if (key === 'google') return connectGoogle().catch(err => fail(key, err))
     if (key === 'garmin') return connectGarmin().catch(err => fail(key, err))
     if (key === 'oura') return connectOura().catch(err => fail(key, err))
+    if (key === 'wahoo') return connectWahoo().catch(err => fail(key, err))
     // Apple Watch: a new key for the Shortcut, shown once; the old key stops working.
     if (key === 'apple') {
       return createAppleKey().then(k => {
@@ -94,6 +108,7 @@ export function useConnections() {
       if (key === 'google') await disconnectGoogle()
       if (key === 'garmin') { await disconnectGarmin(); setGarmin(g => (g ? { ...g, connected: false, connectedAt: null } : g)) }
       if (key === 'oura') { await disconnectOura(); setOura(o => (o ? { ...o, connected: false, connectedAt: null } : o)) }
+      if (key === 'wahoo') { await disconnectWahoo(); setWahoo(w => (w ? { ...w, connected: false, connectedAt: null } : w)) }
       if (key === 'apple') { await disconnectApple(); setAppleKey(null); setApple(a => (a ? { ...a, connected: false, connectedAt: null } : a)) }
       return true
     } catch (err) {
@@ -101,6 +116,13 @@ export function useConnections() {
       return false
     }
   }, [strava])
+
+  // Wahoo (CIQ-149): Sync now (the first sync after connecting is started with the status, above).
+  const runWahooSync = useCallback(async () => {
+    setErrors(e => ({ ...e, wahoo: null }))
+    setWahooSyncing(true)
+    try { await syncWahooNow() } catch (err) { fail('wahoo', err) } finally { setWahooSyncing(false) }
+  }, [])
 
   // Once connected, the rider is no longer waiting for room at Strava (CIQ-140).
   const stravaConnected = Boolean(strava.status?.connected)
@@ -121,5 +143,5 @@ export function useConnections() {
   }, [profile.onboarding, updateProfile])
 
   const stravaError = strava.sync.state === 'error' ? strava.sync.message : null
-  return { appleKey, hideAppleKey: () => setAppleKey(null), rows, errors: { ...errors, strava: errors.strava ?? stravaError }, connect, disconnect, notify, runStravaSync: strava.runSync, canSaveStrava: strava.canSave, stravaSyncing: strava.sync.state === 'syncing' }
+  return { appleKey, hideAppleKey: () => setAppleKey(null), rows, errors: { ...errors, strava: errors.strava ?? stravaError }, connect, disconnect, notify, runStravaSync: strava.runSync, canSaveStrava: strava.canSave, stravaSyncing: strava.sync.state === 'syncing', runWahooSync, wahooSyncing }
 }

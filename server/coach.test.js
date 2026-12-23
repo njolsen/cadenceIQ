@@ -73,6 +73,7 @@ function data() {
         ride(ME, 'strava', d(3), 200),                            // Strava's copy of the Zwift ride
         ride(ME, 'upload', d(1), 220),
         ride(ME, 'garmin', d(4), 380, { name: 'From Garmin' }), // Garmin Connect: never to AI (CIQ-39)
+        ride(ME, 'wahoo', d(5), 360, { name: 'From Wahoo' }), // Wahoo: not to AI until its terms are read (CIQ-149)
         ride(OTHER, 'zwift', d(1), 300),
       ],
       recovery_days: [{ user_id: ME, date: d(1), source: 'whoop', recovery_score: 70, hrv_ms: 80, resting_hr: 50, sleep_hours: '7.50', sleep_performance: 90, strain: '12.1' }],
@@ -348,12 +349,14 @@ describe('the lookups', () => {
       const text = (await runLookup(ctx(), name, range)).content
       expect(text).not.toMatch(/strava/i)
       expect(text).not.toMatch(/garmin/i)
+      expect(text).not.toMatch(/wahoo/i)
       expect(text).not.toContain('From Strava')
     }
     // Fitness counts the Zwift and upload rides only: no load on the Strava-only day.
     const fitness = await run('get_fitness', range)
     const byDate = Object.fromEntries(fitness.days.map(x => [x.date, x.tss]))
     expect(byDate[fixture.d(2)]).toBe(0)
+    expect(byDate[fixture.d(5)] ?? 0).toBe(0) // the Wahoo ride: no load (before the first counted ride)
     expect(byDate[fixture.d(3)]).toBe(64) // the Zwift ride at FTP 250: 1 h at IF 0.8
     expect(byDate[fixture.d(1)]).toBeGreaterThan(0)
   })
