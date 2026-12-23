@@ -55,6 +55,19 @@ function localStartDate(start, activity, timezone) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
+// Where an outdoor ride went, second by second (CIQ-252). → [{ t (Unix s), lat, lon }], empty
+// for a virtual ride (made-up places) or an unreadable file.
+async function fitPositions(buf) {
+  const data = isFitFile(buf) ? await parse(buf) : null
+  if (!data) return []
+  const { platformFromFit } = await loadPlatforms()
+  if (platformFromFit(data.file_ids?.[0]?.manufacturer) || /virtual/i.test(data.sessions?.[0]?.sub_sport || '')) return []
+  return (data.records || [])
+    .filter(r => r.timestamp instanceof Date && Number.isFinite(r.position_lat) && Number.isFinite(r.position_long))
+    .map(r => ({ t: r.timestamp.getTime() / 1000, lat: r.position_lat, lon: r.position_long }))
+    .sort((a, b) => a.t - b.t)
+}
+
 // Returns null for files that aren't a usable ride (unreadable, no session, under 5 minutes).
 async function rideFromFit(buf, { ftp, rideLoad, timezone }) {
   if (!isFitFile(buf)) return null
@@ -116,4 +129,4 @@ async function rideFromFit(buf, { ftp, rideLoad, timezone }) {
   }
 }
 
-module.exports = { rideFromFit, isFitFile }
+module.exports = { rideFromFit, isFitFile, fitPositions }

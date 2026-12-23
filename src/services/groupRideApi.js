@@ -1,4 +1,7 @@
+import { gzipSync } from 'fflate'
 import { supabase } from './supabase'
+import { apiFetch } from './apiFetch'
+import { loadEvents } from './socialApi'
 import { weeklyStarts } from '../lib/groupRoute'
 
 // A registered group ride (CIQ-251): a group event with a route and the segments that score.
@@ -112,4 +115,40 @@ export async function loadRideRoute(userId, rideId) {
   ])
   if (ride.error || sharing.error) throw fail('Couldn’t load that ride', ride.error ?? sharing.error)
   return { route: ride.data.route, series: ride.data.series, radiusM: sharing.data?.privacy_m ?? 500 }
+}
+
+// Group rides with scoring segments that started in the last `days`, newest first (CIQ-252).
+export async function loadRecentRides({ groupId, days = 30, before = new Date().toISOString() } = {}) {
+  const events = await loadEvents({ since: new Date(Date.now() - days * 86400000).toISOString(), groupId })
+  return events.filter(e => e.kind === 'ride' && e.segmentIds.length && e.startsAt < before).reverse()
+}
+
+export async function loadRideTimes(eventId) {
+  const { data, error } = await supabase.from('group_ride_times')
+    .select('segment_id, user_id, elapsed_s').eq('event_id', eventId)
+  if (error) throw fail('Couldn’t load the times', error)
+  return data.map(t => ({ segmentId: t.segment_id, userId: t.user_id, elapsedS: Number(t.elapsed_s) }))
+}
+
+// The rider's own ride file, read by the server for their segment times. → { timed, of }
+export async function addRideFile(eventId, file) {
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  const body = /\.gz$/i.test(file.name) ? bytes : gzipSync(bytes)
+  const r = await apiFetch(`/api/group-rides/${eventId}/times`, {
+    method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body,
+  })
+  const data = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error(data.error || 'Couldn’t send that file')
+  return data
+}
+
+export async function removeMyTimes(eventId, userId) {
+  const { error } = await supabase.from('group_ride_times').delete().eq('event_id', eventId).eq('user_id', userId)
+  if (error) throw fail('Couldn’t remove your times', error)
+}
+
+export async function setVoided(eventId, segmentId, voided) {
+  const { error } = await supabase.from('group_event_segments').update({ voided })
+    .eq('event_id', eventId).eq('segment_id', segmentId)
+  if (error) throw fail('Couldn’t change that segment', error)
 }

@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer'
 // CIQ-133: does every main screen open without an error? Runs at desktop and phone size
 // (playwright.config.js). A page error, or a console error other than a failed request
 // (the mock answers 503 for API calls it doesn't cover), fails the test.
@@ -773,6 +774,33 @@ test.describe('signed in', () => {
     await expect(page.getByText(/goes downhill/)).toHaveCount(0)
     await page.getByRole('button', { name: 'Save segment' }).click()
     await expect(page.getByRole('button', { name: 'New segment' })).toBeVisible()
+  })
+
+  test('Social: a finished group ride and its results', async ({ page }) => {
+    const gid = '44444444-4444-4444-8444-444444444444'
+    const route = routeFromPoints(Array.from({ length: 21 }, (_, i) => ({ lat: 40 + i * 0.001, lon: -111, ele: 1500 + i * 5 })))
+    const serve = (table, rows) => page.route(`${SUPABASE}/rest/v1/${table}?**`, r => (r.request().method() === 'GET' ? r.fulfill({ json: rows }) : r.fallback()))
+    await serve('groups', [{ id: gid, user_id: ME, name: 'Tuesday crew', description: null, invite_code: '0123456789ab', created_at: '2026-12-01T00:00:00Z' }])
+    await serve('group_members', [{ group_id: gid, role: 'owner', share_races: false, share_rides: false }])
+    await serve('group_events', [{ id: 'e1', group_id: gid, user_id: ME, title: 'Saturday hills', kind: 'ride', starts_at: new Date(Date.now() - 86400e3).toISOString(),
+      location: null, details: null, url: null, created_at: '2026-12-01T00:00:00Z', route_id: 'r1', group_event_segments: [{ segment_id: 's1', voided: false }] }])
+    await page.route(`${SUPABASE}/rest/v1/rpc/group_roster`, r => r.fulfill({ json: [
+      { user_id: ME, first_name: 'Test', last_initial: 'R', avatar_url: null, role: 'owner' },
+      { user_id: 'u2', first_name: 'Sam', last_initial: 'K', avatar_url: null, role: 'member' }] }))
+    await serve('group_routes', [{ id: 'r1', group_id: gid, user_id: ME, name: 'Canyon loop', line: route.line, elevations: route.elevations,
+      length_m: route.lengthM, climb_m: route.climbM, created_at: '2026-12-01T00:00:00Z',
+      group_segments: [{ id: 's1', user_id: ME, name: 'The wall', start_m: 400, end_m: 1600, line: route.line, grade: 4.5 }] }])
+    await serve('group_ride_times', [{ segment_id: 's1', user_id: ME, elapsed_s: '247.3' }, { segment_id: 's1', user_id: 'u2', elapsed_s: '251.0' }])
+    await page.route('**/api/group-rides/e1/times', r => r.fulfill({ json: { timed: 1, of: 1 } }))
+
+    await page.goto('/social')
+    await page.getByRole('button', { name: 'Results', exact: true }).click()
+    const standings = page.getByRole('table', { name: 'Standings' })
+    await expect(standings.getByRole('row').nth(1)).toContainText('You')
+    await expect(standings.getByRole('row').nth(1)).toContainText('+10')
+    await expect(page.getByRole('list', { name: 'Times on The wall' }).getByText('4:07.3')).toBeVisible()
+    await page.getByLabel('Your ride file').setInputFiles({ name: 'ride.fit', mimeType: 'application/octet-stream', buffer: Buffer.from('ride') })
+    await expect(page.getByText('Timed on 1 of 1 segment.')).toBeVisible()
   })
 
   // CIQ-253: a friend link offers to send a request; requests waiting show on the tab.

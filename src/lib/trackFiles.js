@@ -97,6 +97,17 @@ export function localDate(ms, timezone) {
   }
 }
 
+// Where the rider was, second by second, for timing a group ride's segments (CIQ-252).
+// → [{ t (Unix s), lat, lon }], empty for a virtual ride (made-up places) or no file.
+export function trackPositions(text) {
+  const kind = trackKind(text)
+  if (!kind || /virtual/i.test(String(text).match(kind === 'gpx' ? /<trk\b[\s\S]*?<trkseg/i : /<Activity\b[^>]*>/i)?.[0] ?? '')) return []
+  return (kind === 'gpx' ? gpxPoints(String(text)) : tcxPoints(String(text)))
+    .filter(p => Number.isFinite(p.t) && Number.isFinite(p.lat) && Number.isFinite(p.lon))
+    .map(({ t, lat, lon }) => ({ t, lat, lon }))
+    .sort((a, b) => a.t - b.t)
+}
+
 // The file's text → its summary, or null when it isn't a usable ride (no times, under 5 minutes).
 // → { sport, virtual, start (ms), movingSeconds, distanceM, climbM, hr, maxHr, cadence, avgPower,
 //     normalizedPower, efforts, route }
