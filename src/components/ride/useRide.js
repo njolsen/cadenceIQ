@@ -5,6 +5,8 @@ import { addZoneSecond } from '../../lib/ride/rideZones'
 import { changeStep, insertAfter, layoutSteps, removeStep, repeatInterval } from '../../lib/ride/editSteps'
 import { addEffortSecond } from '../../lib/cpTest'
 import { addSecond, backTo, pedaling, clampBias, clampHold, combine, emptyStats, RIDE, rideLength, rideSteps, ergWatts, skipTo, stepAt, targetWatts } from '../../lib/ride/ride'
+import { calibrating as isCalibrating } from '../../lib/ble/calibration'
+import { TRAINER, clampGrade, clampLevel, trainerLevel, trainerModes, virtualSpeedKmh } from '../../lib/ride/trainerMode'
 
 // One ride of a workout (CIQ-199): the clock, the numbers, ERG and the screen kept awake.
 // The clock runs once a second while riding and only while the rider pedals (power above 0,
@@ -18,15 +20,20 @@ import { addSecond, backTo, pedaling, clampBias, clampHold, combine, emptyStats,
 // trace = every second ridden, for the views (CIQ-229, lib/ride/trace.js).
 // Steps listed in workout.free (the critical power test's all-out efforts, CIQ-218) are ridden
 // without ERG and with no target; each step's power is totalled in `steps` ({ [index]: { sum, n } }).
+// CIQ-202: how the trainer is driven (`mode`): a free ride picks free (nothing), ERG (`hold` watts),
+// gradient (`grade` %) or resistance (`level` % of the trainer's range), each changed with − / +; a
+// workout rides ERG, and its by-feel steps (step.feel) on the gradient. Nothing is sent while the
+// trainer calibrates. speedKmh = the road speed for the power and slope at the rider's weight (kg).
 // → everything the ride view draws.
-export default function useRide(workout, ftp, zones = {}) {
-  const { devices, erg, releaseErg, resetAverage } = useDevices()
+export default function useRide(workout, ftp, zones = {}, { weightKg = null } = {}) {
+  const { devices, drive, releaseErg, resetAverage } = useDevices()
   const open = Boolean(workout.openEnded)
   const samples = useRef([])
   const times = useRef({ start: null, end: null })
   const [s, setS] = useState(() => ({
     steps: layoutSteps(rideSteps(workout.blocks)), started: false, paused: false, ended: false, t: 0, bias: 100, ergOn: true,
     stats: emptyStats(), inZone: { power: [], hr: [] }, byStep: {}, trace: [], lap: 0, hold: null,
+    mode: 'free', grade: 0, level: TRAINER.START_LEVEL,
   }))
   const { steps } = s
   const length = open ? null : rideLength(steps)
@@ -41,10 +48,24 @@ export default function useRide(workout, ftp, zones = {}) {
   // ERG needs a trainer that takes commands and says it can hold a target power.
   const canErg = Boolean(trainer?.control) && trainer?.features?.erg !== false && trainer?.state === 'connected' && (open || ftp > 0)
   const free = Boolean(workout.free?.includes(where.step?.index)) && !where.done
-  const target = open ? s.hold : free ? null : targetWatts(where.step, ftp, s.bias)
-  const ergActive = canErg && s.ergOn && !free && target != null
-  // What the trainer is told: the next step's watts a moment early (RIDE.ERG_LEAD_S).
-  const held = open ? s.hold : ergWatts(steps, s.t, ftp, s.bias, workout.free)
+  const feel = !open && Boolean(where.step?.feel) && !where.done
+  // What this trainer takes (lib/ride/trainerMode.js), while it's connected.
+  const modes = trainer?.state === 'connected' ? trainerModes(trainer.features, trainer.control).filter(m => m.key !== 'erg' || canErg) : []
+  const can = key => modes.some(m => m.key === key)
+  const hold = open && s.mode === 'erg' ? s.hold : null
+  const target = open ? hold : free ? null : targetWatts(where.step, ftp, s.bias)
+  const ergActive = canErg && (open ? s.mode === 'erg' && hold != null : s.ergOn && !free && !feel && target != null)
+  const calibrating = isCalibrating(trainer?.calibration)
+  // What drives the trainer now: ERG, a gradient, a resistance level, or nothing ('free').
+  const mode = open ? (s.mode === 'erg' ? (ergActive ? 'erg' : 'free') : can(s.mode) ? s.mode : 'free')
+    : feel && can('gradient') ? 'gradient' : ergActive ? 'erg' : 'free'
+  // What the trainer is told: the next step's watts a moment early (RIDE.ERG_LEAD_S), unless that step is free or by feel.
+  const notErg = [...(workout.free ?? []), ...steps.filter(st => st.feel).map(st => st.index)]
+  const held = open ? hold : ergWatts(steps, s.t, ftp, s.bias, notErg)
+  const command = mode === 'erg' && held != null ? { mode: 'erg', watts: held }
+    : mode === 'gradient' ? { mode: 'gradient', grade: s.grade }
+      : mode === 'resistance' ? { mode: 'resistance', level: trainerLevel(s.level, trainer?.range) } : null
+  const commandKey = command ? JSON.stringify(command) : null
   const seg = open ? s.lap : where.step?.id ?? null
 
   // A clock for the live numbers' freshness, while the view is open.
@@ -92,18 +113,18 @@ export default function useRide(workout, ftp, zones = {}) {
     return () => clearInterval(id)
   }, [running])
 
-  // ERG: send the step's watts whenever it changes or the trainer comes back, and again every
+  // Drive the trainer: send the command whenever it changes or the trainer comes back, and again every
   // RIDE.ERG_RESEND_MS, so a write the trainer missed, a reset or another app taking over recovers.
   const ergBeat = Math.floor(now / RIDE.ERG_RESEND_MS)
   useEffect(() => {
-    if (ergActive && s.started && !done && held != null) erg(held)
-  }, [ergActive, s.started, done, held, trainer?.state, erg, ergBeat])
+    if (commandKey && s.started && !done && !calibrating) drive(JSON.parse(commandKey))
+  }, [commandKey, s.started, done, calibrating, trainer?.state, drive, ergBeat])
   // A new step: the 3 s power average starts again, so the big number doesn't trail the change.
   useEffect(() => { resetAverage() }, [seg, resetAverage])
   // Let the trainer go when ERG is off, and keep trying until it has (a drop, a write it missed).
   useEffect(() => {
-    if (done || (s.started && (!s.ergOn || free || (open && s.hold == null)))) releaseErg()
-  }, [done, s.started, s.ergOn, s.hold, open, free, releaseErg, trainer?.state, ergBeat])
+    if (!calibrating && (done || (s.started && mode === 'free'))) releaseErg()
+  }, [done, s.started, mode, calibrating, releaseErg, trainer?.state, ergBeat])
   useEffect(() => () => { releaseErg() }, [releaseErg])
 
   // Keep the screen on while the ride view is open (where the browser can).
@@ -121,11 +142,13 @@ export default function useRide(workout, ftp, zones = {}) {
   const edit = fn => setS(p => ({ ...p, steps: fn(p.steps, p.t) }))
   return {
     open, steps, length, where, seg, target, free, freeSteps: workout.free ?? [], running, done, trainerLost, noDevice, canErg, ergActive,
-    ergProblem: ergActive && s.started && !done && trainer?.erg?.ok === false ? trainer.erg.reason : null,
+    ergProblem: mode !== 'free' && s.started && !done && !calibrating && trainer?.erg?.ok === false ? trainer.erg.reason : null,
+    mode, modes, grade: s.grade, level: s.level, calibrating, feel,
+    speedKmh: mode === 'gradient' ? virtualSpeedKmh(live.power3s ?? live.power, s.grade, weightKg) : null,
     coasting: running && !pedaling(live),
     record: s.record ?? null,
     t: s.t, started: s.started, paused: s.paused, bias: s.bias, ergOn: s.ergOn, stats: s.stats, inZone: s.inZone, byStep: s.byStep,
-    trace: s.trace, lap: s.lap, hold: s.hold, seconds: s.stats.seconds,
+    trace: s.trace, lap: s.lap, hold, seconds: s.stats.seconds,
     live,
     start: () => {
       times.current = { start: Date.now(), end: null }
@@ -152,7 +175,11 @@ export default function useRide(workout, ftp, zones = {}) {
     addStep: (step, after = null) => edit(st => insertAfter(st, after, [step])),
     // A free ride: a new lap once this one has something in it, and watts for ERG to hold (null lets go).
     newLap: () => setS(p => (p.trace.at(-1)?.seg === p.lap ? { ...p, lap: p.lap + 1 } : p)),
-    setHold: watts => setS(p => ({ ...p, hold: watts == null ? null : clampHold(watts), ergOn: true })),
+    setHold: watts => setS(p => ({ ...p, hold: watts == null ? null : clampHold(watts), mode: watts == null ? 'free' : 'erg', ergOn: true })),
+    // A free ride's mode (CIQ-202); ERG starts at the power being ridden.
+    setMode: (key, watts = null) => setS(p => ({ ...p, mode: key, ...(key === 'erg' ? { hold: clampHold(watts ?? p.hold ?? 120) } : {}) })),
+    setGrade: g => setS(p => ({ ...p, grade: clampGrade(g) })),
+    setLevel: l => setS(p => ({ ...p, level: clampLevel(l) })),
     easier: () => setS(p => ({ ...p, bias: clampBias(p.bias - RIDE.BIAS_STEP) })),
     harder: () => setS(p => ({ ...p, bias: clampBias(p.bias + RIDE.BIAS_STEP) })),
     toggleErg: () => setS(p => ({ ...p, ergOn: !p.ergOn })),

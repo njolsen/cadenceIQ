@@ -3,12 +3,17 @@ import { useDevices } from '../../context/DevicesContext'
 import { useProfile } from '../../context/ProfileContext'
 import { KINDS, UNSUPPORTED } from '../../lib/ble/devices'
 import DeviceRow from './DeviceRow'
+import PowerMatch from './PowerMatch'
+import TrainerCalibration from './TrainerCalibration'
 
 const muted = { color: 'var(--color-text-muted)' }
+// A spin-down needs a connected trainer that takes commands and says it can (or hasn't said yet).
+const canCalibrate = t => t?.state === 'connected' && t.control && t.features?.spinDown !== false
 
 // Trainer and sensors (CIQ-198), the first step of the ride view (CIQ-199): connect a smart trainer, heart-rate strap, power meter
 // and cadence sensor over Bluetooth and see their numbers live. Browsers that can't (Safari on
-// iPhone / iPad) get a note instead of buttons.
+// iPhone / iPad) get a note instead of buttons. A connected trainer that calibrates gets its spin-down
+// under its row; with a power meter too, Power match (CIQ-202).
 export default function DevicesCard() {
   const { support, on, simulated, devices, remembered, connect, retry, disconnect, forget } = useDevices()
   const { profile } = useProfile()
@@ -40,9 +45,12 @@ export default function DevicesCard() {
           <ul className="flex flex-col gap-2.5">
             {KINDS.map(k => (
               <DeviceRow key={k.key} kind={k} device={devices[k.key]} saved={remembered[k.key]} now={now} units={profile.units}
-                onConnect={connect} onRetry={retry} onDisconnect={disconnect} onForget={forget} />
+                onConnect={connect} onRetry={retry} onDisconnect={disconnect} onForget={forget}>
+                {k.key === 'trainer' && canCalibrate(devices.trainer) && <TrainerCalibration trainer={devices.trainer} />}
+              </DeviceRow>
             ))}
           </ul>
+          {devices.trainer?.state === 'connected' && devices.power?.state === 'connected' && devices.trainer.control && <PowerMatch />}
         </>
       )}
     </section>

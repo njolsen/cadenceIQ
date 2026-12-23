@@ -85,7 +85,7 @@ describe('parseHeartRate', () => {
 
 describe('parseFtmsFeatures', () => {
   it('says what the trainer measures and can hold', () => {
-    expect(parseFtmsFeatures(ftmsFeatures())).toEqual({ cadence: true, heartRate: false, power: true, resistance: true, erg: true, simulation: true, spinDown: false })
+    expect(parseFtmsFeatures(ftmsFeatures())).toEqual({ cadence: true, heartRate: false, power: true, resistance: true, erg: true, simulation: true, spinDown: true })
   })
 
   it('knows a trainer without ERG', () => {

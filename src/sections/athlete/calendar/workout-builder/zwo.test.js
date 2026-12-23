@@ -30,6 +30,12 @@ describe('workoutToZwo', () => {
     expect(xml).toContain('<sportType>bike</sportType>')
   })
 
+  it('writes a block ridden by feel as a free ride (CIQ-202)', () => {
+    const feel = workoutToZwo({ name: 'By feel', blocks: [{ id: 1, type: 'hard_easy', sets: 3, workMin: 4, restMin: 2, feel: true }] })
+    expect(feel).toContain('<FreeRide Duration="1080"/>')
+    expect(feel).not.toContain('IntervalsT')
+  })
+
   it('writes power as a fraction of FTP', () => {
     expect(xml).toContain('<Warmup Duration="600" PowerLow="0.600" PowerHigh="0.600"/>')
     expect(xml).toContain('<IntervalsT Repeat="5" OnDuration="240" OffDuration="120" OnPower="1.050" OffPower="0.550"/>')

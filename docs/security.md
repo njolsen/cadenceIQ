@@ -173,7 +173,7 @@ plugins, no framing by other sites (`frame-ancestors 'none'`, `X-Frame-Options: 
 to the site. Also `nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`,
 `Cross-Origin-Opener-Policy: same-origin`, and a Permissions-Policy with camera, microphone,
 payment and USB off, location for the site only (Find shops near me) and Bluetooth for the site only
-(the smart trainer and sensors, CIQ-198: device names are kept in localStorage; live readings
+(the smart trainer and sensors, CIQ-198: device names and the power match choice (CIQ-202) are kept in localStorage; live readings
 leave the browser only as a ride the rider records in the ride view, CIQ-200). HSTS is Vercel's own.
 `style-src` keeps `'unsafe-inline'` because React draws inline styles; scripts have no such
 exception. **The policy and this table change together:** a new service the browser calls is
@@ -278,6 +278,7 @@ values and no deployment addresses.
 | 2026-12-21 | App behaviour | My Lab reads a chosen report's text in the rider's browser (PDF.js / .docx unzip) to fill in the form (CIQ-220); nothing is sent or stored beyond what was already kept. Privacy policy says so, `POLICY_VERSION` 2026-12-21.4 | My Lab reads reports (CIQ-220) | Claude |
 | 2026-12-22 | Supabase schema | `profiles.hr_zones` smallint[] (four rising heart rates, 60–230, checked), migration `20261222100000_profile_hr_zones.sql`. Same table, policies and grants (own row only); exported and deleted with the profile row. Privacy policy names it (POLICY_VERSION 2026-12-22.1) | A rider's own heart rate zones (CIQ-232); Health class | Claude |
 | 2026-12-22 | App data | `schedule_days.modifiers.morning` = `{ sleep: poor / ok / good, legs: heavy / normal / fresh, energy: low / ok / high, at }` (the three-tap morning check-in). No schema change; same row, policies and export (`schedule_days` is in `EXPORT_TABLES`); deleted with the account. Not read by the coach's lookups (they pick fields by name), so it never goes to AI. Privacy policy names it, `POLICY_VERSION` 2026-12-22.2 | Morning check-in (CIQ-240); Health class | Claude |
+| 2026-12-23 | App behaviour | Trainer modes and calibration (CIQ-202): gradient, resistance and spin-down commands go only to the rider's own trainer over Bluetooth; the power match on / off choice is kept in this browser (`ciq_power_match`); a builder block can carry `feel: true` inside `workouts.structure` (same row, policies and export). No new table, column, service or data sent anywhere; a ride is saved as before. Privacy policy unchanged | Free rides, gradient mode and calibration (CIQ-202); Personal class (the workout's flag), Operational (the browser setting) | Claude |
 
 ## 9. Routine
 

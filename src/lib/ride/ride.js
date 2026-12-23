@@ -40,14 +40,15 @@ export const FREE_RIDE = { id: null, name: 'Free ride', openEnded: true, blocks:
 // Can this workout be ridden? It needs steps with a length.
 export const rideable = workout => rideSteps(workout?.blocks).length > 0
 
-// The workout's blocks → [{ index, start, dur, end, v }] in seconds; v = share of FTP.
+// The workout's blocks → [{ index, start, dur, end, v }] in seconds; v = share of FTP. feel: the
+// block is ridden by feel, on a gradient instead of ERG (CIQ-202: the builder's 'Ride by feel').
 export function rideSteps(blocks) {
   let start = 0
   return (blocks ?? [])
-    .flatMap((b, block) => workoutSegments([b]).map(g => ({ dur: Math.round((Number(g.dur) || 0) * 60), v: Number(g.v) || 0, block })))
+    .flatMap((b, block) => workoutSegments([b]).map(g => ({ dur: Math.round((Number(g.dur) || 0) * 60), v: Number(g.v) || 0, block, feel: Boolean(b.feel) })))
     .filter(g => g.dur > 0)
     .map((g, index) => {
-      const step = { index, start, dur: g.dur, end: start + g.dur, v: g.v, block: g.block }
+      const step = { index, start, dur: g.dur, end: start + g.dur, v: g.v, block: g.block, ...(g.feel ? { feel: true } : {}) }
       start = step.end
       return step
     })

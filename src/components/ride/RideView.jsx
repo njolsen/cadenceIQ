@@ -41,7 +41,7 @@ export default function RideView({ workout, onClose }) {
     hr: hrZones({ thresholdHr, maxHr, hrZoneCuts })?.zones ?? null,
     lt: thr,
   }), [ftp, powerZones, thresholdHr, maxHr, hrZoneCuts, thr])
-  const ride = useRide(workout, ftp, zones)
+  const ride = useRide(workout, ftp, zones, { weightKg: profile.weight })
   const riding = ride.started && !ride.done
   const suggested = workout.openEnded
     ? { rate: 0, source: 'none', reason: `For rides over ${FUEL.NONE_UNDER_MIN} minutes, 30 to 90 g an hour is usual` }

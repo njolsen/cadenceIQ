@@ -1,3 +1,4 @@
+import { gradeText } from '../../../lib/ride/trainerMode'
 import Tile from '../Tile'
 import RideProfile from '../RideProfile'
 import RideZones from '../RideZones'
@@ -23,7 +24,9 @@ export default function DashboardView({ ride, ftp, zones }) {
             accent={live.power3s != null && ftp > 0 ? zoneColor(live.power3s / ftp) : step ? zoneColor(step.v) : undefined}
             note={live.power != null ? `Now ${Math.round(live.power)} W` : null} />
         </div>
-        <Tile label={ride.ergActive ? 'Target (ERG)' : 'Target'} value={ride.free ? 'All out' : target ?? (step ? `${Math.round(step.v * ride.bias)}%` : open ? 'None' : null)} unit={target != null ? 'W' : null} />
+        {open && ride.mode === 'gradient' ? <Tile label="Gradient" value={gradeText(ride.grade)} />
+          : open && ride.mode === 'resistance' ? <Tile label="Resistance" value={`${ride.level}%`} />
+            : <Tile label={ride.ergActive ? 'Target (ERG)' : ride.feel ? 'Target (by feel)' : 'Target'} value={ride.free ? 'All out' : target ?? (step ? `${Math.round(step.v * ride.bias)}%` : open ? 'None' : null)} unit={target != null ? 'W' : null} />}
         {open ? <Tile label={`Lap ${ride.lap + 1}`} value={clock(lap.seconds)} /> : <Tile label="Interval left" value={step && !ride.done ? clock(where.left) : null} />}
         <Tile label="Cadence" value={live.cadence != null ? Math.round(live.cadence) : null} unit="rpm" />
         <Tile label="Heart rate" value={live.hr ?? null} unit="bpm" accent={hrAt ? zones.hr[hrAt].color : undefined} />
