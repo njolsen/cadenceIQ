@@ -1,4 +1,5 @@
-import { EXAMPLE_CHOICES, EXAMPLE_PARTS, EXAMPLE_WEEKS, SEASON_MONTHS } from './landingData'
+import { EXAMPLE_PARTS, EXAMPLE_WEEKS, SEASON_MONTHS } from './landingData'
+import LandingWeek from './LandingWeek'
 
 const body = { color: 'var(--color-icon)' }
 const muted = { color: 'var(--color-text-muted)' }
@@ -14,7 +15,7 @@ function Example({ children }) {
   )
 }
 
-// What CadenceIQ does, in three parts (CIQ-41): the morning coach, the garage, the season.
+// What CadenceIQ does, in three parts (CIQ-41): the week, the garage, the season.
 // Every claim is something the app does today; the pictures are examples.
 export default function LandingFeatures() {
   return (
@@ -26,28 +27,17 @@ export default function LandingFeatures() {
 
       <section className={row}>
         <div>
-          <h3 className="m-0 text-[30px] leading-[1.15]">A coach every morning</h3>
+          <h3 className="m-0 text-[30px] leading-[1.15]">Your week, every morning</h3>
           <p className="mt-3.5" style={body}>
-            Each morning CadenceIQ reads your recovery, your recent load, the free time in your day and your race calendar,
-            then offers today three ways: easier, as planned, or a push. The coach says which it would pick and why,
-            and keeps the push off the table when you&apos;re run down or a race is close.
+            Open CadenceIQ and see what this week is for, whether you&apos;re getting fitter, how your body is taking it
+            and today&apos;s ride. The plan stands unless you&apos;re clearly off your own normal: then it offers an easier
+            ride, or a harder one when you&apos;re fresh. You decide.
           </p>
-          <p className="mt-3 text-[15px]" style={muted}>Asking the coach in your own words comes later.</p>
+          <p className="mt-3 text-[15px]" style={muted}>Asking a coach in your own words comes later.</p>
         </div>
         <div className="rounded-[20px] p-6 min-[900px]:p-7" style={{ backgroundColor: 'var(--color-surface)' }}>
-          <Example>Today&apos;s choices</Example>
-          <ul className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {EXAMPLE_CHOICES.map(c => (
-              <li key={c.role} className="rounded-xl p-3.5" style={c.pick ? { border: '2px solid var(--color-blue)' } : { border: 'var(--border)' }}>
-                <p className="m-0 text-[13px] font-semibold" style={muted}>{c.role}</p>
-                <p className="mt-1 font-bold leading-tight">{c.title}</p>
-                <p className="mt-1 text-[14px] data-value" style={muted}>{c.time} · {c.tss} TSS</p>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-4 rounded-xl px-4 py-3 text-[16px]" style={{ backgroundColor: 'var(--color-navy)', color: 'var(--color-white)' }}>
-            <span className="font-bold">Coach&apos;s take: ride the plan.</span> Readiness is good and yesterday was easy. Tomorrow&apos;s form stays above −10.
-          </p>
+          <Example>This week</Example>
+          <LandingWeek />
         </div>
       </section>
 

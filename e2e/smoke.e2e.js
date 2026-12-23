@@ -41,6 +41,10 @@ test.describe('signed out', () => {
     await page.goto('/')
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Coaching that knows how you slept')
     await expect(page.getByRole('link', { name: 'Sign in' }).first()).toBeVisible()
+    // CIQ-258: the example matches today's Overview (the week and the swap, not three choices).
+    await expect(page.getByRole('list', { name: "This week's sessions" })).toBeVisible()
+    await expect(page.getByText('Keep the plan')).toBeVisible()
+    await expect(page.getByText('Push yourself')).toHaveCount(0)
     // CIQ-261: no prices or plans until the owner is ready to sell.
     await expect(page.getByRole('region', { name: 'Plans' })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Plans' })).toHaveCount(0)
