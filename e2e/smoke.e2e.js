@@ -41,7 +41,7 @@ test.describe('signed out', () => {
     await page.goto('/')
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Coaching that knows how you slept')
     await expect(page.getByRole('link', { name: 'Sign in' }).first()).toBeVisible()
-    // CIQ-259: no prices or plans until the owner is ready to sell.
+    // CIQ-261: no prices or plans until the owner is ready to sell.
     await expect(page.getByRole('region', { name: 'Plans' })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Plans' })).toHaveCount(0)
     await expect(page.getByText('$12')).toHaveCount(0)
@@ -1433,7 +1433,7 @@ for (const [tier, name] of [['free', 'Free'], ['base', 'Base'], ['peak', 'Peak']
       await page.goto('/account')
       const plan = page.getByRole('region', { name: 'Your plan' })
       await expect(plan.getByText(name, { exact: true })).toBeVisible()
-      await expect(page.getByRole('region', { name: 'Compare plans' })).toHaveCount(0) // CIQ-259
+      await expect(page.getByRole('region', { name: 'Compare plans' })).toHaveCount(0) // CIQ-261
     })
 
     test('Analytics ranges', async ({ page }) => {
@@ -1443,7 +1443,7 @@ for (const [tier, name] of [['free', 'Free'], ['base', 'Base'], ['peak', 'Peak']
       const sixMonths = page.getByRole('button', { name: '6M' })
       if (tier === 'free') {
         await expect(sixMonths).toBeDisabled()
-        await expect(page.getByRole('link', { name: 'Compare plans' })).toHaveCount(0) // CIQ-259
+        await expect(page.getByRole('link', { name: 'Compare plans' })).toHaveCount(0) // CIQ-261
       } else {
         await sixMonths.click()
         await expect(sixMonths).toHaveAttribute('aria-pressed', 'true')
