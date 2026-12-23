@@ -26,6 +26,9 @@ const rides = Array.from({ length: 42 }, (_, i) => i + 1).filter(n => n % 7 !== 
   ...(n % 3 ? {} : { best_efforts: { 5: 820 - n, 60: 420, 300: 330, 480: 310, 1200: 285, 3600: 240 } }),
 }))
 
+// The map's style, blank, so no test reaches the real tiles.
+export const mockTiles = route => route.fulfill({ json: { version: 8, sources: {}, layers: [] } })
+
 // The same rides, for a test that adds one of its own (CIQ-255).
 export const mockRides = rides
 

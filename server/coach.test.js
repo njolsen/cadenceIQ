@@ -422,6 +422,18 @@ describe('the lookups', () => {
     }
   })
 
+  it('leave a Free rider\'s CadenceIQ rides out (CIQ-206)', async () => {
+    const tables = { ...fixture.tables, activities: [ride(ME, 'cadenceiq', fixture.d(2), 310, { trainer: true }), ride(ME, 'zwift', fixture.d(3), 200)] }
+    const base = { db: fakeDb(tables), userId: ME, today: fixture.today }
+    const paid = JSON.parse((await runLookup(base, 'get_rides', {})).content)
+    expect(paid.rides.map(r => r.source)).toContain('cadenceiq')
+    const free = { ...base, noAiRides: ['cadenceiq'] }
+    const rides = JSON.parse((await runLookup(free, 'get_rides', {})).content)
+    expect(rides.rides.map(r => r.source)).toEqual(['zwift'])
+    const fitness = JSON.parse((await runLookup(free, 'get_fitness', { start: fixture.d(5) })).content)
+    expect(fitness.days.find(d => d.date === fixture.d(2)).tss).toBe(0)
+  })
+
   it('read the rider\'s own memories and thumbs, nobody else\'s (CIQ-73)', async () => {
     expect(await run('get_memories')).toEqual({ memories: [
       { fact: 'Long rides on Saturdays', from: 'the rider', added: '2026-12-01', edited: '2026-12-03' },

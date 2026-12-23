@@ -125,6 +125,9 @@ export const FEATURES = [
   { key: 'todayChoices', name: "Today's choices and the coach's take, in CadenceIQ's own words", tier: 'free', stories: ['CIQ-83'] },
   { key: 'calendar', name: 'Training calendar and workout builder', tier: 'free', stories: ['CIQ-9'] },
   { key: 'workoutExport', name: 'Ride your workouts in Zwift or on a Garmin', tier: 'free', stories: ['CIQ-24', 'CIQ-25'] },
+  // Owner 2026-12-23 (CIQ-206): no AI on a Free rider's indoor rides (server/coachData.cjs); a
+  // limit on Free indoor rides may come later.
+  { key: 'indoorRides', name: 'Ride indoors with your trainer, in CadenceIQ', tier: 'free', stories: ['CIQ-199', 'CIQ-200'] },
   { key: 'connections', name: 'Every connection: Garmin, Zwift, Whoop, Apple Watch, Oura, calendars, ride files and your history', tier: 'free', stories: ['CIQ-94', 'CIQ-148', 'CIQ-168', 'CIQ-170'] },
   { key: 'analytics', name: 'Analytics: load, performance, health and the journal', blurb: 'Your whole ride history in the charts, not only the last 90 days.', tier: 'free', limit: { free: 90, base: null, peak: null }, per: 'days of history', stories: ['CIQ-15', 'CIQ-19'] },
   { key: 'season', name: 'Season, races and the season plan', tier: 'free', stories: ['CIQ-8', 'CIQ-36'] },
