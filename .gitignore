@@ -51,3 +51,7 @@ data/
 # Playwright smoke tests (CIQ-133): results and reports
 test-results/
 playwright-report/
+
+# Backups (CIQ-108): kept outside the repo; never commit one
+*.tar.age
+*.tar.age.partial

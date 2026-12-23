@@ -12,7 +12,9 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "backup": "node scripts/backup/backup.cjs",
+    "restore": "node scripts/backup/restore.cjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.22.0",
