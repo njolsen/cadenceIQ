@@ -47,7 +47,10 @@ describe('unsubscribe tokens', () => {
     const t = makeUnsubToken(RIDER, NOW, ENV)
     expect(readUnsubToken(t, NOW, OTHER)).toBeNull()
     const [iv, tag, data] = t.split('.')
-    const flipped = data.slice(0, -1) + (data.at(-1) === 'A' ? 'B' : 'A')
+    // Change a byte, not the last character: its low bits can be padding, which decodes the same.
+    const bytes = Buffer.from(data, 'base64url')
+    bytes[bytes.length - 1] ^= 1
+    const flipped = bytes.toString('base64url')
     expect(readUnsubToken([iv, tag, flipped].join('.'), NOW, ENV)).toBeNull()
     expect(readUnsubToken(t, NOW + TTL_MS + 1, ENV)).toBeNull()
     expect(readUnsubToken(t, NOW - 10 * 60000, ENV)).toBeNull() // made in the future
