@@ -16,6 +16,8 @@ import TeamCar from './views/TeamCar'
 import RideTopBar from './RideTopBar'
 import RideMenu from './RideMenu'
 import { savedView, saveView, VIEWS } from './views'
+import TrainerTestReport from './TrainerTestReport'
+import { isTrainerTest } from '../../lib/ride/trainerTest'
 import RideSummary from './RideSummary'
 import LactatePrompt from './LactatePrompt'
 import LactateResult from './LactateResult'
@@ -85,6 +87,7 @@ export default function RideView({ workout, onClose }) {
       {riding && menu && <RideMenu ride={ride} ftp={ftp} tab={menu} onClose={() => setMenu(null)} />}
       {ride.done && test && <LactateResult readings={readings} resting={resting} />}
       {ride.done && workout.cp && <CpResult protocol={workout.cp} byStep={ride.byStep} />}
+      {ride.done && isTrainerTest(workout) && <TrainerTestReport workout={workout} record={ride.record} />}
       {ride.done && <RideSummary workout={workout} record={ride.record} fuel={fuel.totals} ftp={ftp} onClose={onClose} />}
     </div>,
     document.body,

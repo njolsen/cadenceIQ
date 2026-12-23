@@ -1,11 +1,12 @@
-import { Play } from 'lucide-react'
+import { Gauge, Play } from 'lucide-react'
 import { useDevices } from '../../context/DevicesContext'
 import { useStrava } from '../../context/StravaContext'
 import DevicesCard from '../devices/DevicesCard'
 import Logo from '../Logo'
 import FuelSetup from './FuelSetup'
 import WorkoutShape from '../../sections/athlete/overview/WorkoutShape'
-import { clock } from '../../lib/ride/ride'
+import { clock, startRide } from '../../lib/ride/ride'
+import { trainerTestWorkout } from '../../lib/ride/trainerTest'
 import { cleanMmol } from '../../lib/lactateTest'
 
 const muted = { color: 'var(--color-text-muted)' }
@@ -35,6 +36,19 @@ export default function RideSetup({ workout, length, ftp, fuel, lab = null, lact
           <button onClick={onClose} className="btn-ghost text-[13px] px-3 py-1.5">Cancel</button>
         </div>
         {!open && <WorkoutShape blocks={workout.blocks} height={40} />}
+        {workout.trainerTest && (
+          <p className="text-[12px]" style={muted}>
+            Sprints, a long steady block and a ramp, all in ERG, to see how your trainer keeps up. Ride it as it comes: no need to push or hold back. At the end you get a report to send with Feedback.
+          </p>
+        )}
+        {open && (
+          <div className="flex items-center justify-between gap-3 rounded-md px-3 py-2 text-[12px]" style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.04)' }}>
+            <span style={muted}>Testing CadenceIQ on your trainer? Ride the {trainerTestWorkout().minutes}-minute trainer test and send its report.</span>
+            <button onClick={() => startRide(trainerTestWorkout())} className="btn-ghost text-[12px] px-2.5 py-1 shrink-0 flex items-center gap-1.5">
+              <Gauge size={14} strokeWidth={1.75} /> Trainer test
+            </button>
+          </div>
+        )}
 
         <div className="pt-1" style={{ borderTop: 'var(--border)' }}>
           <p className="text-[13px] font-semibold pt-3">1. Connect your devices{open && <span className="font-normal" style={muted}> (now, or from the menu once you&apos;re in)</span>}</p>
