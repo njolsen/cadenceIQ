@@ -61,7 +61,7 @@ export default function LandingPage() {
             <h2 className="m-0 text-[2.2rem] min-[900px]:text-[3rem] leading-[1.08] tracking-[-0.02em]">Tomorrow&apos;s ride, already planned.</h2>
             <p className="mt-4 text-[19px]" style={{ color: 'rgb(var(--rgb-white) / 0.75)' }}>
               {signedIn ? 'Connect Garmin and Whoop' : `${signup.open ? 'Create an account' : 'When sign-up opens, create an account'}, connect Garmin and Whoop`}, add your
-              races, and the next morning CadenceIQ has today&apos;s choices ready.
+              races, and the next morning CadenceIQ has today&apos;s ride ready.
             </p>
             {signedIn ? <OpenAppLinks /> : <JoinForm id="signup-bottom" signup={signup} onClosed={closed} />}
           </div>

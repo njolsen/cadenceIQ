@@ -14,9 +14,19 @@ const RACE_WEEKS = new Set([14, 23, 30])
 export const EXAMPLE_WEEKS = HOURS.map((h, i) => ({ height: Math.round((h / 14) * 100), race: RACE_WEEKS.has(i) }))
 export const SEASON_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep']
 
-// Today's three choices, as the Overview shows them (CIQ-83).
-export const EXAMPLE_CHOICES = [
-  { role: 'Easier', title: 'Endurance', time: '1 h', tss: 45 },
-  { role: 'Plan says', title: 'Sweet spot 3×12', time: '1 h 30', tss: 88, pick: true },
-  { role: 'Push yourself', title: 'Sweet spot 4×12', time: '1 h 45', tss: 105 },
+// This week's stage and the today bar, as the Overview shows them (CIQ-237, CIQ-241).
+// zone: the session's main zone (the app's --zone-* colours); rest days have none.
+export const EXAMPLE_WEEK = [
+  { day: 'Mon', session: 'Rest', height: 8 },
+  { day: 'Tue', session: 'Sweet spot', height: 62, zone: 4, ridden: true, recovery: 74 },
+  { day: 'Wed', session: 'Easy', height: 40, zone: 2, ridden: true, recovery: 61 },
+  { day: 'Thu', session: 'Hard', height: 76, zone: 4, today: true, recovery: 41 },
+  { day: 'Fri', session: 'Rest', height: 8 },
+  { day: 'Sat', session: 'Long', height: 88, zone: 2 },
+  { day: 'Sun', session: 'Tempo', height: 52, zone: 3 },
 ]
+export const EXAMPLE_CALL = {
+  today: 'Threshold 3×10 · 1 h 15 min',
+  line: 'More tired than usual: recovery is 41, below your usual 63.',
+  offer: 'Tempo 2×15 · 1 h instead',
+}

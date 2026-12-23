@@ -12,7 +12,7 @@ function ExampleTag({ dark }) {
 }
 
 // The navy top of the landing page (CIQ-41): the promise, the sign-up or waitlist form (CIQ-95), and an example
-// morning as the app shows it (readiness, today's session, yesterday, the garage).
+// morning as the app shows it (recovery, today's session, yesterday, the garage).
 // signedInAs: the rider's email when signed in (CIQ-96: Open CadenceIQ instead of the form), else null.
 export default function LandingHero({ signup, onClosed, signedInAs }) {
   return (
@@ -42,12 +42,12 @@ export default function LandingHero({ signup, onClosed, signedInAs }) {
 
         <div className="landing-panel relative min-[900px]:w-[330px] min-[900px]:mt-[70px] rounded-[20px] p-6">
           <div className="flex items-center justify-between gap-2">
-            <p className="m-0 text-[15px]" style={faint}>Readiness this morning</p>
+            <p className="m-0 text-[15px]" style={faint}>Recovery this morning</p>
             <ExampleTag />
           </div>
           <div className="flex items-baseline gap-3 mt-1.5">
             <span className="display text-[56px] leading-none" style={{ color: 'var(--color-good)' }}>72</span>
-            <span className="text-[15px]" style={onNavyMuted}>Recovery, from Whoop</span>
+            <span className="text-[15px]" style={onNavyMuted}>From Whoop</span>
           </div>
           <div className="grid grid-cols-3 gap-2 mt-5">
             <div><p className="m-0 text-[14px]" style={faint}>HRV</p><p className="mt-0.5 text-[22px] font-bold" style={{ color: 'var(--color-good)' }}>64 ↑</p></div>
@@ -64,8 +64,8 @@ export default function LandingHero({ signup, onClosed, signedInAs }) {
             <ExampleTag dark />
           </div>
           <p className="display mt-1 text-[22px]">Sweet spot, 1 h 30 min</p>
-          <p className="mt-2 text-[16px]" style={{ color: 'var(--color-icon)' }}>Fresh legs after a rest day and solid readiness. Short on sleep, so it stays below threshold. <a href="#coach">Why this workout?</a></p>
-          <p className="mt-3 text-[15px] font-bold" style={{ color: 'var(--color-good-text)' }}>Yesterday: hit the plan, 69 TSS</p>
+          <p className="mt-2 text-[16px]" style={{ color: 'var(--color-icon)' }}>Short on sleep, but nothing is far off your normal, so the plan stands. <a href="#coach">How it decides</a></p>
+          <p className="mt-3 text-[15px] font-bold" style={{ color: 'var(--color-good-text)' }}>Yesterday: ridden to plan</p>
           <p className="mt-1 text-[15px] font-bold" style={{ color: 'var(--color-bad-text)' }}>Rear tyre is past its limit</p>
         </div>
       </div>
