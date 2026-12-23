@@ -32,8 +32,8 @@ const shiftDate = (iso, days) => {
 }
 
 // The Overview (CIQ-234): today only. The week at a glance (WeekOverview: the three cards, the
-// stage, the today bar), then the time off plan, an FTP test's result, how the rider is today
-// (TodayCheckIn) and notices. The old day view (story header, timeline, today's three choices,
+// stage, then the navy Today section: the today bar and how the rider is today, TodayCheckIn),
+// then the time off plan, an FTP test's result and notices. The old day view (story header, timeline, today's three choices,
 // earlier days) was removed: the journal keeps the days, and today's readiness is still worked
 // out and saved for it here.
 export default function OverviewTab({ todayDate, today, todayStatus, onRetryToday, onSaveToday, calendarSync, workouts, activityByDate, races, forecasts, trainingPlan, seasonWeeks, recoveryHistory, onOpenCalendar, onBuildPlan, onUploadPlan, onOpenAnalytics, onAddWorkout, onRemoveWorkout, timeOff = null, ridesStatus, onRetryRides, whoopStatus, whoopLive, whoopLoadFailed }) {
@@ -110,24 +110,25 @@ export default function OverviewTab({ todayDate, today, todayStatus, onRetryToda
   // A tap before today has loaded still opens the check-in, once it has.
   const checkIn = () => setMorningOpen(true)
   const link = { color: 'var(--color-blue-text)' }
+  // How are you today?, in the Today section under the today bar.
+  const todayCheckIn = ready && choices ? (
+    <TodayCheckIn day={today} choices={choices} whoop={whoop} save={save} calendarSync={calendarSync} planEvents={dayItems.filter(w => w.type === 'plan')} />
+  ) : (
+    <p className="px-4 sm:px-6 py-4 text-sm" style={{ color: 'rgb(var(--rgb-white) / 0.7)' }}>
+      {todayStatus === 'error' ? (
+        <>Couldn&apos;t load today&apos;s check-in.{' '}<button onClick={onRetryToday} className="font-semibold underline" style={{ color: 'var(--color-white)' }}>Retry</button></>
+      ) : 'Loading your day…'}
+    </p>
+  )
 
   return (
     <div className="space-y-4">
-      <WeekOverview {...glance} onOpenCalendar={onOpenCalendar} onBuildPlan={onBuildPlan} onUploadPlan={onUploadPlan} onCheckIn={checkIn} todayActions={todayActions}>
+      <WeekOverview {...glance} onOpenCalendar={onOpenCalendar} onBuildPlan={onBuildPlan} onUploadPlan={onUploadPlan} onCheckIn={checkIn} todayActions={todayActions} checkIn={todayCheckIn}>
         <StageWeek stage={glance.stage} rings={glance.rings} details={stageDetails(glance.stage, strip)} onOpenCalendar={onOpenCalendar} onBuildPlan={onBuildPlan} onCheckIn={checkIn} />
       </WeekOverview>
       {morningOpen && ready && <MorningCheckIn day={today} save={onSaveToday} onClose={closeMorning} />}
       <TimeOffPlan timeOff={timeOff} today={todayDate} />
       {ftpTest && <FtpTestResult title={ftpTest.name} rides={todayRides ?? []} />}
-      {ready && choices ? (
-        <TodayCheckIn day={today} choices={choices} whoop={whoop} save={save} calendarSync={calendarSync} planEvents={dayItems.filter(w => w.type === 'plan')} />
-      ) : (
-        <div className="card px-5 py-6 text-center text-sm" style={{ color: 'var(--color-text-muted)' }}>
-          {todayStatus === 'error' ? (
-            <>Couldn&apos;t load today&apos;s check-in.{' '}<button onClick={onRetryToday} className="font-semibold underline" style={link}>Retry</button></>
-          ) : 'Loading your day…'}
-        </div>
-      )}
       {ridesStatus !== 'ready' && <RidesStatus status={ridesStatus} onRetry={onRetryRides} />}
       <GarageReminders />
       <GarminNotice rides={rides} className="px-1" />

@@ -9,7 +9,7 @@ const link = 'shrink-0 text-[14px] font-semibold'
 // Ride it. Only when fatigue is clearly off the rider's normal does a line offer a swap
 // (todaySwap(): amber for easier, blue for harder) with Keep the plan; one tap saves either as
 // the day's pick. Pinned to the bottom on a phone (room on the right for
-// the Feedback pill).
+// the Feedback pill); on a larger screen it heads the Overview's navy Today section (WeekOverview).
 // today: todayBar(); swap: todaySwap() | null; busy: a pick is saving; onPick(option), onKeep(),
 // onUndo() (back to the plan after a pick); onBuildPlan / onOpenCalendar / onConnect.
 export default function TodayBar({ today, swap = null, busy = false, onPick, onKeep, onUndo, onBuildPlan, onOpenCalendar, onConnect }) {
@@ -32,7 +32,7 @@ export default function TodayBar({ today, swap = null, busy = false, onPick, onK
   const tone = swap?.kind === 'easier' ? 'var(--color-medium)' : 'var(--color-blue)'
 
   return (
-    <div data-testid="today-bar" data-tour="today" className="fixed sm:static bottom-0 inset-x-0 z-20 sm:z-auto sm:rounded-lg pl-4 pr-28 sm:px-6 py-3 sm:py-4"
+    <div data-testid="today-bar" data-tour="today" className="fixed sm:static bottom-0 inset-x-0 z-20 sm:z-auto pl-4 pr-28 sm:px-6 py-3 sm:py-4"
       style={{ backgroundColor: 'var(--color-navy)', color: 'var(--color-white)' }}>
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">

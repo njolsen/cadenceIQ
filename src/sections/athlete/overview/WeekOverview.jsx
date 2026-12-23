@@ -19,8 +19,10 @@ const openCheckIn = () => {
 // pinned to the bottom on a phone (room left on its right for the Feedback pill). Every card has its own empty state with one next step.
 // header: overviewHeader(); fitness / week / body: the summaries in weekOverview.js;
 // today: todayBar(); onOpenCalendar; onBuildPlan / onUploadPlan: the plan flows (CIQ-236);
-// todayActions: TodayBar's swap, busy, onPick, onKeep, onUndo (CIQ-241).
-export default function WeekOverview({ header, fitness, week, body, today, checkedIn = false, onOpenCalendar, onBuildPlan, onUploadPlan, onCheckIn = null, todayActions = {}, children }) {
+// todayActions: TodayBar's swap, busy, onPick, onKeep, onUndo (CIQ-241); checkIn: How are you
+// today? (TodayCheckIn), drawn in the same navy Today section under the today bar. On a phone the
+// bar stays pinned to the bottom and the check-in keeps the section's place in the page.
+export default function WeekOverview({ header, fitness, week, body, today, checkedIn = false, onOpenCalendar, onBuildPlan, onUploadPlan, onCheckIn = null, todayActions = {}, checkIn = null, children }) {
   // Tell us how you feel: the three-tap morning check-in (CIQ-240), else the day's check-in below.
   const tellUs = onCheckIn ?? openCheckIn
   return (
@@ -58,7 +60,10 @@ export default function WeekOverview({ header, fitness, week, body, today, check
 
       <div className="order-2 sm:order-none">{children}</div>
 
-      <div className="order-last sm:order-none"><TodayBar today={today} {...todayActions} onOpenCalendar={onOpenCalendar} onBuildPlan={onBuildPlan} onConnect={openConnections} /></div>
+      <section aria-label="Today" data-testid="today-section" className="order-last sm:order-none rounded-lg overflow-hidden" style={{ backgroundColor: 'var(--color-navy)', color: 'var(--color-white)' }}>
+        <TodayBar today={today} {...todayActions} onOpenCalendar={onOpenCalendar} onBuildPlan={onBuildPlan} onConnect={openConnections} />
+        {checkIn && <div className="sm:border-t" style={{ borderColor: 'rgb(var(--rgb-white) / 0.12)' }}>{checkIn}</div>}
+      </section>
     </div>
   )
 }
