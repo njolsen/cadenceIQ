@@ -40,6 +40,10 @@ begin
   select r.id into ride from public.ride_feed(b) r where r.source = 'zwift';
   if ride is null then problems := problems || 'wrong copy chosen'; end if;
   select count(*) into n from public.ride_feed(c); if n > 0 then problems := problems || 'stranger sees a ride'; end if;
+  -- the owner sees every source; the private ones are marked unshared
+  select count(*) into n from public.ride_feed(a); if n <> 3 then problems := problems || format('owner sees %s rides, not 3', n); end if;
+  select count(*) into n from public.ride_feed(a) r where r.shared and r.source in ('garmin', 'strava');
+  if n > 0 then problems := problems || 'private source marked shared'; end if;
 
   -- friends see it only once A shares with friends too, and only rides from then on
   insert into public.friendships (user_id, friend_id, status) values (a, c, 'accepted');

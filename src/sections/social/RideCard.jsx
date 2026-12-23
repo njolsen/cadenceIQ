@@ -9,6 +9,7 @@ import WorkoutShape from '../athlete/overview/WorkoutShape'
 import KudosButton from './KudosButton'
 import RideComments from './RideComments'
 import RideStats from './RideStats'
+import StravaRideLink from './StravaRideLink'
 import { actorName, rideStats, rideSubline, timeAgo } from './feed'
 
 // One ride in the feed (CIQ-125): who, the numbers they share, and the route (drawn by us) or,
@@ -51,7 +52,9 @@ export default function RideCard({ ride, units, now, onChange }) {
         <div className="min-w-0 flex-1 space-y-2">
           <h3 className="text-base font-semibold"><Link to={to} className="hover:underline">{ride.title || 'Ride'}</Link></h3>
           <RideStats stats={rideStats(ride, units)} />
-          {ride.mine && (
+          {ride.stravaId && <StravaRideLink id={ride.stravaId} />}
+          {ride.mine && !ride.shared && <p className="text-[12px]" style={{ color: 'var(--color-text-muted)' }}>Only you can see this ride.</p>}
+          {ride.mine && ride.shared && (
             <p className="text-[12px]" style={{ color: 'var(--color-text-muted)' }}>
               {ride.hidden ? 'Hidden from others. ' : 'This is what others see. '}
               <button type="button" className="underline" style={{ color: 'var(--color-blue-text)' }} onClick={hide} disabled={busy}>

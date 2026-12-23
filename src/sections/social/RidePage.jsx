@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import Avatar from '../../components/Avatar'
+import GarminNotice from '../../components/GarminNotice'
 import RouteMapBox from '../../components/RouteMapBox'
 import { useProfile } from '../../context/ProfileContext'
 import { useLoad } from '../../hooks/useLoad'
@@ -11,6 +12,7 @@ import KudosButton from './KudosButton'
 import RideCharts from './RideCharts'
 import RideComments from './RideComments'
 import RideStats from './RideStats'
+import StravaRideLink from './StravaRideLink'
 import { actorName, rideStats, rideSubline } from './feed'
 import { effortList, rideCharts } from './rideCharts'
 
@@ -68,6 +70,8 @@ function Ride({ data, onChange }) {
       </header>
       <div className="card px-4 py-3 space-y-2">
         <RideStats stats={stats} />
+        {ride.stravaId && <StravaRideLink id={ride.stravaId} />}
+        <GarminNotice rides={[ride]} />
         {shared && <p className="text-[12px]" style={muted}>{ownerNote(shared, ride)}</p>}
       </div>
 
@@ -106,6 +110,7 @@ function Ride({ data, onChange }) {
 
 // What the owner is told: they see it all, others may not.
 function ownerNote(shared, ride) {
+  if (shared.nobody) return 'Only you can see this ride.'
   if (ride.hidden) return 'You see the whole ride. It’s hidden from others.'
   const hidden = [
     !ride.indoor && (shared.route ? 'the route near your start and finish' : 'the route'),

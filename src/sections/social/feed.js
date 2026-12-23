@@ -1,3 +1,4 @@
+import { garminLabel } from '../../lib/garmin'
 import { toIsoDate } from '../../lib/dates'
 import { memberName, eventWhen } from './groups'
 
@@ -29,12 +30,12 @@ export function rideTime(seconds) {
   return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`
 }
 
-const SOURCE_LABELS = { cadenceiq: 'Ridden in CadenceIQ', zwift: 'Zwift', upload: 'Uploaded file', manual: 'Added by hand' }
+const SOURCE_LABELS = { cadenceiq: 'Ridden in CadenceIQ', zwift: 'Zwift', upload: 'Uploaded file', manual: 'Added by hand', wahoo: 'Wahoo', strava: 'Strava' }
 const round1 = v => Math.round(v * 10) / 10
 
 // A ride card's line under the name: 'Ridden in CadenceIQ · Indoor · Tuesday crew · Friend'.
 export function rideSubline(ride) {
-  return [SOURCE_LABELS[ride.source], ride.indoor && 'Indoor', ...(ride.groups ?? []), ride.friend && 'Friend']
+  return [ride.source === 'garmin' ? garminLabel(ride) : SOURCE_LABELS[ride.source], ride.indoor && 'Indoor', ...(ride.groups ?? []), ride.friend && 'Friend']
     .filter(Boolean).join(' · ')
 }
 

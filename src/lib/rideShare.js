@@ -115,24 +115,28 @@ export function sharedSeries(series, row, { seed, routeShown }) {
 
 // A row from ride_feed() → the card others may see. The owner gets the same, so they see exactly
 // what they share. Title and route need the rider's Ride sharing choices to have been saved; power
-// (and TSS and the workout's shape) and heart rate only when turned on. seed: the circle's shift;
+// (and TSS and the workout's shape) and heart rate only when turned on. A ride of the viewer's own
+// that nobody else sees (row.shared false) is shown to them whole. seed: the circle's shift;
 // segments(blocks): the planned workout's shape.
 export function rideCard(row, { seed, segments }) {
-  const chosen = Boolean(row.has_settings)
+  const onlyMe = Boolean(row.mine) && row.shared === false
+  const chosen = onlyMe || Boolean(row.has_settings)
   const radius = radiusOf(row)
-  const power = chosen && row.show_power
+  const power = onlyMe || (chosen && row.show_power)
   const shape = power && row.indoor && Array.isArray(row.workout) ? segments(row.workout) : []
   return {
     id: row.id, userId: row.user_id,
     firstName: row.first_name ?? '', lastInitial: row.last_initial ?? '', avatarUrl: row.avatar_url ?? null,
     mine: row.mine, hidden: row.hidden, groups: row.group_names ?? [], friend: row.friend,
+    shared: !onlyMe, device: row.device ?? null, stravaId: row.mine ? (row.strava_id ?? null) : null,
     at: row.at, source: row.source, title: chosen ? (row.name ?? '') : '', indoor: row.indoor,
     movingS: num(row.moving_s), distanceM: num(row.distance_m), climbM: num(row.climb_m),
     avgPower: power ? num(row.avg_power) : null,
     tss: power ? num(row.tss) : null,
-    avgHr: chosen && row.show_hr ? num(row.avg_hr) : null,
+    avgHr: onlyMe || (chosen && row.show_hr) ? num(row.avg_hr) : null,
     shape,
-    route: chosen && row.show_route && !row.indoor && row.route ? sharedRoute(row.route, radius, circleShift(seed, radius)) : [],
+    route: onlyMe ? (row.route && !row.indoor ? [row.route] : [])
+      : chosen && row.show_route && !row.indoor && row.route ? sharedRoute(row.route, radius, circleShift(seed, radius)) : [],
     kudos: Number(row.kudos ?? 0), kudoed: Boolean(row.kudoed), comments: Number(row.comments ?? 0),
   }
 }

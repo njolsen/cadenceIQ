@@ -5,7 +5,7 @@
 // sends only what the ride's owner shares (src/lib/rideShare.js). Kudos and comments are written
 // here too, only on rides the rider can see.
 //
-//   GET    /api/feed?scope=all|groups|friends|mine&before=<ISO>   → { rides, more }
+//   GET    /api/feed?before=<ISO>                                   → { rides, more }
 //   GET    /api/feed/preview?radius=500                           → { full, shared } (my latest route)
 //   GET    /api/feed/:ride                                        → one ride to analyze (CIQ-248)
 //   POST | DELETE /api/feed/:ride/kudos
@@ -19,9 +19,9 @@ const { getAdmin } = require('./supabaseAdmin.cjs')
 
 const PAGE = 20
 const MAX_COMMENT = 500
-const SCOPES = ['all', 'groups', 'friends', 'mine']
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const SOURCES = ['cadenceiq', 'zwift', 'upload', 'manual']
+const OWN_SOURCES = [...SOURCES, 'garmin', 'wahoo', 'strava'] // the rider's own rides, to them alone
 const SAME_RIDE_MS = 15 * 60 * 1000
 
 let libs
@@ -74,9 +74,8 @@ function feedRouter({ getDb = getAdmin } = {}) {
   }
 
   router.get('/', route(async (req, res, db, me) => {
-    const scope = SCOPES.includes(req.query.scope) ? req.query.scope : 'all'
     const before = req.query.before && !Number.isNaN(Date.parse(req.query.before)) ? new Date(req.query.before).toISOString() : null
-    const rows = await rides(db, me, { scope, before, lim: PAGE + 1 })
+    const rows = await rides(db, me, { before, lim: PAGE + 1 })
     const { rideCard, segments } = await loadLibs()
     res.json({
       rides: rows.slice(0, PAGE).map(r => rideCard(r, { seed: seedFor(r.user_id), segments })),
@@ -98,11 +97,11 @@ function feedRouter({ getDb = getAdmin } = {}) {
 
   // Every saved copy of a ride the owner's sources hold: the one with a chart series or a
   // recording, normalized power and best efforts may not be the one the feed picked.
-  async function copies(db, row) {
+  async function copies(db, row, mine) {
     const at = Date.parse(row.at)
     const found = must(await db.from('activities')
       .select('id, source, normalized_power, best_efforts, series, samples_path')
-      .eq('user_id', row.user_id).in('source', SOURCES)
+      .eq('user_id', row.user_id).in('source', mine ? OWN_SOURCES : SOURCES)
       .gte('start_time', new Date(at - SAME_RIDE_MS).toISOString())
       .lte('start_time', new Date(at + SAME_RIDE_MS).toISOString()), 'ride copies') ?? []
     return found.sort((a, b) => (b.id === row.id) - (a.id === row.id))
@@ -133,7 +132,7 @@ function feedRouter({ getDb = getAdmin } = {}) {
     const lib = await loadLibs()
     const seed = seedFor(row.user_id)
     const card = lib.rideCard(row, { seed, segments: lib.segments })
-    const rows = await copies(db, row)
+    const rows = await copies(db, row, row.user_id === me)
     const series = await seriesOf(db, rows, lib)
     const np = rows.find(r => r.normalized_power != null)?.normalized_power
     const efforts = lib.cleanEfforts(rows.find(r => r.best_efforts)?.best_efforts)
@@ -146,7 +145,8 @@ function feedRouter({ getDb = getAdmin } = {}) {
       series: mine ? series : lib.sharedSeries(series, row, { seed, routeShown: card.route.length > 0 }),
       np: power && np != null ? Number(np) : null,
       efforts: power ? efforts : null,
-      shared: mine ? { route: card.route.length > 0, power: Boolean(row.has_settings && row.show_power), hr: Boolean(row.has_settings && row.show_hr) } : null,
+      shared: !mine ? null : !card.shared ? { nobody: true }
+        : { route: card.route.length > 0, power: Boolean(row.has_settings && row.show_power), hr: Boolean(row.has_settings && row.show_hr) },
     })
   }))
 
