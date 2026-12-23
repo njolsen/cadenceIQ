@@ -34,7 +34,7 @@ export default function FriendInvite() {
               className="w-full rounded px-2.5 py-1.5 text-xs data-value" style={{ border: 'var(--border)' }} />
             <div className="flex items-center gap-3">
               <button className="btn-primary text-xs" disabled={!link} onClick={copy}>Copy link</button>
-              <button className="text-xs underline" disabled={!link} onClick={replace} style={{ color: 'var(--color-text-muted)' }}>New link</button>
+              <button type="button" className="btn-ghost text-xs" disabled={!link} onClick={replace}>New link</button>
             </div>
           </>
         )}
