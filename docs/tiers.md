@@ -69,7 +69,7 @@ until the owner says yes.
 ### Listed today but no longer in the app
 
 The Overview was rebuilt (CIQ-234), and these rows in `FEATURES` (and the landing page's example of
-three choices) still describe the old one (CIQ-257):
+three choices) still describe the old one (CIQ-258):
 
 - **Readiness score, with the formula written out** (Free): the score is no longer shown.
 - **Today's choices and the coach's take** (Free): replaced by the today bar, which offers a swap
