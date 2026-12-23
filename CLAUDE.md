@@ -369,8 +369,9 @@ src/
       weeklyVolume.js         weeklyVolume(): the Performance tab's weekly TSS / hours / rides, empty weeks kept
       journal.js              actualDay(), adherence(), dayTarget() (pick or advice), buildJournal(), journalStats()
     equipment/
-      EquipmentSection.jsx    My Garage page: loads the garage, save handlers, bike groups, retired list, empty state
-      BikeCard.jsx            one bike: header, name/odometer/purchase date, groupset/wheelset, components, fit
+      EquipmentSection.jsx    My Garage page: loads the garage, save handlers, bike groups, retired list, empty state; one order top to bottom (CIQ-259): the header's line (`garageSummary()` in garageData.js), service reminders, Bikes, Equipment (each with Retired (n) folded), Parts & builds, Did that upgrade make me faster?, Maintenance help (shops + DIY guides, stacked on a phone)
+      GarageSection.jsx       the one section header every part of My Garage uses (title, count, hint, action) + AddButton (CIQ-259)
+      BikeCard.jsx            one bike: closed = photo, name, type · odometer, the most worn part (`mostWorn()`, md up) and needs attention / All good; open = tabs Wear (diagram + parts, the default) / Fit (bikes) / Details (name, odometer, purchase date, photo, Rides on this bike, groupset / wheelset, Retire with a confirm) (CIQ-259)
       ComponentRow.jsx        wear bar + edit panel (miles at install, limit, install date / upon purchase, replaced today, retire)
       serviceReminders.js     serviceReminders(): parts near / past their limit (CIQ-23), reminderDetail()
       BikeDiagram.jsx         line drawing with a wear-coloured dot per component (bikeDiagram.js: diagramSpots())
@@ -380,8 +381,8 @@ src/
       BikeRides.jsx           Rides on this bike: my bike for outdoor / indoor rides (CIQ-118) and its Strava gear (CIQ-22)
       BikeFitPanel.jsx        latest fit, edit / new fit, earlier fits
       FitReport.jsx           the fit's PDF report: open, Replace, Remove, or Attach (CIQ-64)
-      AddBikeModal.jsx, LocalBikeShops.jsx, DIYMaintenance.jsx
-      garageData.js           types, groupsets, default components per type, componentWear(), gearRides(), outdoorOnly(), wear status, refit rule, example garage
+      AddBikeModal.jsx, LocalBikeShops.jsx, DIYMaintenance.jsx (the guides as a two-column grid)
+      garageData.js           types, groupsets, default components per type, componentWear(), mostWorn(), garageSummary(), gearRides(), outdoorOnly(), wear status, refit rule, example garage
     social/                   RidePage.jsx, RideCharts.jsx, rideCharts.js, KudosButton.jsx, RideStats.jsx (CIQ-248); Social (CIQ-55): SocialSection.jsx (tabs Feed / Friends / Groups / Events / Scoreboard / My profile, EmptyCard.jsx = an empty tab with one next step, ?join=<code> opens Groups, ?friend=<code> opens Friends), FriendsTab.jsx + FriendInvite / FriendFromLink / FriendRow / MemberFriend, useFriends.js, friends.js (CIQ-253; services/friendsApi.js), FeedTab.jsx + RideCard.jsx + RideComments.jsx + RideSharing.jsx + sharing.js (the ride feed, CIQ-125) + FeedRow.jsx + feed.js (group event rows, CIQ-194: reactions saved at once; feedItem(), feedText(), rideStats(), rideSubline(), mergeFeed(), timeAgo(), feedByDay(), reactionSummary(), toggleReaction()), useGroups.js, groups.js (names, codes, event form → row, answers, team races), GroupsTab / GroupStart / GroupDetail / GroupHeader / GroupEvents / EventItem / EventForm / TeamRaces / GroupMembers, EventsTab, ProfileTab / ProfileRaces / RaceResultForm / RideRecords
     account/AccountPage.jsx   the portal's account home (CIQ-96): plan, Compare plans (#plans, CIQ-161), connected apps, your data, Launch CadenceIQ, Sign out
     landing/                  the public landing page (CIQ-41): LandingPage.jsx, OpenAppLinks.jsx (signed in, CIQ-96), LandingHero.jsx, LandingFeatures.jsx, LandingWeek.jsx (the example week), ConnectsTo.jsx, LandingPlans.jsx (Plans, #plans, CIQ-161), JoinForm.jsx → SignupForm.jsx (CIQ-95, with Captcha.jsx) or WaitlistForm.jsx, landingData.js (example numbers), landing.css

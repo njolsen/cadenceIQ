@@ -180,6 +180,19 @@ export function deriveStatus(miles, limit) {
   return 'good'
 }
 
+// The most worn part with a wear limit (CIQ-259), for a closed bike card's glance:
+// { name, pct (0–100+, rounded), status } or null when no part has a limit.
+export function mostWorn(bike, components, today = todayIso()) {
+  let best = null
+  for (const c of components) {
+    if (!c.limit) continue
+    const miles = componentWear(c, bike, today).miles
+    const pct = Math.round((miles / c.limit) * 100)
+    if (!best || pct > best.pct) best = { name: c.name, pct, status: deriveStatus(miles, c.limit) }
+  }
+  return best
+}
+
 export function deriveAgeStatus(purchasedOn) {
   if (!purchasedOn) return 'good'
   const years = (Date.now() - new Date(purchasedOn)) / (365.25 * 86400000)
@@ -349,3 +362,16 @@ export const EXAMPLE_GARAGE = EXAMPLE_BIKES.map(({ key, ...bike }) => ({
   components: EXAMPLE_COMPONENTS[key] ?? [],
   fit: EXAMPLE_FITS[key] ?? null,
 }))
+
+// The header's line (CIQ-259): '3 bikes · 1 piece of equipment · 4 parts need attention'.
+export function garageSummary(active, reminders) {
+  const bikes = active.filter(b => BIKE_TYPES.includes(b.type)).length
+  const gear = active.length - bikes
+  const parts = reminders.length
+  const bits = [
+    `${bikes} bike${bikes === 1 ? '' : 's'}`,
+    gear ? `${gear} piece${gear === 1 ? '' : 's'} of equipment` : null,
+    parts ? `${parts} part${parts === 1 ? ' needs' : 's need'} attention` : 'nothing needs attention',
+  ]
+  return bits.filter(Boolean).join(' · ')
+}

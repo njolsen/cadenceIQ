@@ -732,6 +732,45 @@ test.describe('signed in', () => {
     await expect(page.getByText('Parts & builds').first()).toBeVisible()
   })
 
+  // CIQ-259: one order (attention, bikes, equipment, parts & builds, the upgrade test, help), a
+  // closed card's glance, and Wear / Fit / Details tabs with Retire kept in Details.
+  test('My Garage layout', async ({ page }) => {
+    const mi = x => x * 1609.344
+    const bike = (id, name, category, extra = {}) => ({ id, user_id: ME, name, category, purchased_on: '2025-03-01', base_distance_m: mi(4200), groupset: null, wheelset: null, retired_on: null, strava_gear_id: null, photo_path: null, default_outdoor: false, default_indoor: false, ...extra })
+    const comp = (id, bikeId, name, base, limit) => ({ id, user_id: ME, bike_id: bikeId, name, installed_on: '2025-03-01', installed_with_bike: false, base_distance_m: mi(base), limit_m: mi(limit), note: '', retired_on: null })
+    await page.route(`${SUPABASE}/rest/v1/bikes**`, r => r.request().method() === 'GET'
+      ? r.fulfill({ json: [bike('b1', 'Tarmac SL7', 'Road'), bike('h1', 'Kask helmet', 'Helmet'), bike('b9', 'Old Allez', 'Road', { retired_on: '2025-01-01' })] })
+      : r.fallback())
+    await page.route(`${SUPABASE}/rest/v1/components**`, r => r.request().method() === 'GET'
+      ? r.fulfill({ json: [comp('c1', 'b1', 'Chain', 2300, 2500), comp('c2', 'b1', 'Rear tyre', 2600, 2500)] })
+      : r.fallback())
+    await page.goto('/equipment')
+    await expect(page.getByTestId('garage-summary')).toHaveText('1 bike · 1 piece of equipment · 2 parts need attention')
+    const headings = await page.getByRole('heading', { level: 2 }).allInnerTexts()
+    expect(headings.map(h => h.replace(/\s*\d+$/, ''))).toEqual(['Bikes', 'Equipment', 'Parts & builds', 'Did that upgrade make me faster?', 'Maintenance help'])
+
+    const card = page.locator('#bike-b1')
+    await expect(card.getByRole('button', { name: /Tarmac SL7/ })).toHaveAttribute('aria-expanded', 'false')
+    if ((page.viewportSize()?.width ?? 0) >= 768) await expect(card.getByTestId('most-worn')).toContainText('Rear tyre 100%')
+    await expect(card.getByText('2 need attention')).toBeVisible()
+    await expect(page.getByText('Old Allez · retired Jan 2025')).toBeHidden()
+    await page.getByText('Retired (1)').click()
+    await expect(page.getByText('Old Allez · retired Jan 2025')).toBeVisible()
+
+    await card.getByRole('button', { name: /Tarmac SL7/ }).click()
+    await expect(card.getByRole('tab', { name: 'Wear' })).toHaveAttribute('aria-selected', 'true')
+    await expect(card.getByText('Rear tyre', { exact: true })).toBeVisible()
+    await expect(card.getByRole('button', { name: /Retire this bike/ })).toHaveCount(0)
+    await card.getByRole('tab', { name: 'Fit' }).click()
+    await expect(card.getByText('No fit recorded yet.')).toBeVisible()
+    await card.getByRole('tab', { name: 'Details' }).click()
+    await expect(card.getByText('Odometer (km)')).toBeVisible()
+    await card.getByRole('button', { name: 'Retire this bike' }).click()
+    await expect(card.getByText('Retire Tarmac SL7? Its history stays and you can restore it.')).toBeVisible()
+    await card.getByRole('button', { name: 'Keep it' }).click()
+    await expect(card.getByRole('button', { name: 'Retire this bike' })).toBeVisible()
+  })
+
   // CIQ-125: the feed shows shared rides with their route; kudos, comments and Ride sharing.
   test('Social', async ({ page }) => {
     await page.goto('/social')

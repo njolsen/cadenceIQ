@@ -41,14 +41,14 @@ export default function LocalBikeShops() {
   }
 
   return (
-    <div className="card p-5 flex-1 min-w-0">
-      <div className="flex items-end justify-between mb-4">
+    <div className="card p-5 min-w-0">
+      <div className="flex items-end justify-between gap-3 mb-3">
         <div>
           <p className="section-title mb-0.5">Local bike shops</p>
           {state.city && <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>Near {state.city}</p>}
         </div>
         {state.status !== 'loading' && state.status !== 'locating' && (
-          <button onClick={findShops} className="btn-ghost text-xs px-3 py-1.5 rounded flex items-center gap-1.5">
+          <button onClick={findShops} className="btn-ghost text-xs px-3 py-1.5 rounded flex items-center gap-1.5 whitespace-nowrap shrink-0">
             <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
               <circle cx="6" cy="6" r="4.5" stroke="currentColor" strokeWidth="1.3"/>
               <circle cx="6" cy="6" r="1.5" fill="currentColor"/>
@@ -66,9 +66,9 @@ export default function LocalBikeShops() {
         </div>
       )}
       {state.status === 'idle' && (
-        <div className="rounded-xl py-8 text-center" style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.03)', border: '0.5px dashed var(--color-border)' }}>
+        <div className="rounded-xl py-6 px-4 text-center" style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.03)', border: '0.5px dashed var(--color-border)' }}>
           <p className="text-sm font-medium mb-1">Find nearby shops</p>
-          <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>Click above to search for bike shops within 12 km. Your location goes to OpenStreetMap for the search and isn't saved.</p>
+          <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>Search for bike shops within 12 km. Your location goes to OpenStreetMap for the search and isn't saved.</p>
         </div>
       )}
       {state.status === 'denied' && (

@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
+import { ChevronRight, X } from 'lucide-react'
 import { distanceInText } from '../../lib/units'
 import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
@@ -8,26 +9,29 @@ import { photosAvailable, attachPhoto, removePhoto, photoUrls } from '../../serv
 import { attachReport, removeReport, reportsAvailable } from '../../services/fitReportsApi'
 import { todayIso } from '../../lib/dates'
 import { assignRides, ridesByBike, bikeLinked } from '../../lib/rideBikes'
-import { BIKE_TYPES, EQUIPMENT_TYPES, defaultComponents, EXAMPLE_GARAGE, gearRides } from './garageData'
+import { BIKE_TYPES, EQUIPMENT_TYPES, defaultComponents, EXAMPLE_GARAGE, gearRides, garageSummary } from './garageData'
 import AddBikeModal from './AddBikeModal'
 import BikeCard from './BikeCard'
 import PartsAndBuilds from './PartsAndBuilds'
 import UpgradeGains from './UpgradeGains'
 import LocalBikeShops from './LocalBikeShops'
 import DIYMaintenance from './DIYMaintenance'
+import GarageSection, { AddButton } from './GarageSection'
 import ServiceReminders from '../../components/ServiceReminders'
 import { serviceReminders } from './serviceReminders'
 import Locked from '../../components/Locked'
 import { useFeature } from '../../hooks/useTier'
 
 const GROUPS = [
-  { label: 'Bikes', types: BIKE_TYPES, add: '+ Add bike' },
-  { label: 'Equipment', types: EQUIPMENT_TYPES, add: '+ Add equipment' },
+  { label: 'Bikes', types: BIKE_TYPES, add: '+ Add bike', none: 'No bikes yet.' },
+  { label: 'Equipment', types: EQUIPMENT_TYPES, add: '+ Add equipment', none: 'Helmets, shoes and trainers go here, so their age and wear are tracked too.' },
 ]
 const monthYear = iso => new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
 
 // My Garage: bikes and equipment with component wear and bike fits. Everything is saved
 // first (services/garageApi.js), then shown; a failed save shows a banner and changes nothing.
+// One order, top to bottom (CIQ-259): what needs attention, the bikes, equipment, parts &
+// builds, the upgrade test, then help with maintenance; every section has the same header.
 export default function EquipmentSection() {
   const { user } = useAuth()
   // Free keeps 2 bikes (CIQ-158): past that, Add bike is locked and the extra bikes stay, read-only.
@@ -153,21 +157,23 @@ export default function EquipmentSection() {
   const active = bikesWithRides.filter(b => !b.retiredOn)
   const retired = bikesWithRides.filter(b => b.retiredOn)
 
+  const reminders = serviceReminders(garage)
+  const headline = status !== 'ready' ? null : garageSummary(active, reminders)
+
   return (
-    <div className="max-w-6xl mx-auto px-6 py-6">
-      <div className="mb-6">
-        <p className="section-title mb-1">Bikes and equipment</p>
-        <h1 className="text-2xl font-semibold mb-1">My Garage</h1>
-        <p className="text-sm" style={{ color: 'var(--color-text-muted)' }}>
-          All your bikes in one place — expand any bike to check component wear and fit measurements.
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6">
+      <header className="mb-6">
+        <h1 className="text-2xl font-semibold">My Garage</h1>
+        <p className="text-sm mt-1" style={{ color: 'var(--color-text-muted)' }} data-testid="garage-summary">
+          {headline ?? 'Your bikes, their parts and what needs doing.'}
         </p>
-      </div>
+      </header>
 
       {error && (
         <div className="mb-4 px-4 py-3 rounded-xl text-sm flex items-center justify-between"
           style={{ backgroundColor: 'rgb(var(--rgb-bad) / 0.1)', color: 'var(--color-bad-text)', border: '0.5px solid rgb(var(--rgb-bad) / 0.25)' }}>
           <span>{error}. Check your connection and try again.</span>
-          <button onClick={() => setError(null)} className="ml-4 opacity-60 hover:opacity-100">✕</button>
+          <button onClick={() => setError(null)} aria-label="Dismiss" className="ml-4 opacity-60 hover:opacity-100"><X size={14} /></button>
         </div>
       )}
 
@@ -175,6 +181,7 @@ export default function EquipmentSection() {
         <AddBikeModal group={addingTo} onAdd={handleAddBike} onClose={() => setAddingTo(null)} />
       )}
 
+      <div className="space-y-8">
       {status !== 'ready' ? (
         <div className="card px-5 py-8 text-center text-sm" style={{ color: 'var(--color-text-muted)' }}>
           {status === 'error' ? (
@@ -184,14 +191,14 @@ export default function EquipmentSection() {
           ) : 'Loading your garage…'}
         </div>
       ) : (
-        <div className="space-y-5">
-          <ServiceReminders reminders={serviceReminders(garage)} onOpen={openFromReminder} max={8} />
+        <>
+          <ServiceReminders reminders={reminders} onOpen={openFromReminder} max={8} />
           {garage.bikes.length === 0 && (
-            <div className="card px-5 py-4 flex items-center justify-between gap-4">
+            <div className="card px-5 py-4 flex flex-wrap items-center justify-between gap-4">
               <p className="text-sm" style={{ color: 'var(--color-text-muted)' }}>
                 Your garage is empty. Add your bikes below, or start from an example garage you can edit.
               </p>
-              <button onClick={handleAddExample} disabled={addingExample} className="text-[11px] font-semibold px-3 py-1.5 rounded shrink-0"
+              <button onClick={handleAddExample} disabled={addingExample} className="text-[11px] font-semibold px-3 py-1.5 rounded-lg shrink-0"
                 style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text)', opacity: addingExample ? 0.5 : 1 }}>
                 {addingExample ? 'Adding…' : 'Use example garage'}
               </button>
@@ -202,17 +209,11 @@ export default function EquipmentSection() {
             const gone = retired.filter(b => group.types.includes(b.type))
             const limit = group.types === BIKE_TYPES && bikeGate.ready ? bikeGate.limit : null
             const atLimit = limit != null && bikes.length >= limit
+            const action = group.types === BIKE_TYPES && !bikeGate.ready ? null : atLimit
+              ? <Locked compact feature="garage" note={`Free keeps ${limit} bikes`} />
+              : <AddButton onClick={() => setAddingTo(group.label)}>{group.add}</AddButton>
             return (
-              <div key={group.label}>
-                <div className="flex items-center justify-between mb-2">
-                  <p className="section-title">{group.label}</p>
-                  {group.types === BIKE_TYPES && !bikeGate.ready ? null : atLimit ? (
-                    <Locked compact feature="garage" note={`Free keeps ${limit} bikes`} />
-                  ) : (
-                    <button onClick={() => setAddingTo(group.label)} className="text-[11px] font-medium px-3 py-1 rounded transition-colors"
-                      style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }}>{group.add}</button>
-                  )}
-                </div>
+              <GarageSection key={group.label} title={group.label} count={bikes.length || null} action={action}>
                 <div className="space-y-2">
                   {bikes.map((bike, i) => (
                     <BikeCard key={bike.id} readOnly={limit != null && i >= limit} bike={bike} components={garage.components[bike.id] ?? []} fits={garage.fits[bike.id] ?? []}
@@ -230,37 +231,47 @@ export default function EquipmentSection() {
                       gear={gearFor(bike)} />
                   ))}
                   {bikes.length === 0 && (
-                    <p className="text-xs px-1" style={{ color: 'var(--color-text-muted)' }}>None yet.</p>
+                    <p className="text-xs px-1" style={{ color: 'var(--color-text-muted)' }}>{group.none}</p>
                   )}
                 </div>
                 {gone.length > 0 && (
-                  <div className="mt-2 px-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs" style={{ color: 'var(--color-text-muted)' }}>
-                    <span className="section-title">Retired</span>
-                    {gone.map(b => (
-                      <span key={b.id}>
-                        {b.name} <span className="data-value">· {monthYear(b.retiredOn)}</span>{' '}
-                        <button onClick={() => handleRestoreBike(b.id)} disabled={atLimit} title={atLimit ? `Free keeps ${limit} bikes: retire one first` : undefined}
-                          className="font-semibold disabled:opacity-50" style={{ color: 'var(--color-blue-text)' }}>Restore</button>
-                      </span>
-                    ))}
-                  </div>
+                  <details className="mt-2 px-1 text-xs group/retired" style={{ color: 'var(--color-text-muted)' }}>
+                    <summary className="cursor-pointer select-none inline-flex items-center gap-1 font-medium">
+                      <ChevronRight size={12} className="transition-transform group-open/retired:rotate-90" /> Retired ({gone.length})
+                    </summary>
+                    <ul className="mt-1.5 ml-4 space-y-1">
+                      {gone.map(b => (
+                        <li key={b.id}>
+                          {b.name} <span className="data-value">· retired {monthYear(b.retiredOn)}</span>{' '}
+                          <button onClick={() => handleRestoreBike(b.id)} disabled={atLimit} title={atLimit ? `Free keeps ${limit} bikes: retire one first` : undefined}
+                            className="font-semibold disabled:opacity-50" style={{ color: 'var(--color-blue-text)' }}>Restore</button>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
                 )}
-              </div>
+              </GarageSection>
             )
           })}
-        </div>
-      )}
-
-      {status === 'ready' && garage.bikes.length > 0 && (
-        <div className="mt-5"><UpgradeGains garage={garage} units={profile.units} userId={userId} /></div>
+        </>
       )}
 
       <PartsAndBuilds />
 
-      <div className="mt-6 flex gap-5 items-start">
-        <LocalBikeShops />
-        <DIYMaintenance />
+      {status === 'ready' && garage.bikes.length > 0 && (
+        <GarageSection title="Did that upgrade make me faster?" hint="A short test: one course, ridden the same way before and after the change.">
+          <UpgradeGains garage={garage} units={profile.units} userId={userId} />
+        </GarageSection>
+      )}
+
+      <GarageSection title="Maintenance help" hint="Find a shop nearby, or do the job yourself.">
+        <div className="grid gap-4 md:grid-cols-2 items-start">
+          <LocalBikeShops />
+          <DIYMaintenance />
+        </div>
+      </GarageSection>
       </div>
     </div>
   )
 }
+
