@@ -21,9 +21,8 @@ async function call(path, { method = 'GET', body } = {}) {
 }
 
 // → { rides, more }; before: the oldest ride already shown.
-export function loadRideFeed(scope = 'all', before = null) {
-  const q = new URLSearchParams({ scope, ...(before ? { before } : {}) })
-  return call(`?${q}`)
+export function loadRideFeed(before = null) {
+  return call(before ? `?${new URLSearchParams({ before })}` : '')
 }
 
 export const loadRide = rideId => call(`/${encodeURIComponent(rideId)}`)

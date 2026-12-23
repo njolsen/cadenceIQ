@@ -738,6 +738,7 @@ test.describe('signed in', () => {
     await expect(page.getByRole('tab', { name: 'Feed' })).toHaveAttribute('aria-selected', 'true')
     const ride = page.getByRole('article', { name: 'Alex R.: Canyon loop' })
     await expect(ride.getByRole('img', { name: 'The route ridden' })).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Which rides' })).toHaveCount(0)
     await ride.getByRole('button', { name: /Kudos/ }).click()
     await expect(ride.getByRole('button', { name: /Kudos 3/ })).toHaveAttribute('aria-pressed', 'true')
     await ride.getByRole('button', { name: /Comments/ }).click()

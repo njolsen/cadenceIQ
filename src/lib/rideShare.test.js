@@ -71,6 +71,12 @@ describe('a ride card', () => {
     expect(rideCard(row({ indoor: true }), options).shape).toEqual([])
   })
 
+  it('shows the rider their own unshared ride whole, and nobody else that way', () => {
+    const own = row({ mine: true, shared: false, has_settings: false, group_names: [], source: 'strava', strava_id: '42' })
+    expect(rideCard(own, options)).toMatchObject({ shared: false, title: 'Loop from my house', avgPower: 210, avgHr: 150, route: [own.route], stravaId: '42' })
+    expect(rideCard({ ...own, mine: false }, options)).toMatchObject({ title: '', route: [], avgPower: null, stravaId: null })
+  })
+
   it('never carries the stored route', () => {
     const r = row()
     expect(JSON.stringify(rideCard(r, options))).not.toContain(JSON.stringify(r.route).slice(1, -1))
