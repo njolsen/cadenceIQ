@@ -43,7 +43,7 @@ export default function WeekOverview({ header, fitness, week, body, today, check
         <OverviewCard dark testId="card-fitness" className="order-3 sm:order-none" question="Am I getting fitter?"
           answer={fitness.answer} sub={fitness.sub} details={fitness.details}
           picture={fitness.state === 'ok' ? <FitnessLine points={fitness.points} /> : null}
-          actions={fitness.state === 'none' ? [{ label: 'Connect where you ride', onClick: openConnections }] : []} />
+          actions={fitness.rideDays === 0 ? [{ label: 'Connect where you ride', onClick: openConnections }] : []} />
         <OverviewCard tour="glance" testId="card-week" className="order-1 sm:order-none" question="What is this week for?"
           answer={week.answer} sub={week.sub} details={week.details}
           picture={week.hours.some(b => b.hours > 0) ? <WeekBars hours={week.hours} /> : null}

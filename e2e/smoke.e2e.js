@@ -86,6 +86,110 @@ test.describe('signed in', () => {
     await expect(page.getByText('So today', { exact: true })).toHaveCount(0)
   })
 
+  // CIQ-242: the Overview with and without each source. Each card and the stage has its own
+  // empty state with one step; nothing is blank and nothing asks twice for what's connected.
+  test.describe('Overview by what is connected', () => {
+    const localIso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    const dayFrom = n => { const d = new Date(); d.setDate(d.getDate() + n); return localIso(d) }
+    const monday = (() => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return localIso(d) })()
+    const shift = (iso, n) => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() + n); return localIso(d) }
+    const isMonday = () => new Date().getDay() === 1
+    const object = (route, rows) => route.fulfill({ json: (route.request().headers().accept ?? '').includes('pgrst.object') ? rows[0] ?? null : rows })
+
+    // A 4-week plan that started last Monday, with a ride every day this week but Friday.
+    async function withPlan(page) {
+      const plan = { id: 'p1', name: 'Test base', start_date: shift(monday, -7), weeks_count: 4, goal_race_id: null, source_file: null,
+        phases: [{ name: 'Base', startWeek: 1, endWeek: 4, focus: 'aerobic' }], weeks: [1, 2, 3, 4].map(w => ({ week: w, tssTarget: 400, note: '' })), ctl_target: null }
+      await page.route(`${SUPABASE}/rest/v1/training_plans**`, route => (route.request().method() === 'GET' ? object(route, [plan]) : route.fallback()))
+      const rows = [0, 1, 2, 3, 5, 6].map(i => ({ id: `w${i}`, date: shift(monday, i), kind: 'bike', name: i === 1 ? 'Threshold 3x10' : 'Endurance', plan_id: 'p1', key_session: i === 1,
+        structure: i === 1
+          ? { blocks: [{ id: 1, type: 'warmup', durationMin: 15, ftpPct: 60 }, { id: 2, type: 'hard_easy', sets: 3, workMin: 10, restMin: 5, workFtpPct: 100, restFtpPct: 55 }, { id: 3, type: 'cooldown', durationMin: 10, ftpPct: 50 }], totalMin: 70, tss: 80 }
+          : { blocks: [{ id: 1, type: 'recovery', durationMin: 75, ftpPct: 68 }], totalMin: 75, tss: 55 } }))
+      await page.route(`${SUPABASE}/rest/v1/workouts**`, route => (route.request().method() === 'GET' ? route.fulfill({ json: rows }) : route.fallback()))
+    }
+    // An Apple Watch with 30 mornings saved (CadenceIQ works its recovery out, CIQ-169).
+    async function withWearable(page) {
+      await page.route('**/api/apple/status', route => route.fulfill({ json: { connected: true, configured: true, connectedAt: '2026-11-01T00:00:00Z', lastDay: dayFrom(0) } }))
+      const days = Array.from({ length: 30 }, (_, i) => ({ date: dayFrom(-i), source: 'apple', recovery_score: null, hrv_ms: 60 + (i % 5) * 3, resting_hr: 50 + (i % 3),
+        sleep_hours: 7.5 - (i % 4) * 0.25, sleep_efficiency: null, sleep_performance: null, strain: null, calories: null, wake_time: null }))
+      await page.route(`${SUPABASE}/rest/v1/recovery_days**`, route => {
+        const params = new URL(route.request().url()).searchParams.getAll('date')
+        const keep = d => params.every(p => {
+          const [op, v] = [p.slice(0, p.indexOf('.')), p.slice(p.indexOf('.') + 1)]
+          return op === 'eq' ? d.date === v : op === 'gte' ? d.date >= v : op === 'lte' ? d.date <= v : op === 'lt' ? d.date < v : true
+        })
+        return route.request().method() === 'GET' ? route.fulfill({ json: days.filter(keep) }) : route.fallback()
+      })
+    }
+    const noRides = page => page.route(`${SUPABASE}/rest/v1/activities**`, route => (route.request().method() === 'GET' ? route.fulfill({ json: [] }) : route.fallback()))
+    const stage = page => page.getByTestId('stage-week')
+
+    test('everything connected', async ({ page }) => {
+      await withPlan(page)
+      await withWearable(page)
+      await page.goto('/athlete')
+      await expect(page.getByTestId('card-fitness')).toContainText(/Fitness \d+/)
+      await expect(page.getByTestId('card-week')).not.toContainText('No plan yet')
+      await expect(page.getByTestId('card-body')).not.toContainText('No wearable yet')
+      await expect(page.getByTestId('card-body').getByRole('button', { name: 'Tell us how you feel' })).toHaveCount(0)
+      await expect(stage(page)).toContainText(/\d+ of \d+ TSS/)
+      await expect(page.getByTestId('stage-empty')).toHaveCount(0)
+      await expect(stage(page).getByRole('img', { name: /: \d+$/ }).first()).toBeAttached()
+      await stage(page).getByText('Details').click()
+      await expect(stage(page).getByText(/TSS is a ride's training load/)).toBeVisible()
+      await expect(page.getByTestId('week-overview').getByRole('button', { name: /Connect/ })).toHaveCount(0)
+    })
+
+    test('no wearable', async ({ page }) => {
+      await withPlan(page)
+      await page.goto('/athlete')
+      await expect(page.getByTestId('card-fitness')).toContainText(/Fitness \d+/)
+      await expect(page.getByTestId('card-week')).not.toContainText('No plan yet')
+      await expect(page.getByTestId('card-body')).toContainText('No wearable yet')
+      await expect(page.getByTestId('card-body').getByRole('button', { name: 'Tell us how you feel' })).toBeVisible()
+      await expect(page.getByTestId('stage-empty')).toHaveCount(0)
+      await expect(stage(page).getByRole('img', { name: 'No recovery yet' }).first()).toBeAttached()
+    })
+
+    // Rides only: fitness, the days done on the stage and the check-in rings.
+    test('no plan', async ({ page }) => {
+      await page.goto('/athlete')
+      await expect(page.getByTestId('card-fitness')).toContainText(/Fitness \d+/)
+      await expect(page.getByTestId('card-week')).toContainText('No plan yet')
+      await expect(page.getByTestId('card-week').getByRole('button', { name: 'Build my plan' })).toBeVisible()
+      await expect(page.getByTestId('stage-empty')).toContainText('Build or upload a plan')
+      await expect(page.getByTestId('stage-empty').getByRole('button', { name: 'Build my plan' })).toBeVisible()
+      if (!isMonday()) await expect(stage(page).getByRole('img', { name: /, done/ })).toBeAttached()
+      await expect(stage(page).getByRole('img', { name: 'No recovery yet' }).first()).toBeAttached()
+    })
+
+    test('a plan but no rides yet', async ({ page }) => {
+      await withPlan(page)
+      await noRides(page)
+      await page.goto('/athlete')
+      await expect(page.getByTestId('card-fitness')).toContainText('Building your baseline')
+      await expect(page.getByTestId('card-fitness').getByRole('button', { name: 'Connect where you ride' })).toBeVisible()
+      await expect(page.getByTestId('card-week')).not.toContainText('No plan yet')
+      await expect(stage(page)).toContainText(/0 of \d+ TSS/)
+      await expect(page.getByTestId('stage-empty')).toHaveCount(0)
+    })
+
+    test('nothing connected', async ({ page }) => {
+      await noRides(page)
+      await page.goto('/athlete')
+      const fitness = page.getByTestId('card-fitness')
+      await expect(fitness).toContainText('No rides yet')
+      await expect(fitness.getByRole('button')).toHaveText(['Connect where you ride'])
+      await expect(page.getByTestId('card-week').getByRole('button', { name: /my plan/ })).toHaveText(['Build my plan', 'Upload my plan'])
+      await expect(page.getByTestId('card-body').getByRole('button', { name: 'Tell us how you feel' })).toBeVisible()
+      await expect(page.getByTestId('stage-empty').getByRole('button')).toHaveText(['Build my plan'])
+      await expect(page.getByTestId('today-bar')).toContainText('Nothing connected yet')
+      await expect(page.getByTestId('today-bar').getByRole('button', { name: 'Connect where you ride' })).toBeVisible()
+      // No jargon in the empty states: TSS and CTL only where Details explains them.
+      for (const id of ['card-fitness', 'card-week', 'card-body', 'stage-week', 'today-bar']) await expect(page.getByTestId(id)).not.toContainText(/\b(TSS|CTL)\b/)
+    })
+  })
+
   // CIQ-240: the three-tap morning check-in, from the body card; the third tap saves it and
   // today's ring fills in from it.
   test('morning check-in', async ({ page }) => {

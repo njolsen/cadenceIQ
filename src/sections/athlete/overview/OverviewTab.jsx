@@ -118,7 +118,7 @@ export default function OverviewTab({ homeTick = 0, todayDate, today, todayStatu
 
   const glance = useMemo(() => (isToday ? {
     header: overviewHeader({ day: todayDate, seasonWeeks, races }),
-    fitness: fitnessSummary({ rides, day: todayDate, seasonWeek }),
+    fitness: fitnessSummary({ rides, day: todayDate, seasonWeek, hasPlan: Boolean(trainingPlan) }),
     week: weekSummary({ strip, seasonWeeks, rides, workouts }),
     body: bodySummary({ recoveries: recoveryHistory, today: liveRecovery, day: todayDate, checkIns }),
     today: todayBar({ items: workouts[todayDate] ?? [], choice, rides: todayRides ?? [], hasPlan: Boolean(trainingPlan), connected }),
@@ -138,7 +138,7 @@ export default function OverviewTab({ homeTick = 0, todayDate, today, todayStatu
     <div className="space-y-4">
       {glance && (
         <WeekOverview {...glance} onOpenCalendar={onOpenCalendar} onBuildPlan={onBuildPlan} onUploadPlan={onUploadPlan} onCheckIn={canCheckIn ? () => setMorningOpen(true) : null} todayActions={todayActions}>
-          <StageWeek stage={glance.stage} rings={glance.rings} details={stageDetails(glance.stage, strip)} onOpenCalendar={onOpenCalendar} onCheckIn={canCheckIn ? () => setMorningOpen(true) : null} />
+          <StageWeek stage={glance.stage} rings={glance.rings} details={stageDetails(glance.stage, strip)} onOpenCalendar={onOpenCalendar} onBuildPlan={onBuildPlan} onCheckIn={canCheckIn ? () => setMorningOpen(true) : null} />
         </WeekOverview>
       )}
       {morningOpen && canCheckIn && <MorningCheckIn day={today} save={onSaveToday} onClose={closeMorning} />}

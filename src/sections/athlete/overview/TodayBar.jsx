@@ -18,8 +18,9 @@ const link = 'shrink-0 text-[14px] font-semibold'
 // onUndo() (back to the plan after a pick); onBuildPlan / onOpenCalendar / onConnect.
 export default function TodayBar({ today, swap = null, busy = false, onPick, onKeep, onUndo, onBuildPlan, onOpenCalendar, onConnect }) {
   const canRide = today.state === 'planned' && today.workout && rideable(today.workout)
+  // No TSS on the bar: it has no Details to say what TSS is (CIQ-242).
   const detail = today.state === 'ridden'
-    ? [today.length, today.tss ? `${today.tss} TSS` : null, today.rides > 1 ? `${today.rides} rides` : null].filter(Boolean).join(' · ')
+    ? [today.length, today.rides > 1 ? `${today.rides} rides` : null].filter(Boolean).join(' · ')
     : today.length
   const action = canRide ? (
     <button onClick={() => startRide({ name: today.name, blocks: today.workout.blocks, tss: today.workout.tss, date: todayIso() })} className="btn-primary shrink-0 flex items-center gap-2 px-5 py-2.5 text-[14px] font-semibold">
@@ -43,7 +44,7 @@ export default function TodayBar({ today, swap = null, busy = false, onPick, onK
             {today.state === 'ridden' ? 'Today · ridden' : 'Today'}
             <ChevronDown size={12} strokeWidth={2} aria-hidden="true" />
           </span>
-          <span className="block text-[15px] sm:text-[17px] font-bold truncate">{today.name}{detail ? ` · ${detail}` : ''}</span>
+          <span className="block text-[15px] sm:text-[17px] font-bold leading-snug line-clamp-2">{today.name}{detail ? ` · ${detail}` : ''}</span>
         </button>
         {today.picked && onUndo && (
           <button onClick={onUndo} disabled={busy} className="shrink-0 text-[13px] font-semibold underline disabled:opacity-50" style={muted}>Back to the plan</button>
