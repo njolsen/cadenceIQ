@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { addDays } from '../../../lib/pmc'
 import { statusOn } from './planAdjust'
-import { needsCheckIn, stillOff, feelingBetter, NOT_MEDICAL } from './timeOff'
+import { needsCheckIn, stillOff, feelingBetter, withDays, withMode, totalDays, fewestDays, NOT_MEDICAL } from './timeOff'
+import DaysCounter from './DaysCounter'
+import { TIME_OFF_ID } from './TimeOffCheck'
 
-const TITLE = { illness: 'Very sick', injury: 'Injured', stress: 'Severe stress' }
+const TITLE = { illness: 'illness', injury: 'injury', stress: 'stress' }
 const day = iso => new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
 const nth = (from, to) => Math.round((new Date(`${to}T12:00:00`) - new Date(`${from}T12:00:00`)) / 864e5) + 1
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`
@@ -48,7 +50,7 @@ export default function TimeOffPlan({ timeOff, today }) {
   if (!timeOff?.current.length) return null
   const change = async (ep, fn) => { setBusy(true); try { await timeOff.update(ep, fn) } finally { setBusy(false) } }
 
-  return timeOff.current.map(ep => {
+  return timeOff.current.map((ep, i) => {
     const rec = ep.record
     // A cleared key session that moved or was dropped reads as one line.
     const mine = timeOff.plan.changes.filter(c => c.episode.kind === ep.kind && c.episode.from === ep.from)
@@ -56,12 +58,19 @@ export default function TimeOffPlan({ timeOff, today }) {
     const races = timeOff.plan.races.filter(c => c.episode.kind === ep.kind && c.episode.from === ep.from)
     const answered = rec.checks?.[today]
     return (
-      <section key={`${ep.kind}-${ep.from}`} className="card px-5 py-4 text-[13px]" aria-label={`Time off: ${TITLE[ep.kind]}`}>
+      <section key={`${ep.kind}-${ep.from}`} id={i === 0 ? TIME_OFF_ID : undefined} className="card px-5 py-4 text-[13px] scroll-mt-24" aria-label={`Time off: ${TITLE[ep.kind]}`}>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="section-title m-0">Time off: {TITLE[ep.kind]}</h2>
           <span className="text-[12px]" style={{ color: 'var(--color-text-muted)' }}>since {day(ep.from)}</span>
         </div>
         <p className="m-0 mt-1">{statusLine(ep, today)}</p>
+        {/* CIQ-266: the days and the mode can change on any day; the plan follows at once. */}
+        <div className="flex flex-wrap items-center gap-2 mt-3" role="group" aria-label="Change your time off">
+          <span className="label mr-1">Days off</span>
+          <DaysCounter value={totalDays(rec)} min={fewestDays(rec, today)} disabled={busy} onChange={n => change(ep, r => withDays(r, n, today))} />
+          <Toggle on={ep.mode !== 'easy'} disabled={busy} onClick={() => change(ep, r => withMode(r, 'off'))}>No training</Toggle>
+          <Toggle on={ep.mode === 'easy'} disabled={busy} onClick={() => change(ep, r => withMode(r, 'easy'))}>Easy riding only</Toggle>
+        </div>
 
         {needsCheckIn(rec, today) && (
           <div className="flex flex-wrap items-center gap-2 mt-3" role="group" aria-label="How are you this morning?">
