@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { allowanceLine, moreIn } from '../lib/aiAllowance'
+import { SHOW_PRICING } from '../lib/tiers'
 
 // One AI allowance (CIQ-160): '97 of 100 questions left this month' over a thin meter, like a
 // storage quota, and once it runs low or out, where to get more (More in Peak · Compare plans).
@@ -21,7 +22,7 @@ export default function AllowanceMeter({ allowance, tier, label }) {
           <div className="h-full rounded-full" style={{ width: `${Math.round(line.share * 100)}%`, backgroundColor: fill }} />
         </div>
       )}
-      {more && (
+      {SHOW_PRICING && more && (
         <p className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
           More in {more.name} · <Link to="/account#plans" className="font-semibold" style={{ color: 'var(--color-blue-text)' }}>Compare plans</Link>
         </p>

@@ -159,7 +159,7 @@ src/
     profile/ConsentScreen.jsx terms + privacy + health-data consent before the app (CIQ-34)
     Locked.jsx                a locked feature (CIQ-158): what it does, Part of Base / More in Base, Compare plans
     AllowanceMeter.jsx        an AI allowance as words + a thin meter, and More in Peak · Compare plans near or at the limit (CIQ-160; the coach panel, Settings, Build my plan, Upload my plan)
-    PlanCompare.jsx           Free / Base / Peak side by side from lib/tiers.js (CIQ-161): cards, the beta note, Compare every feature; the landing page and the account home
+    PlanCompare.jsx           Free / Base / Peak side by side from lib/tiers.js (CIQ-161): cards, the beta note, Compare every feature; the landing page and the account home. Hidden while SHOW_PRICING is false (lib/tiers.js, CIQ-259), as are the Compare plans links
     FeedbackButton.jsx        the Feedback pill on every screen: screenshot + note → feedback table (CIQ-31); opens with a written note on `OPEN_FEEDBACK` (CIQ-203)
   context/AuthContext.jsx     Supabase session; useAuth()
   context/ProfileContext.jsx  profile; useProfile()

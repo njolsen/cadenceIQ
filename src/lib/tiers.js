@@ -104,6 +104,11 @@ export function viewedTier(t, viewAs) {
 // ── What each tier includes (CIQ-156, the owner's decisions of 2026-12-14 and 2026-12-19) ──
 
 // US dollars. The year is shown first: about 8 and a half months' price.
+// Prices and the plan comparison are hidden from riders until the owner is ready to sell (CIQ-259):
+// no Plans on the landing page, no Compare plans on the account home or behind a lock. The gate and
+// the AI allowances work as before. Set to true to show them again, before going live.
+export const SHOW_PRICING = false
+
 export const PRICES = {
   free: null,
   base: { month: 12, year: 99 },

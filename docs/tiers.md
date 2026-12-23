@@ -114,6 +114,11 @@ three choices) still describe the old one (CIQ-258):
 
 ## The comparison riders see (CIQ-161)
 
+**Hidden since 2026-12-23 (owner), to come back before going live (CIQ-259):** `SHOW_PRICING` in
+`src/lib/tiers.js` is `false`, so no prices, no Plans on the landing page and no Compare plans on
+the account home or behind a lock. The gate and the AI allowances still apply. Before turning it
+on, fix the outdated rows (CIQ-258) and settle the tiers proposed above (CIQ-165).
+
 `src/components/PlanCompare.jsx` draws Free / Base / Peak from `FEATURES`, `PRICES` and `TIERS`
 in `src/lib/tiers.js`, so nothing is typed twice: a card per plan (tagline, `priceLine()`, what
 starts at that plan from `tierHighlights()`), the beta note, and **Compare every feature**, a table

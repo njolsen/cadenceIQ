@@ -5,6 +5,7 @@ import LandingHero from './LandingHero'
 import LandingFeatures from './LandingFeatures'
 import ConnectsTo from './ConnectsTo'
 import LandingPlans from './LandingPlans'
+import { SHOW_PRICING } from '../../lib/tiers'
 import Logo from '../../components/Logo'
 import JoinForm from './JoinForm'
 import OpenAppLinks from './OpenAppLinks'
@@ -31,7 +32,7 @@ export default function LandingPage() {
         <header className="max-w-[1200px] mx-auto px-5 min-[900px]:px-10 py-5 flex items-center justify-between gap-4">
           <Link to="/" aria-label="CadenceIQ home"><Logo onDark height={28} className="h-5 min-[900px]:h-7 w-auto" /></Link>
           <nav className="flex items-center gap-3 min-[900px]:gap-6 text-[14px] min-[900px]:text-[16px]">
-            <a href="#plans" className="landing-link-navy whitespace-nowrap hidden min-[480px]:inline">Plans</a>
+            {SHOW_PRICING && <a href="#plans" className="landing-link-navy whitespace-nowrap hidden min-[480px]:inline">Plans</a>}
             {signedIn ? (
               <>
                 <Link to="/account" className="landing-link-navy whitespace-nowrap">Account</Link>
@@ -52,7 +53,7 @@ export default function LandingPage() {
 
       <LandingFeatures />
       <ConnectsTo />
-      <LandingPlans />
+      {SHOW_PRICING && <LandingPlans />}
 
       <section style={{ backgroundColor: 'var(--color-navy)', color: 'var(--color-white)' }} className="relative overflow-hidden">
         <div className="max-w-[1200px] mx-auto px-5 min-[900px]:px-10 py-20 min-[900px]:py-24 grid grid-cols-1 min-[900px]:grid-cols-[1fr_auto] gap-10 items-center">
