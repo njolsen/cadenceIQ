@@ -45,13 +45,13 @@ export default function SocialSection() {
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5">
         {rideId && socialAvailable(userId) ? <RidePage key={rideId} rideId={rideId} onBack={() => navigate('/social')} /> : (
         <>
-        <div className="flex gap-4 mb-5 overflow-x-auto" role="tablist" style={{ borderBottom: 'var(--border)' }}>
+        <div className="flex gap-2.5 sm:gap-4 mb-5 overflow-x-auto" role="tablist" style={{ borderBottom: 'var(--border)' }}>
           {TABS.map(t => (
             <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
-              className={`tab-pill whitespace-nowrap -mb-px ${tab === t ? 'active' : ''}`}>
+              className={`tab-pill inline-flex items-center whitespace-nowrap -mb-px ${tab === t ? 'active' : ''}`}>
               {t}
               {t === 'Friends' && waiting > 0 && (
-                <span className="data-value ml-1.5 text-[11px] px-1.5 rounded-full" aria-label={`${waiting} friend requests`}
+                <span className="data-value ml-1 text-[11px] leading-4 px-1.5 rounded-full" aria-label={`${waiting} friend requests`}
                   style={{ backgroundColor: 'var(--color-blue-text)', color: 'var(--color-white)' }}>{waiting}</span>
               )}
             </button>
@@ -63,8 +63,8 @@ export default function SocialSection() {
           : tab === 'Friends' ? <FriendsTab userId={userId} friends={friends} inviteCode={friendCode} onInviteDone={() => setFriendCode(null)} />
           : tab === 'Feed' ? <FeedTab userId={userId} groups={groups} onOpenGroups={() => setTab('Groups')} onOpenFriends={() => setTab('Friends')} />
           : tab === 'Groups' ? <GroupsTab userId={userId} groups={groups} joinCode={joinCode} friends={friends} />
-          : tab === 'Scoreboard' ? <ScoreboardTab userId={userId} groups={groups} />
-          : <EventsTab userId={userId} groups={groups} />}
+          : tab === 'Scoreboard' ? <ScoreboardTab userId={userId} groups={groups} onOpenGroups={() => setTab('Groups')} />
+          : <EventsTab userId={userId} groups={groups} onOpenGroups={() => setTab('Groups')} />}
         </>
         )}
       </div>

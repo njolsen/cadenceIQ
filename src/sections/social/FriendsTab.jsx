@@ -98,7 +98,7 @@ function Section({ title, empty, children }) {
       <h2 className="section-title px-5 py-3">{title}</h2>
       {children.length
         ? <ul>{children}</ul>
-        : <p className="px-5 pb-4 text-sm" style={{ color: 'var(--color-text-muted)' }}>{empty}</p>}
+        : <p className="px-5 py-3 text-sm" style={{ borderTop: 'var(--border)', color: 'var(--color-text-muted)' }}>{empty}</p>}
     </section>
   )
 }

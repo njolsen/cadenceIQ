@@ -26,15 +26,15 @@ export default function GroupsTab({ userId, groups, joinCode, friends }) {
 
   return (
     <div className="flex flex-col lg:flex-row gap-5 items-start">
-      <aside className="w-full lg:w-64 shrink-0 space-y-4">
+      <aside className="w-full lg:w-72 shrink-0 space-y-4">
         {list.length > 0 && (
           <div className="card p-0 overflow-hidden">
-            <p className="section-title px-4 pt-3 pb-2">Your groups</p>
+            <p className="section-title px-5 py-3">Your groups</p>
             <ul>
               {list.map(g => (
                 <li key={g.id}>
                   <button onClick={() => setOpenId(g.id)}
-                    className="w-full text-left px-4 py-2.5 text-sm flex items-center gap-2"
+                    className="w-full text-left px-5 py-2.5 text-sm flex items-center gap-2"
                     style={{
                       borderTop: 'var(--border)',
                       backgroundColor: g.id === shownId ? 'rgb(var(--rgb-blue) / 0.08)' : 'transparent',
@@ -42,7 +42,7 @@ export default function GroupsTab({ userId, groups, joinCode, friends }) {
                     }}>
                     <Users size={14} strokeWidth={1.75} style={{ color: 'var(--color-icon)' }} />
                     <span className="truncate flex-1">{g.name}</span>
-                    {g.mine.role === 'owner' && <span className="text-[10px]" style={{ color: 'var(--color-text-muted)' }}>Owner</span>}
+                    {g.mine.role === 'owner' && <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>Owner</span>}
                   </button>
                 </li>
               ))}

@@ -88,7 +88,7 @@ export default function GroupHeader({ userId, group, isOwner, memberCount, onCha
             </button>
           )}
         </div>
-        <p className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
+        <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
           Anyone with the code and a CadenceIQ account can join. Send it only to people you ride with.
         </p>
 
@@ -96,7 +96,7 @@ export default function GroupHeader({ userId, group, isOwner, memberCount, onCha
           <input type="checkbox" className="mt-0.5" checked={group.mine.shareRaces} onChange={toggleShare(setShareRaces)} disabled={busy} />
           <span>
             Share my upcoming races with this group
-            <span className="block text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
+            <span className="block text-xs" style={{ color: 'var(--color-text-muted)' }}>
               Name, date, priority and place only. Off by default; your results stay private.
             </span>
           </span>
@@ -105,7 +105,7 @@ export default function GroupHeader({ userId, group, isOwner, memberCount, onCha
           <input type="checkbox" className="mt-0.5" checked={group.mine.shareRides} onChange={toggleShare(setShareRides)} disabled={busy} />
           <span>
             Share my finished rides with this group
-            <span className="block text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
+            <span className="block text-xs" style={{ color: 'var(--color-text-muted)' }}>
               From now on, in the group's feed: time, distance and climbing. Title, route, power and heart rate
               only as set in Feed, Ride sharing. Rides from Strava or Garmin Connect are never shared. Off by default.
             </span>

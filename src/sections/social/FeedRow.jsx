@@ -14,7 +14,7 @@ export default function FeedRow({ item, reactions = {}, showGroup, now, onReact 
   const name = actorName(item)
   return (
     <li className="card flex gap-3 px-5 py-3">
-      <div className="relative shrink-0">
+      <div className="relative shrink-0 self-start">
         <Avatar firstName={item.firstName} lastName={item.lastInitial} avatarUrl={item.avatarUrl} size={32} />
         <span className="absolute -bottom-1 -right-1 w-[18px] h-[18px] rounded-full flex items-center justify-center"
           style={{ backgroundColor: 'var(--color-surface)', border: 'var(--border)' }} aria-hidden="true">

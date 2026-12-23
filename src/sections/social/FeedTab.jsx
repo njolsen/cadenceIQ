@@ -28,13 +28,8 @@ export default function FeedTab({ userId, groups, onOpenGroups, onOpenFriends })
       : <p className="text-sm" style={muted}>Loading your groups…</p>
   }
   return (
-    <div className="space-y-4">
-      <div className="flex justify-end">
-        <button type="button" className="btn-ghost text-xs min-h-[36px]" onClick={() => setSharing(true)}>Ride sharing</button>
-      </div>
-      <Feed key={version} userId={userId} groups={groups}
-        onOpenGroups={onOpenGroups} onOpenFriends={onOpenFriends} onSharing={() => setSharing(true)} />
-    </div>
+    <Feed key={version} userId={userId} groups={groups}
+      onOpenGroups={onOpenGroups} onOpenFriends={onOpenFriends} onSharing={() => setSharing(true)} />
   )
 }
 
@@ -91,9 +86,13 @@ function Feed({ userId, groups, onOpenGroups, onOpenFriends, onSharing }) {
   return (
     <div className="space-y-4">
       {error && <p className="text-sm" role="alert" style={{ color: 'var(--color-bad-text)' }}>{error}</p>}
-      {feedByDay(items).map(day => (
+      {feedByDay(items).map((day, i) => (
         <section key={day.date} className="space-y-3" aria-label={day.title}>
-          <h2 className="section-title">{day.title}</h2>
+          {/* Ride sharing sits on the newest day's line, not on a row of its own. */}
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="section-title">{day.title}</h2>
+            {i === 0 && <button type="button" className="btn-ghost text-xs min-h-[36px]" onClick={onSharing}>Ride sharing</button>}
+          </div>
           {day.items.map(item => (item.kind === 'ride'
             ? <RideCard key={item.key} ride={item.ride} units={profile.units} now={now} onChange={patch => change(item.ride.id, patch)} />
             : item.kind === 'result' ? (

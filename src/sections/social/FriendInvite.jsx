@@ -21,7 +21,7 @@ export default function FriendInvite() {
   }
 
   return (
-    <section className="card px-4 py-3 space-y-2" aria-label="Your friend link">
+    <section className="card px-5 py-4 space-y-2" aria-label="Your friend link">
       <h2 className="section-title">Your friend link</h2>
       <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
         Send it to someone you ride with. They ask to be friends, and you accept.

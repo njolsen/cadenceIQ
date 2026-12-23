@@ -67,12 +67,12 @@ export default function ProfileTab({ userId }) {
         <div className="grid grid-cols-3 mt-4 pt-3" style={{ borderTop: 'var(--border)' }}>
           {stats.map(s => (
             <div key={s.label}>
-              <p className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>{s.label}</p>
+              <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>{s.label}</p>
               <p className="data-value text-base font-semibold">{s.value}</p>
             </div>
           ))}
         </div>
-        <p className="text-[11px] mt-3 flex items-center gap-1.5" style={{ color: 'var(--color-text-muted)' }}>
+        <p className="text-xs mt-3 flex items-center gap-1.5" style={{ color: 'var(--color-text-muted)' }}>
           <Lock size={12} strokeWidth={1.75} />
           Only you see this page. In a group, members see your first name, last initial and photo.
         </p>

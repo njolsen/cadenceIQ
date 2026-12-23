@@ -43,7 +43,7 @@ export default function GroupStart({ initialCode, empty, onDone }) {
   }
 
   return (
-    <div className="card px-4 py-3 space-y-3">
+    <div className="card px-5 py-4 space-y-3">
       <div className="flex gap-2">
         <button className={mode === 'create' ? 'btn-primary text-xs flex-1' : 'btn-ghost text-xs flex-1'}
           onClick={() => { setMode('create'); setError(null) }}>New group</button>

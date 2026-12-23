@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Trophy } from 'lucide-react'
 import { resultText, resultTone, splitRaces } from '../../lib/raceResults'
 import RaceResultForm from './RaceResultForm'
@@ -25,7 +26,9 @@ export default function ProfileRaces({ races, status, today, onRetry, onSaveResu
           <button className="btn-ghost text-xs" onClick={onRetry}>Retry</button>
         </div>
       )}
-      {status === 'ready' && !races.length && <Note>No races yet. Add them under Season and races on the calendar.</Note>}
+      {status === 'ready' && !races.length && (
+        <Note>No races yet. Add them under Season and races on the calendar. <Link className="underline text-blue-text" to="/athlete">Open Athlete</Link></Note>
+      )}
 
       {upcoming.length > 0 && (
         <>

@@ -4,6 +4,7 @@ import { useLoad } from '../../hooks/useLoad'
 import { loadRosters } from '../../services/socialApi'
 import { loadScoreboard } from '../../services/scoreboardApi'
 import { RULES, buildScoreboard, seasonOf } from '../../lib/scoreboard'
+import EmptyCard from './EmptyCard'
 import ScoreboardOptIn from './ScoreboardOptIn'
 import { memberName } from './groups'
 
@@ -12,7 +13,7 @@ const rideDay = iso => new Date(iso).toLocaleDateString(undefined, { day: 'numer
 
 // Points from group rides across the rider's groups (CIQ-249), for a season or all time.
 // groups: useGroups().
-export default function ScoreboardTab({ userId, groups }) {
+export default function ScoreboardTab({ userId, groups, onOpenGroups }) {
   const ids = groups.status === 'ready' ? groups.list.map(g => g.id) : []
   const key = ids.length ? `${userId}:${ids.join(',')}` : null
   const data = useLoad(key, async () => {
@@ -34,7 +35,7 @@ export default function ScoreboardTab({ userId, groups }) {
     )
   }
   if (groups.status === 'ready' && !groups.list.length) {
-    return <p className="card px-5 py-6 text-sm" style={muted}>Points come from group rides. Start or join a group on the Groups tab.</p>
+    return <EmptyCard action="Start or join a group" onAction={onOpenGroups}>Points come from group rides.</EmptyCard>
   }
   if (!data.value) return <p className="text-sm" style={muted}>Loading the scoreboard…</p>
 

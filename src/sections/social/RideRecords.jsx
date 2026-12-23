@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import GarminNotice from '../../components/GarminNotice'
 import WahooNotice from '../../components/WahooNotice'
 import RidesStatus from '../../components/RidesStatus'
@@ -22,7 +23,8 @@ export default function RideRecords({ rides, status, units, onRetry }) {
       )}
       {status !== 'loading' && status !== 'error' && records.length === 0 && (
         <p className="px-5 py-3 text-sm" style={{ borderTop: 'var(--border)', color: 'var(--color-text-muted)' }}>
-          No rides yet. Connect an app in Settings and your records show here.
+          No rides yet, so no records.{' '}
+          <Link className="underline text-blue-text" to="/athlete?settings=connections">Connect where you ride</Link>
         </p>
       )}
       {records.length > 0 && (
