@@ -1,6 +1,7 @@
 import { Lock } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { RANGES } from './analyticsCharts'
+import { SHOW_PRICING } from '../../lib/tiers'
 
 // 4W / 12W / 6M / 1Y. maxDays: the longest range the rider's plan shows (Free: 90, CIQ-158), or
 // null for every range; longer ones are drawn locked, with a link to compare plans.
@@ -26,7 +27,7 @@ export default function RangeSelector({ range, onRange, maxDays = null }) {
           </button>
         ))}
       </div>
-      {anyLocked && <Link to="/account#plans" className="text-[12px] font-semibold whitespace-nowrap" style={{ color: 'var(--color-blue-text)' }}>Compare plans</Link>}
+      {SHOW_PRICING && anyLocked && <Link to="/account#plans" className="text-[12px] font-semibold whitespace-nowrap" style={{ color: 'var(--color-blue-text)' }}>Compare plans</Link>}
     </div>
   )
 }

@@ -8,7 +8,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useProfile } from '../../context/ProfileContext'
 import { useConnections } from '../../hooks/useConnections'
 import { SETTINGS_PARAM } from '../../lib/connections'
-import { tierLine, upcomingLine } from '../../lib/tiers'
+import { SHOW_PRICING, tierLine, upcomingLine } from '../../lib/tiers'
 import { setViewAs } from '../../services/tierApi'
 import { useTier } from '../../hooks/useTier'
 import '../landing/landing.css'
@@ -112,10 +112,12 @@ export default function AccountPage() {
       <main className="max-w-[880px] mx-auto px-5 py-8 grid gap-5">
         <Section id="your-plan" title="Your plan"><PlanBody tier={tier} /></Section>
 
-        <section id="plans" aria-label="Compare plans" className="scroll-mt-4">
-          <h2 className="m-0 mb-3 text-[18px]">Compare plans</h2>
-          <PlanCompare current={tier.status === 'ok' ? tier.tier.tier : null} />
-        </section>
+        {SHOW_PRICING && (
+          <section id="plans" aria-label="Compare plans" className="scroll-mt-4">
+            <h2 className="m-0 mb-3 text-[18px]">Compare plans</h2>
+            <PlanCompare current={tier.status === 'ok' ? tier.tier.tier : null} />
+          </section>
+        )}
 
         <Section title="Connected apps"
           action={<Link to={`/athlete?${SETTINGS_PARAM}=connections`} className="text-[15px] font-semibold whitespace-nowrap">Manage connections</Link>}>

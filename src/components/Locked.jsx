@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { Lock } from 'lucide-react'
-import { featureOf, unlockTier } from '../lib/tiers'
+import { SHOW_PRICING, featureOf, unlockTier } from '../lib/tiers'
 
 // A feature the rider's tier doesn't include (CIQ-158): what it does, which tier has it and a
 // link to compare plans (CIQ-161). Never inside the readiness score or anything about safety.
@@ -16,7 +16,7 @@ export default function Locked({ feature, note, compact = false }) {
       <Lock size={11} strokeWidth={1.75} aria-hidden="true" /> {more ? `More in ${needs.name}` : `Part of ${needs.name}`}
     </span>
   )
-  const compare = <Link to="/account#plans" className="font-semibold" style={{ color: 'var(--color-blue-text)' }}>Compare plans</Link>
+  const compare = SHOW_PRICING && <Link to="/account#plans" className="font-semibold" style={{ color: 'var(--color-blue-text)' }}>Compare plans</Link>
   if (compact) {
     return (
       <p className="m-0 text-[12px] flex flex-wrap items-center gap-x-2 gap-y-1" style={{ color: 'var(--color-text-muted)' }} data-locked={feature}>
@@ -31,7 +31,7 @@ export default function Locked({ feature, note, compact = false }) {
         <span className="font-semibold text-[13px]" style={{ color: 'var(--color-text)' }}>{f.name}</span>{chip}
       </div>
       <p className="m-0">{note ?? f.blurb}</p>
-      <p className="m-0">{compare}</p>
+      {compare && <p className="m-0">{compare}</p>}
     </div>
   )
 }

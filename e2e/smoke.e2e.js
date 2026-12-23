@@ -41,14 +41,10 @@ test.describe('signed out', () => {
     await page.goto('/')
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Coaching that knows how you slept')
     await expect(page.getByRole('link', { name: 'Sign in' }).first()).toBeVisible()
-    // CIQ-161: the plans, from lib/tiers.js
-    const plans = page.getByRole('region', { name: 'Plans' })
-    await plans.scrollIntoViewIfNeeded()
-    for (const name of ['Free', 'Base', 'Peak']) await expect(plans.getByRole('listitem', { name })).toBeVisible()
-    await expect(plans.getByText('$12', { exact: true })).toBeVisible()
-    await plans.getByText('Compare every feature').click()
-    await expect(plans.getByRole('table')).toBeVisible()
-    await expect(plans.getByText('Coming').first()).toBeVisible()
+    // CIQ-261: no prices or plans until the owner is ready to sell.
+    await expect(page.getByRole('region', { name: 'Plans' })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Plans' })).toHaveCount(0)
+    await expect(page.getByText('$12')).toHaveCount(0)
     // CIQ-255: a support contact in the footer.
     await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Help' })).toHaveAttribute('href', 'mailto:hello@cadenceiqcycling.com')
   })
@@ -1456,10 +1452,7 @@ for (const [tier, name] of [['free', 'Free'], ['base', 'Base'], ['peak', 'Peak']
       await page.goto('/account')
       const plan = page.getByRole('region', { name: 'Your plan' })
       await expect(plan.getByText(name, { exact: true })).toBeVisible()
-      // CIQ-161: the comparison marks the rider's own plan
-      const compare = page.getByRole('region', { name: 'Compare plans' })
-      await expect(compare.getByRole('listitem', { name }).getByText('Your plan', { exact: true })).toBeVisible()
-      await expect(compare.getByText('Your plan', { exact: true })).toHaveCount(1)
+      await expect(page.getByRole('region', { name: 'Compare plans' })).toHaveCount(0) // CIQ-261
     })
 
     test('Analytics ranges', async ({ page }) => {
@@ -1469,9 +1462,7 @@ for (const [tier, name] of [['free', 'Free'], ['base', 'Base'], ['peak', 'Peak']
       const sixMonths = page.getByRole('button', { name: '6M' })
       if (tier === 'free') {
         await expect(sixMonths).toBeDisabled()
-        await page.getByRole('link', { name: 'Compare plans' }).click()
-        await expect(page).toHaveURL(/\/account#plans$/)
-        await expect(page.getByRole('region', { name: 'Compare plans' })).toBeInViewport()
+        await expect(page.getByRole('link', { name: 'Compare plans' })).toHaveCount(0) // CIQ-261
       } else {
         await sixMonths.click()
         await expect(sixMonths).toHaveAttribute('aria-pressed', 'true')

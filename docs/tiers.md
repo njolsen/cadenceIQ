@@ -50,6 +50,32 @@ model and hands over to the bigger one when needed (CIQ-153); Peak's stronger mo
 per-tier checks are below (CIQ-160). The gate (below) is CIQ-158; the comparison riders see is
 CIQ-161 (below). Billing is CIQ-42.
 
+## Waiting for the owner: features built since 2026-12-19 (CIQ-165)
+
+Claude's proposal. Nothing here is in `FEATURES`, on the comparison riders see or behind the gate
+until the owner says yes.
+
+| Feature | Proposed | Why |
+|---|---|---|
+| The ride view: trainer and sensors, ERG and other modes, planned workouts, free ride, views, menu, zones, fueling reminders, saving, .fit and Strava | Free | It's the reason to ride here rather than elsewhere; no AI. Its storage cost is CIQ-206 |
+| Ride analysis: step by step, the power curve, routes and the ride page | Free | A rider's own numbers |
+| Social: ride feed, friends, group rides, scoring and the scoreboard | Free | Only worth something if everyone in a group can use it |
+| The Overview's week cards, morning check-in and recovery rings | Free | The daily screen |
+| PT and mobility, dragging and clearing on the calendar, plan settings at upload | Free | Part of the calendar and plan upload already in Free |
+| My Lab: keeping lab tests and reading reports | Free | No AI, small files |
+| My Lab: the lactate and critical power tests, and lab-based fueling while riding | Base | Guided testing is coaching, and worth paying for |
+| The trainer test | No tier | A beta tool |
+
+### Listed today but no longer in the app
+
+The Overview was rebuilt (CIQ-234), and these rows in `FEATURES` (and the landing page's example of
+three choices) still describe the old one (CIQ-258):
+
+- **Readiness score, with the formula written out** (Free): the score is no longer shown.
+- **Today's choices and the coach's take** (Free): replaced by the today bar, which offers a swap
+  only when fatigue is off the rider's normal.
+- **The morning's call worded by the AI coach** (Base): the app no longer asks for it.
+
 ## AI allowances and models by tier (CIQ-160)
 
 - **Allowances, checked on the server before every call** (`allowanceLeft()` in
@@ -87,6 +113,11 @@ CIQ-161 (below). Billing is CIQ-42.
 - Feedback records the sender's tier at the time (set by the database from their grants).
 
 ## The comparison riders see (CIQ-161)
+
+**Hidden since 2026-12-23 (owner), to come back before going live (CIQ-261):** `SHOW_PRICING` in
+`src/lib/tiers.js` is `false`, so no prices, no Plans on the landing page and no Compare plans on
+the account home or behind a lock. The gate and the AI allowances still apply. Before turning it
+on, fix the outdated rows (CIQ-258) and settle the tiers proposed above (CIQ-165).
 
 `src/components/PlanCompare.jsx` draws Free / Base / Peak from `FEATURES`, `PRICES` and `TIERS`
 in `src/lib/tiers.js`, so nothing is typed twice: a card per plan (tagline, `priceLine()`, what
