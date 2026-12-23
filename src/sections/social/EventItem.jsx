@@ -1,12 +1,17 @@
 import { useState } from 'react'
-import { ExternalLink, MapPin } from 'lucide-react'
+import { ExternalLink, MapPin, Route } from 'lucide-react'
 import { setRsvp } from '../../services/socialApi'
+import GroupRide from './ride-plan/GroupRide'
 import { eventWhen, kindLabel, memberName, rsvpSummary } from './groups'
 
 // One group event: when, what, where, who's going, my answer, and Edit / Delete when allowed.
 export default function EventItem({ event, roster, userId, groupName, canEdit, canDelete, onEdit, onDelete, onChanged }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
+  const [showRide, setShowRide] = useState(false)
+  // A ride can have a route and scoring segments (CIQ-251); whoever posted it sets them.
+  const canPlan = event.userId === userId
+  const hasRide = event.kind === 'ride' && (event.routeId || canPlan)
   const { going, maybe, mine } = rsvpSummary(event, roster, userId)
   const poster = roster?.find(m => m.userId === event.userId)
 
@@ -61,6 +66,16 @@ export default function EventItem({ event, roster, userId, groupName, canEdit, c
         {maybe.length > 0 && <> · Maybe: {maybe.join(', ')}</>}
         {poster && <> · Posted by {poster.userId === userId ? 'you' : memberName(poster)}</>}
       </p>
+      {hasRide && (
+        <button className="text-xs inline-flex items-center gap-1" style={{ color: 'var(--color-blue-text)' }}
+          aria-expanded={showRide} onClick={() => setShowRide(v => !v)}>
+          <Route size={12} strokeWidth={1.75} />
+          {showRide ? 'Hide route' : event.routeId
+            ? `Route · ${event.segmentIds.length} scoring segment${event.segmentIds.length === 1 ? '' : 's'}`
+            : 'Add route and segments'}
+        </button>
+      )}
+      {hasRide && showRide && <GroupRide event={event} userId={userId} canPlan={canPlan} onChanged={onChanged} />}
       {(canEdit || canDelete) && (
         <div className="flex gap-3 text-xs">
           {canEdit && <button className="underline" style={{ color: 'var(--color-blue-text)' }} onClick={onEdit}>Edit</button>}
