@@ -66,6 +66,29 @@ until the owner says yes.
 | My Lab: the lactate and critical power tests, and lab-based fueling while riding | Base | Guided testing is coaching, and worth paying for |
 | The trainer test | No tier | A beta tool |
 
+### Indoor rides at scale (CIQ-206)
+
+Storage and server cost of the ride view, worked out 2026-12-23. The figures, with inputs to
+change, are on the budget sheet's **Indoor rides** tab.
+
+- A recorded hour is about 17 KB (power, heart rate, cadence, step, target each second, gzipped;
+  measured on a simulated ride), plus about 2 KB of database row per ride.
+- Heavy use (five 75-minute rides a week, all year) kept for 3 years: 18 GB of files at 1,000
+  riders and 88 GB at 5,000, inside Supabase Pro's 100 GB. Even charged per GB it would be about
+  $0.001 per rider a month.
+- Realtime: none. The trainer talks to the browser over Bluetooth; nothing streams through the server.
+- The one limit to watch is the weekly backup, which downloads every file each time: at 5,000
+  heavy riders that passes Pro's 250 GB of monthly downloads (CIQ-263).
+
+**Proposed retention:** keep every ride's second-by-second detail on every tier, Free included, for
+as long as the account exists. Deleting it would save well under a cent per rider a year and take
+away the step analysis, the .fit download and the power curve's history. Look again past 5,000
+riders or 50 GB of recordings.
+
+**Proposed tiers at public launch:** everything in the ride view today stays Free (the table above).
+If group workouts or riding a route's profile are built, they go in Base. Beta testers have Base,
+so nothing changes for them.
+
 ### Listed today but no longer in the app
 
 The Overview was rebuilt (CIQ-234), and these rows in `FEATURES` (and the landing page's example of
