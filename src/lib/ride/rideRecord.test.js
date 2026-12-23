@@ -95,6 +95,13 @@ describe('the saved ride', () => {
     expect(fed.raw.fuel).toEqual({ rate: 60, target: 20 })
     expect(rideActivity({ workout, startMs: START, endMs: START, samples, ftp: 250, fuel: { rate: 0, target: 0 } }).raw.fuel).toBeUndefined()
   })
+  it('keeps the trainer, its modes and dropouts, and marks the trainer test (CIQ-203)', () => {
+    const trainer = { name: 'KICKR', erg: true, simulation: true, control: true, dropouts: 2, dropSeconds: 14.6, extra: 'x' }
+    const r = rideActivity({ workout: { ...workout, trainerTest: { sections: [] } }, startMs: START, endMs: START, samples, ftp: 250, trainer })
+    expect(r.raw.trainer).toEqual({ name: 'KICKR', erg: true, simulation: true, resistance: false, spinDown: false, control: true, dropouts: 2, dropSeconds: 15 })
+    expect(r.raw.trainerTest).toBe(true)
+    expect(ride.raw.trainer).toBeUndefined()
+  })
   it('makes an activities row', () => {
     const row = activityRow('u1', ride)
     expect(row).toMatchObject({ source: 'cadenceiq', external_id: String(START), avg_power: 250, avg_cadence: 90, tss_estimated: false, trainer: true })

@@ -79,7 +79,19 @@ function fuelRecord(fuel) {
   return { rate: n(fuel.rate), target: n(fuel.target) }
 }
 
-export function rideActivity({ workout, startMs, endMs, samples, ftp, devices, fuel }) {
+// The trainer's details (CIQ-203, from trainerInfo()): its name, modes and dropouts, so problems
+// can be traced brand by brand. Only these fields, checked.
+function trainerRecord(t) {
+  if (!t?.name) return null
+  const n = v => (Number.isFinite(v) && v >= 0 ? Math.round(v) : 0)
+  return {
+    name: String(t.name).slice(0, 60),
+    erg: t.erg === true, simulation: t.simulation === true, resistance: t.resistance === true, spinDown: t.spinDown === true, control: t.control === true,
+    dropouts: n(t.dropouts), dropSeconds: n(t.dropSeconds),
+  }
+}
+
+export function rideActivity({ workout, startMs, endMs, samples, ftp, devices, fuel, trainer }) {
   const s = samplesSummary(samples, ftp)
   return {
     source: SOURCE,
@@ -105,6 +117,8 @@ export function rideActivity({ workout, startMs, endMs, samples, ftp, devices, f
       workout: workout ? { id: workout.id ?? null, name: workout.name ?? null, date: workout.date ?? null } : null,
       devices: (devices ?? []).filter(Boolean).slice(0, 4).map(d => String(d).slice(0, 60)),
       ...(fuelRecord(fuel) && { fuel: fuelRecord(fuel) }),
+      ...(trainerRecord(trainer) && { trainer: trainerRecord(trainer) }),
+      ...(workout?.trainerTest && { trainerTest: true }),
     },
   }
 }

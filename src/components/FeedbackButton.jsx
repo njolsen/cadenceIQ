@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
-import { feedbackAvailable, captureScreen, sendFeedback, MAX_NOTE } from '../services/feedbackApi'
+import { feedbackAvailable, captureScreen, sendFeedback, MAX_NOTE, OPEN_FEEDBACK } from '../services/feedbackApi'
 
 // The Feedback button on every screen (CIQ-31): a note, plus a picture of the screen as it
 // was when the button was pressed (taken first, so the form isn't in it; the rider can leave it
@@ -16,6 +16,13 @@ export default function FeedbackButton() {
   const [state, setState] = useState({ status: 'idle', error: null }) // idle | sending | sent | error
 
   useEffect(() => () => { if (shot) URL.revokeObjectURL(shot.url) }, [shot])
+  // Another screen can open the form with a note written for the rider to check (CIQ-203).
+  const openWith = useEffectEvent(e => { if (e.detail?.note) setNote(e.detail.note); start() })
+  useEffect(() => {
+    const open = e => openWith(e)
+    window.addEventListener(OPEN_FEEDBACK, open)
+    return () => window.removeEventListener(OPEN_FEEDBACK, open)
+  }, [])
 
   if (!feedbackAvailable(userId)) return null
 
@@ -62,7 +69,7 @@ export default function FeedbackButton() {
         </button>
       )}
       {open && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:justify-end sm:p-4"
+        <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center sm:justify-end sm:p-4"
           style={{ backgroundColor: 'rgb(var(--rgb-navy) / 0.35)' }}
           onClick={e => { if (e.target === e.currentTarget) close() }}>
           <div className="w-full sm:max-w-sm rounded-t-2xl sm:rounded-2xl p-5" style={{ backgroundColor: 'var(--color-white)', boxShadow: '0 20px 60px rgb(var(--rgb-black) / 0.2)' }}>

@@ -65,9 +65,16 @@ export function DevicesProvider({ children }) {
     handles.current[kind]?.close()
     recent.current[kind] = []
     if (kind === 'power' || kind === 'trainer') { pairs.current = []; setOffset(0) }
-    patch(kind, { name: device.name || 'Unnamed device', state: 'connecting', reading: null, at: null, features: null, erg: null, calibration: null, range: null, dropped: false })
+    // Dropouts (CIQ-203): how often the connection went and for how long, kept with a ride.
+    const drops = { count: 0, seconds: 0, since: null }
+    patch(kind, { name: device.name || 'Unnamed device', state: 'connecting', reading: null, at: null, features: null, erg: null, calibration: null, range: null, dropped: false, drops: { count: 0, seconds: 0 } })
     handles.current[kind] = openDevice(device, kind, {
-      onState: state => patch(kind, state === 'reconnecting' ? { state, dropped: true } : { state }),
+      onState: state => {
+        if (state === 'reconnecting' && drops.since == null) { drops.count += 1; drops.since = Date.now() }
+        if (state !== 'reconnecting' && drops.since != null) { drops.seconds += (Date.now() - drops.since) / 1000; drops.since = null }
+        const counted = { drops: { count: drops.count, seconds: Math.round(drops.seconds) } }
+        patch(kind, state === 'reconnecting' ? { state, dropped: true, ...counted } : { state, ...counted })
+      },
       onReading: reading => {
         const at = Date.now()
         recent.current[kind] = keepRecent(recent.current[kind], { at, power: reading.power })

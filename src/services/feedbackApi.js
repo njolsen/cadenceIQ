@@ -10,6 +10,10 @@ const BUCKET = 'feedback'
 const URL_SECONDS = 60 * 60
 export const MAX_NOTE = 4000
 
+// Open the Feedback form with a note already written (CIQ-203: the trainer test's report).
+export const OPEN_FEEDBACK = 'ciq:open-feedback'
+export const openFeedback = note => window.dispatchEvent(new CustomEvent(OPEN_FEEDBACK, { detail: { note: String(note ?? '').slice(0, MAX_NOTE) } }))
+
 export const feedbackAvailable = userId => Boolean(supabase && userId)
 
 // A picture of what's on screen now, as a JPEG Blob (longest side ≤ 1600 px), leaving out the
@@ -27,6 +31,9 @@ export async function captureScreen() {
       width: window.innerWidth,
       height: window.innerHeight,
       pixelRatio: 1,
+      // The page's web fonts come from another site, whose rules a copy can't read (a console
+      // error); system fonts are fine for a picture, and nothing is fetched for it.
+      skipFonts: true,
       backgroundColor: getComputedStyle(document.body).backgroundColor || undefined,
       filter: node => !(node instanceof HTMLElement && node.dataset.feedbackUi !== undefined),
     })

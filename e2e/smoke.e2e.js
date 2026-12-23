@@ -952,6 +952,32 @@ test.describe('signed in', () => {
     await view.getByRole('button', { name: 'End ride' }).last().click()
   })
 
+  // CIQ-203: the trainer test from a free ride's setup, its report and Send the report → Feedback.
+  test('Trainer test: report and send it with Feedback', async ({ page }) => {
+    await page.clock.install()
+    await page.goto('/athlete')
+    await page.getByRole('tab', { name: /^(Training & Racing )?Calendar$/ }).click()
+    await page.getByRole('button', { name: 'Free ride' }).click()
+    const view = page.getByRole('dialog', { name: 'Ride' })
+    await view.getByRole('button', { name: 'Trainer test' }).click()
+    await expect(view.getByRole('heading', { name: 'Trainer test' })).toBeVisible()
+    await expect(view.getByText(/^Sprints, a long steady block and a ramp/)).toBeVisible()
+    await view.getByRole('listitem', { name: 'Smart trainer' }).getByRole('button', { name: 'Connect' }).click()
+    await view.getByRole('button', { name: 'Start ride' }).click()
+    for (let i = 0; i < 20; i++) await page.clock.runFor(1000)
+    await view.getByRole('button', { name: 'End ride' }).last().click()
+    const report = view.getByRole('region', { name: 'Trainer test report' })
+    await expect(report).toContainText('Sim Trainer')
+    await expect(report).toContainText('Ramp: not ridden')
+    await report.getByLabel('How did ERG feel?').fill('Smooth')
+    await report.getByRole('button', { name: 'Send the report' }).click()
+    const note = page.getByRole('textbox', { name: 'Your feedback' })
+    // The screen picture runs on timers, which the installed clock holds: move it on until the form opens.
+    for (let i = 0; i < 10; i++) await page.clock.runFor(500)
+    await expect(note).toHaveValue(/^Trainer test \(CIQ-203\)\nTrainer: CadenceIQ Sim Trainer/)
+    await expect(note).toHaveValue(/How ERG felt: Smooth$/)
+  })
+
   // CIQ-202: a workout block ridden by feel: on a gradient, no ERG, the grade changed with − / +.
   test('Ride it: a block ridden by feel', async ({ page }) => {
     const d = new Date()
