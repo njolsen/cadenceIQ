@@ -49,9 +49,8 @@ export default function AthleteSection() {
   const [activeTab, setActiveTab]       = useState('Overview')
   const [analyticsTab, setAnalyticsTab] = useState('Load')     // the Analytics tab to open on
   const [coachOpen, setCoachOpen]       = useState(false)      // the coach chat (CIQ-72)
-  const [homeTick, setHomeTick]         = useState(0)          // the nav logo was clicked here (CIQ-187)
   useEffect(() => {
-    const home = () => { setActiveTab('Overview'); setAnalyticsTab('Load'); setHomeTick(n => n + 1) }
+    const home = () => { setActiveTab('Overview'); setAnalyticsTab('Load') }
     window.addEventListener(GO_OVERVIEW, home)
     return () => window.removeEventListener(GO_OVERVIEW, home)
   }, [])
@@ -77,7 +76,7 @@ export default function AthleteSection() {
   const [activityModal, setActivityModal] = useState(null) // { all: [...], primary: {...}, ... }
 
   // This morning's wearable values (Whoop live, or the Apple Health Shortcut's day, CIQ-168).
-  const { whoopStatus, whoopLive, whoopLoadFailed, whoopError, setWhoopError, fetchWhoopRecovery } = useWearable(userId, todayDate, profile.healthSource)
+  const { whoopStatus, whoopLive, whoopLoadFailed, whoopError, setWhoopError } = useWearable(userId, todayDate, profile.healthSource)
 
   // TSS is scored with the athlete's FTP (and, without power, their threshold heart rate,
   // CIQ-243), so a new FTP or threshold means rescoring every ride.
@@ -493,14 +492,12 @@ export default function AthleteSection() {
       )}
       {activeTab === 'Overview' && (
         <OverviewTab
-          homeTick={homeTick}
           todayDate={todayDate}
           today={today}
           todayStatus={todayStatus}
           onRetryToday={todayLoad.reload}
           onSaveToday={handleSaveToday}
           calendarSync={calendars.connected ? calendars : null}
-          booked={calendars.booked}
           workouts={planned}
           timeOff={{ ...timeOff, update: updateTimeOff }}
           activityByDate={activityByDate}
@@ -520,7 +517,6 @@ export default function AthleteSection() {
           whoopStatus={whoopStatus}
           whoopLive={whoopLive}
           whoopLoadFailed={whoopLoadFailed}
-          onRetryWhoop={fetchWhoopRecovery}
         />
       )}
       {planOverlays}
