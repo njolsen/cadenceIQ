@@ -78,6 +78,11 @@ describe('runPartsDigest', () => {
     expect(sent[0].text).toContain('https://x.test/equipment')
     expect(sent[0].key).toBe(sendKey(ON, '2026-12-23'))
     expect(sent[0].key).not.toContain(ON) // the idempotency key carries no rider id
+    // One-click unsubscribe (CIQ-254): a link in the email and RFC 8058 headers, no rider id in clear.
+    expect(sent[0].text).toMatch(/Or stop it with one click: https:\/\/x\.test\/unsubscribe#[\w.-]+/)
+    expect(sent[0].headers['List-Unsubscribe']).toMatch(/^<https:\/\/x\.test\/api\/email\/unsubscribe\?t=[\w.-]+>$/)
+    expect(sent[0].headers['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click')
+    expect(JSON.stringify(sent[0])).not.toContain(ON)
     expect(db.updates).toEqual([{ name: 'profiles', patch: { parts_digest_sent_at: new Date(NOW).toISOString() }, id: ON }])
   })
 

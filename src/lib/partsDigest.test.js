@@ -46,4 +46,16 @@ describe('digestEmail', () => {
     expect(e.text).toContain('- and 3 more')
     expect(e.subject).toBe(`${DIGEST.MAX_ITEMS + 3} parts to replace soon`)
   })
+  it('with a token: the one-click link and the RFC 8058 headers; without one: neither', () => {
+    const e = digestEmail({ reminders: [near], units: 'imperial', appUrl: 'https://x.test', unsubToken: 'a.b-c.d_e' })
+    expect(e.text).toContain('Or stop it with one click: https://x.test/unsubscribe#a.b-c.d_e')
+    expect(e.html).toContain('href="https://x.test/unsubscribe#a.b-c.d_e"')
+    expect(e.headers).toEqual({
+      'List-Unsubscribe': '<https://x.test/api/email/unsubscribe?t=a.b-c.d_e>',
+      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+    })
+    const plain = digestEmail({ reminders: [near], units: 'imperial', appUrl: 'https://x.test' })
+    expect(plain.headers).toBeUndefined()
+    expect(plain.text).not.toContain('one click')
+  })
 })

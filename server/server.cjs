@@ -37,6 +37,7 @@ const { planAiRouter }                                                          
 const { requireFeature }                                                            = require('./tierGate.cjs')
 const { rateLimit }                                                                 = require('./rateLimit.cjs')
 const { feedRouter }                                                                = require('./feed.cjs')
+const { unsubscribeRouter } = require('./unsubscribe.cjs')
 const { debugLog }                                                                  = require('./utils.cjs')
 
 const app  = express()
@@ -81,6 +82,9 @@ app.use('/api/signup', signupRouter({ frontendOrigin: FRONTEND_ORIGIN }))
 // session); the rider's own key in the Authorization header is the proof.
 app.post('/api/apple/health', rateLimit('apple'))
 app.use('/api/apple/health', appleHealthRouter())
+// One-click unsubscribe from the parts email (CIQ-254): public (a mail app has no session);
+// the link's own encrypted token is the proof.
+app.use('/api/email/unsubscribe', rateLimit('unsubscribe'), unsubscribeRouter())
 
 // Who is asking: the rider behind "Authorization: Bearer <Supabase session>", as req.userId.
 // Hosted, every /api route needs one (BikeReg too, so it isn't an open proxy); the OAuth
