@@ -4,6 +4,7 @@
 // cadence, power, distance, climbing and the route (lib/route.js, CIQ-247).
 import { perSecond, bestEfforts } from './bestEfforts.js'
 import { routeFrom } from './route.js'
+import { seriesFrom } from './rideSeries.js'
 
 export const TRACK = {
   MIN_SECONDS: 300, // under 5 minutes isn't a ride (as for .fit)
@@ -125,10 +126,20 @@ export function readTrack(text) {
 
   const sportName = kind === 'gpx' ? tag(xml.match(/<trk\b[\s\S]*?<trkseg/i)?.[0] ?? '', 'type')
     : xml.match(/<Activity\b[^>]*\bSport="([^"]+)"/i)?.[1]
+  const virtualRide = /virtual/i.test(sportName ?? '')
+  let covered = 0
+  const series = seriesFrom(points.map((p, i) => {
+    const a = points[i - 1]
+    if (!hasDist && a && a.lat != null && p.lat != null && a.lon != null && p.lon != null) covered += haversine(a, p)
+    return {
+      t: p.t, dist: hasDist ? p.dist : covered, alt: p.ele, power: p.w, hr: p.hr, cad: p.cad,
+      ...(virtualRide ? {} : { lat: p.lat, lon: p.lon }),
+    }
+  }))
   const watts = perSecond(points.filter(p => p.w != null).map(p => ({ t: p.t, w: p.w })))
   return {
     sport: trackSport(sportName),
-    virtual: /virtual/i.test(sportName ?? ''),
+    virtual: virtualRide,
     start: points[0].t * 1000,
     movingSeconds: moving,
     distanceM: Math.round(distance),
@@ -139,6 +150,7 @@ export function readTrack(text) {
     avgPower: watts.length ? Math.round(watts.reduce((s, w) => s + w, 0) / watts.length) : 0,
     normalizedPower: normalizedPower(watts),
     efforts: bestEfforts(watts),
-    route: /virtual/i.test(sportName ?? '') ? null : routeFrom(points.map(p => [p.lat, p.lon])),
+    route: virtualRide ? null : routeFrom(points.map(p => [p.lat, p.lon])),
+    series,
   }
 }

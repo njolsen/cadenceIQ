@@ -10,20 +10,24 @@ setWorkerUrl(workerUrl)
 // A map's paint can't read CSS variables, so the tokens are read from the page.
 const token = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
 
-// The route on a map (CIQ-247). Loaded only when a ride with a route is opened (RideRoute.jsx),
-// so MapLibre isn't in the app's main bundle. onFail(): the map's style couldn't be loaded.
-export default function RouteMap({ points, onFail }) {
+// The route on a map (CIQ-247). Loaded only when a ride with a route is opened (RouteMapBox.jsx),
+// so MapLibre isn't in the app's main bundle. points: a whole route, with its start and finish;
+// or pieces: a shared one, cut near its ends. marker: a [lat, lon] on it (CIQ-248).
+// onFail(): the map's style couldn't be loaded.
+export default function RouteMap({ points, pieces, marker, onFail }) {
   const box = useRef(null)
+  const map = useRef(null)
   const [ready, setReady] = useState(false)
 
   useEffect(() => {
-    let map
+    const lines = (pieces ?? [points]).map(p => p.map(([lat, lon]) => [lon, lat]))
+    let m
     let loaded = false
     try {
-      map = new MapLibre({
+      m = new MapLibre({
         container: box.current,
         style: MAP_STYLE_URL,
-        bounds: routeBounds(points),
+        bounds: routeBounds(pieces ? pieces.flat() : points),
         fitBoundsOptions: { padding: 24 },
         cooperativeGestures: true, // one finger scrolls the ride's detail, not the map
         dragRotate: false,
@@ -33,28 +37,41 @@ export default function RouteMap({ points, onFail }) {
       onFail() // no WebGL
       return undefined
     }
-    map.addControl(new NavigationControl({ showCompass: false }))
-    map.on('error', () => { if (!loaded) onFail() })
-    map.on('load', () => {
+    m.addControl(new NavigationControl({ showCompass: false }))
+    m.on('error', () => { if (!loaded) onFail() })
+    m.on('load', () => {
       loaded = true
-      const line = points.map(([lat, lon]) => [lon, lat])
-      map.addSource('route', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: line } } })
-      map.addSource('ends', {
+      const ends = points ? [lines[0][0], lines[0].at(-1)] : []
+      m.addSource('route', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: lines } } })
+      m.addSource('ends', {
         type: 'geojson',
-        data: { type: 'FeatureCollection', features: [line[0], line[line.length - 1]].map((c, i) => ({ type: 'Feature', properties: { end: i }, geometry: { type: 'Point', coordinates: c } })) },
+        data: { type: 'FeatureCollection', features: ends.map((c, i) => ({ type: 'Feature', properties: { end: i }, geometry: { type: 'Point', coordinates: c } })) },
       })
-      map.addLayer({ id: 'route', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': token('--color-blue'), 'line-width': 3.5 } })
-      map.addLayer({
+      m.addLayer({ id: 'route', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': token('--color-blue'), 'line-width': 3.5 } })
+      m.addLayer({
         id: 'ends', type: 'circle', source: 'ends',
         paint: {
           'circle-radius': 5, 'circle-stroke-width': 2, 'circle-stroke-color': token('--color-navy'),
           'circle-color': ['case', ['==', ['get', 'end'], 0], token('--color-surface'), token('--color-navy')],
         },
       })
+      m.addSource('at', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
+      m.addLayer({
+        id: 'at', type: 'circle', source: 'at',
+        paint: { 'circle-radius': 7, 'circle-color': token('--color-blue'), 'circle-stroke-width': 3, 'circle-stroke-color': token('--color-surface') },
+      })
+      map.current = m
       setReady(true)
     })
-    return () => map.remove()
-  }, [points, onFail])
+    return () => { map.current = null; m.remove() }
+  }, [points, pieces, onFail])
+
+  useEffect(() => {
+    map.current?.getSource('at')?.setData({
+      type: 'FeatureCollection',
+      features: marker ? [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [marker[1], marker[0]] } }] : [],
+    })
+  }, [marker, ready])
 
   return <div ref={box} className="w-full h-full" data-testid="route-map" data-ready={ready || undefined} />
 }

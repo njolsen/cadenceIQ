@@ -7,6 +7,7 @@
 //
 //   GET    /api/feed?scope=all|groups|friends|mine&before=<ISO>   → { rides, more }
 //   GET    /api/feed/preview?radius=500                           → { full, shared } (my latest route)
+//   GET    /api/feed/:ride                                        → one ride to analyze (CIQ-248)
 //   POST | DELETE /api/feed/:ride/kudos
 //   GET | POST    /api/feed/:ride/comments
 //   DELETE /api/feed/:ride/comments/:id    (mine, or any on my ride)
@@ -28,7 +29,10 @@ function loadLibs() {
   libs ??= Promise.all([
     import('../src/lib/rideShare.js'),
     import('../src/sections/athlete/calendar/workout-builder/workoutMath.js'),
-  ]).then(([share, math]) => ({ ...share, segments: math.workoutSegments }))
+    import('../src/lib/rideSeries.js'),
+    import('../src/lib/ride/rideRecord.js'),
+    import('../src/lib/bestEfforts.js'),
+  ]).then(([share, math, series, record, efforts]) => ({ ...share, ...series, ...record, ...efforts, segments: math.workoutSegments }))
   return libs
 }
 
@@ -89,6 +93,60 @@ function feedRouter({ getDb = getAdmin } = {}) {
     res.json({
       full: row ? row.route : null,
       shared: row ? sharedRoute(row.route, radius, circleShift(seedFor(me), radius)) : [],
+    })
+  }))
+
+  // Every saved copy of a ride the owner's sources hold: the one with a chart series or a
+  // recording, normalized power and best efforts may not be the one the feed picked.
+  async function copies(db, row) {
+    const at = Date.parse(row.at)
+    const found = must(await db.from('activities')
+      .select('id, source, normalized_power, best_efforts, series, samples_path')
+      .eq('user_id', row.user_id).in('source', SOURCES)
+      .gte('start_time', new Date(at - SAME_RIDE_MS).toISOString())
+      .lte('start_time', new Date(at + SAME_RIDE_MS).toISOString()), 'ride copies') ?? []
+    return found.sort((a, b) => (b.id === row.id) - (a.id === row.id))
+  }
+
+  // A file's saved series, else one made from a CadenceIQ ride's recording. No series on a
+  // recording that can't be read: the page still shows the ride.
+  async function seriesOf(db, rows, lib) {
+    const saved = rows.find(r => lib.isSeries(r.series))
+    if (saved) return saved.series
+    const path = rows.find(r => r.samples_path)?.samples_path
+    if (!path) return null
+    try {
+      const file = must(await db.storage.from(lib.RECORD.BUCKET).download(path), 'recording')
+      const { samples } = lib.unpackSamples(new Uint8Array(await file.arrayBuffer()))
+      return lib.seriesFrom(samples.map(s => ({ t: s.t / 1000, power: s.power, hr: s.hr, cad: s.cadence })))
+    } catch (err) {
+      console.error('Feed recording failed:', err.message)
+      return null
+    }
+  }
+
+  // One ride, to analyze. The owner gets all of it, with what they share said beside it; others
+  // get only what's shared (lib/rideShare.js).
+  router.get('/:ride', route(async (req, res, db, me) => {
+    const row = await seen(req, res, db, me)
+    if (!row) return
+    const lib = await loadLibs()
+    const seed = seedFor(row.user_id)
+    const card = lib.rideCard(row, { seed, segments: lib.segments })
+    const rows = await copies(db, row)
+    const series = await seriesOf(db, rows, lib)
+    const np = rows.find(r => r.normalized_power != null)?.normalized_power
+    const efforts = lib.cleanEfforts(rows.find(r => r.best_efforts)?.best_efforts)
+    const mine = row.user_id === me
+    const power = mine || (row.has_settings && row.show_power)
+    res.json({
+      ride: mine
+        ? { ...card, title: row.name ?? '', avgPower: row.avg_power ?? null, avgHr: row.avg_hr ?? null, tss: row.tss ?? null, route: row.route && !row.indoor ? [row.route] : [] }
+        : card,
+      series: mine ? series : lib.sharedSeries(series, row, { seed, routeShown: card.route.length > 0 }),
+      np: power && np != null ? Number(np) : null,
+      efforts: power ? efforts : null,
+      shared: mine ? { route: card.route.length > 0, power: Boolean(row.has_settings && row.show_power), hr: Boolean(row.has_settings && row.show_hr) } : null,
     })
   }))
 

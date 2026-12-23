@@ -5,6 +5,7 @@ import { socialAvailable } from '../../services/socialApi'
 import GroupsTab from './GroupsTab'
 import EventsTab from './EventsTab'
 import FeedTab from './FeedTab'
+import RidePage from './RidePage'
 import ProfileTab from './ProfileTab'
 import FriendsTab from './FriendsTab'
 import useFriends from './useFriends'
@@ -31,6 +32,9 @@ export default function SocialSection() {
   const friends = useFriends(userId)
   const waiting = splitFriends(friends.list).incoming.length
 
+  // …/social?ride=<id> is one ride's page (CIQ-248), so Back returns to the feed.
+  const rideId = new URLSearchParams(location.search).get('ride')
+
   useEffect(() => {
     if (joinCode || friendCode) navigate('/social', { replace: true })
   }, [joinCode, friendCode, navigate])
@@ -38,6 +42,8 @@ export default function SocialSection() {
   return (
     <div style={{ backgroundColor: 'var(--color-bg)', minHeight: '100%' }}>
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5">
+        {rideId && socialAvailable(userId) ? <RidePage key={rideId} rideId={rideId} onBack={() => navigate('/social')} /> : (
+        <>
         <div className="flex gap-4 mb-5 overflow-x-auto" role="tablist" style={{ borderBottom: 'var(--border)' }}>
           {TABS.map(t => (
             <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
@@ -57,6 +63,8 @@ export default function SocialSection() {
           : tab === 'Feed' ? <FeedTab userId={userId} groups={groups} onOpenGroups={() => setTab('Groups')} onOpenFriends={() => setTab('Friends')} />
           : tab === 'Groups' ? <GroupsTab userId={userId} groups={groups} joinCode={joinCode} friends={friends} />
           : <EventsTab userId={userId} groups={groups} />}
+        </>
+        )}
       </div>
     </div>
   )

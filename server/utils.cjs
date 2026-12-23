@@ -66,4 +66,11 @@ function loadTracks() {
   return tracksModule
 }
 
-module.exports = { fmtTime, metersToMiles, metersToFeet, loadTss, loadEfforts, loadPlatforms, loadTracks, loadRoutes, debugLog, upstreamError }
+// A ride's chart series (CIQ-248).
+let seriesModule
+function loadSeries() {
+  seriesModule ??= import('../src/lib/rideSeries.js')
+  return seriesModule
+}
+
+module.exports = { fmtTime, metersToMiles, metersToFeet, loadTss, loadEfforts, loadPlatforms, loadTracks, loadRoutes, loadSeries, debugLog, upstreamError }

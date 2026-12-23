@@ -68,17 +68,21 @@ export async function loadUploadIds(userId) {
   }
 }
 
-// Uploads saved without a route (CIQ-247), so importing the files again can add it.
-export async function loadUploadIdsWithoutRoute(userId) {
-  const ids = new Set()
-  if (!inDb(userId)) return ids
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await supabase.from('activities').select('external_id')
-      .eq('user_id', userId).eq('source', 'upload').is('route', null).range(from, from + PAGE - 1)
-    if (error) throw new Error("Couldn't check your saved rides")
-    for (const r of data ?? []) ids.add(String(r.external_id))
-    if ((data?.length ?? 0) < PAGE) return ids
+// Uploaded rides saved before routes (CIQ-247) or chart series (CIQ-248) were kept, so
+// importing their files again can add them. → { route: Set, series: Set } of external ids.
+export async function loadUploadIdsMissing(userId) {
+  const missing = { route: new Set(), series: new Set() }
+  if (!inDb(userId)) return missing
+  for (const column of ['route', 'series']) {
+    for (let from = 0; ; from += PAGE) {
+      const { data, error } = await supabase.from('activities').select('external_id')
+        .eq('user_id', userId).eq('source', 'upload').is(column, null).range(from, from + PAGE - 1)
+      if (error) throw new Error("Couldn't check your saved rides")
+      for (const r of data ?? []) missing[column].add(String(r.external_id))
+      if ((data?.length ?? 0) < PAGE) break
+    }
   }
+  return missing
 }
 
 // Saves activities in the API shape (e.g. a just-uploaded .fit ride). No-op when local-only.

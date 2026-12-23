@@ -1,6 +1,7 @@
 // CIQ-133: a fake Supabase and API for the browser smoke tests. The app runs against
 // http://fake.supabase.test (playwright.config.js); every request to it and to /api is answered
 // here, so the tests need no keys and no network. Data is made up: no real rider's.
+import { encodeRoute } from '../src/lib/route.js'
 import { readFileSync } from 'node:fs'
 
 export const SUPABASE = 'http://fake.supabase.test'
@@ -77,6 +78,21 @@ export const feedRide = {
   tss: null, avgHr: null, shape: [], route: ['_p~iF~ps|U_ulLnnqC_mqNvxq`@'], kudos: 2, kudoed: false, comments: 1,
 }
 
+const along = i => [39 + i * 0.002 + 0.02 * Math.sin(i / 9), -121 - i * 0.003]
+
+// That ride opened (CIQ-248): the friend shares power but not heart rate.
+export const feedRideDetail = {
+  ride: { ...feedRide, avgPower: 204, route: [encodeRoute(Array.from({ length: 100 }, (_, i) => along(i)))] },
+  series: {
+    v: 1, t: Array.from({ length: 100 }, (_, i) => i * 54), dist: Array.from({ length: 100 }, (_, i) => i * 420),
+    alt: Array.from({ length: 100 }, (_, i) => 1600 + Math.round(200 * Math.sin(i / 16))),
+    speed: Array.from({ length: 100 }, (_, i) => 8 + 2 * Math.sin(i / 7)),
+    power: Array.from({ length: 100 }, (_, i) => Math.round(200 + 60 * Math.sin(i / 5))),
+    lat: Array.from({ length: 100 }, (_, i) => along(i)[0]), lon: Array.from({ length: 100 }, (_, i) => along(i)[1]),
+  },
+  np: 221, efforts: { 5: 640, 60: 380, 300: 290, 1200: 245 }, shared: null,
+}
+
 // The API: sources not connected, the coach off, sign-up closed (waitlist). Anything else
 // answers 503, which the app shows as its "couldn't load" states.
 export async function mockApi(route) {
@@ -85,6 +101,7 @@ export async function mockApi(route) {
   if (path === '/api/signup') return json({ open: false, reason: 'waitlist' })
   if (path === '/api/feed') return json({ rides: [feedRide], more: false })
   if (path === '/api/feed/preview') return json({ full: null, shared: [] })
+  if (path === `/api/feed/${feedRide.id}`) return json(feedRideDetail)
   if (path.startsWith(`/api/feed/${feedRide.id}/`)) {
     if (path.endsWith('/comments') && route.request().method() === 'GET') {
       return json({ comments: [{ id: 'c1', firstName: 'Alex', lastInitial: 'R', avatarUrl: null, body: 'Big day out', at: new Date().toISOString(), canDelete: false }] })
