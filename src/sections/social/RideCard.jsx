@@ -1,8 +1,8 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useMemo, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { MessageSquare } from 'lucide-react'
 import Avatar from '../../components/Avatar'
-import RouteLine from '../../components/RouteLine'
+import RouteMapPreview from '../../components/RouteMapPreview'
 import { decodeRoute } from '../../lib/route'
 import { setRideHidden } from '../../services/feedApi'
 import WorkoutShape from '../athlete/overview/WorkoutShape'
@@ -12,8 +12,8 @@ import RideStats from './RideStats'
 import StravaRideLink from './StravaRideLink'
 import { actorName, rideStats, rideSubline, timeAgo } from './feed'
 
-// One ride in the feed (CIQ-125): who, the numbers they share, and the route (drawn by us) or,
-// indoors, the workout's shape, beside the numbers (under them on a phone); kudos and comments.
+// One ride in the feed (CIQ-125): who, the numbers they share, and the route on a map under them
+// (CIQ-269) or, indoors, the workout's shape beside them; kudos and comments.
 // The rider's own card can be hidden from others. onChange(patch): update the ride in the list.
 export default function RideCard({ ride, units, now, onChange }) {
   const [open, setOpen] = useState(false)
@@ -21,7 +21,10 @@ export default function RideCard({ ride, units, now, onChange }) {
   const [busy, setBusy] = useState(false)
   const to = `/social?ride=${ride.id}`
   const name = ride.mine ? 'You' : actorName(ride)
-  const pieces = ride.route.map(decodeRoute).filter(p => p.length > 1)
+  const navigate = useNavigate()
+  // Kept the same between renders, or the map would be drawn again on every kudos.
+  const line = ride.route.join(' ')
+  const pieces = useMemo(() => line.split(' ').map(decodeRoute).filter(p => p.length > 1), [line])
 
   const hide = async () => {
     setBusy(true)
@@ -63,17 +66,18 @@ export default function RideCard({ ride, units, now, onChange }) {
             </p>
           )}
         </div>
-        {pieces.length > 0 && (
-          <Link to={to} aria-label="Open the ride" tabIndex={-1} className="block h-40 sm:w-[260px] shrink-0 rounded" style={{ backgroundColor: 'var(--color-bg)' }}>
-            <RouteLine pieces={pieces} />
-          </Link>
-        )}
         {pieces.length === 0 && ride.shape.length > 0 && (
           <div className="sm:w-[260px] shrink-0 flex items-end">
             <WorkoutShape blocks={ride.shape.map(s => ({ durationMin: s.dur, ftpPct: s.v * 100 }))} height={96} />
           </div>
         )}
       </div>
+
+      {pieces.length > 0 && (
+        <div className="px-4 pb-3">
+          <RouteMapPreview pieces={pieces} onOpen={() => navigate(to)} />
+        </div>
+      )}
 
       <div className="flex gap-2 px-4 py-2" style={{ borderTop: 'var(--border)' }}>
         <KudosButton ride={ride} onChange={onChange} onError={setError} />

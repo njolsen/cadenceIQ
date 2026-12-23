@@ -6,7 +6,7 @@ import { gzipSync } from 'node:zlib'
 import { strToU8, zipSync } from 'fflate'
 import { test as base, expect } from '@playwright/test'
 import { routeFromPoints } from '../src/lib/groupRoute.js'
-import { ME, SUPABASE, grantRoute, mockApi, mockRides, mockSupabase, sessionScript } from './mock.js'
+import { ME, SUPABASE, grantRoute, mockApi, mockRides, mockSupabase, mockTiles, sessionScript } from './mock.js'
 
 const test = base.extend({
   signedIn: [true, { option: true }],
@@ -17,6 +17,7 @@ const test = base.extend({
       if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(`console: ${m.text()}`)
     })
     await page.route(`${SUPABASE}/**`, mockSupabase)
+    await page.route('https://tiles.openfreemap.org/**', mockTiles)
     await page.route('**/api/**', mockApi)
     if (signedIn) await page.addInitScript(sessionScript, ME)
     await use(page)
@@ -433,6 +434,23 @@ test.describe('signed in', () => {
     await expect(page.getByTestId('route-map')).toHaveAttribute('data-ready', 'true')
   })
 
+  // CIQ-269: a group ride's route shows on a map in Events, before it's opened.
+  test('Social: an event with a route shows it on a map', async ({ page }) => {
+    const rows = body => route => (route.request().method() === 'GET' ? route.fulfill({ json: body }) : route.fallback())
+    const one = body => route => route.fulfill({ json: (route.request().headers().accept ?? '').includes('pgrst.object') ? body : [body] })
+    const starts = new Date(Date.now() + 2 * 86400e3).toISOString()
+    await page.route(`${SUPABASE}/rest/v1/groups**`, rows([{ id: 'g1', user_id: ME, name: 'Crew', description: null, invite_code: 'abc', created_at: starts }]))
+    await page.route(`${SUPABASE}/rest/v1/group_members**`, rows([{ group_id: 'g1', role: 'owner', share_races: false, share_rides: false }]))
+    await page.route(`${SUPABASE}/rest/v1/group_events**`, rows([{ id: 'e1', group_id: 'g1', user_id: ME, title: 'Sunday climb', kind: 'ride', starts_at: starts,
+      location: null, details: null, url: null, created_at: starts, route_id: 'r1', group_event_segments: [] }]))
+    await page.route(`${SUPABASE}/rest/v1/rpc/group_*`, route => route.fulfill({ json: [] }))
+    await page.route(`${SUPABASE}/rest/v1/group_routes**`, one({ line: '_p~iF~ps|U_ulLnnqC_mqNvxq`@' }))
+    await page.goto('/social')
+    await page.getByRole('tab', { name: 'Events' }).click()
+    await expect(page.getByText('Sunday climb')).toBeVisible()
+    await expect(page.getByTestId('route-map')).toHaveAttribute('data-ready', 'true')
+  })
+
   // CIQ-223: drag a planned ride to another day (mouse, and a held finger), then clear the week.
   test('Calendar: move a workout and clear the week', async ({ page, isMobile }) => {
     const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -823,7 +841,7 @@ test.describe('signed in', () => {
     await page.goto('/social')
     await expect(page.getByRole('tab', { name: 'Feed' })).toHaveAttribute('aria-selected', 'true')
     const ride = page.getByRole('article', { name: 'Alex R.: Canyon loop' })
-    await expect(ride.getByRole('img', { name: 'The route ridden' })).toBeVisible()
+    await expect(ride.getByTestId('route-map')).toHaveAttribute('data-ready', 'true')
     await expect(page.getByRole('group', { name: 'Which rides' })).toHaveCount(0)
     await ride.getByRole('button', { name: /Kudos/ }).click()
     await expect(ride.getByRole('button', { name: /Kudos 3/ })).toHaveAttribute('aria-pressed', 'true')
