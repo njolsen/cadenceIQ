@@ -63,10 +63,10 @@ export default function SocialSection() {
         <div className="flex gap-3 sm:gap-4 mb-5 overflow-x-auto" role="tablist" aria-label="Social" style={{ borderBottom: 'var(--border)' }}>
           {TABS.map(t => (
             <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
-              className={`tab-pill whitespace-nowrap -mb-px ${tab === t ? 'active' : ''}`}>
+              className={`tab-pill inline-flex items-center whitespace-nowrap -mb-px ${tab === t ? 'active' : ''}`}>
               {t}
               {t === 'Friends' && waiting > 0 && (
-                <span className="data-value ml-1.5 text-[11px] px-1.5 rounded-full" aria-label={`${waiting} friend requests`}
+                <span className="data-value ml-1.5 text-[11px] leading-4 px-1.5 rounded-full" aria-label={`${waiting} friend requests`}
                   style={{ backgroundColor: 'var(--color-blue-text)', color: 'var(--color-white)' }}>{waiting}</span>
               )}
             </button>
