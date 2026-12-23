@@ -1,3 +1,4 @@
+import { decodeRoute } from './route.js'
 import { describe, it, expect } from 'vitest'
 import { readTrack, trackKind, trackSport, normalizedPower, localDate } from './trackFiles'
 
@@ -60,6 +61,11 @@ describe('GPX / TCX ride files (CIQ-148)', () => {
     expect(r.hr).toBe(140)
     expect(r.avgPower).toBe(200)
     expect(r.normalizedPower).toBeGreaterThan(200)
+  })
+
+  it('keeps the route of an outdoor ride, not of a virtual one (CIQ-247)', () => {
+    expect(decodeRoute(readTrack(gpx(600)).route)).toEqual([[45, -122.5], [45.02995, -122.5]])
+    expect(readTrack(gpx(600, { type: 'VirtualRide' })).route).toBe(null)
   })
 
   it('names sports and skips what is too short or has no times', () => {

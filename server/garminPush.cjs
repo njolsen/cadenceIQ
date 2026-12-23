@@ -98,12 +98,11 @@ function realDeps(db) {
       const { data: profile } = await db.from('profiles').select('ftp, threshold_hr').eq('id', userId).maybeSingle()
       const activities = await garmin.activitiesFromPush(items, { ftp: profile?.ftp ?? null, thresholdHr: profile?.threshold_hr ?? null })
       if (!activities.length) return 0
-      const { activityRow } = await import('../src/lib/activityRows.js')
+      const { activityRow, upsertBatches } = await import('../src/lib/activityRows.js')
       const rows = activities.map(a => activityRow(userId, a))
-      // A summary push has no samples, so no best efforts (CIQ-146): those rows leave the
-      // column out and are saved apart, so they never blank what a details push kept.
-      for (const batch of [rows.filter(r => 'best_efforts' in r), rows.filter(r => !('best_efforts' in r))]) {
-        if (!batch.length) continue
+      // A summary push has no samples, so no best efforts (CIQ-146) or route (CIQ-247): those
+      // rows leave the columns out and are saved apart, so they never blank what a details push kept.
+      for (const batch of upsertBatches(rows)) {
         const { error } = await db.from('activities').upsert(batch, { onConflict: 'user_id,source,external_id' })
         if (error) throw new Error('Could not save the Garmin activities')
       }

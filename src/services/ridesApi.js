@@ -1,6 +1,6 @@
 import { supabase } from './supabase'
 import { toIsoDate } from '../lib/dates'
-import { activityRow, rowToActivity, ACTIVITY_COLUMNS } from '../lib/activityRows'
+import { activityRow, rowToActivity, RIDE_SCREEN_COLUMNS, upsertBatches } from '../lib/activityRows'
 import { mergeActivities } from '../lib/mergeActivities'
 import { scoringWith } from '../lib/tss'
 import { fetchActivities } from './activitiesApi'
@@ -28,10 +28,12 @@ const syncKey = userId => `ciq_rides_synced_${userId}`
 const inDb = userId => Boolean(supabase && userId)
 
 async function saveRows(rows) {
-  for (let i = 0; i < rows.length; i += CHUNK) {
-    const { error } = await supabase.from('activities')
-      .upsert(rows.slice(i, i + CHUNK), { onConflict: 'user_id,source,external_id' })
-    if (error) throw new Error("Couldn't save rides")
+  for (const group of upsertBatches(rows)) {
+    for (let i = 0; i < group.length; i += CHUNK) {
+      const { error } = await supabase.from('activities')
+        .upsert(group.slice(i, i + CHUNK), { onConflict: 'user_id,source,external_id' })
+      if (error) throw new Error("Couldn't save rides")
+    }
   }
 }
 
@@ -60,6 +62,19 @@ export async function loadUploadIds(userId) {
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await supabase.from('activities').select('external_id')
       .eq('user_id', userId).eq('source', 'upload').range(from, from + PAGE - 1)
+    if (error) throw new Error("Couldn't check your saved rides")
+    for (const r of data ?? []) ids.add(String(r.external_id))
+    if ((data?.length ?? 0) < PAGE) return ids
+  }
+}
+
+// Uploads saved without a route (CIQ-247), so importing the files again can add it.
+export async function loadUploadIdsWithoutRoute(userId) {
+  const ids = new Set()
+  if (!inDb(userId)) return ids
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase.from('activities').select('external_id')
+      .eq('user_id', userId).eq('source', 'upload').is('route', null).range(from, from + PAGE - 1)
     if (error) throw new Error("Couldn't check your saved rides")
     for (const r of data ?? []) ids.add(String(r.external_id))
     if ((data?.length ?? 0) < PAGE) return ids
@@ -102,7 +117,7 @@ async function doSync(userId, ftp) {
 async function readRows(start, end) {
   const rows = []
   for (let from = 0; ; from += PAGE) {
-    const { data, error } = await supabase.from('activities').select(ACTIVITY_COLUMNS)
+    const { data, error } = await supabase.from('activities').select(RIDE_SCREEN_COLUMNS)
       .gte('date', start).lte('date', end)
       .order('start_time').order('id')
       .range(from, from + PAGE - 1)

@@ -8,7 +8,8 @@ import { cleanEfforts } from './bestEfforts.js'
 //   sport, sport_type, date, start_time, moving_time_s, distance_mi | distance_m,
 //   elevation_ft | elevation_m, heart_rate, max_hr, cadence, calories, avg_power,
 //   normalized_power, est_tss, tss_estimated, intensity_factor, strain, gear_id, trainer, device,
-//   best_efforts (CIQ-146: only rides read from samples; left out of the row when there are none), ... }
+//   best_efforts (CIQ-146: only rides read from samples; left out of the row when there are none),
+//   route (CIQ-247: an encoded polyline, outdoor rides read from GPS positions; left out likewise), ... }
 
 const M_PER_MI = 1609.344
 const FT_PER_M = 3.28084
@@ -46,7 +47,21 @@ export function activityRow(userId, a) {
     strain:           a.strain ?? null,
     device:           a.device ?? null,
     ...(cleanEfforts(a.best_efforts) ? { best_efforts: cleanEfforts(a.best_efforts) } : {}),
+    ...(a.route && a.source !== 'strava' ? { route: a.route } : {}),
   }
+}
+
+// Rows to upsert together: a bulk upsert blanks a column that only some rows name, so rows are
+// grouped by which of the optional columns they carry, and a push without samples or positions
+// never blanks what an earlier one kept.
+export function upsertBatches(rows) {
+  const groups = new Map()
+  for (const row of rows) {
+    const key = `${'best_efforts' in row} ${'route' in row}`
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key).push(row)
+  }
+  return [...groups.values()]
 }
 
 export const stravaActivityRow = (userId, a) => activityRow(userId, { ...a, source: 'strava' })
@@ -61,6 +76,9 @@ function fmtTime(s) {
   const m = Math.floor((s % 3600) / 60)
   return h ? `${h}h ${m}m` : `${m}m`
 }
+
+// The screens' rides also carry the route; the nightly job and the coach's lookups don't read it.
+export const RIDE_SCREEN_COLUMNS = `${ACTIVITY_COLUMNS}, route`
 
 // A saved row → the API shape the screens use, scored at the athlete's current FTP (so an
 // FTP change rescores every ride, exactly as the API would: same rideLoad()). `scoring` is
@@ -93,6 +111,7 @@ export function rowToActivity(r, scoring) {
     gear_external_id: r.gear_external_id ?? null, // Strava's bike id (CIQ-22)
     bike_id:          r.bike_id ?? null,          // the bike the rider picked for this ride (CIQ-118)
     best_efforts:     cleanEfforts(r.best_efforts), // best 1 / 5 / 8 / 20 min power (CIQ-146)
+    route:            r.route ?? null,             // where it went (CIQ-247, lib/route.js)
     samples_path:     r.samples_path ?? null,      // a CadenceIQ ride's recording (CIQ-200)
     workout_id:       r.workout_id ?? null,        // the planned workout it was ridden from (CIQ-210)
     est_tss:          load.tss,
