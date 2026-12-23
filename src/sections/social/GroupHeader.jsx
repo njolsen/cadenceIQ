@@ -106,8 +106,8 @@ export default function GroupHeader({ userId, group, isOwner, memberCount, onCha
           <span>
             Share my finished rides with this group
             <span className="block text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
-              From now on, in the group's feed: time, distance, climbing and indoor or outdoor only, never power,
-              heart rate, routes or health. Rides from Strava or Garmin Connect are never shared. Off by default.
+              From now on, in the group's feed: time, distance and climbing. Title, route, power and heart rate
+              only as set in Feed, Ride sharing. Rides from Strava or Garmin Connect are never shared. Off by default.
             </span>
           </span>
         </label>

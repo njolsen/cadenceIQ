@@ -69,12 +69,28 @@ export async function mockSupabase(route) {
   return json(data ?? [])
 }
 
+// A friend's shared ride in the feed (CIQ-125): an outdoor ride with its route's ends cut off.
+export const feedRide = {
+  id: '33333333-3333-4333-8333-333333333333', userId: '22222222-2222-4222-8222-222222222222', firstName: 'Alex', lastInitial: 'R',
+  avatarUrl: null, mine: false, hidden: false, groups: [], friend: true, at: new Date(Date.now() - 3600e3).toISOString(),
+  source: 'upload', title: 'Canyon loop', indoor: false, movingS: 5400, distanceM: 42000, climbM: 610, avgPower: null,
+  tss: null, avgHr: null, shape: [], route: ['_p~iF~ps|U_ulLnnqC_mqNvxq`@'], kudos: 2, kudoed: false, comments: 1,
+}
+
 // The API: sources not connected, the coach off, sign-up closed (waitlist). Anything else
 // answers 503, which the app shows as its "couldn't load" states.
 export async function mockApi(route) {
   const path = new URL(route.request().url()).pathname
   const json = body => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
   if (path === '/api/signup') return json({ open: false, reason: 'waitlist' })
+  if (path === '/api/feed') return json({ rides: [feedRide], more: false })
+  if (path === '/api/feed/preview') return json({ full: null, shared: [] })
+  if (path.startsWith(`/api/feed/${feedRide.id}/`)) {
+    if (path.endsWith('/comments') && route.request().method() === 'GET') {
+      return json({ comments: [{ id: 'c1', firstName: 'Alex', lastInitial: 'R', avatarUrl: null, body: 'Big day out', at: new Date().toISOString(), canDelete: false }] })
+    }
+    return json({ ok: true })
+  }
   if (path === '/api/zwift/status') return json({ hosted: true })
   if (path === '/api/coach/status') return json(coachStatus())
   if (/^\/api\/[a-z]+\/status$/.test(path)) return json({ connected: false, configured: false, enabled: false })

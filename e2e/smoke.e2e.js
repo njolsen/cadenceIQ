@@ -678,11 +678,22 @@ test.describe('signed in', () => {
     await expect(page.getByText('Parts & builds').first()).toBeVisible()
   })
 
+  // CIQ-125: the feed shows shared rides with their route; kudos, comments and Ride sharing.
   test('Social', async ({ page }) => {
     await page.goto('/social')
     await expect(page.getByRole('tab', { name: 'Feed' })).toHaveAttribute('aria-selected', 'true')
-    // No groups in the mock (CIQ-194): the feed's empty state points to Groups.
-    await page.getByRole('button', { name: 'Start or join a group' }).click()
+    const ride = page.getByRole('article', { name: 'Alex R.: Canyon loop' })
+    await expect(ride.getByRole('img', { name: 'The route ridden' })).toBeVisible()
+    await ride.getByRole('button', { name: /Kudos/ }).click()
+    await expect(ride.getByRole('button', { name: /Kudos 3/ })).toHaveAttribute('aria-pressed', 'true')
+    await ride.getByRole('button', { name: /Comments/ }).click()
+    await expect(ride.getByText('Big day out')).toBeVisible()
+    await page.getByRole('button', { name: 'Ride sharing' }).click()
+    await expect(page.getByRole('radio', { name: /Only me/ })).toBeChecked()
+    await expect(page.getByRole('group', { name: 'Hide near your start and finish' })).toBeVisible()
+    await page.getByRole('button', { name: 'Cancel' }).click()
+    await expect(ride).toBeVisible()
+    await page.getByRole('tab', { name: 'Groups' }).click()
     await expect(page.getByRole('tab', { name: 'Groups' })).toHaveAttribute('aria-selected', 'true')
   })
 
