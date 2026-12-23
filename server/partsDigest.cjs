@@ -10,6 +10,7 @@
 
 const crypto = require('node:crypto')
 const { upstreamError } = require('./utils.cjs')
+const { makeUnsubToken } = require('./unsubscribe.cjs')
 
 const RESEND_URL = 'https://api.resend.com/emails'
 const DEFAULT_FROM = 'CadenceIQ <no-reply@cadenceiqcycling.com>'
@@ -39,11 +40,11 @@ async function loadGarageFor(db, userId) {
 
 // Sends one email through Resend. The idempotency key (a hash, no id) stops a retried run sending twice.
 function resendSender(apiKey, from = DEFAULT_FROM) {
-  return async ({ to, subject, text, html, key }) => {
+  return async ({ to, subject, text, html, headers, key }) => {
     const res = await fetch(RESEND_URL, {
       method: 'POST',
       headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', 'Idempotency-Key': key },
-      body: JSON.stringify({ from, to: [to], subject, text, html }),
+      body: JSON.stringify({ from, to: [to], subject, text, html, ...(headers ? { headers } : {}) }),
     })
     if (!res.ok) throw upstreamError('Resend', res.status, await res.text().catch(() => ''))
   }
@@ -52,7 +53,8 @@ function resendSender(apiKey, from = DEFAULT_FROM) {
 const sendKey = (userId, day) => 'digest-' + crypto.createHash('sha256').update(`${userId}|${day}`).digest('hex').slice(0, 32)
 
 // → { off } without a key, else { sent, skipped, failed } (counts of emails, nothing personal).
-// send: ({ to, subject, text, html, key }) → Promise (tests pass a fake).
+// send: ({ to, subject, text, html, headers, key }) → Promise (tests pass a fake). Each email carries
+// a one-click unsubscribe link and headers (CIQ-254) when TOKEN_ENCRYPTION_KEY is set.
 async function runPartsDigest({ db, now = Date.now(), env = process.env, send } = {}) {
   if (!send) {
     if (!env.RESEND_API_KEY) return { off: true }
@@ -69,7 +71,8 @@ async function runPartsDigest({ db, now = Date.now(), env = process.env, send } 
   for (const r of riders) {
     if (!digestDue({ on: r.parts_digest, sentAt: r.parts_digest_sent_at }, now)) { out.skipped++; continue }
     try {
-      const email = digestEmail({ reminders: serviceReminders(await loadGarageFor(db, r.id), today), units: r.units, appUrl })
+      const email = digestEmail({ reminders: serviceReminders(await loadGarageFor(db, r.id), today), units: r.units, appUrl,
+        unsubToken: makeUnsubToken(r.id, now, env) })
       if (!email) { out.skipped++; continue }
       const { data: u, error: userError } = await db.auth.admin.getUserById(r.id)
       const user = u?.user

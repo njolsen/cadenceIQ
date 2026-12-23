@@ -5,6 +5,7 @@ import AthleteSection from './sections/athlete/AthleteSection'
 import EquipmentSection from './sections/equipment/EquipmentSection'
 import SocialSection from './sections/social/SocialSection'
 import LegalPage from './sections/legal/LegalPage'
+import UnsubscribePage from './sections/unsubscribe/UnsubscribePage'
 import LandingPage from './sections/landing/LandingPage'
 import AccountPage from './sections/account/AccountPage'
 import { cameFromEmailLink } from './lib/authLink'
@@ -30,6 +31,7 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/privacy" element={<LegalPage doc="privacy" />} />
           <Route path="/terms"   element={<LegalPage doc="terms" />} />
+          <Route path="/unsubscribe" element={<UnsubscribePage />} />
           <Route path="*" element={<SignedInApp />} />
         </Routes>
       </AuthProvider>

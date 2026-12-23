@@ -21,6 +21,8 @@ const RULES = {
   signup:  { by: 'ip',    limit: 5,   window: 15 * MIN },
   // The Apple Watch Shortcut (public, the rider's key is the proof).
   apple:   { by: 'ip',    limit: 30,  window: 10 * MIN },
+  // The parts email's unsubscribe link (public, the link's token is the proof).
+  unsubscribe: { by: 'ip', limit: 20, window: 10 * MIN },
   // Ride files: one request per ride, so a history import sends many; it waits and goes on.
   upload:  { by: 'rider', limit: 600, window: 5 * MIN },
   // The AI coach and plan AI, on top of the coach's own daily and monthly caps.
