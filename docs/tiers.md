@@ -21,6 +21,7 @@ done (CIQ-165) and added to both.
 | Today's choices and the coach's take, in CadenceIQ's own words | Yes | Yes | Yes |
 | Training calendar and workout builder | Yes | Yes | Yes |
 | Ride your workouts in Zwift or on a Garmin | Yes | Yes | Yes |
+| Ride indoors with your trainer, in CadenceIQ | Yes | Yes | Yes |
 | Every connection: Garmin, Zwift, Whoop, Apple Watch, Oura, calendars, ride files and your history | Yes | Yes | Yes |
 | Analytics: load, performance, health and the journal · days of history | 90 | Unlimited | Unlimited |
 | Season, races and the season plan | Yes | Yes | Yes |
@@ -57,7 +58,6 @@ until the owner says yes.
 
 | Feature | Proposed | Why |
 |---|---|---|
-| The ride view: trainer and sensors, ERG and other modes, planned workouts, free ride, views, menu, zones, fueling reminders, saving, .fit and Strava | Free | It's the reason to ride here rather than elsewhere; no AI. Its storage cost is CIQ-206 |
 | Ride analysis: step by step, the power curve, routes and the ride page | Free | A rider's own numbers |
 | Social: ride feed, friends, group rides, scoring and the scoreboard | Free | Only worth something if everyone in a group can use it |
 | The Overview's week cards, morning check-in and recovery rings | Free | The daily screen |
@@ -80,14 +80,18 @@ change, are on the budget sheet's **Indoor rides** tab.
 - The one limit to watch is the weekly backup, which downloads every file each time: at 5,000
   heavy riders that passes Pro's 250 GB of monthly downloads (CIQ-263).
 
-**Proposed retention:** keep every ride's second-by-second detail on every tier, Free included, for
-as long as the account exists. Deleting it would save well under a cent per rider a year and take
-away the step analysis, the .fit download and the power curve's history. Look again past 5,000
-riders or 50 GB of recordings.
+**Decided 2026-12-23 (owner):**
 
-**Proposed tiers at public launch:** everything in the ride view today stays Free (the table above).
-If group workouts or riding a route's profile are built, they go in Base. Beta testers have Base,
-so nothing changes for them.
+- Free riders ride indoors in CadenceIQ with no limit. No AI is used or run on those rides: the
+  coach's lookups leave a Free rider's CadenceIQ rides out (`server/coachData.cjs`).
+- A limit on Free indoor rides may come later.
+- Paid plans should pay for the extra database space. At these costs one Base subscription covers
+  the storage of thousands of Free riders' indoor rides.
+- Beta testers have Base, so nothing changes for them.
+
+Every ride's second-by-second detail is kept on every tier for as long as the account exists. Look
+again past 5,000 riders or 50 GB of recordings. If group workouts or riding a route's profile are
+built, the proposal is Base.
 
 ### Listed today but no longer in the app
 
@@ -217,4 +221,5 @@ Nothing inside the readiness score, today's choices, time off or anything about 
 | 2026-12-19 | Prices: Base $12 a month / $99 a year, Peak $22 / $199 |
 | 2026-12-19 | Coach chat: 100 questions a month on Base, 150 on Peak (stronger model, small model first) |
 | 2026-12-19 | Features built since 2026-12-14: Build my plan by CadenceIQ's rules, time off, the group feed, Apple Watch and Oura in Free; target CTL and the upgrade test in Base |
+| 2026-12-23 | Free rides indoors in CadenceIQ, with no AI on those rides; a limit may come later. Paid plans pay for the extra database space |
 | 2026-12-19 | **After the beta, testers get a free year of Base** (to August 31, 2028), built in CIQ-197 |

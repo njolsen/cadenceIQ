@@ -26,6 +26,10 @@
 // that has an Oura row loses its recovery part (the score is re-averaged over life only).
 // A Garmin watch's health days (CIQ-177) are left out the same way (Garmin's app terms).
 //
+// A Free rider's indoor rides recorded in CadenceIQ's ride view (source 'cadenceiq') are left out
+// (owner's decision 2026-12-23, CIQ-206: Free rides indoors, with no AI on those rides): the chat
+// passes ctx.noAiRides = ['cadenceiq'].
+//
 // Also left out on purpose: names, emails, locations, ride titles and the day's schedule blocks
 // (Google Calendar event titles are personal).
 
@@ -81,10 +85,12 @@ async function profile(db, userId) {
 }
 
 // noAiHealth: health sources this request may not read (the overnight review's ['whoop'],
-// CIQ-154): their workouts are dropped and the strain they lent a ride is blanked.
-async function ridesBetween(db, userId, start, end, columns = RIDE_COLUMNS, noAiHealth = []) {
-  const rows = withoutStrava(await readAll(() => db.from('activities').select(columns)
+// CIQ-154): their workouts are dropped and the strain they lent a ride is blanked. noAiRides: ride
+// sources this rider's plan keeps from the AI (Free: ['cadenceiq']).
+async function ridesBetween(db, userId, start, end, columns = RIDE_COLUMNS, noAiHealth = [], noAiRides = []) {
+  const all = withoutStrava(await readAll(() => db.from('activities').select(columns)
     .eq('user_id', userId).neq('source', 'strava').neq('source', 'garmin').neq('source', 'wahoo').gte('date', start).lte('date', end).order('start_time')))
+  const rows = all.filter(r => !noAiRides.includes(r.source))
   if (!noAiHealth.length) return rows
   return rows.filter(r => !noAiHealth.includes(r.source)).map(r => (noAiHealth.includes('whoop') ? { ...r, strain: null } : r))
 }
@@ -138,10 +144,10 @@ const LOOKUPS = {
   get_rides: {
     description: 'Completed rides between two dates (inclusive, at most a year), oldest first, scored at the current FTP: duration, distance, climbing, heart rate, power, TSS and intensity factor. Only rides recorded by Zwift, Whoop or a .fit upload; rides from Strava or Garmin Connect are not available.',
     input_schema: dateSchema(),
-    run: async ({ db, userId, today, noAiHealth = [] }, input) => {
+    run: async ({ db, userId, today, noAiHealth = [], noAiRides = [] }, input) => {
       const { start, end } = dateRange(input, today)
       const [{ rowToActivity }, p] = await Promise.all([import('../src/lib/activityRows.js'), profile(db, userId)])
-      const rows = await ridesBetween(db, userId, start, end, RIDE_COLUMNS, noAiHealth)
+      const rows = await ridesBetween(db, userId, start, end, RIDE_COLUMNS, noAiHealth, noAiRides)
       return { start, end, rides: rows.map(r => {
         const a = rowToActivity({ ...r, external_id: '' }, { ftp: p.ftp ?? null, thresholdHr: p.threshold_hr ?? null })
         return {
@@ -158,11 +164,11 @@ const LOOKUPS = {
   get_fitness: {
     description: 'Daily fitness (CTL, 42-day), fatigue (ATL, 7-day) and form (TSB = CTL - ATL) between two dates, from the same rides get_rides returns (so it leaves out rides that came only through Strava and can read lower than the app).',
     input_schema: dateSchema(),
-    run: async ({ db, userId, today, noAiHealth = [] }, input) => {
+    run: async ({ db, userId, today, noAiHealth = [], noAiRides = [] }, input) => {
       const { start, end } = dateRange(input, today)
       const [{ ACTIVITY_COLUMNS }, { pmcFromRows, historyStart }, p] = await Promise.all([
         import('../src/lib/activityRows.js'), import('../src/lib/pmc.js'), profile(db, userId)])
-      const rows = await ridesBetween(db, userId, historyStart(end), end, ACTIVITY_COLUMNS, noAiHealth)
+      const rows = await ridesBetween(db, userId, historyStart(end), end, ACTIVITY_COLUMNS, noAiHealth, noAiRides)
       const series = pmcFromRows(rows, { ftp: p.ftp ?? null, thresholdHr: p.threshold_hr ?? null }, end).filter(d => d.date >= start)
       return { start, end, ftp: p.ftp ?? null, days: series.map(({ date, tss, ctl, atl, tsb }) => ({ date, tss, ctl, atl, tsb })) }
     },

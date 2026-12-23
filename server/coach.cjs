@@ -244,7 +244,7 @@ function coachRouter({
         .eq('user_id', req.userId).order('id', { ascending: false }).limit(HISTORY)
       if (error) throw new Error('Could not read the conversation')
       const history = historyTurns([...earlier].reverse())
-      result = await answerQuestion({ client, model: modelFor(tier), firstModel, question, ctx: { db, userId: req.userId, today: today() }, history, parts, lookups })
+      result = await answerQuestion({ client, model: modelFor(tier), firstModel, question, ctx: { db, userId: req.userId, today: today(), noAiRides: tier === 'free' ? ['cadenceiq'] : [] }, history, parts, lookups })
     } catch (err) {
       console.error('Coach failed:', err.status ?? '', err.name)
     }
