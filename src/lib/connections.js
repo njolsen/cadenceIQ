@@ -8,6 +8,7 @@
 // kind: 'oauth'  connect through the provider's login (status from /api/<key>/status)
 //       'local'  read from the computer that runs the API (Zwift's folder)
 //       'upload' always there: a file the rider uploads
+//       account  { label, url }: a link to the rider's own account there (Wahoo's API Agreement, CIQ-255)
 //       'synced' no API of its own: its rides come through another source (via says which), and
 //                CadenceIQ recognises them (lib/indoorPlatforms.js, CIQ-172)
 //       'soon'   not available yet; story = the backlog story that brings it
@@ -16,6 +17,7 @@
 //        recovery, HRV, sleep, calories; one counts, healthSource()), 'calendar' calendars (CIQ-127:
 //        listed with the calendars added by link and merged into one schedule), 'extra' extras.
 // short: a few words for the landing page; note: more about it (Settings); leaving: what Disconnect does, shown before it's confirmed.
+import { WAHOO_ACCOUNT_URL } from './wahoo.js'
 import { streakAlert } from './syncHealth'
 
 export const SOURCES = [
@@ -40,7 +42,7 @@ export const SOURCES = [
   { key: 'google', bucket: 'calendar', short: 'Your busy times, read only', name: 'Google Calendar', icon: 'calendar', kind: 'oauth', brings: 'Your busy times, so the free time for riding is worked out. Read only.',
     note: 'Meetings and events for today and the next 7 days become blocks in each day\'s schedule, together with any calendar added by link below (a meeting on both counts once). Today\'s count toward readiness on the Overview, where you can edit or remove any of them; the calendar and the week strip show the hours booked each day. All-day events, declined invites and events marked free are left out. CadenceIQ never changes your calendar.',
     leaving: 'CadenceIQ stops reading your calendar and gives up its access. Blocks it added to today and the coming days go the next time your calendars are read; ones you edited stay.' },
-  { key: 'wahoo', bucket: 'bike', short: 'Rides direct from your Wahoo', name: 'Wahoo', icon: 'navigation', kind: 'oauth', brings: 'Every ride from your Wahoo ELEMNT or the Wahoo app, sent by Wahoo as soon as it uploads, plus your last 90 days when you connect.',
+  { key: 'wahoo', bucket: 'bike', short: 'Rides direct from your Wahoo', name: 'Wahoo', icon: 'navigation', kind: 'oauth', account: { label: 'Your Wahoo account', url: WAHOO_ACCOUNT_URL }, brings: 'Every ride from your Wahoo ELEMNT or the Wahoo app, sent by Wahoo as soon as it uploads, plus your last 90 days when you connect.',
     note: 'Your outdoor rides come from your Wahoo, like a Garmin\'s: from your first Wahoo ride on, Strava\'s copies of outdoor rides aren\'t counted. Indoor rides on a Wahoo trainer count as indoor rides, and an indoor platform (Zwift, MyWhoosh, Rouvy) stays their record. Rides other apps sent to Wahoo aren\'t shared by Wahoo. CadenceIQ only reads Wahoo, and Wahoo rides aren\'t sent to the AI coach. Riding a Hammerhead, Coros or Apple Watch? Upload their .fit files or your export under Ride files.',
     leaving: 'CadenceIQ ends its access at Wahoo and deletes the rides it saved from Wahoo. Rides from Garmin, Strava, Zwift and uploads stay.' },
   { key: 'mywhoosh', bucket: 'indoor', short: 'Indoor rides', name: 'MyWhoosh', icon: 'bike', kind: 'synced', via: 'Comes through Strava or a .fit upload', brings: 'Your MyWhoosh rides as indoor rides, with MyWhoosh\'s numbers.',

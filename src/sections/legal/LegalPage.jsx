@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import Logo from '../../components/Logo'
-import { PRIVACY, TERMS, POLICY_DATE, CONTACT_EMAIL } from './legalText'
+import { PRIVACY, TERMS, POLICY_DATE, CONTACT_EMAIL, SUPPORT_EMAIL } from './legalText'
 
 const DOCS = {
   privacy: { title: 'Privacy policy', sections: PRIVACY, other: { to: '/terms', label: 'Terms of use' } },
@@ -37,6 +37,9 @@ export default function LegalPage({ doc }) {
               Questions, or a request to see, export or delete your data: {CONTACT_EMAIL
                 ? <a href={`mailto:${CONTACT_EMAIL}`} className="font-medium underline" style={{ color: 'var(--color-blue-text)' }}>{CONTACT_EMAIL}</a>
                 : 'use the Feedback button in the app'}.
+            </p>
+            <p className="text-sm leading-relaxed mt-2">
+              Help with the app: <a href={`mailto:${SUPPORT_EMAIL}`} className="font-medium underline" style={{ color: 'var(--color-blue-text)' }}>{SUPPORT_EMAIL}</a>.
             </p>
           </section>
         </div>

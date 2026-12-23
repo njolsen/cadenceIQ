@@ -9,6 +9,7 @@ import { toIsoDate } from '../../../lib/dates'
 import GarageReminders from './GarageReminders'
 import RidesStatus from '../../../components/RidesStatus'
 import GarminNotice from '../../../components/GarminNotice'
+import WahooNotice from '../../../components/WahooNotice'
 import FtpTestResult from '../../../components/FtpTestResult'
 import { isFtpTest } from '../../../lib/ftpTest'
 import { readinessContext } from './readinessContext'
@@ -130,6 +131,7 @@ export default function OverviewTab({ todayDate, today, todayStatus, onRetryToda
       {ridesStatus !== 'ready' && <RidesStatus status={ridesStatus} onRetry={onRetryRides} />}
       <GarageReminders />
       <GarminNotice rides={rides} className="px-1" />
+      <WahooNotice rides={rides} className="px-1" />
       <p className="text-[12px] px-1" style={{ color: 'var(--color-text-muted)' }}>
         More detail:{' '}
         <button onClick={() => onOpenAnalytics('Journal')} className="font-semibold" style={link}>days and weeks in the Journal</button>

@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useRef } from 'react'
 import { useProfile } from '../../context/ProfileContext'
 import RidesStatus from '../../components/RidesStatus'
 import GarminNotice from '../../components/GarminNotice'
+import WahooNotice from '../../components/WahooNotice'
 import { loadRides, RIDES_CHANGED } from '../../services/ridesApi'
 import { loadHealthDays, wearableSyncDone } from '../../services/recoveryApi'
 import { healthDays } from '../../lib/healthDays'
@@ -120,6 +121,7 @@ export default function AnalyticsSection({ embedded = false, initialTab = 'Load'
           {activeTab === 'Journal'     && <ReadinessJournal userId={userId} activities={activities} today={today} timeOffPlan={timeOffPlan} />}
           {activeTab === 'My Lab'      && <MyLabTab userId={userId} units={profile.units} today={today} />}
           {!NO_RIDES.includes(activeTab) && <GarminNotice rides={activities} className="mt-3" />}
+          {!NO_RIDES.includes(activeTab) && <WahooNotice rides={activities} className="mt-1" />}
         </>
       )}
     </div>

@@ -1,4 +1,5 @@
 import SourceIcon from './SourceIcon'
+import { ExternalLink } from 'lucide-react'
 import { STRAVA_WAITING } from '../../lib/connections'
 import { useState } from 'react'
 
@@ -32,6 +33,11 @@ export default function ConnectionRow({ row, error, manage, onConnect, onDisconn
           <p className="text-sm font-semibold">{row.name}</p>
           <p className="text-[12px] leading-snug" style={muted}>{row.brings}</p>
           <p className="text-[11px] mt-1 leading-snug" style={{ color: connected ? 'var(--color-good-text)' : 'var(--color-text-muted)' }}>{row.line}</p>
+          {row.account && (connected || manage) && (
+            <a href={row.account.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[11px] mt-1 underline" style={{ color: 'var(--color-blue-text)' }}>
+              {row.account.label}<ExternalLink size={11} aria-hidden="true" />
+            </a>
+          )}
         </div>
         {(row.canConnect || (row.reconnect && onConnect)) && (
           <button onClick={() => onConnect(row.key)} className="min-h-[36px] text-[12px] px-3 rounded font-semibold shrink-0" style={pill.blue}>{row.reconnect ? 'Reconnect' : 'Connect'}</button>
