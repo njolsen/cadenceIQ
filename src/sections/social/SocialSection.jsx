@@ -7,17 +7,18 @@ import EventsTab from './EventsTab'
 import FeedTab from './FeedTab'
 import RidePage from './RidePage'
 import ProfileTab from './ProfileTab'
+import ScoreboardTab from './ScoreboardTab'
 import FriendsTab from './FriendsTab'
 import useFriends from './useFriends'
 import useGroups from './useGroups'
 import { joinCodeFromSearch } from './groups'
 import { friendCodeFromSearch, splitFriends } from './friends'
 
-// Social (CIQ-55): the feed of groups' and friends' rides (CIQ-125) and group events (CIQ-194), friends (CIQ-253), groups, their events and shared race
+// Social (CIQ-55): the feed of groups' and friends' rides (CIQ-125) and group events (CIQ-194), friends (CIQ-253), groups, their events, the group-ride scoreboard (CIQ-249) and shared race
 // plans, and the rider's own profile. Riders see each other only as friends or inside a group, and only first
 // name, last initial, photo, events, answers, races they chose to share and the rides they chose to
 // share, with what they chose to show (CIQ-125). No health data unless they turn heart rate on.
-const TABS = ['Feed', 'Friends', 'Groups', 'Events', 'My profile']
+const TABS = ['Feed', 'Friends', 'Groups', 'Events', 'Scoreboard', 'My profile']
 
 export default function SocialSection() {
   const { user } = useAuth()
@@ -62,6 +63,7 @@ export default function SocialSection() {
           : tab === 'Friends' ? <FriendsTab userId={userId} friends={friends} inviteCode={friendCode} onInviteDone={() => setFriendCode(null)} />
           : tab === 'Feed' ? <FeedTab userId={userId} groups={groups} onOpenGroups={() => setTab('Groups')} onOpenFriends={() => setTab('Friends')} />
           : tab === 'Groups' ? <GroupsTab userId={userId} groups={groups} joinCode={joinCode} friends={friends} />
+          : tab === 'Scoreboard' ? <ScoreboardTab userId={userId} groups={groups} />
           : <EventsTab userId={userId} groups={groups} />}
         </>
         )}

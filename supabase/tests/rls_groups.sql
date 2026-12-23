@@ -118,6 +118,10 @@ begin
   exception when insufficient_privilege then null; end;
   update public.group_members set share_rides = true where group_id = gid and user_id = a; get diagnostics n = row_count;
   if n > 0 then problems := problems || 'member turned on someone else''s ride sharing'; end if;
+  update public.group_members set on_scoreboard = true where group_id = gid and user_id = a; get diagnostics n = row_count;
+  if n > 0 then problems := problems || 'member put someone else on the scoreboard'; end if;
+  update public.group_members set on_scoreboard = true where group_id = gid and user_id = b; get diagnostics n = row_count;
+  if n <> 1 then problems := problems || 'member couldn''t join the scoreboard'; end if;
   begin
     update public.group_members set share_rides_since = now() - interval '1 year' where user_id = b;
     problems := problems || 'member moved their sharing start';

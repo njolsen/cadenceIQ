@@ -776,6 +776,29 @@ test.describe('signed in', () => {
     await expect(page.getByRole('button', { name: 'New segment' })).toBeVisible()
   })
 
+  test('Social: the scoreboard', async ({ page }) => {
+    const gid = '44444444-4444-4444-8444-444444444444'
+    const serve = (table, rows) => page.route(`${SUPABASE}/rest/v1/${table}?**`, r => (r.request().method() === 'GET' ? r.fulfill({ json: rows }) : r.fallback()))
+    await serve('groups', [{ id: gid, user_id: ME, name: 'Tuesday crew', description: null, invite_code: '0123456789ab', created_at: '2026-12-01T00:00:00Z' }])
+    await serve('group_members', [{ group_id: gid, user_id: ME, role: 'owner', share_races: false, share_rides: false, on_scoreboard: true },
+      { group_id: gid, user_id: 'u2', role: 'member', share_races: false, share_rides: false, on_scoreboard: true }])
+    await page.route(`${SUPABASE}/rest/v1/rpc/group_roster`, r => r.fulfill({ json: [
+      { user_id: ME, first_name: 'Test', last_initial: 'R', avatar_url: null, role: 'owner' },
+      { user_id: 'u2', first_name: 'Sam', last_initial: 'K', avatar_url: null, role: 'member' }] }))
+    await serve('group_events', [{ id: 'e1', group_id: gid, title: 'Saturday hills', starts_at: new Date(Date.now() - 5 * 86400e3).toISOString(),
+      group_event_segments: [{ segment_id: 's1', voided: false }] }])
+    await serve('group_ride_times', [{ event_id: 'e1', segment_id: 's1', user_id: ME, elapsed_s: '247.3' }, { event_id: 'e1', segment_id: 's1', user_id: 'u2', elapsed_s: '251.0' }])
+
+    await page.goto('/social')
+    await page.getByRole('tab', { name: 'Scoreboard' }).click()
+    await page.getByLabel('Season').selectOption('all')
+    const board = page.getByRole('region', { name: 'Scoreboard' })
+    await board.getByRole('button', { name: /You/ }).click()
+    await expect(board.getByText('Saturday hills')).toBeVisible()
+    await expect(board.getByRole('button', { name: /Sam K/ })).toBeVisible()
+    await expect(page.getByRole('checkbox', { name: 'Tuesday crew' })).toBeChecked()
+  })
+
   test('Social: a finished group ride and its results', async ({ page }) => {
     const gid = '44444444-4444-4444-8444-444444444444'
     const route = routeFromPoints(Array.from({ length: 21 }, (_, i) => ({ lat: 40 + i * 0.001, lon: -111, ele: 1500 + i * 5 })))
