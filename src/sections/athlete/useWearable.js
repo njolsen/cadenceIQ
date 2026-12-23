@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react'
 import { getWhoopStatus, getWhoopRecovery, WHOOP_DISCONNECTED } from '../../services/whoopApi'
 import { getAppleStatus } from '../../services/appleHealthApi'
 import { getOuraStatus, OURA_DISCONNECTED } from '../../services/ouraApi'
+import { getGarminStatus } from '../../services/garminApi'
 import { syncWhoopDays, syncOuraDays, loadRecoveryDay } from '../../services/recoveryApi'
 
 // The wearable behind today's readiness (CIQ-168): Whoop's live values, or today's saved day
 // from Oura (CIQ-170, synced by the server first) or the rider's Apple Health Shortcut. The one
 // that counts is the rider's pick (profiles.health_source) while it's connected, else the first
-// connected of Whoop, Oura, Apple. whoopLive keeps its name: it's this morning's
+// connected of Whoop, Oura, Apple, a Garmin watch (CIQ-177: Garmin Connect connected, our app's
+// health data on and the rider sharing it; its days are pushed by Garmin). whoopLive keeps its name: it's this morning's
 // health values (Apple's recovery is worked out by CadenceIQ, CIQ-169, once it has 7 days), null when there are none.
 // → { whoopStatus, whoopLive, whoopLoadFailed, whoopError, setWhoopError, fetchWhoopRecovery }
 export function useWearable(userId, todayDate, preferred) {
@@ -39,7 +41,8 @@ export function useWearable(userId, todayDate, preferred) {
       getWhoopStatus().catch(() => ({ connected: false })),
       getOuraStatus().catch(() => ({ connected: false })),
       getAppleStatus().catch(() => ({ connected: false })),
-    ]).then(([whoop, oura, apple]) => {
+      getGarminStatus().catch(() => ({ connected: false })),
+    ]).then(([whoop, oura, apple, garmin]) => {
       if (!current) return
       setWhoopStatus({ ...whoop, checked: true })
       if (whoop.connected) {
@@ -51,9 +54,10 @@ export function useWearable(userId, todayDate, preferred) {
       const ouraSync = oura.connected
         ? syncOuraDays(userId).catch(err => console.warn('Oura days not saved:', err.message))
         : null
-      const connected = { whoop: whoop.connected, oura: oura.connected, apple: apple.connected }
-      const pick = connected[preferred] ? preferred : ['whoop', 'oura', 'apple'].find(k => connected[k])
-      if (pick === 'oura' || pick === 'apple') {
+      const connected = { whoop: whoop.connected, oura: oura.connected, apple: apple.connected,
+        garmin: Boolean(garmin?.connected && garmin.healthApi && garmin.health) }
+      const pick = connected[preferred] ? preferred : ['whoop', 'oura', 'apple', 'garmin'].find(k => connected[k])
+      if (pick === 'oura' || pick === 'apple' || pick === 'garmin') {
         Promise.resolve(pick === 'oura' ? ouraSync : null)
           .then(() => loadRecoveryDay(userId, todayDate, pick))
           .then(day => { if (current && day?.source === pick) setWhoopLive({ ...day, recoveryDate: day.date }) })

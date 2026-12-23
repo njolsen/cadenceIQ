@@ -9,6 +9,9 @@ const LABELS = {
   'activity-details': 'Activity details',
   'deregistrations': 'Deregistrations',
   'permissions': 'User permissions change',
+  'dailies': 'Dailies (health, CIQ-177)',
+  'sleeps': 'Sleeps (health)',
+  'hrv': 'HRV summary (health)',
 }
 
 // Garmin push addresses (CIQ-39), in the Beta testers card: what the owner enters in Garmin's
@@ -35,7 +38,7 @@ export default function GarminPushUrls() {
       {d && !d.configured && <p className="text-[11px] mt-0.5" style={muted}>Garmin isn’t set up on this server.</p>}
       {d?.configured && (
         <>
-          <p className="text-[11px] mt-0.5" style={muted}>Enter these in Garmin’s endpoint configuration, each set to push. Keep them private: they let Garmin send rides.</p>
+          <p className="text-[11px] mt-0.5" style={muted}>Enter these in Garmin’s endpoint configuration, each set to push. Keep them private: they let Garmin send rides and health days. The three health ones only once the Health API is on for the app.</p>
           {!shown && <button type="button" className="btn-ghost text-[11px] mt-1.5 px-2 py-1" onClick={() => setShown(true)}>Show addresses</button>}
           {shown && (
             <dl className="mt-1.5 space-y-1">

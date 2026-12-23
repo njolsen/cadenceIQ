@@ -8,7 +8,7 @@ describe('recoveryRing', () => {
   it("shows the wearable's own score and names it", () => {
     expect(recoveryRing({ saved: { recovery: 52, source: 'whoop' } })).toMatchObject({ score: 52, band: 'medium', label: 'Whoop recovery', kind: 'wearable' })
     expect(recoveryRing({ saved: { recovery: 81, source: 'oura' } })).toMatchObject({ label: 'Oura readiness', band: 'good' })
-    expect(recoveryRing({ saved: { recovery: 20, source: 'garmin' } })).toMatchObject({ label: 'Garmin Body Battery', band: 'bad' })
+    expect(recoveryRing({ saved: { recovery: 20, source: 'garmin' } })).toMatchObject({ label: 'Garmin watch recovery, worked out by CadenceIQ', band: 'bad' })
   })
   it("prefers today's live value, then the saved day, then the check-in", () => {
     expect(recoveryRing({ live: { recovery: 70, source: 'whoop' }, saved: { recovery: 40, source: 'whoop' } }).score).toBe(70)

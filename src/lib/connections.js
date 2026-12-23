@@ -9,6 +9,9 @@
 //       'local'  read from the computer that runs the API (Zwift's folder)
 //       'upload' always there: a file the rider uploads
 //       account  { label, url }: a link to the rider's own account there (Wahoo's API Agreement, CIQ-255)
+//       'linked' comes through another source's connection (link = its key), no login of its own:
+//                a Garmin watch's health through Garmin Connect (CIQ-177); health = the
+//                recovery_days source (and profiles.health_source) it brings, when not its key
 //       'synced' no API of its own: its rides come through another source (via says which), and
 //                CadenceIQ recognises them (lib/indoorPlatforms.js, CIQ-172)
 //       'soon'   not available yet; story = the backlog story that brings it
@@ -39,6 +42,9 @@ export const SOURCES = [
   { key: 'apple', bucket: 'wearable', short: 'Sleep, HRV and heart rate', name: 'Apple Watch', icon: 'watch', kind: 'key', brings: 'Last night\'s sleep, HRV and resting heart rate, and yesterday\'s calories, from Apple Health each morning.',
     note: 'Apple Health has no web connection, so a Shortcut on your iPhone sends the day each morning with your own key. Apple gives no recovery score yet, so readiness reads the rest; HRV is Apple\'s (SDNN), compared only with your own days.',
     leaving: 'Your key stops working, so the Shortcut can\'t send days any more. Days already saved stay.' },
+  { key: 'garmin_watch', health: 'garmin', link: 'garmin', bucket: 'wearable', short: 'Sleep, HRV and heart rate', name: 'Garmin watch', icon: 'watch', kind: 'linked',
+    brings: 'Last night\'s sleep and HRV, your resting heart rate and the day\'s calories from your Garmin watch, through Garmin Connect.',
+    note: 'Your Garmin watch can be your wearable instead of a Whoop or Oura: connect Garmin Connect (under Bike computers) and keep health data sharing on for CadenceIQ in Garmin Connect. Garmin sends each day when your watch syncs; there\'s no history before you connect. Garmin gives no recovery score here, so CadenceIQ works one out from your HRV, resting heart rate and sleep against your own last 30 days. Garmin health data is never sent to the AI coach. Disconnecting Garmin Connect deletes the days saved from it.' },
   { key: 'google', bucket: 'calendar', short: 'Your busy times, read only', name: 'Google Calendar', icon: 'calendar', kind: 'oauth', brings: 'Your busy times, so the free time for riding is worked out. Read only.',
     note: 'Meetings and events for today and the next 7 days become blocks in each day\'s schedule, together with any calendar added by link below (a meeting on both counts once). Today\'s count toward readiness on the Overview, where you can edit or remove any of them; the calendar and the week strip show the hours booked each day. All-day events, declined invites and events marked free are left out. CadenceIQ never changes your calendar.',
     leaving: 'CadenceIQ stops reading your calendar and gives up its access. Blocks it added to today and the coming days go the next time your calendars are read; ones you edited stay.' },
@@ -66,14 +72,17 @@ export function byBucket(rows) {
   return BUCKETS.map(b => ({ ...b, rows: rows.filter(r => r.bucket === b.key) })).filter(b => b.rows.length)
 }
 
+// The recovery_days source (and profiles.health_source value) a wearable row brings.
+export const healthKey = r => r.health ?? r.key
+
 // Wearables that can be the health source.
-export const WEARABLES = SOURCES.filter(s => s.bucket === 'wearable').map(s => s.key)
+export const WEARABLES = SOURCES.filter(s => s.bucket === 'wearable').map(healthKey)
 
 // The one wearable whose health data counts (CIQ-166): the rider's choice while it's connected,
 // else the first connected wearable in SOURCES order, else null (no wearable: health isn't read).
 // rows: connectionRows(); chosen: profiles.health_source.
 export function healthSource(rows, chosen) {
-  const connected = rows.filter(r => r.bucket === 'wearable' && r.state === 'connected').map(r => r.key)
+  const connected = rows.filter(r => r.bucket === 'wearable' && r.state === 'connected').map(healthKey)
   return connected.includes(chosen) ? chosen : connected[0] ?? null
 }
 
@@ -113,6 +122,7 @@ export function connectionRows({ strava, whoop, google, zwift, garmin, apple, ou
       if (zwift.found) return { ...s, state: 'connected', line: `Reading ${zwift.count} ride file${zwift.count === 1 ? '' : 's'} from Documents/Zwift/Activities` }
       return { ...s, state: 'not_set_up', line: 'No Zwift folder on the computer running CadenceIQ' }
     }
+    if (s.kind === 'linked') return linkedRow(s, status[s.link])
     const st = status[s.key]
     if (st === undefined) return { ...s, state: 'checking', line: 'Checking…' }
     if (st === null) return { ...s, state: 'unreachable', line: 'Can\'t reach the CadenceIQ server' }
@@ -130,6 +140,20 @@ export function connectionRows({ strava, whoop, google, zwift, garmin, apple, ou
     const line = s.key === 'strava' && stravaWaiting ? STRAVA_OPEN : 'Not connected'
     return { ...s, state: 'available', line, canConnect: true, hint }
   })
+}
+
+// A Garmin watch (CIQ-177): health through the Garmin Connect connection. Coming soon until the
+// owner turns Garmin's health data on for our app (healthApi); Connect starts Garmin's login;
+// connected, it counts only while the rider shares health data with us at Garmin.
+export const GARMIN_HEALTH_OFF = 'Health data sharing is off in Garmin Connect: turn it on for CadenceIQ there'
+function linkedRow(s, st) {
+  if (st === undefined) return { ...s, state: 'checking', line: 'Checking…' }
+  if (st === null) return { ...s, state: 'unreachable', line: 'Can\'t reach the CadenceIQ server' }
+  if (!st.healthApi) return { ...s, state: 'soon', line: 'Coming soon' }
+  if (!st.connected) return { ...s, state: 'available', line: 'Connect Garmin Connect to use your watch', canConnect: true, connectKey: s.link }
+  if (st.health === false) return { ...s, state: 'not_set_up', line: GARMIN_HEALTH_OFF }
+  return { ...s, state: 'connected', line: 'Through Garmin Connect', canDisconnect: false,
+    detail: st.lastDay ? `Last day received ${fmtDay(st.lastDay)}` : 'Sleep, HRV and resting heart rate arrive when your watch syncs' }
 }
 
 // The line under a connected source: Strava's saved rides (or its import), else the nightly
@@ -157,4 +181,4 @@ export const SETTINGS_PARAM = 'settings'
 
 // The landing page's word for a source (CIQ-41): hosted, Zwift rides arrive through Garmin Connect or uploads (CIQ-128);
 // MyWhoosh and Rouvy through what they sync to (CIQ-172).
-export const landingStatus = s => (s.kind === 'soon' ? 'Coming soon' : s.kind === 'local' ? ZWIFT_VIA : s.kind === 'synced' ? s.via : 'Available')
+export const landingStatus = s => (s.kind === 'soon' ? 'Coming soon' : s.kind === 'linked' ? 'Coming soon' : s.kind === 'local' ? ZWIFT_VIA : s.kind === 'synced' ? s.via : 'Available')

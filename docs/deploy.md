@@ -44,6 +44,7 @@ Supabase key with that prefix is the publishable one.
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google Cloud OAuth client (see "Google Calendar" below) | API |
 | `GOOGLE_REDIRECT_URI` | `https://<your-domain>/auth/google/callback` | API |
 | `GARMIN_CLIENT_ID`, `GARMIN_CLIENT_SECRET` | Garmin developer portal → Apps (see "Garmin Connect" below); Sensitive, Production only | API |
+| `GARMIN_HEALTH` (optional, not secret) | `on` once Garmin's health data is turned on for the app and its push addresses are entered (CIQ-177); unset: the Garmin watch wearable says Coming soon | API |
 | `GARMIN_REDIRECT_URI` | `https://<your-domain>/auth/garmin/callback` | API |
 | `FRONTEND_ORIGIN` | `https://<your-domain>` | API: where OAuth callbacks send the rider back |
 | `OAUTH_STATE_SECRET` | 32+ random characters (`openssl rand -hex 32`) | API: signs the OAuth state |
@@ -235,6 +236,31 @@ nonce cookie, nothing stored), `server/garminPush.cjs` (the pushes; the address 
 derived from `OAUTH_STATE_SECRET`, so changing that secret changes the addresses: re-enter them).
 Disconnect and Delete my account deregister the rider at Garmin, then delete their Garmin rides
 and tokens. Rides show "Garmin <device model>" under the title (Garmin's brand rules).
+
+### A Garmin watch as the wearable (CIQ-177)
+
+Riders with a Garmin watch can use it instead of Whoop or Oura: health days come through the
+same Garmin Connect connection (`server/garminHealth.cjs`, recovery_days `source = 'garmin'`).
+The code is ready; it needs Garmin's health data turned on for our app:
+
+1. **Developer portal**: check that our program access includes the Health API (free for
+   approved developers) and add it to the CadenceIQ app. Riders who connected before may need to
+   reconnect so Garmin asks them to share health data.
+2. **Endpoint configuration**: Settings → Admin → Beta testers → Garmin push addresses now also
+   lists **dailies**, **sleeps** and **hrv**. Enter each for its data type (Dailies, Sleeps, HRV
+   summaries), set to **push**; leave the other health types off (we don't keep them).
+3. **Vercel**: `GARMIN_HEALTH` = `on` (Production, not secret), then redeploy. Until it's set,
+   the Garmin watch row under Wearables says Coming soon.
+4. **Check**: Garmin's Data Generator → send sample dailies, sleeps and HRV for the owner's
+   account; the Garmin watch row then shows "Last day received". Delete the sample days after
+   (`delete from recovery_days where source = 'garmin' and user_id = <owner>` in the SQL editor).
+5. The landing page lists the Garmin watch as Coming soon (`landingStatus()` in
+   `lib/connections.js`); change it to available once step 4 has passed.
+
+What's kept (privacy policy): resting heart rate, calories (active + resting), sleep hours,
+efficiency and Garmin's sleep score, last night's average HRV. Garmin gives no recovery score
+here, so CadenceIQ works one out (`lib/recoveryEstimate.js`). Never sent to the AI coach.
+Disconnect, a deregistration and Delete my account delete the days.
 
 ## Wahoo (CIQ-149)
 

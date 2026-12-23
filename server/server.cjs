@@ -406,9 +406,17 @@ app.get('/auth/garmin/callback', async (req, res) => {
   }
 })
 
-app.get('/api/garmin/status', async (_req, res) => {
+app.get('/api/garmin/status', async (req, res) => {
   try {
-    res.json(await getGarminStatus())
+    const st = await getGarminStatus()
+    // The watch's newest health day (CIQ-177), for the wearable row's line.
+    const db = st.connected && st.health && req.userId ? getAdmin() : null
+    if (db) {
+      const { data } = await db.from('recovery_days').select('date')
+        .eq('user_id', req.userId).eq('source', 'garmin').order('date', { ascending: false }).limit(1).maybeSingle()
+      st.lastDay = data?.date ?? null
+    }
+    res.json(st)
   } catch (err) {
     res.status(500).json({ error: err.message })
   }

@@ -401,6 +401,27 @@ describe('the lookups', () => {
     }
   })
 
+  it('never pass on a Garmin watch\'s health days (CIQ-177)', async () => {
+    const tables = {
+      recovery_days: [
+        { user_id: ME, date: fixture.d(2), source: 'garmin', recovery_score: null, hrv_ms: 23, resting_hr: 59, sleep_hours: '5.20' },
+        { user_id: ME, date: fixture.d(3), source: 'whoop', recovery_score: 70, hrv_ms: 80, resting_hr: 50, sleep_hours: '7.50' },
+      ],
+      schedule_days: [
+        { user_id: ME, date: fixture.d(2), modifiers: {}, readiness: { score: 41, recovery: 41, parts: [{ group: 'present', key: 'recovery', score: 47, weight: 0.6 }, { group: 'present', key: 'life', score: 90, weight: 0.4 }] } },
+      ],
+    }
+    for (const ignoreNeq of [false, true]) {
+      const c = { db: fakeDb(tables, { ignoreNeq }), userId: ME, today: fixture.today }
+      const recovery = JSON.parse((await runLookup(c, 'get_recovery', { start: fixture.d(30) })).content)
+      expect(recovery.days.map(d => d.source)).toEqual(['whoop'])
+      const journal = JSON.parse((await runLookup(c, 'get_readiness_journal', { start: fixture.d(30) })).content)
+      const day = journal.days.find(d => d.date === fixture.d(2))
+      expect(day.readiness).toMatchObject({ score: 90, recovery: null })
+      expect(JSON.stringify(day)).not.toMatch(/41|47|23|59/)
+    }
+  })
+
   it('read the rider\'s own memories and thumbs, nobody else\'s (CIQ-73)', async () => {
     expect(await run('get_memories')).toEqual({ memories: [
       { fact: 'Long rides on Saturdays', from: 'the rider', added: '2026-12-01', edited: '2026-12-03' },

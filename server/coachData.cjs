@@ -24,6 +24,7 @@
 // Oura (CIQ-170): Oura's API agreement bars using its data for AI, so recovery days with
 // source = 'oura' are left out of get_recovery (in the query and in code), and a journal day
 // that has an Oura row loses its recovery part (the score is re-averaged over life only).
+// A Garmin watch's health days (CIQ-177) are left out the same way (Garmin's app terms).
 //
 // Also left out on purpose: names, emails, locations, ride titles and the day's schedule blocks
 // (Google Calendar event titles are personal).
@@ -40,7 +41,7 @@ const RIDE_COLUMNS = 'source, sport, sport_type, start_time, date, moving_time_s
 // Rows a lookup may pass on: never one from Strava or Garmin, whatever the query returned.
 const NO_AI_SOURCES = ['strava', 'garmin', 'wahoo'] // Strava's terms; Garmin's: never to AI (CIQ-39); Wahoo's not yet read (CIQ-149)
 const withoutStrava = rows => rows.filter(r => !NO_AI_SOURCES.includes(r.source))
-const NO_AI_HEALTH = ['oura'] // Oura's API agreement: never to AI (CIQ-170)
+const NO_AI_HEALTH = ['oura', 'garmin'] // Oura's API agreement: never to AI (CIQ-170); a Garmin watch's days likewise (CIQ-177)
 
 function addDays(iso, n) {
   const d = new Date(`${iso}T00:00:00Z`)
@@ -175,7 +176,7 @@ const LOOKUPS = {
       const skip = [...NO_AI_HEALTH, ...noAiHealth]
       const { data, error } = await db.from('recovery_days')
         .select('date, source, recovery_score, hrv_ms, resting_hr, sleep_hours, sleep_performance, strain')
-        .eq('user_id', userId).neq('source', 'oura').gte('date', start).lte('date', end).order('date')
+        .eq('user_id', userId).neq('source', 'oura').neq('source', 'garmin').gte('date', start).lte('date', end).order('date')
       if (error) throw new Error('Could not read recovery')
       return { start, end, days: data.filter(d => !skip.includes(d.source)).map(d => ({
         date: d.date, source: d.source, recovery_score: d.recovery_score, hrv_ms: d.hrv_ms, resting_hr: d.resting_hr,
