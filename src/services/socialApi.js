@@ -7,7 +7,7 @@ import { supabase } from './supabase'
 // photo and upcoming races only. Signed-in only: local-only mode has nobody to share with.
 
 const GROUP_COLUMNS = 'id, user_id, name, description, invite_code, created_at'
-const EVENT_COLUMNS = 'id, group_id, user_id, title, kind, starts_at, location, details, url, created_at, route_id, group_event_segments(segment_id)'
+const EVENT_COLUMNS = 'id, group_id, user_id, title, kind, starts_at, location, details, url, created_at, route_id, group_event_segments(segment_id, voided)'
 
 export const socialAvailable = userId => Boolean(supabase && userId)
 
@@ -126,6 +126,7 @@ export const eventFromRow = e => ({
   id: e.id, groupId: e.group_id, userId: e.user_id, title: e.title, kind: e.kind,
   startsAt: e.starts_at, location: e.location ?? '', details: e.details ?? '', url: e.url ?? '',
   routeId: e.route_id ?? null, segmentIds: (e.group_event_segments ?? []).map(s => s.segment_id),
+  voidedIds: (e.group_event_segments ?? []).filter(s => s.voided).map(s => s.segment_id),
 })
 
 // Events from `since` (ISO instant) on, in every group the rider is in (RLS) or one group,

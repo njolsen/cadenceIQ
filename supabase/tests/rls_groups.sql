@@ -56,6 +56,7 @@ begin
   select count(*) into n from public.group_events;      if n > 0 then problems := problems || 'outsider sees events'; end if;
   select count(*) into n from public.group_routes;      if n > 0 then problems := problems || 'outsider sees routes'; end if;
   select count(*) into n from public.group_segments;    if n > 0 then problems := problems || 'outsider sees segments'; end if;
+  select count(*) into n from public.group_ride_times;  if n > 0 then problems := problems || 'outsider sees ride times'; end if;
   begin
     insert into public.group_routes (group_id, name, line, length_m) values (gid, 'Spam', '_p~iF~ps|U', 2000);
     problems := problems || 'outsider added a route';
@@ -149,6 +150,31 @@ begin
   if n > 0 then problems := problems || 'owner left their group'; end if;
   reset role;
 
+  -- Group ride scores (CIQ-252): the server saves A's time; members read it, only A removes it.
+  insert into public.group_ride_times (event_id, segment_id, group_id, user_id, elapsed_s, started_at) values (eid, sid, gid, a, 245.3, now());
+  perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into n from public.group_ride_times; if n <> 1 then problems := problems || 'member can''t read ride times'; end if;
+  begin
+    insert into public.group_ride_times (event_id, segment_id, group_id, user_id, elapsed_s, started_at) values (eid, sid, gid, b, 1, now());
+    problems := problems || 'member wrote their own time';
+  exception when insufficient_privilege then null; end;
+  delete from public.group_ride_times where user_id = a; get diagnostics n = row_count;
+  if n > 0 then problems := problems || 'member removed someone else''s time'; end if;
+  update public.group_event_segments set voided = true where event_id = eid; get diagnostics n = row_count;
+  if n > 0 then problems := problems || 'member voided a segment'; end if;
+  reset role;
+
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  update public.group_event_segments set voided = true where event_id = eid; get diagnostics n = row_count;
+  if n <> 1 then problems := problems || 'organiser couldn''t void a segment'; end if;
+  delete from public.group_routes where id = rid; get diagnostics n = row_count;
+  if n > 0 then problems := problems || 'deleted a route that has results'; end if;
+  delete from public.group_segments where id = sid; get diagnostics n = row_count;
+  if n > 0 then problems := problems || 'deleted a segment that has results'; end if;
+  reset role;
+
   perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
   set local role authenticated;
   select count(*) into n from public.group_shared_races(gid); if n <> 1 then problems := problems || 'shared race not seen'; end if;
@@ -159,6 +185,7 @@ begin
   delete from public.group_members where group_id = gid and user_id = b; get diagnostics n = row_count;
   if n <> 1 then problems := problems || 'member could not leave'; end if;
   select count(*) into n from public.group_routes;            if n > 0 then problems := problems || 'routes still seen after leaving'; end if;
+  select count(*) into n from public.group_ride_times;        if n > 0 then problems := problems || 'ride times still seen after leaving'; end if;
   select count(*) into n from public.group_events;            if n > 0 then problems := problems || 'events still seen after leaving'; end if;
   select count(*) into n from public.group_feed();             if n > 0 then problems := problems || 'feed still seen after leaving'; end if;
   select count(*) into n from public.group_feed_reactions;     if n > 0 then problems := problems || 'reactions still seen after leaving'; end if;

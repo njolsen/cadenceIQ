@@ -127,4 +127,4 @@ async function getUploadedActivities(startDate, endDate, ftp) {
   return { activities }
 }
 
-module.exports = { saveUpload, getUploadedActivities }
+module.exports = { saveUpload, getUploadedActivities, openBody }

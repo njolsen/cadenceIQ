@@ -5,10 +5,11 @@ import GroupRide from './ride-plan/GroupRide'
 import { eventWhen, kindLabel, memberName, rsvpSummary } from './groups'
 
 // One group event: when, what, where, who's going, my answer, and Edit / Delete when allowed.
-export default function EventItem({ event, roster, userId, groupName, canEdit, canDelete, onEdit, onDelete, onChanged }) {
+export default function EventItem({ event, roster, userId, groupName, isOwner, past, canEdit, canDelete, onEdit, onDelete, onChanged }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [showRide, setShowRide] = useState(false)
+  const [now] = useState(() => Date.now())
   // A ride can have a route and scoring segments (CIQ-251); whoever posted it sets them.
   const canPlan = event.userId === userId
   const hasRide = event.kind === 'ride' && (event.routeId || canPlan)
@@ -56,10 +57,12 @@ export default function EventItem({ event, roster, userId, groupName, canEdit, c
             </a>
           )}
         </div>
-        <div className="flex gap-1.5 shrink-0">
-          <button {...choice('going')} disabled={busy} onClick={() => answer('going')}>Going</button>
-          <button {...choice('maybe')} disabled={busy} onClick={() => answer('maybe')}>Maybe</button>
-        </div>
+        {!past && (
+          <div className="flex gap-1.5 shrink-0">
+            <button {...choice('going')} disabled={busy} onClick={() => answer('going')}>Going</button>
+            <button {...choice('maybe')} disabled={busy} onClick={() => answer('maybe')}>Maybe</button>
+          </div>
+        )}
       </div>
       <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
         {going.length ? <>Going: <span style={{ color: 'var(--color-text)' }}>{going.join(', ')}</span></> : 'Nobody going yet'}
@@ -71,11 +74,13 @@ export default function EventItem({ event, roster, userId, groupName, canEdit, c
           aria-expanded={showRide} onClick={() => setShowRide(v => !v)}>
           <Route size={12} strokeWidth={1.75} />
           {showRide ? 'Hide route' : event.routeId
-            ? `Route · ${event.segmentIds.length} scoring segment${event.segmentIds.length === 1 ? '' : 's'}`
+            ? `${new Date(event.startsAt) <= new Date(now) ? 'Results' : 'Route'} · ${event.segmentIds.length} scoring segment${event.segmentIds.length === 1 ? '' : 's'}`
             : 'Add route and segments'}
         </button>
       )}
-      {hasRide && showRide && <GroupRide event={event} userId={userId} canPlan={canPlan} onChanged={onChanged} />}
+      {hasRide && showRide && (
+        <GroupRide event={event} roster={roster} userId={userId} canPlan={canPlan} organiser={canPlan || isOwner} onChanged={onChanged} />
+      )}
       {(canEdit || canDelete) && (
         <div className="flex gap-3 text-xs">
           {canEdit && <button className="underline" style={{ color: 'var(--color-blue-text)' }} onClick={onEdit}>Edit</button>}

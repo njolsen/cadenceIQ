@@ -42,7 +42,7 @@ export default function GroupEvents({ userId, groupId, isOwner, events, members,
         {events.map(e => editing === e.id
           ? <EventForm key={e.id} event={e} onSave={save} onCancel={() => setEditing(null)} />
           : (
-            <EventItem key={e.id} event={e} roster={members} userId={userId}
+            <EventItem key={e.id} event={e} roster={members} userId={userId} isOwner={isOwner}
               canEdit={e.userId === userId} canDelete={e.userId === userId || isOwner}
               onEdit={() => setEditing(e.id)} onDelete={() => remove(e)} onChanged={onChanged} />
           ))}

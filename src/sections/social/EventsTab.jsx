@@ -33,6 +33,7 @@ export default function EventsTab({ userId, groups }) {
   if (!data) return <p className="text-sm" style={{ color: 'var(--color-text-muted)' }}>Loading events…</p>
 
   const names = Object.fromEntries(groups.list.map(g => [g.id, g.name]))
+  const owned = new Set(groups.list.filter(g => g.mine.role === 'owner').map(g => g.id))
   const days = eventsByDay(data.events)
 
   if (!groups.list.length || !days.length) {
@@ -53,7 +54,7 @@ export default function EventsTab({ userId, groups }) {
           <ul>
             {d.events.map(e => (
               <EventItem key={e.id} event={e} roster={data.rosters[e.groupId] ?? []} userId={userId}
-                groupName={names[e.groupId]} onChanged={reload} />
+                groupName={names[e.groupId]} isOwner={owned.has(e.groupId)} onChanged={reload} />
             ))}
           </ul>
         </section>
