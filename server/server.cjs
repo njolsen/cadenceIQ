@@ -17,6 +17,8 @@ const { getAuthUrl: getGoogleAuthUrl, connectGoogle, getGoogleStatus, disconnect
         getBusyEvents }                                                              = require('./google.cjs')
 const { getAuthUrl: getGarminAuthUrl, connectGarmin, getGarminStatus, disconnectGarmin } = require('./garmin.cjs')
 const { getAuthUrl: getOuraAuthUrl, connectOura, disconnectOura, ouraRouter } = require('./oura.cjs')
+const { getAuthUrl: getWahooAuthUrl, connectWahoo, disconnectWahoo, wahooRouter } = require('./wahoo.cjs')
+const { webhookRouter: wahooWebhookRouter } = require('./wahooWebhook.cjs')
 const { pushRouter: garminPushRouter }                                              = require('./garminPush.cjs')
 const { createState, takeState }                                                    = require('./oauthState.cjs')
 const { getAdmin, userFromRequest }                                                 = require('./supabaseAdmin.cjs')
@@ -72,6 +74,9 @@ app.use(express.json({ limit: '512kb' })) // a plan file's text for /api/plan-ai
 // with Strava before anything is deleted. Like Garmin's pushes, it comes from the provider's
 // servers in bursts, so it's mounted before the rate limits.
 app.use('/api/strava/webhook', webhookRouter())
+// Wahoo's webhook (CIQ-149): public too; checked by Wahoo's webhook token, and each workout is
+// read back from Wahoo as the rider before it's saved.
+app.use('/api/wahoo/webhook', wahooWebhookRouter())
 
 // Rate limits (CIQ-135, server/rateLimit.cjs): every request by address, then stricter rules
 // on the public routes below and, after the sign-in check, per rider.
@@ -112,7 +117,7 @@ app.use('/api/coach/review', POST_ONLY(requireFeature('weeklyReview')))
 app.use(['/api/plan-ai/read', '/api/plan-ai/build'], POST_ONLY(requireFeature('aiPlans')))
 app.post(['/api/activities/upload', '/api/strava/upload/:externalId', '/api/group-rides/:eventId/times'], rateLimit('upload'))
 app.post(['/api/strava/connect', '/api/garmin/connect', '/api/oura/connect', '/api/google/connect', '/api/whoop/connect',
-  '/api/oura/sync', '/api/apple/key', '/api/admin/invite'], rateLimit('connect'))
+  '/api/oura/sync', '/api/apple/key', '/api/admin/invite', '/api/wahoo/connect', '/api/wahoo/sync'], rateLimit('connect'))
 app.get('/api/bikereg/search', rateLimit('bikereg'))
 app.use('/api/feed', POST_ONLY(rateLimit('social'))) // kudos and comments (CIQ-125)
 
@@ -131,7 +136,7 @@ app.use('/api/coach', coachRouter())
 app.use('/api/plan-ai', planAiRouter())
 
 // Delete my account (CIQ-35): disconnect apps, delete files, delete the account (rows cascade).
-app.use('/api/account', accountRouter({ disconnects: [disconnectStrava, disconnectGoogle, disconnectWhoop, disconnectGarmin, disconnectOura] }))
+app.use('/api/account', accountRouter({ disconnects: [disconnectStrava, disconnectGoogle, disconnectWhoop, disconnectGarmin, disconnectOura, disconnectWahoo] }))
 
 
 // ─── Merge helpers ─────────────────────────────────────────────────────────────
@@ -442,6 +447,30 @@ app.get('/auth/oura/callback', async (req, res) => {
 
 // status, sync (saves new days to recovery_days), disconnect
 app.use('/api/oura', ouraRouter())
+
+// ─── Wahoo (CIQ-149) ───────────────────────────────────────────────────────────
+
+app.post('/api/wahoo/connect', (req, res) => startOAuth('wahoo', getWahooAuthUrl, req, res))
+
+// Wahoo redirects back with ?code and ?state (or ?error).
+app.get('/auth/wahoo/callback', async (req, res) => {
+  const { code, error } = req.query
+  debugLog('[Wahoo callback] code received:', Boolean(code), 'error:', error || 'none')
+  const fail = msg => res.redirect(`${FRONTEND_ORIGIN}/athlete?wahoo_error=${encodeURIComponent(msg)}`)
+  if (error || !code) return fail(error === 'access_denied' ? 'Wahoo access was declined' : 'Wahoo login failed')
+  const started = finishOAuth('wahoo', req, res)
+  if (!started) return fail('Wahoo login expired or was not started here. Try again')
+  try {
+    await asRider(started.userId, () => connectWahoo(code))
+    res.redirect(`${FRONTEND_ORIGIN}/athlete?wahoo=connected`)
+  } catch (err) {
+    console.error('/auth/wahoo/callback error:', err.message)
+    fail(err.message)
+  }
+})
+
+// status, sync (saves new rides to activities), disconnect (revokes at Wahoo, deletes its rides)
+app.use('/api/wahoo', wahooRouter())
 
 // ─── Google Calendar (read-only, CIQ-20) ───────────────────────────────────────
 

@@ -25,6 +25,7 @@ require('dotenv').config({ quiet: true })
 const strava = require('../strava.cjs')
 const whoop  = require('../whoop.cjs')
 const oura   = require('../oura.cjs')
+const wahoo  = require('../wahoo.cjs')
 const { getAdmin } = require('../supabaseAdmin.cjs')
 const { asRider } = require('../riderState.cjs')
 const { runReviewBatches } = require('../reviewBatch.cjs')
@@ -32,7 +33,7 @@ const { runPartsDigest } = require('../partsDigest.cjs')
 
 const HISTORY_DAYS = 21                      // sync_runs read back for the failure streaks
 const OVERLAP_DAYS = 3                       // re-fetch a few days: late uploads, edits, today's strain
-const BACKFILL     = { strava: 730, whoop: 180, oura: 180 } // days, when nothing has been synced yet
+const BACKFILL     = { strava: 730, whoop: 180, oura: 180, wahoo: wahoo.WAHOO.BACKFILL_DAYS } // days, when nothing has been synced yet
 const CHUNK        = 500
 
 const DAY_MS = 86400000
@@ -48,8 +49,8 @@ async function sinceFor(db, userId, provider) {
   let from = runs[0] ? new Date(runs[0].started_at).getTime() : null
 
   if (from == null) {
-    const newest = provider === 'strava'
-      ? await db.from('activities').select('start_time').eq('user_id', userId).eq('source', 'strava').order('start_time', { ascending: false }).limit(1)
+    const newest = RIDE_PROVIDERS.includes(provider)
+      ? await db.from('activities').select('start_time').eq('user_id', userId).eq('source', provider).order('start_time', { ascending: false }).limit(1)
       : await db.from('recovery_days').select('date').eq('user_id', userId).eq('source', provider).order('date', { ascending: false }).limit(1)
     if (newest.error) throw new Error('Could not read saved data')
     const row = newest.data[0]
@@ -98,7 +99,22 @@ async function forgetStrava(db, userId) {
 // Oura (CIQ-170): readiness, sleep and calories → recovery_days, source 'oura'.
 const syncOura = (db, userId, since) => asRider(userId, () => oura.saveOuraDays(db, userId, since))
 
-const SYNC = { strava: syncStrava, whoop: syncWhoop, oura: syncOura }
+// Wahoo (CIQ-149): rides → activities, source 'wahoo' (its webhook brings most as they're
+// uploaded; this catches any it missed). Revoked at Wahoo → its rides and tokens go.
+async function syncWahoo(db, userId, since) {
+  try {
+    return await asRider(userId, () => wahoo.saveWahooRides(db, userId, since))
+  } catch (err) {
+    if (err.revoked) {
+      await wahoo.forgetWahooRider(db, userId)
+      throw new Error('Wahoo access was revoked by the rider; their Wahoo rides were deleted')
+    }
+    throw err
+  }
+}
+
+const SYNC = { strava: syncStrava, whoop: syncWhoop, oura: syncOura, wahoo: syncWahoo }
+const RIDE_PROVIDERS = ['strava', 'wahoo'] // their last saved row is a ride, not a day
 
 const PAGE = 1000
 
@@ -199,7 +215,7 @@ async function main() {
   // Only providers with something to sync (Google Calendar is read live by the app, CIQ-20).
   const { data: connections, error } = await db.from('integration_tokens').select('user_id, provider').in('provider', Object.keys(SYNC))
   if (error) throw new Error('Could not read integration_tokens')
-  if (!connections.length) console.log('No Whoop, Oura or Strava connections to sync.')
+  if (!connections.length) console.log('No Whoop, Oura, Wahoo or Strava connections to sync.')
 
   let failures = 0 // what the job itself needs; a provider's failed night is in sync_runs
   for (const { user_id: userId, provider } of connections) {

@@ -40,7 +40,9 @@ export const SOURCES = [
   { key: 'google', bucket: 'calendar', short: 'Your busy times, read only', name: 'Google Calendar', icon: 'calendar', kind: 'oauth', brings: 'Your busy times, so the free time for riding is worked out. Read only.',
     note: 'Meetings and events for today and the next 7 days become blocks in each day\'s schedule, together with any calendar added by link below (a meeting on both counts once). Today\'s count toward readiness on the Overview, where you can edit or remove any of them; the calendar and the week strip show the hours booked each day. All-day events, declined invites and events marked free are left out. CadenceIQ never changes your calendar.',
     leaving: 'CadenceIQ stops reading your calendar and gives up its access. Blocks it added to today and the coming days go the next time your calendars are read; ones you edited stay.' },
-  { key: 'wahoo', bucket: 'bike', short: 'Rides and workouts', name: 'Wahoo', icon: 'navigation', kind: 'soon', story: 'CIQ-56', brings: 'Rides and workouts sent to your head unit.' },
+  { key: 'wahoo', bucket: 'bike', short: 'Rides direct from your Wahoo', name: 'Wahoo', icon: 'navigation', kind: 'oauth', brings: 'Every ride from your Wahoo ELEMNT or the Wahoo app, sent by Wahoo as soon as it uploads, plus your last 90 days when you connect.',
+    note: 'Your outdoor rides come from your Wahoo, like a Garmin\'s: from your first Wahoo ride on, Strava\'s copies of outdoor rides aren\'t counted. Indoor rides on a Wahoo trainer count as indoor rides, and an indoor platform (Zwift, MyWhoosh, Rouvy) stays their record. Rides other apps sent to Wahoo aren\'t shared by Wahoo. CadenceIQ only reads Wahoo, and Wahoo rides aren\'t sent to the AI coach. Riding a Hammerhead, Coros or Apple Watch? Upload their .fit files or your export under Ride files.',
+    leaving: 'CadenceIQ ends its access at Wahoo and deletes the rides it saved from Wahoo. Rides from Garmin, Strava, Zwift and uploads stay.' },
   { key: 'mywhoosh', bucket: 'indoor', short: 'Indoor rides', name: 'MyWhoosh', icon: 'bike', kind: 'synced', via: 'Comes through Strava or a .fit upload', brings: 'Your MyWhoosh rides as indoor rides, with MyWhoosh\'s numbers.',
     note: 'MyWhoosh has no public API. Connect MyWhoosh to Strava (in MyWhoosh\'s connected apps) and its rides come in with the Strava sync, or export a ride\'s .fit file from MyWhoosh and upload it on the calendar. CadenceIQ recognises MyWhoosh\'s rides and counts each once, as an indoor ride with MyWhoosh\'s numbers, even when your Garmin or Strava has a copy too.' },
   { key: 'rouvy', bucket: 'indoor', short: 'Indoor rides', name: 'Rouvy', icon: 'bike', kind: 'synced', via: 'Comes through Garmin Connect, Strava or a .fit upload', brings: 'Your Rouvy rides as indoor rides, with Rouvy\'s numbers.',
@@ -86,7 +88,7 @@ export const STRAVA_OPEN = 'Strava has room now: connect when you\'re ready'
 // No limit set on the server: Connect shows, with a word on what to do if Strava says no.
 export const STRAVA_LIMIT_HINT = 'If Strava says "Limit of connected athletes exceeded", come back here and use Garmin or a .fit upload.'
 
-// Each source with what to show. statuses: { strava, whoop, google, garmin, apple, oura } as their /status endpoints
+// Each source with what to show. statuses: { strava, whoop, google, garmin, apple, oura, wahoo } as their /status endpoints
 // give them (undefined while checking, null when the server can't be reached) and zwift
 // (getZwiftStatus()); stravaSync: StravaContext's sync; lastRuns: { provider: sync_runs row };
 // stravaWaiting: the rider asked to be told when Strava has room (CIQ-140).
@@ -96,8 +98,8 @@ export const STRAVA_LIMIT_HINT = 'If Strava says "Limit of connected athletes ex
 // Where Zwift's rides come from on the hosted app (CIQ-128): Zwift syncs to Garmin Connect; files can be uploaded.
 export const ZWIFT_VIA = 'Comes through Garmin Connect or a .fit upload'
 
-export function connectionRows({ strava, whoop, google, zwift, garmin, apple, oura }, { stravaSync, lastRuns = {}, stravaWaiting = false } = {}) {
-  const status = { strava, whoop, google, garmin, apple, oura }
+export function connectionRows({ strava, whoop, google, zwift, garmin, apple, oura, wahoo }, { stravaSync, lastRuns = {}, stravaWaiting = false } = {}) {
+  const status = { strava, whoop, google, garmin, apple, oura, wahoo }
   return SOURCES.map(s => {
     if (s.kind === 'soon') return { ...s, state: 'soon', line: 'Coming soon' }
     if (s.kind === 'upload') return { ...s, state: 'available', line: 'Always available' }
@@ -132,6 +134,7 @@ export function connectionRows({ strava, whoop, google, zwift, garmin, apple, ou
 // job's last run.
 function detailFor(key, stravaSync, run, st) {
   if (key === 'apple') return st?.lastDay ? `Last day received ${fmtDay(st.lastDay)}` : 'Waiting for the first day from your Shortcut'
+  if (key === 'wahoo' && !run?.finished_at) return 'New rides arrive when your Wahoo uploads'
   if (key === 'garmin') return st?.activities === false ? 'Activity sharing is off in Garmin Connect: new rides won\'t arrive' : 'New rides arrive when your Garmin syncs'
   if (key === 'strava' && stravaSync) {
     if (stravaSync.state === 'syncing') return stravaSync.summary?.count ? `Syncing… ${stravaSync.summary.count} rides saved so far` : 'Importing the last 2 years of rides…'
