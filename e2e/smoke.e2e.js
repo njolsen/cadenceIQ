@@ -121,7 +121,8 @@ test.describe('signed in', () => {
     // today stays, and still saves.
     await expect(page.getByRole('list', { name: 'How the day stands' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Previous day' })).toHaveCount(0)
-    const checkIn = page.getByRole('region', { name: 'How you are today' })
+    // How are you today? is part of the navy Today section, under the today bar (desktop).
+    const checkIn = page.getByTestId('today-section').getByRole('region', { name: 'How you are today' })
     await checkIn.getByRole('group', { name: 'Stress' }).getByRole('button', { name: 'Mild' }).click()
     await expect(checkIn.getByRole('group', { name: 'Stress' }).getByRole('button', { name: 'Mild' })).toHaveAttribute('aria-pressed', 'true')
     await expect(checkIn.getByRole('button', { name: /Schedule/ })).toBeVisible()
@@ -176,6 +177,11 @@ test.describe('signed in', () => {
       await expect(stage(page)).toContainText(/\d+ of \d+ TSS/)
       await expect(page.getByTestId('stage-empty')).toHaveCount(0)
       await expect(stage(page).getByRole('img', { name: /: \d+$/ }).first()).toBeAttached()
+      // No KEY / ABSORB tags: Key is in the key day's text, a day without riding says Rest Day.
+      await expect(stage(page)).not.toContainText(/KEY|ABSORB/)
+      await expect(page.getByTestId('stage-Fri')).toContainText('Rest Day')
+      await expect(page.getByTestId('stage-Tue')).toContainText(/Tue( · today)? · Key/)
+      if (test.info().project.name === 'phone') await expect(page.getByTestId('stage-Tue').getByTestId('stage-key')).toBeVisible()
       await stage(page).getByText('Details').click()
       await expect(stage(page).getByText(/TSS is a ride's training load/)).toBeVisible()
       await expect(page.getByTestId('week-overview').getByRole('button', { name: /Connect/ })).toHaveCount(0)

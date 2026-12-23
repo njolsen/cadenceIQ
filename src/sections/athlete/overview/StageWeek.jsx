@@ -3,8 +3,8 @@ import { STAGE_LEGEND } from './stageWeek'
 import { ringLegend } from './recoveryRing'
 import { scoreColor } from './readiness'
 
-// This week's stage (CIQ-237): one column per day (the KEY / ABSORB tag, the profile slice,
-// the day, the session and its time) so they always line up. Each slice is coloured by the
+// This week's stage (CIQ-237): one column per day (the profile slice, the day (· Key on the
+// plan's key sessions), the session or Rest Day, and its time) so they always line up. Each slice is coloured by the
 // session's main zone; ridden days solid, planned days the same colour lighter, today pink.
 // Under each day, that morning's recovery ring (CIQ-238). stage: stageWeek(); rings: weekRings()
 // ({ date: recoveryRing() }) | null; details: lines for the dropdown; onOpenCalendar; onCheckIn:
@@ -17,7 +17,7 @@ export default function StageWeek({ stage, rings = null, details = [], onOpenCal
   const legend = rings ? ringLegend(rings) : null
   const max = Math.max(1, ...stage.days.map(d => d.load))
   const heightOf = (d, h) => (d.load > 0 ? Math.max(FLOOR, (d.load / max) * (h - TOP)) : FLOOR / 2)
-  const label = stage.days.map(d => `${d.dow}${d.today ? ' (today)' : ''}: ${d.session ?? 'nothing'}${d.done ? ', done' : d.planned ? ', planned' : ''}${d.role ? `, ${d.role}` : ''}`).join('; ')
+  const label = stage.days.map(d => `${d.dow}${d.today ? ' (today)' : ''}: ${d.session ?? 'nothing'}${d.done ? ', done' : d.planned ? ', planned' : ''}${d.key ? ', key' : ''}`).join('; ')
   return (
     <section data-testid="stage-week" data-tour="week" className="card p-4 sm:px-6 flex flex-col gap-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
@@ -78,19 +78,14 @@ function DayColumn({ d, ring, prev, next, heightOf, onCheckIn }) {
   }
   return (
     <div className="flex flex-col items-stretch min-w-0" data-testid={`stage-${d.dow}`}>
-      <div className="h-4 flex justify-center">
-        {d.role && (
-          <span className="text-[10px] sm:text-[11px] font-bold tracking-wider" style={{ color: d.role === 'key' ? 'var(--color-text)' : 'var(--color-text-muted)' }}>
-            {d.role === 'key' ? 'KEY' : 'ABSORB'}
-          </span>
-        )}
-      </div>
       <div className="hidden sm:block">{svg(H)}</div>
       <div className="sm:hidden">{svg(PHONE_H)}</div>
       <div className="flex flex-col items-center gap-0.5 pt-2 text-center">
         <span className="text-[13px] sm:text-[14px] font-bold" style={{ color: d.today ? 'var(--color-pink-text)' : 'var(--color-text)' }}>
-          <span className="sm:hidden">{d.dow[0]}</span><span className="hidden sm:inline">{d.dow}{d.today ? ' · today' : ''}</span>
+          <span className="sm:hidden">{d.dow[0]}</span><span className="hidden sm:inline">{d.dow}{d.today ? ' · today' : ''}{d.key ? ' · Key' : ''}</span>
         </span>
+        {/* On a phone Key gets its own line, kept on every day so the rings line up */}
+        <span className="sm:hidden h-4 text-[11px] leading-4 font-semibold" style={{ color: 'var(--color-text)' }} data-testid={d.key ? 'stage-key' : undefined}>{d.key ? 'Key' : ''}</span>
         {d.session && <span className="hidden sm:block text-[13px] truncate max-w-full" style={{ color: 'var(--color-text)' }} title={d.session}>{d.session}</span>}
         <span className="hidden sm:flex items-center gap-1 h-4 data-value text-[13px]" style={{ color: 'var(--color-text-muted)' }}>
           {d.done && <Check size={13} strokeWidth={3} aria-label="Done" style={{ color: 'var(--color-good-text)' }} />}{d.time}
