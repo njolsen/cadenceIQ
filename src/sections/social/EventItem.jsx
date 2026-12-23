@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import { ExternalLink, MapPin, Route } from 'lucide-react'
 import { setRsvp } from '../../services/socialApi'
+import { loadRouteLine } from '../../services/groupRideApi'
+import { useLoad } from '../../hooks/useLoad'
+import EventMap from './EventMap'
 import GroupRide from './ride-plan/GroupRide'
 import { eventWhen, kindLabel, memberName, rsvpSummary } from './groups'
 
@@ -13,6 +16,8 @@ export default function EventItem({ event, roster, userId, groupName, isOwner, p
   // A ride can have a route and scoring segments (CIQ-251); whoever posted it sets them.
   const canPlan = event.userId === userId
   const hasRide = event.kind === 'ride' && (event.routeId || canPlan)
+  // The route on a map without opening it (CIQ-269); the opened ride has its own.
+  const line = useLoad(hasRide ? event.routeId : null, loadRouteLine)
   const { going, maybe, mine } = rsvpSummary(event, roster, userId)
   const poster = roster?.find(m => m.userId === event.userId)
 
@@ -69,6 +74,12 @@ export default function EventItem({ event, roster, userId, groupName, isOwner, p
         {maybe.length > 0 && <> · Maybe: {maybe.join(', ')}</>}
         {poster && <> · Posted by {poster.userId === userId ? 'you' : memberName(poster)}</>}
       </p>
+      {line.value && !showRide && <EventMap line={line.value} onOpen={() => setShowRide(true)} />}
+      {line.status === 'error' && (
+        <p className="text-xs" style={{ color: 'var(--color-bad-text)' }}>
+          {line.error} <button type="button" className="underline" onClick={line.reload}>Retry</button>
+        </p>
+      )}
       {hasRide && (
         <button className="text-xs inline-flex items-center gap-1" style={{ color: 'var(--color-blue-text)' }}
           aria-expanded={showRide} onClick={() => setShowRide(v => !v)}>

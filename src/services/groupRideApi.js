@@ -37,6 +37,21 @@ export async function loadRoutes(groupId) {
   return data.map(routeFromRow)
 }
 
+// The routes of the events among these that have one: { eventId: encoded line } (CIQ-269).
+export async function loadEventRoutes(eventIds) {
+  if (!eventIds.length) return {}
+  const { data, error } = await supabase.from('group_events').select('id, group_routes(line)')
+    .in('id', eventIds).not('route_id', 'is', null)
+  if (error) throw fail('Couldn’t load the events’ routes', error)
+  return Object.fromEntries((data ?? []).filter(e => e.group_routes?.line).map(e => [e.id, e.group_routes.line]))
+}
+
+export async function loadRouteLine(routeId) {
+  const { data, error } = await supabase.from('group_routes').select('line').eq('id', routeId).maybeSingle()
+  if (error) throw fail('Couldn’t load the route', error)
+  return data?.line ?? null
+}
+
 // route: from routeFromPoints() / routeFromRide()
 export async function saveRoute(groupId, name, route) {
   const { data, error } = await supabase.from('group_routes').insert({

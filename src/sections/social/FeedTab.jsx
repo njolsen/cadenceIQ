@@ -6,7 +6,7 @@ import WahooNotice from '../../components/WahooNotice'
 import { useProfile } from '../../context/ProfileContext'
 import { useLoad } from '../../hooks/useLoad'
 import { loadRideFeed } from '../../services/feedApi'
-import { loadRecentRides } from '../../services/groupRideApi'
+import { loadEventRoutes, loadRecentRides } from '../../services/groupRideApi'
 import { loadFeed, setReaction } from '../../services/socialApi'
 import FeedRow from './FeedRow'
 import RideCard from './RideCard'
@@ -47,6 +47,9 @@ function Feed({ userId, groups, onOpenGroups, onOpenFriends, onSharing }) {
   const groupKey = groups.status === 'ready' ? groups.list.map(g => g.id).join(',') : null
   const events = useLoad(groupKey ? `${userId}:${groupKey}` : null, loadFeed, { keep: true })
   const results = useLoad(groupKey ? `results:${userId}:${groupKey}` : null, () => loadRecentRides())
+  // The maps for posted events with a route (CIQ-269).
+  const posted = events.status === 'ready' ? (events.value?.rows ?? []).filter(r => r.kind === 'event').map(r => r.item_key.slice(6)) : []
+  const routes = useLoad(posted.length ? posted.join(',') : null, ids => loadEventRoutes(ids.split(',')))
   const [mine, setMine] = useState(null) // { for: the loaded events, summary }: reactions as tapped
   const [error, setError] = useState(null)
   const [loadingMore, setLoadingMore] = useState(false)
@@ -94,6 +97,11 @@ function Feed({ userId, groups, onOpenGroups, onOpenFriends, onSharing }) {
   return (
     <div className="space-y-4">
       {error && <p className="text-sm" role="alert" style={{ color: 'var(--color-bad-text)' }}>{error}</p>}
+      {routes.status === 'error' && (
+        <p className="text-xs" style={{ color: 'var(--color-bad-text)' }}>
+          {routes.error} <button type="button" className="underline" onClick={routes.reload}>Retry</button>
+        </p>
+      )}
       {feedByDay(items).map(day => (
         <section key={day.date} className="space-y-3" aria-label={day.title}>
           <h2 className="section-title">{day.title}</h2>
@@ -103,7 +111,7 @@ function Feed({ userId, groups, onOpenGroups, onOpenFriends, onSharing }) {
               <RideResultRow key={item.key} event={item.event} userId={userId} group={groups.list.find(g => g.id === item.event.groupId)} />
             ) : (
               <ul key={`${item.groupId}:${item.key}`}>
-                <FeedRow item={item} reactions={summary[item.key]} showGroup={groups.list.length > 1} now={now} onReact={react} />
+                <FeedRow item={item} route={item.kind === 'event' ? routes.value?.[item.key.slice(6)] : undefined} reactions={summary[item.key]} showGroup={groups.list.length > 1} now={now} onReact={react} />
               </ul>
             )))}
         </section>

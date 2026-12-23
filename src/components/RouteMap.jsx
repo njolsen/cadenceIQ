@@ -14,8 +14,9 @@ const token = name => getComputedStyle(document.documentElement).getPropertyValu
 // so MapLibre isn't in the app's main bundle. points: a whole route, with its start and finish;
 // or pieces: a shared one, cut near its ends. marker: a [lat, lon] on it (CIQ-248).
 // highlight: [[lat, lon]], a part of the route to mark; onPick([lat, lon]): a tap (CIQ-251).
+// still: a picture of the map for a list, which can't be moved (CIQ-269).
 // onFail(): the map's style couldn't be loaded.
-export default function RouteMap({ points, pieces, marker, highlight, onPick, onFail }) {
+export default function RouteMap({ points, pieces, marker, highlight, onPick, still = false, onFail }) {
   const box = useRef(null)
   const map = useRef(null)
   const [ready, setReady] = useState(false)
@@ -32,16 +33,18 @@ export default function RouteMap({ points, pieces, marker, highlight, onPick, on
         container: box.current,
         style: MAP_STYLE_URL,
         bounds: routeBounds(pieces ? pieces.flat() : points),
-        fitBoundsOptions: { padding: 24 },
+        // A still map's credit stays open, so the route is fitted above it.
+        fitBoundsOptions: { padding: still ? { top: 20, left: 20, right: 20, bottom: 68 } : 24 },
         cooperativeGestures: true, // one finger scrolls the ride's detail, not the map
         dragRotate: false,
-        attributionControl: { compact: false },
+        attributionControl: { compact: still },
+        interactive: !still,
       })
     } catch {
       onFail() // no WebGL
       return undefined
     }
-    m.addControl(new NavigationControl({ showCompass: false }))
+    if (!still) m.addControl(new NavigationControl({ showCompass: false }))
     m.on('error', () => { if (!loaded) onFail() })
     m.on('load', () => {
       loaded = true
@@ -51,7 +54,15 @@ export default function RouteMap({ points, pieces, marker, highlight, onPick, on
         type: 'geojson',
         data: { type: 'FeatureCollection', features: ends.map((c, i) => ({ type: 'Feature', properties: { end: i }, geometry: { type: 'Point', coordinates: c } })) },
       })
-      m.addLayer({ id: 'route', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': token('--color-blue'), 'line-width': 3.5 } })
+      // A white edge under the line keeps it clear over roads and water; arrows show the way ridden.
+      const round = { 'line-cap': 'round', 'line-join': 'round' }
+      m.addLayer({ id: 'route-edge', type: 'line', source: 'route', layout: round, paint: { 'line-color': token('--color-surface'), 'line-width': 8 } })
+      m.addLayer({ id: 'route', type: 'line', source: 'route', layout: round, paint: { 'line-color': token('--color-blue'), 'line-width': 4.5 } })
+      m.addLayer({
+        id: 'route-way', type: 'symbol', source: 'route',
+        layout: { 'symbol-placement': 'line', 'symbol-spacing': 60, 'text-field': '›', 'text-font': ['Noto Sans Bold'], 'text-size': 22, 'text-keep-upright': false, 'text-offset': [0, -0.1], 'text-allow-overlap': true, 'text-ignore-placement': true },
+        paint: { 'text-color': token('--color-navy'), 'text-halo-color': token('--color-surface'), 'text-halo-width': 1.5 },
+      })
       m.addLayer({
         id: 'ends', type: 'circle', source: 'ends',
         paint: {
@@ -71,7 +82,7 @@ export default function RouteMap({ points, pieces, marker, highlight, onPick, on
     })
     m.on('click', e => pick.current?.([e.lngLat.lat, e.lngLat.lng]))
     return () => { map.current = null; m.remove() }
-  }, [points, pieces, onFail])
+  }, [points, pieces, still, onFail])
 
   useEffect(() => {
     map.current?.getSource('at')?.setData({
@@ -89,5 +100,8 @@ export default function RouteMap({ points, pieces, marker, highlight, onPick, on
     })
   }, [highlight, ready])
 
-  return <div ref={box} className="w-full h-full" data-testid="route-map" data-ready={ready || undefined} />
+  return (
+    <div ref={box} className="w-full h-full" data-testid="route-map" data-ready={ready || undefined}
+      {...(still && { role: 'img', 'aria-label': 'The route ridden' })} />
+  )
 }
