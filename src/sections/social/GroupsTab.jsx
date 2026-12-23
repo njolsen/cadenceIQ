@@ -4,7 +4,7 @@ import GroupStart from './GroupStart'
 import GroupDetail from './GroupDetail'
 
 // Groups: the rider's groups down the side, the open one beside it; create or join below the list.
-export default function GroupsTab({ userId, groups, joinCode }) {
+export default function GroupsTab({ userId, groups, joinCode, friends }) {
   const [openId, setOpenId] = useState(null)
   const { list, status, error, reload } = groups
 
@@ -54,7 +54,7 @@ export default function GroupsTab({ userId, groups, joinCode }) {
 
       <div className="flex-1 min-w-0 w-full">
         {opened
-          ? <GroupDetail key={opened.id} userId={userId} group={opened} onChanged={reload} onGone={() => { setOpenId(null); reload() }} />
+          ? <GroupDetail key={opened.id} userId={userId} group={opened} friends={friends} onChanged={reload} onGone={() => { setOpenId(null); reload() }} />
           : <EmptyGroups />}
       </div>
     </div>

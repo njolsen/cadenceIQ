@@ -3,7 +3,7 @@
 // POLICY_VERSION whenever what riders agree to changes: everyone is asked again on next load.
 // Each section is { heading, text: [paragraphs] } or { heading, list: [items] } (or both).
 
-export const POLICY_VERSION = '2026-12-23.1'
+export const POLICY_VERSION = '2026-12-23.2'
 export const POLICY_DATE = 'December 23, 2026'
 
 // Shown on the pages when set (VITE_CONTACT_EMAIL); otherwise riders use the Feedback button.
@@ -15,7 +15,7 @@ export const needsConsent = (profile, signedIn) => Boolean(signedIn) && profile?
 
 export const CONSENT_POINTS = [
   'CadenceIQ keeps your rides, your profile, and — if you connect Whoop, an Oura Ring or an Apple Watch — your recovery, heart-rate variability, resting heart rate and sleep, to give you training advice.',
-  'Only you see your data in the app. It is never sold and never used for ads. If you join a group, its members see only your first name, last initial and photo, the events you post and answer, the races you choose to share with it and, only if you turn it on for that group, the time, distance and climbing of rides you finish from then on; never your health data.',
+  'Only you see your data in the app. It is never sold and never used for ads. If you join a group, its members see only your first name, last initial and photo, the events you post and answer, the races you choose to share with it and, only if you turn it on for that group, the time, distance and climbing of rides you finish from then on; never your health data. Riders you accept as friends see your first name, last initial and photo.',
   'You can disconnect an app at any time, and ask for everything to be deleted.',
 ]
 
@@ -36,6 +36,7 @@ export const PRIVACY = [
       'Your days: wake and bed times, the commitments you add (and, if you connect Google Calendar or add a calendar by its link, the times and titles of the events for today and the next 7 days, saved on each of those days), how you slept, how your legs felt and your energy in the morning check-in, how stressed, injured or ill you said you felt (and, at the most serious level, your answers to a few questions about it, such as a fever or where an injury is, with the time off estimated from them, how you said you felt each morning while off, and whether you’ll keep or skip a race that falls in it), and the readiness and advice the app showed you (worked out from your training history, your wearable’s recovery against your usual, your calendar, your season plan, training plan and races, and what you said you felt).',
       'Your plans and calendar: races (and, if you add them, your results: place, field size, time and a note), season dates and season plan, workouts and training plans (with any target fitness you set for your goal race and the path to it, worked out from your fitness that day).',
       'Groups, if you start or join one: the groups you’re in, events you post (title, time, place, details, link), whether you’re going, whether you share your races and rides with each group, and the reactions you give in a group’s feed (Nice, Strong, Cheers).',
+      'Friends, if you add any: who you’ve asked, who’s asked you, who you’re friends with, who you’ve blocked, and your friend link’s code.',
       'Your answers to Build my plan, if you save them: goals, fitness, the time you have, work and family, injuries and preferences.',
       'Your lab tests, if you add them in My Lab: the kind of test (lactate, VO2max, resting metabolic rate, DEXA or another), its date, the lab, the numbers from the report (such as lactate thresholds, VO2max, calories at rest, body fat, lean mass and bone density), your notes, and the report itself if you attach it (a PDF or Word file, kept in your own private folder). When you choose a report, your own browser reads its text to fill in those numbers for you to check; that text isn’t sent to us or anyone else, and only you can open the report.',
       'Your garage: bikes, parts, wear, bike fits, any bike photos or fit reports you upload, and any upgrade tests you set up (the course, how you rode it, which of your rides were runs, and the wind and temperature you noted).',
@@ -62,7 +63,8 @@ export const PRIVACY = [
   {
     heading: 'Who can see it',
     list: [
-      'You. Every table is locked so that each rider can read and change only their own rows; other riders cannot see your data, except as below for groups.',
+      'You. Every table is locked so that each rider can read and change only their own rows; other riders cannot see your data, except as below for friends and groups.',
+      'Friends. Someone becomes a friend only if one of you asks (from a shared group’s member list, or by following a friend link) and the other accepts. A friend, a rider with a request either way, and anyone who opens your friend link while signed in sees your first name, the first letter of your last name and your photo, and nothing else. Nobody can search for riders by name. You can decline, unfriend or block at any time. A rider you block stops being your friend, can’t use your friend link and no longer sees the races or rides you share with groups; if you’re in a group together they still see your name, photo and the events you post and answer there.',
       'Members of a group you’re in. They see your first name, the first letter of your last name and your photo; the group’s events and who said they’re going; your upcoming races (name, date, priority, place) only if you turn on sharing for that group; and, only if you turn on ride sharing for that group, each cycling ride you finish from then on (its time, distance, climbing and whether it was indoors; never power, heart rate, route, title or health data, and never a ride from Strava or Garmin Connect), in the group’s feed for 30 days, with the reactions members give. They never see your results, health data, plans, garage or anything else. Joining needs the group’s invite code; you can leave, and an owner can remove members or delete the group, at any time.',
       'The owner, who runs the database, can see stored data when that’s needed to fix a problem or answer your feedback, and does not look otherwise.',
       'The services the app runs on, which store or carry the data for us and may not use it for anything else: Supabase (database, sign-in and file storage, in the United States), Vercel (hosting, United States) and GitHub (runs the nightly sync).',
@@ -89,6 +91,7 @@ export const PRIVACY = [
     heading: 'Your choices and rights',
     list: [
       'See and correct your data in the app at any time.',
+      'Unfriend or block a rider, or replace your friend link so old copies stop working, in Social → Friends.',
       'Leave a group, stop sharing your races or rides with it, take back an answer or a reaction, in Social at any time. When you stop sharing rides, members no longer see the ones you shared.',
       'Disconnect Strava, Garmin Connect, Whoop, Oura, Apple Watch or Google Calendar in Settings: we stop collecting from them at once and delete the keys. Disconnecting Strava or Garmin Connect also deletes the rides we saved from it, and Garmin is told to stop sending us your data.',
       'Download everything we keep about you, or delete your account and all of it, in Settings → Your data (or ask us to).',

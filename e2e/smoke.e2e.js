@@ -657,6 +657,18 @@ test.describe('signed in', () => {
     await expect(page.getByRole('tab', { name: 'Groups' })).toHaveAttribute('aria-selected', 'true')
   })
 
+  // CIQ-253: a friend link offers to send a request; requests waiting show on the tab.
+  test('Social: friends', async ({ page }) => {
+    await page.goto('/social?friend=3f9a0c21b7d4')
+    await expect(page.getByRole('tab', { name: /Friends/ })).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByLabel('1 friend requests')).toBeVisible()
+    const link = page.getByRole('region', { name: 'Friend link', exact: true })
+    await link.getByRole('button', { name: 'Send request' }).click()
+    await expect(link.getByText('Request sent to Sam K.')).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Friend requests' }).getByRole('button', { name: 'Accept' })).toBeVisible()
+    await expect(page.getByRole('textbox', { name: 'Friend link' })).toHaveValue(/social\?friend=3f9a0c21b7d4/)
+  })
+
   test('Settings', async ({ page }) => {
     await page.goto('/athlete?settings=connections')
     await expect(page.getByText('Garmin Connect').first()).toBeVisible()

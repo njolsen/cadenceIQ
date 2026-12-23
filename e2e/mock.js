@@ -35,6 +35,8 @@ const DB = {
   activities: rides,
 }
 
+const FRIEND = '22222222-2222-4222-8222-222222222222'
+
 export async function mockSupabase(route) {
   const req = route.request()
   const url = new URL(req.url())
@@ -45,6 +47,12 @@ export async function mockSupabase(route) {
   if (path.startsWith('/auth/v1/user')) return json({ id: ME, email: 'rider@test.invalid', aud: 'authenticated', role: 'authenticated' })
   if (path.startsWith('/auth/')) return json({})
   if (path.startsWith('/storage/')) return json(path.includes('/list') ? [] : {})
+  if (path === '/rest/v1/rpc/friends_list') {
+    return json([{ user_id: FRIEND, first_name: 'Alex', last_initial: 'R', avatar_url: null, state: 'incoming', since: '2026-12-01T00:00:00Z' }])
+  }
+  if (path === '/rest/v1/rpc/friend_code') return json('3f9a0c21b7d4')
+  if (path === '/rest/v1/rpc/friend_preview') return json([{ first_name: 'Sam', last_initial: 'K', avatar_url: null, is_me: false }])
+  if (path === '/rest/v1/rpc/request_friend') return json('sent')
   if (path.startsWith('/rest/v1/rpc/')) return json(null)
   if (req.method() === 'HEAD') return route.fulfill({ status: 200, headers: { 'content-range': '*/0' } })
 
