@@ -339,6 +339,30 @@ test.describe('signed in', () => {
     await expect(page.getByText('of the time in range')).toBeVisible()
   })
 
+  // CIQ-247: an outdoor ride's route on its map (the map's tiles are stubbed with a blank style),
+  // and drawn on its own when the map can't load.
+  test('Calendar: an outdoor ride shows its route', async ({ page }) => {
+    const y = new Date(); y.setDate(y.getDate() - 1); y.setHours(9, 0, 0, 0)
+    const date = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(y.getDate()).padStart(2, '0')}`
+    await page.route(`${SUPABASE}/rest/v1/activities**`, route => {
+      if (route.request().method() !== 'GET') return route.fallback()
+      route.fulfill({ json: [{ id: 'o1', user_id: ME, source: 'upload', external_id: String(y.getTime()), name: 'Canyon loop', sport: 'cycling', sport_type: 'cycling',
+        date, start_time: y.toISOString(), moving_time_s: 3600, distance_m: 30000, avg_power: 190, normalized_power: 205, route: '_p~iF~ps|U_ulLnnqC_mqNvxq`@' }] })
+    })
+    let down = true
+    await page.route('https://tiles.openfreemap.org/**', route => down
+      ? route.fulfill({ status: 503, body: '' })
+      : route.fulfill({ json: { version: 8, sources: {}, layers: [] } }))
+    await page.goto('/athlete')
+    await page.getByRole('tab', { name: /^(Training & Racing )?Calendar$/ }).click()
+    await page.locator('p').filter({ hasText: /^1h 0m$/ }).first().click()
+    await expect(page.getByRole('img', { name: 'The route ridden' })).toBeVisible()
+    await expect(page.getByText("Couldn't load the map")).toBeVisible()
+    down = false
+    await page.getByText("Couldn't load the map").getByRole('button', { name: 'Retry' }).click()
+    await expect(page.getByTestId('route-map')).toHaveAttribute('data-ready', 'true')
+  })
+
   // CIQ-223: drag a planned ride to another day (mouse, and a held finger), then clear the week.
   test('Calendar: move a workout and clear the week', async ({ page, isMobile }) => {
     const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`

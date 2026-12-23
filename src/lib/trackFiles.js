@@ -1,8 +1,9 @@
 // GPX and TCX ride files (CIQ-148): the XML formats Strava's and Garmin Connect's exports (and many
 // devices) use next to .fit. Pure, no DOM, so the server reads them the same way it reads .fit
 // (server/uploads.cjs) and the tests run in Node. Only what a ride needs is read: times, heart rate,
-// cadence, power, distance and climbing. GPS positions are used for distance and then dropped.
+// cadence, power, distance, climbing and the route (lib/route.js, CIQ-247).
 import { perSecond, bestEfforts } from './bestEfforts.js'
+import { routeFrom } from './route.js'
 
 export const TRACK = {
   MIN_SECONDS: 300, // under 5 minutes isn't a ride (as for .fit)
@@ -97,7 +98,7 @@ export function localDate(ms, timezone) {
 
 // The file's text → its summary, or null when it isn't a usable ride (no times, under 5 minutes).
 // → { sport, virtual, start (ms), movingSeconds, distanceM, climbM, hr, maxHr, cadence, avgPower,
-//     normalizedPower, efforts }
+//     normalizedPower, efforts, route }
 export function readTrack(text) {
   const kind = trackKind(text)
   if (!kind) return null
@@ -138,5 +139,6 @@ export function readTrack(text) {
     avgPower: watts.length ? Math.round(watts.reduce((s, w) => s + w, 0) / watts.length) : 0,
     normalizedPower: normalizedPower(watts),
     efforts: bestEfforts(watts),
+    route: /virtual/i.test(sportName ?? '') ? null : routeFrom(points.map(p => [p.lat, p.lon])),
   }
 }

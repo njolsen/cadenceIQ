@@ -11,12 +11,13 @@ vi.mock('./activitiesApi', () => ({
     if (text === 'broken') throw new Error('Bad file')
     if (text.startsWith('busy') && limited.count-- > 0) throw Object.assign(new Error('Too many requests'), { code: 'rate_limited', retryAfter: 30 })
     const [id, sport = 'cycling', date = '2026-06-01'] = text.split('|')
-    return { activity: { id: `upload_${id}`, sport, date, duration: '1h 0m' } }
+    return { activity: { id: `upload_${id}`, sport, date, duration: '1h 0m', route: id === '100' ? 'abc' : null } }
   }),
 }))
 const saved = []
 vi.mock('./ridesApi', () => ({
   loadUploadIds: vi.fn(async () => new Set(['100'])),
+  loadUploadIdsWithoutRoute: vi.fn(async () => new Set(['100'])),
   saveRides: vi.fn(async (_u, rides) => { saved.push(...rides) }),
   ridesChanged: vi.fn(),
 }))
@@ -57,11 +58,12 @@ describe('importing ride history from an export (CIQ-148)', () => {
         f('f.fit', 'short'), f('g.fit', 'broken'), f('run.gpx', 'x'), f('dup.fit', '1')],
       strava, userId: 'u', ftp: 250, timezone: 'America/Denver', since: '2024-12-17', onProgress: p => progress.push(p),
     })
-    expect(saved.map(a => a.id)).toEqual(['upload_1', 'upload_2'])
+    // 100 was already in without a route, so it's saved again with one (CIQ-247)
+    expect(saved.map(a => a.id).sort()).toEqual(['upload_1', 'upload_100', 'upload_2'])
     expect(uploads).toHaveLength(8) // the run was skipped from Strava's list
     expect(uploads[0]).toMatchObject({ ftp: 250, tz: 'America/Denver' })
     const by = Object.fromEntries(results.map(r => [r.name, r]))
-    expect(by['c.fit'].status).toBe('already')
+    expect(by['c.fit']).toMatchObject({ status: 'already', routed: true })
     expect(by['dup.fit'].status).toBe('already')
     expect(by['d.fit'].reason).toBe('notRide')
     expect(by['e.fit'].reason).toBe('old')

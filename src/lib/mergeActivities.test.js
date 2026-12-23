@@ -120,3 +120,14 @@ describe('mergeActivities', () => {
     expect(sameRide(later, gym)).toBe(false)
   })
 })
+
+describe('routes (CIQ-247)', () => {
+  it('takes the route from the copy that has one', () => {
+    const at = { start_time: '2026-06-01T15:00:00Z', date: '2026-06-01', moving_time_s: 3600, sport: 'cycling' }
+    const [merged] = mergeActivities([
+      { ...at, id: 'garmin_1', source: 'garmin', route: null },
+      { ...at, id: 'upload_2', source: 'upload', route: 'abc' },
+    ])
+    expect(merged.route).toBe('abc')
+  })
+})

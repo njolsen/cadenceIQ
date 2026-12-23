@@ -4,6 +4,7 @@ import { stravaActivityId, stravaActivityUrl, VIEW_ON_STRAVA } from '../../lib/s
 import { sourcesLabel } from '../../lib/garmin'
 import { supabase } from '../../services/supabase'
 import RideBike from './RideBike'
+import RideRoute from './RideRoute'
 import StravaSegments from './StravaSegments'
 import RideFitDownload from './RideFitDownload'
 import RideSteps from './RideSteps'
@@ -133,6 +134,7 @@ export default function ActivityDetailModal({ day, ftp, onClose, onBikeChange })
                   Activity {i + 1} — {act.name} · {sourcesLabel(act)}
                 </p>
               )}
+              {act.route && <RideRoute act={act} />}
               <StatRow label="Duration"          value={act.duration} />
               <StatRow label="Distance"          value={act.distance_mi ? parseFloat(act.distance_mi).toFixed(1) : null} unit=" mi" />
               <StatRow label="Elevation"         value={act.elevation_ft ? Math.round(act.elevation_ft) : null} unit=" ft" />
