@@ -3,7 +3,7 @@
 // POLICY_VERSION whenever what riders agree to changes: everyone is asked again on next load.
 // Each section is { heading, text: [paragraphs] } or { heading, list: [items] } (or both).
 
-export const POLICY_VERSION = '2026-12-23.5'
+export const POLICY_VERSION = '2026-12-23.6'
 export const POLICY_DATE = 'December 23, 2026'
 
 // Shown on the pages when set (VITE_CONTACT_EMAIL); otherwise riders use the Feedback button.
@@ -86,7 +86,7 @@ export const PRIVACY = [
   {
     heading: 'How long we keep it',
     text: [
-      'For as long as you use CadenceIQ. Rides from Strava are deleted when you disconnect Strava in Settings, or within minutes if you remove CadenceIQ’s access in Strava itself (at the latest by the next nightly sync). A ride you delete in Strava is deleted here too, usually within minutes. Rides from Garmin Connect are deleted when you disconnect Garmin in Settings or remove CadenceIQ in Garmin Connect. If your beta access ends, your data is kept so that you can come back, unless you ask us to delete it. When you ask, we delete your account, every row and every file within 30 days.',
+      'For as long as you use CadenceIQ. Rides from Strava are deleted when you disconnect Strava in Settings, or within minutes if you remove CadenceIQ’s access in Strava itself (at the latest by the next nightly sync). A ride you delete in Strava is deleted here too, usually within minutes. Rides from Garmin Connect are deleted when you disconnect Garmin in Settings or remove CadenceIQ in Garmin Connect. If your beta access ends, your data is kept so that you can come back, unless you ask us to delete it. When you ask, we delete your account, every row and every file within 30 days. To recover from mistakes, we also keep backups of the database and files, encrypted with a key only we hold and never shared with anyone; each is deleted after 8 weeks, so anything you delete is gone from every backup within 8 weeks.',
     ],
   },
   {
