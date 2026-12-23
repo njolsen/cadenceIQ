@@ -9,6 +9,9 @@ declare
   b    uuid := gen_random_uuid();
   gid  uuid;
   eid  uuid;
+  rid  uuid;
+  sid  uuid;
+  past uuid;
   code text;
   n    bigint;
   problems text[] := '{}';
@@ -30,6 +33,19 @@ begin
   select invite_code into code from public.groups where id = gid;
   insert into public.group_events (group_id, title, starts_at) values (gid, 'Hill reps', now() + interval '2 days')
     returning id into eid;
+  -- A's group ride (CIQ-251): a route, a segment on it, the event that scores it, and one gone by.
+  insert into public.group_routes (group_id, name, line, length_m) values (gid, 'Canyon loop', '_p~iF~ps|U', 20000) returning id into rid;
+  insert into public.group_segments (route_id, group_id, name, start_m, end_m, line, grade) values (rid, gid, 'The wall', 1000, 2000, '_p~iF~ps|U', 6) returning id into sid;
+  update public.group_events set route_id = rid where id = eid;
+  insert into public.group_events (group_id, title, starts_at, route_id) values (gid, 'Last week', now() - interval '7 days', rid) returning id into past;
+  begin
+    insert into public.group_segments (route_id, group_id, name, start_m, end_m, line, grade) values (rid, gid, 'Drop', 3000, 4000, '_p~iF~ps|U', -6);
+    problems := problems || 'a descent became a segment';
+  exception when check_violation then null; end;
+  begin
+    insert into public.group_event_segments (event_id, segment_id, group_id) values (past, sid, gid);
+    problems := problems || 'picked a segment after the ride started';
+  exception when insufficient_privilege then null; end;
   reset role;
 
   -- B, not a member yet.
@@ -38,6 +54,12 @@ begin
   select count(*) into n from public.groups;            if n > 0 then problems := problems || 'outsider sees the group'; end if;
   select count(*) into n from public.group_members;     if n > 0 then problems := problems || 'outsider sees members'; end if;
   select count(*) into n from public.group_events;      if n > 0 then problems := problems || 'outsider sees events'; end if;
+  select count(*) into n from public.group_routes;      if n > 0 then problems := problems || 'outsider sees routes'; end if;
+  select count(*) into n from public.group_segments;    if n > 0 then problems := problems || 'outsider sees segments'; end if;
+  begin
+    insert into public.group_routes (group_id, name, line, length_m) values (gid, 'Spam', '_p~iF~ps|U', 2000);
+    problems := problems || 'outsider added a route';
+  exception when insufficient_privilege then null; end;
   select count(*) into n from public.group_roster(gid); if n > 0 then problems := problems || 'outsider reads the roster'; end if;
   select count(*) into n from public.group_feed(gid);   if n > 0 then problems := problems || 'outsider reads the feed'; end if;
   select count(*) into n from public.group_feed();      if n > 0 then problems := problems || 'outsider''s feed shows the group'; end if;
@@ -75,9 +97,18 @@ begin
   select count(*) into n from public.group_shared_races(gid); if n > 0 then problems := problems || 'races shown without sharing'; end if;
   select count(*) into n from public.races where user_id = a; if n > 0 then problems := problems || 'member reads races directly'; end if;
   select count(*) into n from public.profiles where id = a;   if n > 0 then problems := problems || 'member reads a profile directly'; end if;
-  select count(*) into n from public.group_events;            if n <> 1 then problems := problems || 'member can''t see the event'; end if;
+  select count(*) into n from public.group_events;            if n <> 2 then problems := problems || 'member can''t see the events'; end if;
   insert into public.group_event_rsvps (event_id, status) values (eid, 'going');
-  select count(*) into n from public.group_feed() f where f.kind = 'event'; if n <> 1 then problems := problems || 'feed misses the event'; end if;
+  select count(*) into n from public.group_segments; if n <> 1 then problems := problems || 'member can''t see the segment'; end if;
+  begin
+    insert into public.group_event_segments (event_id, segment_id, group_id) values (eid, sid, gid);
+    problems := problems || 'member picked segments for someone else''s ride';
+  exception when insufficient_privilege then null; end;
+  delete from public.group_routes where id = rid; get diagnostics n = row_count;
+  if n > 0 then problems := problems || 'member removed someone else''s route'; end if;
+  delete from public.group_segments where id = sid; get diagnostics n = row_count;
+  if n > 0 then problems := problems || 'member removed someone else''s segment'; end if;
+  select count(*) into n from public.group_feed() f where f.kind = 'event'; if n <> 2 then problems := problems || 'feed misses the events'; end if;
   select count(*) into n from public.group_feed() f where f.kind in ('ride', 'race'); if n > 0 then problems := problems || 'feed shows rides or races without sharing'; end if;
   insert into public.group_feed_reactions (group_id, item_key, kind) values (gid, 'event:' || eid, 'fire');
   begin
@@ -111,6 +142,8 @@ begin
   set local role authenticated;
   update public.group_members set share_races = true where group_id = gid and user_id = a;
   update public.group_members set share_rides = true where group_id = gid and user_id = a;
+  insert into public.group_event_segments (event_id, segment_id, group_id) values (eid, sid, gid);
+  select count(*) into n from public.group_event_segments where event_id = eid; if n <> 1 then problems := problems || 'poster couldn''t pick a segment'; end if;
   select count(*) into n from public.group_feed_reactions where group_id = gid; if n <> 1 then problems := problems || 'owner can''t see the reaction'; end if;
   delete from public.group_members where group_id = gid and user_id = a; get diagnostics n = row_count;
   if n > 0 then problems := problems || 'owner left their group'; end if;
@@ -125,6 +158,7 @@ begin
   if n > 0 then problems := problems || 'feed ride carries more than time, distance and climbing'; end if;
   delete from public.group_members where group_id = gid and user_id = b; get diagnostics n = row_count;
   if n <> 1 then problems := problems || 'member could not leave'; end if;
+  select count(*) into n from public.group_routes;            if n > 0 then problems := problems || 'routes still seen after leaving'; end if;
   select count(*) into n from public.group_events;            if n > 0 then problems := problems || 'events still seen after leaving'; end if;
   select count(*) into n from public.group_feed();             if n > 0 then problems := problems || 'feed still seen after leaving'; end if;
   select count(*) into n from public.group_feed_reactions;     if n > 0 then problems := problems || 'reactions still seen after leaving'; end if;
