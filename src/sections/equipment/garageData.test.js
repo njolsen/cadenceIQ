@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { componentWear, deriveStatus, gearRides, outdoorOnly } from './garageData'
+import { componentWear, deriveStatus, gearRides, outdoorOnly, mostWorn, garageSummary } from './garageData'
 
 describe('componentWear', () => {
   const bike = { purchasedOn: '2026-01-01', miles: 3650 }
@@ -84,4 +84,31 @@ describe('gearRides', () => {
 describe('deriveStatus', () => {
   it.each([[0, 1000, 'good'], [749, 1000, 'good'], [750, 1000, 'soon'], [900, 1000, 'now'], [1000, 1000, 'overdue'], [5000, 0, 'good']])(
     '%i of %i miles → %s', (miles, limit, status) => expect(deriveStatus(miles, limit)).toBe(status))
+})
+
+describe('mostWorn (CIQ-259)', () => {
+  const bike = { purchasedOn: '2025-01-01', miles: 1000 }
+  const part = (name, miles, limit) => ({ name, miles, limit, lastReplaced: '2026-01-01' })
+  it('picks the part furthest through its limit', () => {
+    expect(mostWorn(bike, [part('Chain', 1800, 2000), part('Rear tyre', 2600, 2500), part('Bar tape', 5000, null)], '2026-01-01'))
+      .toEqual({ name: 'Rear tyre', pct: 104, status: 'overdue' })
+  })
+  it('is null when no part has a limit', () => {
+    expect(mostWorn(bike, [part('Bar tape', 100, null)], '2026-01-01')).toBeNull()
+    expect(mostWorn(bike, [], '2026-01-01')).toBeNull()
+  })
+  it('gives the status of the part it names', () => {
+    expect(mostWorn(bike, [part('Chain', 1500, 2000)], '2026-01-01')).toEqual({ name: 'Chain', pct: 75, status: 'soon' })
+  })
+})
+
+describe('garageSummary (CIQ-259)', () => {
+  const b = type => ({ type })
+  it('counts bikes, equipment and parts that need attention', () => {
+    expect(garageSummary([b('Road'), b('Gravel Bike'), b('Helmet')], [{}, {}, {}])).toBe('2 bikes · 1 piece of equipment · 3 parts need attention')
+  })
+  it('leaves equipment out when there is none and says when all is well', () => {
+    expect(garageSummary([b('Road')], [])).toBe('1 bike · nothing needs attention')
+    expect(garageSummary([b('Road'), b('Shoes'), b('Helmet')], [{}])).toBe('1 bike · 2 pieces of equipment · 1 part needs attention')
+  })
 })

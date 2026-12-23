@@ -63,15 +63,13 @@ export default function UpgradeGains({ garage, units, userId }) {
 
   return (
     <section className="card p-5" aria-label="Did that upgrade make me faster?">
-      <p className="section-title">Did that upgrade make me faster?</p>
-      <p className="text-[12px] mt-0.5" style={muted}>A short test: one course, ridden the same way before and after the change.</p>
 
       {!change ? (
-        <p className="text-sm mt-3" style={muted}>Add a part&apos;s install date, a bike fit or a bike&apos;s purchase date to test it.</p>
+        <p className="text-sm" style={muted}>Add a part&apos;s install date, a bike fit or a bike&apos;s purchase date to test it.</p>
       ) : (
         <>
           <select value={change.id} onChange={e => { setPickedId(e.target.value); setEditing(false) }} aria-label="Equipment change"
-            className="mt-3 w-full sm:w-auto max-w-full text-sm rounded-lg px-3 py-2" style={{ border: 'var(--border)', backgroundColor: 'var(--color-white)' }}>
+            className="w-full sm:w-auto max-w-full text-sm rounded-lg px-3 py-2" style={{ border: 'var(--border)', backgroundColor: 'var(--color-white)' }}>
             {changes.map(c => <option key={c.id} value={c.id}>{c.label} · {shortDate(c.date)}{tests.value?.[c.id] ? ' · testing' : ''}</option>)}
           </select>
 
@@ -110,10 +108,9 @@ function WhyTest({ onStart, ready, locked }) {
   return (
     <div className="mt-4 rounded-lg px-4 py-3 text-sm space-y-2" style={{ border: 'var(--border)' }}>
       <p>
-        Your everyday rides can&apos;t answer this. Route, wind, temperature, who you rode with and how fit you were
-        change your speed far more than a new part does, so CadenceIQ doesn&apos;t guess from them.
+        Everyday rides can&apos;t answer this: route, wind, temperature and fitness change your speed more than a part does.
+        <span style={muted}> A fair test is one course, ridden the same way 2–3 times before the change and 2–3 times after.</span>
       </p>
-      <p style={muted}>A fair test takes a few rides: one course, ridden the same way 2–3 times before the change and 2–3 times after.</p>
       {!ready ? null : locked ? <Locked feature="upgradeTest" /> : (
         <button className="btn-primary text-xs inline-flex items-center gap-1.5" onClick={onStart}>
           <FlaskConical size={14} strokeWidth={1.75} /> Set up a test
