@@ -6,7 +6,8 @@ import { exportRow } from '../lib/garmin'
 
 // Download my data (CIQ-35): everything CadenceIQ keeps about the signed-in rider, read in the
 // browser with their own session (row-level security limits it to their rows; the filter on
-// user_id also keeps an admin's export to their own feedback), as one .zip:
+// user_id also keeps an admin's export to their own feedback; a friendship is the rider's from
+// either side), as one .zip:
 //   data.json        every table, as stored
 //   csv/<table>.csv  the same rows, one spreadsheet per table
 //   files/<bucket>/  bike photos, fit reports, feedback screenshots, ride recordings and lab reports
@@ -51,13 +52,18 @@ export const EXPORT_TABLES = [
   { table: 'group_event_rsvps', order: ['event_id'] },
   // The feed's reactions the rider gave (CIQ-194).
   { table: 'group_feed_reactions', order: ['group_id', 'item_key'] },
+  // Friends (CIQ-253): requests both ways, riders the rider blocked, their invite code.
+  { table: 'friendships', either: ['user_id', 'friend_id'], order: ['user_id', 'friend_id'] },
+  { table: 'rider_blocks', order: ['blocked_id'] },
+  { table: 'friend_codes', order: ['user_id'] },
 ]
 const BUCKETS = ['bike-photos', 'fit-reports', 'feedback', 'ride-samples', 'lab-reports']
 
-async function readTable(userId, { table, own = 'user_id', columns = '*', order }) {
+async function readTable(userId, { table, own = 'user_id', either, columns = '*', order }) {
   const rows = []
   for (let from = 0; ; from += PAGE) {
-    let q = supabase.from(table).select(columns).eq(own, userId)
+    let q = supabase.from(table).select(columns)
+    q = either ? q.or(either.map(c => `${c}.eq.${userId}`).join(',')) : q.eq(own, userId)
     for (const col of order) q = q.order(col)
     const { data, error } = await q.range(from, from + PAGE - 1)
     if (error) throw new Error(`Couldn't read your ${table.replace(/_/g, ' ')}`)

@@ -7,7 +7,7 @@ import TeamRaces from './TeamRaces'
 import { eventsSince } from './groups'
 
 // One group: header (invite, sharing, leave / delete), events, team race plans, members.
-export default function GroupDetail({ userId, group, onChanged, onGone }) {
+export default function GroupDetail({ userId, group, friends, onChanged, onGone }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
 
@@ -39,7 +39,8 @@ export default function GroupDetail({ userId, group, onChanged, onGone }) {
           <GroupEvents userId={userId} groupId={group.id} isOwner={isOwner} events={data.events}
             members={data.members} onChanged={reload} />
           <TeamRaces userId={userId} races={data.races} members={data.members} sharing={group.mine.shareRaces} />
-          <GroupMembers userId={userId} groupId={group.id} isOwner={isOwner} members={data.members} onChanged={reload} />
+          <GroupMembers userId={userId} groupId={group.id} isOwner={isOwner} members={data.members}
+            friends={friends} onChanged={reload} />
         </>
       )}
     </div>

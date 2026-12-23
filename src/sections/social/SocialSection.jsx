@@ -6,14 +6,17 @@ import GroupsTab from './GroupsTab'
 import EventsTab from './EventsTab'
 import FeedTab from './FeedTab'
 import ProfileTab from './ProfileTab'
+import FriendsTab from './FriendsTab'
+import useFriends from './useFriends'
 import useGroups from './useGroups'
 import { joinCodeFromSearch } from './groups'
+import { friendCodeFromSearch, splitFriends } from './friends'
 
-// Social (CIQ-55): the feed of the rider's groups (CIQ-194), groups, their events and shared race
-// plans, and the rider's own profile. Riders see each other only inside a group, and only first
+// Social (CIQ-55): the feed of the rider's groups (CIQ-194), friends (CIQ-253), groups, their events and shared race
+// plans, and the rider's own profile. Riders see each other only as friends or inside a group, and only first
 // name, last initial, photo, events, answers, races they chose to share and, if they turned it on
 // for that group, their finished rides' time, distance and climbing. Health data is never shown.
-const TABS = ['Feed', 'Groups', 'Events', 'My profile']
+const TABS = ['Feed', 'Friends', 'Groups', 'Events', 'My profile']
 
 export default function SocialSection() {
   const { user } = useAuth()
@@ -22,12 +25,15 @@ export default function SocialSection() {
   const navigate = useNavigate()
   // An invite link (…/social?join=<code>) opens Groups with the code filled in, then leaves the address.
   const [joinCode] = useState(() => joinCodeFromSearch(location.search))
-  const [tab, setTab] = useState(joinCode ? 'Groups' : 'Feed')
+  const [friendCode, setFriendCode] = useState(() => friendCodeFromSearch(location.search))
+  const [tab, setTab] = useState(joinCode ? 'Groups' : friendCode ? 'Friends' : 'Feed')
   const groups = useGroups(userId)
+  const friends = useFriends(userId)
+  const waiting = splitFriends(friends.list).incoming.length
 
   useEffect(() => {
-    if (joinCode) navigate('/social', { replace: true })
-  }, [joinCode, navigate])
+    if (joinCode || friendCode) navigate('/social', { replace: true })
+  }, [joinCode, friendCode, navigate])
 
   return (
     <div style={{ backgroundColor: 'var(--color-bg)', minHeight: '100%' }}>
@@ -37,14 +43,19 @@ export default function SocialSection() {
             <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
               className={`tab-pill whitespace-nowrap -mb-px ${tab === t ? 'active' : ''}`}>
               {t}
+              {t === 'Friends' && waiting > 0 && (
+                <span className="data-value ml-1.5 text-[11px] px-1.5 rounded-full" aria-label={`${waiting} friend requests`}
+                  style={{ backgroundColor: 'var(--color-blue-text)', color: 'var(--color-white)' }}>{waiting}</span>
+              )}
             </button>
           ))}
         </div>
 
         {tab === 'My profile' ? <ProfileTab userId={userId} />
           : !socialAvailable(userId) ? <SignedOut />
+          : tab === 'Friends' ? <FriendsTab userId={userId} friends={friends} inviteCode={friendCode} onInviteDone={() => setFriendCode(null)} />
           : tab === 'Feed' ? <FeedTab userId={userId} groups={groups} onOpenGroups={() => setTab('Groups')} />
-          : tab === 'Groups' ? <GroupsTab userId={userId} groups={groups} joinCode={joinCode} />
+          : tab === 'Groups' ? <GroupsTab userId={userId} groups={groups} joinCode={joinCode} friends={friends} />
           : <EventsTab userId={userId} groups={groups} />}
       </div>
     </div>
@@ -54,7 +65,7 @@ export default function SocialSection() {
 function SignedOut() {
   return (
     <div className="card px-5 py-6 text-sm" style={{ color: 'var(--color-text-muted)' }}>
-      Groups and events need an account, so there’s someone to share them with. Sign in on the hosted app to use them.
+      Friends, groups and events need an account, so there’s someone to share them with. Sign in on the hosted app to use them.
     </div>
   )
 }
