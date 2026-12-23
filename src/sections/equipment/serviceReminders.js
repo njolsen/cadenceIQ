@@ -1,7 +1,7 @@
-import { todayIso } from '../../lib/dates'
-import { distanceToDisplay, formatDistance } from '../../lib/units'
-import { componentWear, isAgeBased } from './garageData'
-import { assignRides, ridesByBike, bikeLinked } from '../../lib/rideBikes'
+import { todayIso } from '../../lib/dates.js'
+import { distanceToDisplay, formatDistance } from '../../lib/units.js'
+import { componentWear, isAgeBased } from './garageData.js'
+import { assignRides, ridesByBike, bikeLinked } from '../../lib/rideBikes.js'
 
 // Service reminders (CIQ-23): parts at 80% of their limit ('near') or past it ('due'), on
 // active bikes and equipment. Helmets go by age: 5 years near, 7 due (as deriveAgeStatus).

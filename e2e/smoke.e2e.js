@@ -687,6 +687,17 @@ test.describe('signed in', () => {
     await expect(allowance.getByText('2 of 2 AI plans left this season')).toBeVisible()
     // The trainer and sensors live in the ride view (CIQ-199), not Settings.
     await expect(page.getByRole('region', { name: 'Trainer and sensors' })).toHaveCount(0)
+    // CIQ-91: the weekly parts email, off until turned on.
+    const digest = page.getByRole('region', { name: 'Emails' }).getByRole('switch', { name: 'Weekly parts email' })
+    await expect(digest).toHaveAttribute('aria-checked', 'false')
+    await digest.click()
+    await expect(digest).toHaveAttribute('aria-checked', 'true')
+  })
+
+  // The link in the parts email opens Settings at that card.
+  test('Settings: the parts email link', async ({ page }) => {
+    await page.goto('/athlete?settings=email')
+    await expect(page.getByRole('region', { name: 'Emails' })).toBeInViewport()
   })
 
   // CIQ-198 / CIQ-199: Ride it on today's choices opens the ride view: connect the simulated

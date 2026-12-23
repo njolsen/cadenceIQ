@@ -2,8 +2,8 @@
 // garage (offered to an empty garage; never shown unless the athlete adds it).
 // Distances here are miles, like the screen; services/garageApi.js stores metres.
 
-import { todayIso } from '../../lib/dates'
-import { bikeLinked, isIndoor } from '../../lib/rideBikes'
+import { todayIso } from '../../lib/dates.js'
+import { bikeLinked, isIndoor } from '../../lib/rideBikes.js'
 
 export const GROUPSET_BRANDS = ['Shimano', 'SRAM', 'Campagnolo']
 export const GROUPSET_GROUPS = {
