@@ -2,13 +2,50 @@ import { toIsoDate } from '../../lib/dates'
 
 // Pure helpers for Social's groups and events (CIQ-55). Network calls are in services/socialApi.js.
 
+// What an event is (CIQ-270). 'social' and 'other' are events posted before these three.
 export const EVENT_KINDS = [
   { key: 'ride',   label: 'Group ride' },
+  { key: 'invite', label: 'Ride' },
   { key: 'race',   label: 'Race' },
-  { key: 'social', label: 'Social' },
-  { key: 'other',  label: 'Other' },
 ]
-export const kindLabel = kind => EVENT_KINDS.find(k => k.key === kind)?.label ?? 'Event'
+const OLD_KINDS = { social: 'Social', other: 'Other' }
+export const kindLabel = kind => EVENT_KINDS.find(k => k.key === kind)?.label ?? OLD_KINDS[kind] ?? 'Event'
+
+export const CATEGORIES = [
+  { key: 'A', label: 'A · hardest' },
+  { key: 'B', label: 'B · hard' },
+  { key: 'C', label: 'C · moderate' },
+  { key: 'D', label: 'D · easy' },
+]
+
+// Speeds are saved in metres per second and typed in the rider's units.
+const PER_MS = { imperial: 2.236936, metric: 3.6 }
+export const speedUnit = units => (units === 'metric' ? 'km/h' : 'mph')
+const perMs = units => PER_MS[units === 'metric' ? 'metric' : 'imperial']
+const shownSpeed = (ms, units) => (ms == null ? '' : String(Math.round(ms * perMs(units) * 10) / 10))
+
+// '22+ mph', '19–21 mph', or '' when the poster gave no speed.
+export function speedWords({ speedMin, speedMax }, units) {
+  if (speedMin == null) return ''
+  const low = shownSpeed(speedMin, units)
+  return speedMax == null ? `${low}+ ${speedUnit(units)}` : `${low}–${shownSpeed(speedMax, units)} ${speedUnit(units)}`
+}
+
+// Typed speeds → { speed_min, speed_max }, or { error }. A is 'and up'; B to D are a range.
+function speedRow(form, units) {
+  const low = String(form.speedLow ?? '').trim()
+  const high = form.category === 'A' ? '' : String(form.speedHigh ?? '').trim()
+  if (!low && !high) return { speed_min: null, speed_max: null }
+  if (!low) return { error: 'Give the slower end of the speed range too.' }
+  if (form.category && form.category !== 'A' && !high) return { error: `Give a speed range for a ${form.category} ride.` }
+  const ms = value => Math.round((Number(value) / perMs(units)) * 1000) / 1000
+  const speed_min = ms(low), speed_max = high ? ms(high) : null
+  if (![speed_min, speed_max ?? speed_min].every(v => v >= 1 && v <= 30)) return { error: 'Check the speeds.' }
+  if (speed_max != null && speed_max < speed_min) return { error: 'The speed range is the wrong way round.' }
+  return { speed_min, speed_max }
+}
+
+export const BIKEREG = /^https:\/\/(www\.)?bikereg\.com\//i
 
 export const LIMITS = { groupName: 60, groupDescription: 500, title: 80, location: 120, details: 1000, url: 500 }
 const CODE = /^[0-9a-f]{12}$/
@@ -55,20 +92,22 @@ const pad = n => String(n).padStart(2, '0')
 export const eventsSince = (now = Date.now()) => new Date(now - 6 * 3600 * 1000).toISOString()
 
 export function emptyEventForm(today) {
-  return { title: '', kind: 'ride', date: today, time: '07:00', location: '', details: '', url: '' }
+  return { title: '', kind: 'ride', date: today, time: '07:00', location: '', details: '', url: '', category: '', speedLow: '', speedHigh: '' }
 }
 
 // A saved event → the form's fields, in the browser's local time.
-export function eventToForm(event) {
+export function eventToForm(event, units) {
   const d = new Date(event.startsAt)
   return {
-    title: event.title, kind: event.kind, date: toIsoDate(d), time: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
+    title: event.title, kind: OLD_KINDS[event.kind] ? 'invite' : event.kind,
+    date: toIsoDate(d), time: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
     location: event.location ?? '', details: event.details ?? '', url: event.url ?? '',
+    category: event.category ?? '', speedLow: shownSpeed(event.speedMin, units), speedHigh: shownSpeed(event.speedMax, units),
   }
 }
 
 // The form → { row } for group_events, or { error } saying what to fix. `now` lets a test fix the clock.
-export function eventRow(form, now = new Date()) {
+export function eventRow(form, units, now = new Date()) {
   const title = String(form.title ?? '').trim()
   const location = String(form.location ?? '').trim()
   const details = String(form.details ?? '').trim()
@@ -85,10 +124,14 @@ export function eventRow(form, now = new Date()) {
   if (details.length > LIMITS.details) return { error: `Keep the details under ${LIMITS.details} characters.` }
   if (url && (!/^https:\/\/\S+$/.test(url) || url.length > LIMITS.url)) return { error: 'A link must start with https://' }
   if (!EVENT_KINDS.some(k => k.key === form.kind)) return { error: 'Pick what kind of event it is.' }
+  if (form.kind === 'race' && !BIKEREG.test(url)) return { error: 'A race needs its BikeReg link (https://www.bikereg.com/…).' }
+  const category = CATEGORIES.some(c => c.key === form.category) ? form.category : null
+  const speeds = speedRow(form, units)
+  if (speeds.error) return { error: speeds.error }
   return {
     row: {
       title, kind: form.kind, starts_at: starts.toISOString(),
-      location: location || null, details: details || null, url: url || null,
+      location: location || null, details: details || null, url: url || null, category, ...speeds,
     },
   }
 }

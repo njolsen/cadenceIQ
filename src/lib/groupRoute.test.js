@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   GROUP_ROUTE, SEGMENT, alongRoute, gpxPoints, openRoute, routeFromPoints, routeFromRide, segmentError,
-  segmentOf, segmentRow, weeklyStarts,
+  segmentOf, segmentRow, weeklyStarts, routeGpx, gpxFileName,
 } from './groupRoute'
 import { encodeRoute } from './route'
 
@@ -72,5 +72,27 @@ describe('segments', () => {
   it('repeats weekly at the same time', () => {
     const out = weeklyStarts('2027-01-02T15:00:00.000Z', 2)
     expect(out.map(s => s.slice(0, 10))).toEqual(['2027-01-09', '2027-01-16'])
+  })
+})
+
+describe('a route as a .gpx (CIQ-270)', () => {
+  const points = Array.from({ length: 80 }, (_, i) => ({ lat: 26.2 + i * 0.0004, lon: -81.8, ele: 3 + (i % 3) }))
+  const route = { name: 'Gulf & back <early>', ...routeFromPoints(points) }
+
+  it('reads back as the same route, with its elevation', () => {
+    const gpx = routeGpx(route)
+    expect(gpx).toContain('<name>Gulf &#38; back &#60;early&#62;</name>')
+    expect(gpx.match(/<trkpt /g)).toHaveLength(route.elevations.length)
+    expect(gpx).toContain('<ele>')
+    expect(gpx).toMatch(/lat="26\.20000" lon="-81\.80000"/)
+  })
+
+  it('leaves elevation out when the route has none', () => {
+    expect(routeGpx({ ...route, elevations: null })).not.toContain('<ele>')
+  })
+
+  it('makes a safe file name', () => {
+    expect(gpxFileName('New Year’s Airport Ride / 2027')).toBe('New-Years-Airport-Ride-2027.gpx')
+    expect(gpxFileName('///')).toBe('route.gpx')
   })
 })

@@ -26,7 +26,7 @@ const TAB_HINTS = {
   Feed: 'Rides from you, your groups and your friends.',
   Friends: 'People you ride with, outside a group.',
   Groups: 'Your club, team or crew: its rides, members and shared races.',
-  Events: 'What’s coming up across your groups.',
+  Events: 'Races and rides coming up, from your friends and groups.',
   Scoreboard: 'Points from group rides, for riders who turned it on.',
   'My profile': 'Your races, results and best rides.',
 }
@@ -79,7 +79,7 @@ export default function SocialSection() {
           : tab === 'Feed' ? <FeedTab userId={userId} groups={groups} onOpenGroups={() => setTab('Groups')} onOpenFriends={() => setTab('Friends')} />
           : tab === 'Groups' ? <GroupsTab userId={userId} groups={groups} joinCode={joinCode} friends={friends} />
           : tab === 'Scoreboard' ? <ScoreboardTab userId={userId} groups={groups} onOpenGroups={() => setTab('Groups')} />
-          : <EventsTab userId={userId} groups={groups} onOpenGroups={() => setTab('Groups')} />}
+          : <EventsTab userId={userId} groups={groups} />}
         </>
         )}
       </div>
