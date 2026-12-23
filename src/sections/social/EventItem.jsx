@@ -17,7 +17,7 @@ export default function EventItem({ event, roster, userId, groupName, isOwner, p
   const canPlan = event.userId === userId
   const hasRide = event.kind === 'ride' && (event.routeId || canPlan)
   // The route on a map without opening it (CIQ-269); the opened ride has its own.
-  const line = useLoad(hasRide ? event.routeId : null, loadRouteLine)
+  const line = useLoad(hasRide ? event.routeId : null, () => loadRouteLine(event.routeId))
   const { going, maybe, mine } = rsvpSummary(event, roster, userId)
   const poster = roster?.find(m => m.userId === event.userId)
 

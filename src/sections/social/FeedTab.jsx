@@ -49,7 +49,7 @@ function Feed({ userId, groups, onOpenGroups, onOpenFriends, onSharing }) {
   const results = useLoad(groupKey ? `results:${userId}:${groupKey}` : null, () => loadRecentRides())
   // The maps for posted events with a route (CIQ-269).
   const posted = events.status === 'ready' ? (events.value?.rows ?? []).filter(r => r.kind === 'event').map(r => r.item_key.slice(6)) : []
-  const routes = useLoad(posted.length ? posted.join(',') : null, ids => loadEventRoutes(ids.split(',')))
+  const routes = useLoad(posted.length ? posted.join(',') : null, () => loadEventRoutes(posted))
   const [mine, setMine] = useState(null) // { for: the loaded events, summary }: reactions as tapped
   const [error, setError] = useState(null)
   const [loadingMore, setLoadingMore] = useState(false)

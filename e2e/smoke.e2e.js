@@ -435,7 +435,7 @@ test.describe('signed in', () => {
   })
 
   // CIQ-269: a group ride's route shows on a map in Events, before it's opened.
-  test('Social: an event with a route shows it on a map', async ({ page }) => {
+  test('Social: an event with a route shows it on a map, in the feed and in Events', async ({ page }) => {
     const rows = body => route => (route.request().method() === 'GET' ? route.fulfill({ json: body }) : route.fallback())
     const one = body => route => route.fulfill({ json: (route.request().headers().accept ?? '').includes('pgrst.object') ? body : [body] })
     const starts = new Date(Date.now() + 2 * 86400e3).toISOString()
@@ -444,8 +444,17 @@ test.describe('signed in', () => {
     await page.route(`${SUPABASE}/rest/v1/group_events**`, rows([{ id: 'e1', group_id: 'g1', user_id: ME, title: 'Sunday climb', kind: 'ride', starts_at: starts,
       location: null, details: null, url: null, created_at: starts, route_id: 'r1', group_event_segments: [] }]))
     await page.route(`${SUPABASE}/rest/v1/rpc/group_*`, route => route.fulfill({ json: [] }))
-    await page.route(`${SUPABASE}/rest/v1/group_routes**`, one({ line: '_p~iF~ps|U_ulLnnqC_mqNvxq`@' }))
+    await page.route(`${SUPABASE}/rest/v1/group_routes**`, route => (route.request().url().includes('id=eq.r1')
+      ? one({ line: '_p~iF~ps|U_ulLnnqC_mqNvxq`@' })(route) : route.fulfill({ status: 400, json: { message: 'bad id' } })))
+    // The event posted in the feed, and its route asked for by its id.
+    const id = '55555555-5555-4555-8555-555555555555'
+    await page.route(`${SUPABASE}/rest/v1/rpc/group_feed`, route => route.fulfill({ json: [{ item_key: `event:${id}`, kind: 'event', group_id: 'g1', group_name: 'Crew', user_id: ME,
+      first_name: 'Test', last_initial: 'R', avatar_url: null, at: new Date().toISOString(), detail: { title: 'Sunday climb', startsAt: starts } }] }))
+    await page.route(`${SUPABASE}/rest/v1/group_events**`, route => (route.request().url().includes(id)
+      ? route.fulfill({ json: [{ id, group_routes: { line: '_p~iF~ps|U_ulLnnqC_mqNvxq`@' } }] }) : route.fallback()))
     await page.goto('/social')
+    const posted = page.getByRole('listitem').filter({ hasText: 'Sunday climb' })
+    await expect(posted.getByTestId('route-map')).toHaveAttribute('data-ready', 'true')
     await page.getByRole('tab', { name: 'Events' }).click()
     await expect(page.getByText('Sunday climb')).toBeVisible()
     await expect(page.getByTestId('route-map')).toHaveAttribute('data-ready', 'true')

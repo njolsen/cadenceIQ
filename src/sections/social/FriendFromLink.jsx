@@ -6,7 +6,7 @@ import { memberName } from './groups'
 
 // Someone's friend link was followed: who it is, and Send request (nothing is sent without it).
 export default function FriendFromLink({ code, onSent, onClose }) {
-  const who = useLoad(code, previewFriendCode)
+  const who = useLoad(code, () => previewFriendCode(code))
   const [result, setResult] = useState(null)
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
