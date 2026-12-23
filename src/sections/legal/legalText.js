@@ -3,7 +3,7 @@
 // POLICY_VERSION whenever what riders agree to changes: everyone is asked again on next load.
 // Each section is { heading, text: [paragraphs] } or { heading, list: [items] } (or both).
 
-export const POLICY_VERSION = '2026-12-23.11'
+export const POLICY_VERSION = '2026-12-23.12'
 export const POLICY_DATE = 'December 23, 2026'
 
 // Shown on the pages when set (VITE_CONTACT_EMAIL); otherwise riders use the Feedback button.
@@ -42,7 +42,7 @@ export const PRIVACY = [
       'Health data, if you connect Whoop: daily recovery, heart-rate variability (HRV), resting heart rate, sleep, strain and calories burned. If you connect an Oura Ring: Oura’s daily readiness score, HRV, resting heart rate and sleep from your main sleep each night, and the day’s calories burned (read only; nothing else is read from Oura). If you connect an Apple Watch: what your own iPhone Shortcut sends from Apple Health each morning (HRV, resting heart rate, sleep and calories burned); nothing else is read from Apple Health, and Apple is not involved. If you use a Garmin watch through Garmin Connect and share health data with CadenceIQ there: each day’s resting heart rate and calories burned, last night’s sleep (hours, efficiency and Garmin’s sleep score) and last night’s average HRV; nothing else from Garmin’s health data is kept.',
       'Your days: wake and bed times, the commitments you add (and, if you connect Google Calendar or add a calendar by its link, the times and titles of the events for today and the next 7 days, saved on each of those days), how you slept, how your legs felt and your energy in the morning check-in, how stressed, injured or ill you said you felt (and, at the most serious level, your answers to a few questions about it, such as a fever or where an injury is, with the time off estimated from them, how you said you felt each morning while off, and whether you’ll keep or skip a race that falls in it), and the readiness and advice the app showed you (worked out from your training history, your wearable’s recovery against your usual, your calendar, your season plan, training plan and races, and what you said you felt).',
       'Your plans and calendar: races (and, if you add them, your results: place, field size, time and a note), season dates and season plan, workouts and training plans (with any target fitness you set for your goal race and the path to it, worked out from your fitness that day).',
-      'Groups, if you start or join one: the groups you’re in, events you post (title, time, place, details, link), whether you’re going, whether you share your races and rides with each group, whether you show on its scoreboard (points worked out from group ride results), and the reactions you give in a group’s feed (Nice, Strong, Cheers). For group rides: the routes you add (from a .gpx file you choose, which your browser reads, or from one of your own rides, with everything near where it started and finished cut off first), the segments you mark on them and which ones score. For a group ride’s results, if you add your ride file: your time on each scoring segment and when you started it. The file is read to work those out and is not kept.',
+      'Groups, if you start or join one: the groups you’re in, events you post (title, time, place, details, link), whether you’re going, whether you share your races and rides with each group, whether you show on its scoreboard (points worked out from group ride results), and the reactions you give in a group’s feed (Nice, Strong, Cheers). For group rides: the routes you add (from a .gpx file you choose, which your browser reads, or from one of your own rides, with everything near where it started and finished cut off first), the segments you mark on them and which ones score. For a group ride’s results, if you add your ride file: your time on each scoring segment and when you started it. The file is read to work those out and is not kept. Whoever posted the ride, or the group’s owner, can take one of your times out of the results; the group sees it marked as removed.',
       'Ride sharing, if you use it: whether you share with friends, what you show (route, how far around your start and finish is hidden, power, heart rate), which rides you’ve hidden, and the kudos and comments you give on rides.',
       'Friends, if you add any: who you’ve asked, who’s asked you, who you’re friends with, who you’ve blocked, and your friend link’s code.',
       'Your answers to Build my plan, if you save them: goals, fitness, the time you have, work and family, injuries and preferences.',
@@ -137,6 +137,12 @@ export const TERMS = [
     heading: 'Not medical advice',
     text: [
       'Readiness scores, training advice and plans are estimates from your data, not medical advice. Listen to your body, and see a doctor before starting hard training or if you feel unwell, are injured or have a health condition. You ride at your own risk.',
+    ],
+  },
+  {
+    heading: 'Group rides',
+    text: [
+      'Group rides and their scoring segments are organised by riders, not by CadenceIQ, which doesn’t check routes, roads or conditions. Obey traffic laws and ride within your ability: no time or point is a reason to take a risk. You ride at your own risk, and the organiser can leave a time or a segment out of the results.',
     ],
   },
   {

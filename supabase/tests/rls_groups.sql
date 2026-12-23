@@ -57,6 +57,7 @@ begin
   select count(*) into n from public.group_routes;      if n > 0 then problems := problems || 'outsider sees routes'; end if;
   select count(*) into n from public.group_segments;    if n > 0 then problems := problems || 'outsider sees segments'; end if;
   select count(*) into n from public.group_ride_times;  if n > 0 then problems := problems || 'outsider sees ride times'; end if;
+  select count(*) into n from public.group_ride_removed_times; if n > 0 then problems := problems || 'outsider sees removed times'; end if;
   begin
     insert into public.group_routes (group_id, name, line, length_m) values (gid, 'Spam', '_p~iF~ps|U', 2000);
     problems := problems || 'outsider added a route';
@@ -167,12 +168,22 @@ begin
   if n > 0 then problems := problems || 'member removed someone else''s time'; end if;
   update public.group_event_segments set voided = true where event_id = eid; get diagnostics n = row_count;
   if n > 0 then problems := problems || 'member voided a segment'; end if;
+  begin
+    insert into public.group_ride_removed_times (event_id, segment_id, group_id, user_id) values (eid, sid, gid, a);
+    problems := problems || 'member removed someone''s time from the results';
+  exception when insufficient_privilege then null; end;
   reset role;
 
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
   set local role authenticated;
   update public.group_event_segments set voided = true where event_id = eid; get diagnostics n = row_count;
   if n <> 1 then problems := problems || 'organiser couldn''t void a segment'; end if;
+  insert into public.group_ride_removed_times (event_id, segment_id, group_id, user_id) values (eid, sid, gid, a);
+  select count(*) into n from public.group_ride_removed_times; if n <> 1 then problems := problems || 'organiser couldn''t remove a time'; end if;
+  begin
+    insert into public.group_ride_removed_times (event_id, segment_id, group_id, user_id) values (eid, sid, gid, b);
+    problems := problems || 'removed a time that isn''t there';
+  exception when insufficient_privilege then null; end;
   delete from public.group_routes where id = rid; get diagnostics n = row_count;
   if n > 0 then problems := problems || 'deleted a route that has results'; end if;
   delete from public.group_segments where id = sid; get diagnostics n = row_count;

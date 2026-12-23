@@ -1,15 +1,20 @@
 import { useRef, useState } from 'react'
 import { useLoad } from '../../../hooks/useLoad'
-import { addRideFile, loadRideTimes, removeMyTimes, setVoided } from '../../../services/groupRideApi'
-import { SCORE, deadline, isFinal, scoreRide, timeText } from '../../../lib/groupScore'
+import { addRideFile, loadRideTimes, removeMyTimes, setTimeRemoved, setVoided } from '../../../services/groupRideApi'
+import { SCORE, deadline, isFinal, previousBests, scoreRide, timeKey, timeText } from '../../../lib/groupScore'
 import { memberName } from '../groups'
 
 const muted = { color: 'var(--color-text-muted)' }
 
+const bonusWords = r => [
+  r.finishBonus && `${r.finishBonus} for every segment`,
+  r.bestBonus && `${r.bestBonus} for personal bests`,
+].filter(Boolean).join(', ')
+
 // A started group ride's results (CIQ-252): the standings, each segment's times, and adding
 // your own ride file until the deadline. roster: the group's members; only they are shown.
 export default function RideResults({ event, segments, roster, userId, organiser, onChanged }) {
-  const times = useLoad(event.id, () => loadRideTimes(event.id), { keep: true })
+  const times = useLoad(event.id, () => loadRideTimes(event.id, event.segmentIds), { keep: true })
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState(null) // { bad, text }
   const [now] = useState(() => Date.now())
@@ -45,9 +50,18 @@ export default function RideResults({ event, segments, roster, userId, organiser
   }
   if (!times.value) return <p className="text-xs" style={muted}>Loading the results…</p>
 
-  const known = times.value.filter(t => names.has(t.userId))
-  const { standings, segments: ranked } = scoreRide({ segments, times: known, voided: event.voidedIds })
+  const known = times.value.times.filter(t => names.has(t.userId))
+  const struck = times.value.removed
+  const { standings, segments: ranked } = scoreRide({
+    segments, times: known, voided: event.voidedIds,
+    removed: new Set(known.filter(t => struck.has(timeKey(event.id, t.segmentId, t.userId))).map(t => timeKey(t.segmentId, t.userId))),
+    bests: previousBests(times.value.history, event.startsAt, struck),
+  })
   const mine = known.some(t => t.userId === userId)
+  const strike = (segment, rider, removed) => change(async () => {
+    await setTimeRemoved(event, segment.id, rider, removed)
+    await times.reload()
+  })
 
   return (
     <section className="space-y-3" aria-label="Ride results">
@@ -63,7 +77,10 @@ export default function RideResults({ event, segments, roster, userId, organiser
             {standings.map(r => (
               <tr key={r.userId} style={{ borderTop: 'var(--border)' }}>
                 <td className="py-1 data-value">{r.place}</td>
-                <td className={r.userId === userId ? 'font-semibold' : ''}>{names.get(r.userId)}</td>
+                <td className={r.userId === userId ? 'font-semibold' : ''}>
+                  {names.get(r.userId)}
+                  {bonusWords(r) && <span className="block text-[12px] font-normal" style={muted}>{bonusWords(r)}</span>}
+                </td>
                 <td className="text-right data-value">{r.points}</td>
                 <td className="text-right data-value">{r.scoreboard ? `+${r.scoreboard}` : '–'}</td>
               </tr>
@@ -87,18 +104,39 @@ export default function RideResults({ event, segments, roster, userId, organiser
             {ranked[i].ranking.map(r => (
               <li key={r.userId} className="flex gap-2 text-[13px] py-0.5" style={{ borderTop: 'var(--border)' }}>
                 <span className="w-6 data-value">{r.place}</span>
-                <span className="flex-1">{names.get(r.userId)}</span>
+                <span className="flex-1">{names.get(r.userId)}{r.best && <span style={muted}> · personal best</span>}</span>
+                {organiser && (
+                  <button className="underline text-blue-text" disabled={busy} aria-label={`Remove ${names.get(r.userId)}’s time on ${s.name}`}
+                    onClick={() => window.confirm(`Take ${names.get(r.userId)}’s time on ${s.name} out of the results?`) && strike(s, r.userId, true)}>
+                    Remove
+                  </button>
+                )}
                 <span className="data-value">{timeText(r.elapsedS)}</span>
                 <span className="w-10 text-right data-value" style={muted}>{r.points ? `+${r.points}` : ''}</span>
               </li>
             ))}
-            {!ranked[i].ranking.length && <li className="text-[13px] py-0.5" style={muted}>Nobody timed.</li>}
+            {ranked[i].removed.map(r => (
+              <li key={r.userId} className="flex gap-2 text-[13px] py-0.5" style={{ borderTop: 'var(--border)', ...muted }}>
+                <span className="w-6">–</span>
+                <span className="flex-1">{names.get(r.userId)} · removed by the organiser</span>
+                {organiser && (
+                  <button className="underline text-blue-text" disabled={busy} aria-label={`Put back ${names.get(r.userId)}’s time on ${s.name}`}
+                    onClick={() => strike(s, r.userId, false)}>
+                    Put back
+                  </button>
+                )}
+                <span className="data-value line-through">{timeText(r.elapsedS)}</span>
+                <span className="w-10" />
+              </li>
+            ))}
+            {!ranked[i].ranking.length && !ranked[i].removed.length && <li className="text-[13px] py-0.5" style={muted}>Nobody timed.</li>}
           </ol>
         </div>
       ))}
 
       <p className="text-[12px]" style={muted}>
-        Each segment scores {SCORE.SEGMENT_POINTS.join(', ')}; the ride’s top three get {SCORE.OVERALL_POINTS.join(', ')} scoreboard points
+        Each segment scores {SCORE.SEGMENT_POINTS.join(', ')}, plus {SCORE.FINISH_BONUS} for timing on all of them and {SCORE.BEST_BONUS} for
+        each one faster than your best on an earlier ride. The ride’s top three get {SCORE.OVERALL_POINTS.join(', ')} scoreboard points
         once {SCORE.MIN_RIDERS} riders are timed. Equal times share a place.
       </p>
       {!final && (

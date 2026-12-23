@@ -17,6 +17,8 @@ export const SCORE = {
   DEADLINE_H: 72,      // times can be added this long after the start, then results are final
   // Points
   SEGMENT_POINTS: [5, 3, 1],
+  FINISH_BONUS: 1,     // timed on every segment that counts
+  BEST_BONUS: 1,       // a segment ridden faster than the rider's own best on an earlier ride
   OVERALL_POINTS: [10, 6, 3],
   MIN_RIDERS: 2,       // scoreboard points need somebody to beat
 }
@@ -135,32 +137,60 @@ function placed(sorted, same) {
   })
 }
 
+export const timeKey = (...ids) => ids.join(':')
+
+// Each rider's fastest time on each segment before a ride: what they have to beat for the bonus.
+//   history: [{ eventId, segmentId, userId, elapsedS, startedAt }]; removed: Set of
+//   timeKey(eventId, segmentId, userId) → Map of timeKey(segmentId, userId) → seconds
+export function previousBests(history, startsAt, removed = new Set()) {
+  const { from } = scoringWindow(startsAt)
+  const bests = new Map()
+  for (const t of history) {
+    if (!(new Date(t.startedAt).getTime() / 1000 < from) || removed.has(timeKey(t.eventId, t.segmentId, t.userId))) continue
+    const key = timeKey(t.segmentId, t.userId)
+    if (!(t.elapsedS >= bests.get(key))) bests.set(key, t.elapsedS)
+  }
+  return bests
+}
+
 // The standings of a ride.
-//   segments: [{ id }] the scoring ones; times: [{ segmentId, userId, elapsedS }]; voided: ids
-//   → { segments: [{ id, voided, ranking: [{ userId, elapsedS, place, points }] }],
-//       standings: [{ userId, points, wins, seconds, timed, place, scoreboard }] }
-export function scoreRide({ segments, times, voided = [] }) {
+//   segments: [{ id }] the scoring ones; times: [{ segmentId, userId, elapsedS }]; voided: ids;
+//   removed: Set of timeKey(segmentId, userId) the organiser took out; bests: previousBests()
+//   → { segments: [{ id, voided, ranking: [{ userId, elapsedS, place, points, best }], removed: [{ userId, elapsedS }] }],
+//       standings: [{ userId, points, finishBonus, bestBonus, wins, seconds, timed, place, scoreboard }] }
+export function scoreRide({ segments, times, voided = [], removed = new Set(), bests = new Map() }) {
   const riders = new Map()
   const rider = userId => {
-    if (!riders.has(userId)) riders.set(userId, { userId, points: 0, wins: 0, seconds: 0, timed: 0 })
+    if (!riders.has(userId)) riders.set(userId, { userId, points: 0, finishBonus: 0, bestBonus: 0, wins: 0, seconds: 0, timed: 0 })
     return riders.get(userId)
   }
   const results = segments.map(segment => {
     const out = voided.includes(segment.id)
-    const sorted = times.filter(t => t.segmentId === segment.id).sort((a, b) => a.elapsedS - b.elapsedS)
+    const all = times.filter(t => t.segmentId === segment.id).sort((a, b) => a.elapsedS - b.elapsedS)
+    const struck = t => removed.has(timeKey(segment.id, t.userId))
+    const sorted = all.filter(t => !struck(t))
     const ranking = placed(sorted, (a, b) => a.elapsedS === b.elapsedS).map(t => ({
-      userId: t.userId, elapsedS: t.elapsedS, place: t.place, points: out ? 0 : SCORE.SEGMENT_POINTS[t.place - 1] ?? 0,
+      userId: t.userId, elapsedS: t.elapsedS, place: t.place,
+      points: out ? 0 : SCORE.SEGMENT_POINTS[t.place - 1] ?? 0,
+      best: !out && t.elapsedS < bests.get(timeKey(segment.id, t.userId)),
     }))
     for (const t of ranking) {
       const r = rider(t.userId)
       if (out) continue
       r.timed += 1
       r.points += t.points
+      if (t.best) { r.points += SCORE.BEST_BONUS; r.bestBonus += SCORE.BEST_BONUS }
       if (t.place === 1) r.wins += 1
       if (t.place === 2) r.seconds += 1
     }
-    return { id: segment.id, voided: out, ranking }
+    return { id: segment.id, voided: out, ranking, removed: all.filter(struck).map(t => ({ userId: t.userId, elapsedS: t.elapsedS })) }
   })
+  const counted = results.filter(r => !r.voided).length
+  for (const r of riders.values()) {
+    if (!counted || r.timed !== counted) continue
+    r.finishBonus = SCORE.FINISH_BONUS
+    r.points += SCORE.FINISH_BONUS
+  }
   const level = (a, b) => a.points === b.points && a.wins === b.wins && a.seconds === b.seconds
   const sorted = [...riders.values()].sort((a, b) => b.points - a.points || b.wins - a.wins || b.seconds - a.seconds)
   const enough = sorted.filter(r => r.timed > 0).length >= SCORE.MIN_RIDERS

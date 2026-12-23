@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { scoreRide, scoringWindow, isFinal, timeSegment, timeText, SCORE } from './groupScore'
+import { previousBests, scoreRide, timeKey, scoringWindow, isFinal, timeSegment, timeText, SCORE } from './groupScore'
 import { encodeRoute } from './route'
 
 // A road heading north from 40, -105: one point every 0.0001° (11.132 m).
@@ -54,17 +54,40 @@ describe('scoreRide', () => {
     const r = scoreRide({ segments, times })
     expect(r.segments[0].ranking.map(x => x.points)).toEqual([5, 3, 1, 0])
     expect(r.standings.map(x => [x.userId, x.points, x.place, x.scoreboard])).toEqual([
-      ['sam', 8, 1, 10], ['jo', 8, 1, 10], ['lee', 1, 3, 3], ['kim', 0, 4, 0],
+      ['sam', 9, 1, 10], ['jo', 9, 1, 10], ['lee', 1, 3, 3], ['kim', 0, 4, 0],
     ])
   })
   it('shares a place on equal times and skips the next', () => {
     const r = scoreRide({ segments: [{ id: 'a' }], times: [t('a', 'x', 60), t('a', 'y', 60), t('a', 'z', 61)] })
     expect(r.segments[0].ranking.map(x => [x.place, x.points])).toEqual([[1, 5], [1, 5], [3, 1]])
   })
+  it('adds a point for timing on every segment, and for each beaten best', () => {
+    const bests = new Map([[timeKey('a', 'kim'), 71], [timeKey('a', 'lee'), 63], [timeKey('b', 'sam'), 105]])
+    const r = scoreRide({ segments, times, bests })
+    expect(r.standings.map(x => [x.userId, x.points, x.finishBonus, x.bestBonus])).toEqual([
+      ['sam', 10, 1, 1], ['jo', 9, 1, 0], ['lee', 1, 0, 0], ['kim', 1, 0, 1],
+    ])
+    expect(r.segments[0].ranking.map(x => x.best)).toEqual([false, false, false, true])
+  })
+  it('leaves a removed time out, and gives its points to the next rider', () => {
+    const r = scoreRide({ segments: [{ id: 'a' }], times, removed: new Set([timeKey('a', 'sam')]) })
+    expect(r.segments[0].ranking.map(x => [x.userId, x.points])).toEqual([['jo', 5], ['lee', 3], ['kim', 1]])
+    expect(r.segments[0].removed).toEqual([{ userId: 'sam', elapsedS: 60 }])
+    expect(r.standings.map(x => x.userId)).not.toContain('sam')
+  })
+  it('takes a rider’s best from earlier rides only, without removed times', () => {
+    const old = (eventId, elapsedS, startedAt) => ({ eventId, segmentId: 'a', userId: 'sam', elapsedS, startedAt })
+    const history = [
+      old('e1', 70, '2026-12-05T15:10:00Z'), old('e2', 65, '2026-12-12T15:10:00Z'),
+      old('e0', 40, '2026-11-28T15:10:00Z'), old('now', 30, '2026-12-19T15:10:00Z'),
+    ]
+    const bests = previousBests(history, '2026-12-19T15:00:00Z', new Set([timeKey('e0', 'a', 'sam')]))
+    expect([...bests]).toEqual([[timeKey('a', 'sam'), 65]])
+  })
   it('gives nothing for a voided segment', () => {
     const r = scoreRide({ segments, times, voided: ['a'] })
     expect(r.segments[0].voided).toBe(true)
-    expect(r.standings[0]).toMatchObject({ userId: 'jo', points: 5, scoreboard: 10 })
+    expect(r.standings[0]).toMatchObject({ userId: 'jo', points: 6, scoreboard: 10 })
   })
   it('gives no scoreboard points to a lone rider', () => {
     expect(scoreRide({ segments, times: [t('a', 'sam', 60)] }).standings[0].scoreboard).toBe(0)

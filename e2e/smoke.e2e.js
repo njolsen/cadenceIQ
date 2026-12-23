@@ -799,6 +799,10 @@ test.describe('signed in', () => {
     await page.getByRole('slider', { name: 'Start' }).fill('200')
     await page.getByRole('slider', { name: 'Finish' }).fill('1800')
     await expect(page.getByText(/goes downhill/)).toHaveCount(0)
+    // CIQ-262: the segment isn't saved until it's confirmed safe.
+    await page.getByRole('button', { name: 'Save segment' }).click()
+    await expect(page.getByText('Tick that this stretch is safe to ride hard.')).toBeVisible()
+    await page.getByRole('checkbox', { name: /Nobody has to run a light/ }).check()
     await page.getByRole('button', { name: 'Save segment' }).click()
     await expect(page.getByRole('button', { name: 'New segment' })).toBeVisible()
   })
@@ -840,7 +844,7 @@ test.describe('signed in', () => {
     await serve('group_routes', [{ id: 'r1', group_id: gid, user_id: ME, name: 'Canyon loop', line: route.line, elevations: route.elevations,
       length_m: route.lengthM, climb_m: route.climbM, created_at: '2026-12-01T00:00:00Z',
       group_segments: [{ id: 's1', user_id: ME, name: 'The wall', start_m: 400, end_m: 1600, line: route.line, grade: 4.5 }] }])
-    await serve('group_ride_times', [{ segment_id: 's1', user_id: ME, elapsed_s: '247.3' }, { segment_id: 's1', user_id: 'u2', elapsed_s: '251.0' }])
+    await serve('group_ride_times', [{ event_id: 'e1', segment_id: 's1', user_id: ME, elapsed_s: '247.3' }, { event_id: 'e1', segment_id: 's1', user_id: 'u2', elapsed_s: '251.0' }])
     await page.route('**/api/group-rides/e1/times', r => r.fulfill({ json: { timed: 1, of: 1 } }))
 
     await page.goto('/social')
@@ -849,6 +853,10 @@ test.describe('signed in', () => {
     await expect(standings.getByRole('row').nth(1)).toContainText('You')
     await expect(standings.getByRole('row').nth(1)).toContainText('+10')
     await expect(page.getByRole('list', { name: 'Times on The wall' }).getByText('4:07.3')).toBeVisible()
+    // CIQ-262: the finish bonus, the safety line, and the organiser can take a time out.
+    await expect(standings.getByRole('row').nth(1)).toContainText('1 for every segment')
+    await expect(page.getByText(/Obey traffic laws/)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Remove Sam K.’s time on The wall' })).toBeVisible()
     await page.getByLabel('Your ride file').setInputFiles({ name: 'ride.fit', mimeType: 'application/octet-stream', buffer: Buffer.from('ride') })
     await expect(page.getByText('Timed on 1 of 1 segment.')).toBeVisible()
   })
