@@ -78,7 +78,7 @@ function data() {
       ],
       recovery_days: [{ user_id: ME, date: d(1), source: 'whoop', recovery_score: 70, hrv_ms: 80, resting_hr: 50, sleep_hours: '7.50', sleep_performance: 90, strain: '12.1' }],
       schedule_days: [
-        { user_id: ME, date: d(1), modifiers: { stress: 'mild', injury: 'none' }, readiness: { score: 72, recovery: 66, phase: 'build', cap: null, availHours: 1.5, parts: [{ group: 'past', key: 'fresh', score: 90, weight: 0.25 }, { group: 'past', key: 'form', score: 60, weight: 0.25 }, { group: 'present', key: 'recovery', score: 70, weight: 0.3 }, { group: 'present', key: 'life', score: 80, weight: 0.2 }], life: [{ key: 'stress', points: -20 }], rec: { kind: 'endurance', label: 'Endurance' } }, choice: { option: 'plan', kind: 'endurance', label: 'Endurance', minutes: 60, tss: 50 }, blocks: [{ label: 'Doctor appointment' }] },
+        { user_id: ME, date: d(1), modifiers: { stress: 'mild', injury: 'none' }, readiness: { score: 72, recovery: 66, phase: 'build', cap: null, availHours: 1.5, parts: [{ group: 'past', key: 'fresh', score: 90, weight: 0.25 }, { group: 'past', key: 'form', score: 60, weight: 0.25 }, { group: 'present', key: 'recovery', score: 70, weight: 0.3 }, { group: 'present', key: 'life', score: 70, weight: 0.2 }], life: [{ key: 'stress', points: -20 }, { key: 'calendar', points: -10 }], rec: { kind: 'endurance', label: 'Endurance' } }, choice: { option: 'plan', kind: 'endurance', label: 'Endurance', minutes: 60, tss: 50 }, blocks: [{ label: 'Doctor appointment' }] },
         { user_id: ME, date: d(2), modifiers: {}, readiness: null, choice: null },
       ],
       races: [{ user_id: ME, name: 'Spring Crit', date: '2999-04-01', priority: 'A', event_type: 'Crit', distance: '40 km' }],
@@ -371,8 +371,10 @@ describe('the lookups', () => {
     expect(profile).toEqual({ ftp: 250, weight_kg: 70, zones: null, units: 'metric', timezone: 'UTC', race_categories: {} })
 
     const journal = await run('get_readiness_journal', { start: fixture.d(30) })
-    expect(journal.days).toEqual([{ date: fixture.d(1), stress: 'mild', injury: 'none', illness: 'none', readiness: { score: 74, recovery: 66, parts: [{ key: 'recovery', score: 70 }, { key: 'life', score: 80 }], life: [{ key: 'stress', points: -20 }], phase: 'build', available_hours: 1.5, advice: null }, picked: { option: 'plan', kind: 'endurance', label: 'Endurance', minutes: 60, tss: 50 } }])
+    expect(journal.days).toEqual([{ date: fixture.d(1), stress: 'mild', injury: 'none', illness: 'none', readiness: { score: 74, recovery: 66, parts: [{ key: 'recovery', score: 70 }, { key: 'life', score: 80 }], life: [{ key: 'stress', points: -20 }], phase: 'build', advice: null }, picked: { option: 'plan', kind: 'endurance', label: 'Endurance', minutes: 60, tss: 50 } }])
     expect(JSON.stringify(journal)).not.toContain('Doctor')
+    // CIQ-265: nothing worked out from the calendar reaches the coach (Google's Limited Use).
+    expect(JSON.stringify(journal)).not.toMatch(/calendar|available_hours/)
 
     expect((await run('get_recovery', { start: fixture.d(30) })).days[0]).toMatchObject({ recovery_score: 70, sleep_hours: 7.5, strain: 12.1 })
     expect((await run('get_upcoming_races')).races).toEqual([{ name: 'Spring Crit', date: '2999-04-01', priority: 'A', event_type: 'Crit', distance: '40 km' }])
