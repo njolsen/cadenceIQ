@@ -339,6 +339,11 @@ Free, and nothing to verify while you're the only user. One-time, in the Google 
    chat, the repo or a `VITE_` variable.
 6. Settings → Calendar → **Connect** on Google Calendar.
 
+**Live since 2026-12-23 (CIQ-109):** the CadenceIQ project's client has the cadenceiqcycling.com redirect, the
+branding has the home / privacy / terms pages and the authorized domain, and the three
+`GOOGLE_*` variables are on Vercel production (ID and secret Sensitive). A beta rider must be added
+under Audience → Test users before they can connect.
+
 While the app is in Testing, Google shows an "unverified app" warning on the consent screen
 (continue past it) and **expires the connection after 7 days**: reconnect from Settings when
 the Overview's Schedule says access expired. Publishing the app for beta riders needs Google's
