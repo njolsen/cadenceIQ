@@ -29,6 +29,7 @@ done (CIQ-165) and added to both.
 | Build my plan: a ready-made prompt for your own AI chat | Yes | Yes | Yes |
 | Time off: sick or injured, the plan works around it | Yes | Yes | Yes |
 | My Garage: bikes, parts, wear and fits · bikes | 2 | Unlimited | Unlimited |
+| A weekly email of parts to replace | Yes | Yes | Yes |
 | Social: groups, events and the group feed | Yes | Yes | Yes |
 | Ask the AI coach · questions a month | 3 | 100 | 150 |
 | The morning's call worded by the AI coach | — | Yes | Yes |

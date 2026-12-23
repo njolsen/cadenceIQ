@@ -15,7 +15,8 @@
 //
 //   node server/jobs/sync.cjs
 // Needs SUPABASE_URL, SUPABASE_SECRET_KEY and the Whoop / Oura / Strava client id + secret;
-// ANTHROPIC_API_KEY (optional) for the weekly reviews written overnight (CIQ-154).
+// ANTHROPIC_API_KEY (optional) for the weekly reviews written overnight (CIQ-154);
+// RESEND_API_KEY (optional) for the weekly parts email (CIQ-91).
 //
 // The repo is public and so are Actions logs: log providers and outcomes only, never
 // user ids, names, counts of personal data, tokens or upstream bodies.
@@ -27,6 +28,7 @@ const oura   = require('../oura.cjs')
 const { getAdmin } = require('../supabaseAdmin.cjs')
 const { asRider } = require('../riderState.cjs')
 const { runReviewBatches } = require('../reviewBatch.cjs')
+const { runPartsDigest } = require('../partsDigest.cjs')
 
 const HISTORY_DAYS = 21                      // sync_runs read back for the failure streaks
 const OVERLAP_DAYS = 3                       // re-fetch a few days: late uploads, edits, today's strain
@@ -176,6 +178,20 @@ async function reviewBatches(db, run = runReviewBatches) {
   }
 }
 
+// The weekly parts email (CIQ-91): off without RESEND_API_KEY. A failed email is a warning (the
+// next night tries again); not being able to read the setting at all fails the run.
+async function partsDigest(db, run = runPartsDigest) {
+  try {
+    const r = await run({ db })
+    if (r.off) return 0
+    console.log(`parts email: ok${r.sent ? ', sent' : ''}${r.failed ? ', some failed' : ''}`)
+    return 0
+  } catch (err) {
+    console.error(`parts email: failed: ${String(err.message).slice(0, 200)}`)
+    return 1
+  }
+}
+
 async function main() {
   const db = getAdmin()
   if (!db) throw new Error('SUPABASE_URL and SUPABASE_SECRET_KEY are required')
@@ -206,6 +222,7 @@ async function main() {
   // (12:23 UTC), when the UTC date is the riders' local date.
   failures += await refreshAllMetrics(db, isoDay(Date.now()))
   failures += await reviewBatches(db)
+  failures += await partsDigest(db)
 
   const failing = await failingConnections(db, connections)
   for (const [provider, f] of Object.entries(failing)) {
@@ -220,4 +237,4 @@ if (require.main === module) {
     .catch(err => { console.error(`Sync failed: ${err.message}`); process.exitCode = 1 })
 }
 
-module.exports = { main, sinceFor, refreshMetrics, failingConnections, forgetStrava, reviewBatches }
+module.exports = { main, sinceFor, refreshMetrics, failingConnections, forgetStrava, reviewBatches, partsDigest }

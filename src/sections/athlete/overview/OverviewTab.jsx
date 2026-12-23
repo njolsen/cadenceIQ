@@ -106,7 +106,8 @@ export default function OverviewTab({ todayDate, today, todayStatus, onRetryToda
 
   // An FTP test today (CIQ-138): Enter your result.
   const ftpTest = dayItems.find(i => i.type === 'bike' && isFtpTest(i.name)) ?? null
-  const checkIn = ready ? () => setMorningOpen(true) : null
+  // A tap before today has loaded still opens the check-in, once it has.
+  const checkIn = () => setMorningOpen(true)
   const link = { color: 'var(--color-blue-text)' }
 
   return (

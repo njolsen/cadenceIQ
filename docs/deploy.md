@@ -189,6 +189,16 @@ Cloudflare's **DMARC Management** (Email → DMARC Management), which adds its o
 and shows who sends as the domain; check it after the first emails and monthly (section 9 of
 `docs/security.md`).
 
+**The weekly parts email (CIQ-91).** The nightly job sends it through Resend's API, not Supabase's
+SMTP, with its own key: in Resend → API Keys create `parts-digest` with **Sending access only,
+limited to cadenceiqcycling.com**, and paste it straight into GitHub → the repo → Settings → Secrets
+and variables → Actions as `RESEND_API_KEY` (only there: not Vercel, not a `VITE_` variable, not
+`.env` in the repo, never in a chat). Until it's set the step is skipped. Optional repo variables:
+`DIGEST_FROM` (default `CadenceIQ <no-reply@cadenceiqcycling.com>`), `APP_URL` (default the
+domain). It goes only to riders who turned it on in Settings, at most once a week, only when a part
+is at 80%+ of its limit; it counts against Resend's free tier (100 a day, 3,000 a month) with the
+sign-in email. To rotate: a new key, replace the secret, delete the old key.
+
 **Supabase → Authentication → Emails → SMTP settings:** enable custom SMTP; host `smtp.resend.com`,
 port `465`, username `resend`, password = a Resend API key with **Sending access only, limited to
 cadenceiqcycling.com** (typed straight into Supabase, kept nowhere else; to rotate, make a new key,

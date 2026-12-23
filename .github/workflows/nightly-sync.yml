@@ -5,6 +5,8 @@
 # TOKEN_ENCRYPTION_KEY once tokens are encrypted (CIQ-29: the same key as the server's), and
 # ANTHROPIC_API_KEY (CIQ-154, optional: weekly reviews written overnight through the Batch API,
 # only while the coach is switched on; unset = skipped). REVIEW_MODEL is a repo variable if set.
+# RESEND_API_KEY (CIQ-91, optional: the weekly parts email; a Resend key with Sending access only,
+# limited to the domain, separate from the Supabase SMTP key; unset = skipped).
 # A run turns red (GitHub emails the repo owner) when a rider's sync failed 2 runs in a row or the
 # job's own writes failed (CIQ-33); one bad night is a warning. Logs are public: the job prints
 # providers and outcomes only.
@@ -46,3 +48,6 @@ jobs:
           TOKEN_ENCRYPTION_KEY: ${{ secrets.TOKEN_ENCRYPTION_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           REVIEW_MODEL: ${{ vars.REVIEW_MODEL }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          DIGEST_FROM: ${{ vars.DIGEST_FROM }}
+          APP_URL: ${{ vars.APP_URL }}

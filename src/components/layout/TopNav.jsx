@@ -7,6 +7,7 @@ import ProfileModal, { OPEN_PROFILE } from './ProfileModal'
 import AdminSection from './AdminSection'
 import YourDataCard from './YourDataCard'
 import InstallCard from './InstallCard'
+import EmailDigestCard from './EmailDigestCard'
 import CoachMemoryCard from './CoachMemoryCard'
 import AiAllowanceCard from './AiAllowanceCard'
 import { useAuth } from '../../context/AuthContext'
@@ -25,13 +26,16 @@ const NAV_ITEMS = [
 
 // ─── Settings Modal ────────────────────────────────────────────────────────────
 
-// section: 'connections' scrolls to Connections (the Getting started checklist opens it so).
+// section: 'connections' scrolls to Connections (the Getting started checklist opens it so);
+// 'email' to the weekly parts email (the link in that email, CIQ-91).
 function SettingsModal({ section, onClose }) {
   const { enabled: authEnabled } = useAuth()
   const connections = useConnections()
   const connectionsRef = useRef(null)
+  const emailRef = useRef(null)
   useEffect(() => {
     if (section === 'connections') connectionsRef.current?.scrollIntoView({ block: 'start' })
+    if (section === 'email') emailRef.current?.scrollIntoView({ block: 'start' })
   }, [section])
 
   return (
@@ -68,6 +72,8 @@ function SettingsModal({ section, onClose }) {
 
           <AiAllowanceCard />
           <CoachMemoryCard />
+
+          {authEnabled && <EmailDigestCard ref={emailRef} />}
 
           <YourDataCard />
 

@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { BIKE_COLUMNS, COMP_COLUMNS, RIDE_COLUMNS, RIDE_FILTER, toM, bikeFromRow, compFromRow, groupByBike } from '../lib/garageRows.js'
 
 // Bikes, their components and bike fits: the `bikes`, `components` and `bike_fits` tables
 // for the signed-in user, or localStorage when the app runs local-only (no Supabase keys).
@@ -19,21 +20,9 @@ import { supabase } from './supabase'
 // Retired components are left out; retired bikes are kept, with retiredOn set.
 
 const LOCAL_KEY = 'ciq_garage'
-const M_PER_MI = 1609.344
-const BIKE_COLUMNS = 'id, name, category, purchased_on, base_distance_m, groupset, wheelset, retired_on, strava_gear_id, photo_path, default_outdoor, default_indoor'
-const COMP_COLUMNS = 'id, bike_id, name, installed_on, installed_with_bike, base_distance_m, limit_m, note'
 export const FIT_COLUMNS = 'id, bike_id, fit_date, fitter, fitter_email, fitter_phone, weight_kg, measurements, report_path, report_name'
 
 const inDb = userId => Boolean(supabase && userId)
-const toM = mi => Math.round((Number(mi) || 0) * M_PER_MI * 10) / 10
-const toMi = m => Math.round(((Number(m) || 0) / M_PER_MI) * 100) / 100 // 2 decimals, so km typed by a metric rider round-trip (CIQ-132)
-
-const bikeFromRow = r => ({
-  id: r.id, name: r.name, type: r.category, purchasedOn: r.purchased_on ?? '',
-  miles: toMi(r.base_distance_m), groupset: r.groupset ?? null, wheelset: r.wheelset ?? null,
-  retiredOn: r.retired_on ?? null, stravaGearId: r.strava_gear_id ?? null, photoPath: r.photo_path ?? null,
-  defaultOutdoor: r.default_outdoor === true, defaultIndoor: r.default_indoor === true,
-})
 function bikeToRow(b) {
   const row = {}
   if ('name' in b)        row.name = b.name.trim()
@@ -47,11 +36,6 @@ function bikeToRow(b) {
   return row
 }
 
-const compFromRow = r => ({
-  id: r.id, bikeId: r.bike_id, name: r.name, miles: toMi(r.base_distance_m),
-  limit: r.limit_m == null ? null : toMi(r.limit_m), lastReplaced: r.installed_on ?? '',
-  installedWithBike: Boolean(r.installed_with_bike), note: r.note ?? '',
-})
 function compToRow(c) {
   const row = {}
   if ('name' in c)         row.name = c.name.trim()
@@ -76,12 +60,6 @@ const fitToRow = f => ({
 })
 
 const byNewestFit = (a, b) => b.fitDate.localeCompare(a.fitDate)
-function group(rows, map) {
-  const out = {}
-  for (const r of rows) (out[r.bike_id] ??= []).push(map(r))
-  return out
-}
-
 // ── local-only storage: the same rows, keyed like the database ──
 function readLocal() {
   try { return JSON.parse(localStorage.getItem(LOCAL_KEY)) ?? { bikes: [], components: [], fits: [] } }
@@ -99,14 +77,12 @@ function fail(what) { throw new Error(`Couldn't ${what}`) }
 
 // Saved bike rides (cycling, or naming a Strava bike or a picked bike), in pages of 1000.
 // Local-only mode has no activities table, so no rides are counted there.
-export const RIDE_COLUMNS = 'source, external_id, bike_id, gear_external_id, date, start_time, distance_m, sport, sport_type, ' +
-  'trainer, moving_time_s, elevation_gain_m, avg_power, normalized_power, avg_hr'
 async function loadRideRows() {
   const rows = []
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supabase.from('activities')
       .select(RIDE_COLUMNS)
-      .or('sport.eq.cycling,gear_external_id.not.is.null,bike_id.not.is.null')
+      .or(RIDE_FILTER)
       .order('date').order('start_time').range(from, from + 999)
     if (error) fail('load the rides on your bikes')
     rows.push(...data)
@@ -136,11 +112,11 @@ export async function loadGarage(userId) {
     if (b.error || c.error || f.error) fail('load your garage')
     bikes = b.data; comps = c.data; fits = f.data; rideRows = g
   }
-  const fitsByBike = group(fits, fitFromRow)
+  const fitsByBike = groupByBike(fits, fitFromRow)
   for (const list of Object.values(fitsByBike)) list.sort(byNewestFit)
   return {
     bikes: bikes.map(bikeFromRow),
-    components: group(comps.filter(c => !c.retired_on), compFromRow),
+    components: groupByBike(comps.filter(c => !c.retired_on), compFromRow),
     fits: fitsByBike,
     rideRows,
   }

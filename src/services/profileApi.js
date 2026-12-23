@@ -19,7 +19,7 @@ import { cleanHr, cleanHrCuts } from '../lib/hrZones'
 // hrZoneCuts: where Z2–Z5 start when the rider set their own zones (CIQ-232), or null.
 
 const LOCAL_KEY = 'ciq_profile'
-const COLUMNS = 'first_name, last_name, location, ftp, weight_kg, zones, avatar_url, units, timezone, setup_done_at, race_categories, usac_license, onboarding, consent_version, consent_at, coach_intake, health_source, threshold_hr, max_hr, hr_zones'
+const COLUMNS = 'first_name, last_name, location, ftp, weight_kg, zones, avatar_url, units, timezone, setup_done_at, race_categories, usac_license, onboarding, consent_version, consent_at, coach_intake, health_source, threshold_hr, max_hr, hr_zones, parts_digest'
 
 export const EMPTY_PROFILE = {
   firstName: '', lastName: '', location: '', ftp: null, weight: null, zones: null, avatarUrl: null,
@@ -84,6 +84,7 @@ function fromRow(row) {
     thresholdHr:    cleanHr(row?.threshold_hr),
     maxHr:          cleanHr(row?.max_hr),
     hrZoneCuts:     cleanHrCuts(row?.hr_zones),
+    partsDigest:    row?.parts_digest === true, // the weekly parts email (CIQ-91)
   }
 }
 
@@ -109,6 +110,7 @@ function toRow(p) {
     threshold_hr:    cleanHr(p.thresholdHr),
     max_hr:          cleanHr(p.maxHr),
     hr_zones:        cleanHrCuts(p.hrZoneCuts),
+    parts_digest:    p.partsDigest === true,
   }
 }
 
