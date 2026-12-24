@@ -1,0 +1,145 @@
+// Bike deals (CIQ-275): a deal a rider found (a shop link) or their own bike or part for sale,
+// for their friends or every signed-in CadenceIQ rider. Pure: the form's rules, the link check,
+// what a card says. CadenceIQ never fetches a deal's link; it's only ever opened by the rider.
+import { PART_TYPES } from '../../equipment/partsData'
+
+export const ITEM_TYPES = ['Bike', ...PART_TYPES]
+export const DEAL_KINDS = [
+  { key: 'link', label: 'A deal I found', hint: 'A shop’s sale or a good price online, with its link.' },
+  { key: 'listing', label: 'Something I’m selling', hint: 'Your own bike or part, for riders you know.' },
+]
+export const CONDITIONS = [
+  { key: 'new', label: 'New' }, { key: 'like_new', label: 'Like new' }, { key: 'good', label: 'Good' },
+  { key: 'fair', label: 'Fair' }, { key: 'for_parts', label: 'For parts' },
+]
+export const AUDIENCES = [
+  { key: 'friends', label: 'My friends', hint: 'Riders you’ve accepted as friends.' },
+  { key: 'everyone', label: 'Every CadenceIQ rider', hint: 'Anyone signed in to CadenceIQ. Not the open web.' },
+]
+export const LIMITS = { title: 120, brand: 60, area: 60, note: 1000, url: 500, price: 99999 }
+// A deal leaves the list this long after it was posted or renewed (the database holds the same).
+export const DEAL_DAYS = 30
+// Renew shows from this many days before a deal leaves.
+export const RENEW_FROM_DAYS = 7
+
+const DAY = 86400000
+
+// A link a rider may open: https only, no user name or password in it, a real host.
+//   → { href, host } | null
+export function safeLink(text) {
+  const raw = String(text ?? '').trim()
+  if (!raw || raw.length > LIMITS.url || /\s/.test(raw)) return null
+  let url
+  try { url = new URL(raw) } catch { return null }
+  if (url.protocol !== 'https:' || url.username || url.password) return null
+  const host = url.hostname.toLowerCase()
+  if (!host.includes('.') || host.endsWith('.') || /^[\d.]+$/.test(host) || host.startsWith('[')) return null
+  if (!raw.toLowerCase().startsWith(`https://${host}`)) return null
+  return { href: url.href, host: host.replace(/^www\./, '') }
+}
+
+// Dollars typed in → a number, '' → null, anything else → NaN.
+function money(text) {
+  const s = String(text ?? '').trim().replace(/^\$/, '').replace(/,/g, '')
+  if (!s) return null
+  if (!/^\d+(\.\d{1,2})?$/.test(s)) return NaN
+  return Number(s)
+}
+
+export const emptyDeal = kind => ({
+  kind, title: '', itemType: kind === 'listing' ? 'Bike' : 'Wheels', brand: '', price: '', wasPrice: '',
+  url: '', condition: kind === 'listing' ? 'good' : '', area: '', note: '', audience: 'friends',
+})
+
+export const dealToForm = d => ({
+  kind: d.kind, title: d.title, itemType: d.itemType, brand: d.brand ?? '', price: d.price ?? '',
+  wasPrice: d.wasPrice ?? '', url: d.url ?? '', condition: d.condition ?? '', area: d.area ?? '',
+  note: d.note ?? '', audience: d.audience,
+})
+
+// The form → { row } (database columns) or { error } (what to fix, in words).
+export function dealRow(form) {
+  const kind = form.kind
+  if (!DEAL_KINDS.some(k => k.key === kind)) return { error: 'Pick what kind of deal it is.' }
+  const title = form.title.trim()
+  if (!title) return { error: 'Give it a title.' }
+  if (title.length > LIMITS.title) return { error: `Keep the title under ${LIMITS.title} characters.` }
+  if (!ITEM_TYPES.includes(form.itemType)) return { error: 'Pick what it is.' }
+  if (!AUDIENCES.some(a => a.key === form.audience)) return { error: 'Pick who sees it.' }
+  const price = money(form.price)
+  if (Number.isNaN(price) || price > LIMITS.price) return { error: 'Price is in dollars, like 450 or 89.99.' }
+  const brand = form.brand.trim()
+  const note = form.note.trim()
+  if (brand.length > LIMITS.brand) return { error: `Keep the brand under ${LIMITS.brand} characters.` }
+  if (note.length > LIMITS.note) return { error: `Keep the note under ${LIMITS.note} characters.` }
+  const row = { kind, title, item_type: form.itemType, brand: brand || null, price, note: note || null, audience: form.audience }
+
+  if (kind === 'link') {
+    const link = safeLink(form.url)
+    if (!link) return { error: 'Add the deal’s link. It has to start with https://.' }
+    const wasPrice = money(form.wasPrice)
+    if (Number.isNaN(wasPrice) || wasPrice > LIMITS.price) return { error: 'The usual price is in dollars, like 600.' }
+    if (wasPrice != null && price != null && wasPrice <= price) return { error: 'The usual price should be more than the deal’s price.' }
+    return { row: { ...row, url: link.href, was_price: wasPrice, condition: null, area: null } }
+  }
+  if (!CONDITIONS.some(c => c.key === form.condition)) return { error: 'Pick its condition.' }
+  const area = form.area.trim()
+  if (area.length > LIMITS.area) return { error: `Keep the area under ${LIMITS.area} characters.` }
+  const link = form.url.trim() ? safeLink(form.url) : null
+  if (form.url.trim() && !link) return { error: 'A link has to start with https://.' }
+  return { row: { ...row, url: link?.href ?? null, was_price: null, condition: form.condition, area: area || null } }
+}
+
+// Percent off for a link with both prices, else null.
+export function percentOff(deal) {
+  if (deal.price == null || deal.wasPrice == null || deal.wasPrice <= deal.price) return null
+  return Math.round((1 - deal.price / deal.wasPrice) * 100)
+}
+
+// Days left before it leaves the list (0 = today), never below 0.
+export const daysLeft = (deal, now = Date.now()) => Math.max(0, Math.ceil((Date.parse(deal.expiresAt) - now) / DAY))
+export const isExpired = (deal, now = Date.now()) => Date.parse(deal.expiresAt) <= now
+export const canRenew = (deal, now = Date.now()) => deal.status === 'active' && daysLeft(deal, now) <= RENEW_FROM_DAYS
+
+// When it was posted: '20m ago', '3h ago', '2d ago' (deals have no day headings).
+export function postedAgo(at, now = Date.now()) {
+  const s = Math.max(0, (now - Date.parse(at)) / 1000)
+  if (s < 60) return 'just now'
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`
+  return `${Math.floor(s / 86400)}d ago`
+}
+
+// The small line under a card's title: what, brand, condition, area.
+export function dealLine(deal) {
+  const condition = CONDITIONS.find(c => c.key === deal.condition)?.label
+  return [deal.itemType, deal.brand, condition, deal.area].filter(Boolean).join(' · ')
+}
+
+// What the poster sees about their own deal's state.
+export function ownState(deal, now = Date.now()) {
+  if (deal.status === 'sold') return 'Sold: only you see it'
+  if (isExpired(deal, now)) return 'Ended: only you see it. Renew to show it again'
+  const n = daysLeft(deal, now)
+  return n <= 1 ? 'Leaves the list today' : `Leaves the list in ${n} days`
+}
+
+export const FILTERS = [
+  { key: 'all', label: 'All' }, { key: 'link', label: 'Found online' }, { key: 'listing', label: 'For sale' }, { key: 'mine', label: 'Mine' },
+]
+
+// Deals to show for a filter and an item type ('' = any), newest first; others' ended or sold
+// deals never come back from the database, the rider's own always do.
+export function filterDeals(deals, { filter = 'all', itemType = '' } = {}, userId) {
+  return deals
+    .filter(d => (filter === 'mine' ? d.userId === userId : filter === 'all' || d.kind === filter))
+    .filter(d => !itemType || d.itemType === itemType)
+    .filter(d => filter === 'mine' || d.userId !== userId || (d.status === 'active' && !isExpired(d)))
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+}
+
+// The database's refusals, as the rider should read them.
+export function dealError(error, fallback) {
+  if (error?.message === 'deal_limit') return error.hint ? `${error.hint}. Try again later.` : 'You’ve posted a lot today. Try again later.'
+  return fallback
+}

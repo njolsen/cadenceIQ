@@ -497,6 +497,60 @@ test.describe('signed in', () => {
     expect(posted.speed_min).toBe(6.389) // 23 km/h: the test rider is metric
   })
 
+  // CIQ-275: bike deals: the empty state, posting a deal found online, and a friend's listing
+  // next to the rider's own deal with its link opening at the shop with no referrer.
+  test('Social: deals', async ({ page }) => {
+    let posted = null
+    const now = Date.now()
+    const deals = []
+    await page.route(`${SUPABASE}/rest/v1/deals**`, route => {
+      if (route.request().method() !== 'POST') return route.fulfill({ json: deals })
+      posted = route.request().postDataJSON()
+      const row = { id: 'd-new', user_id: ME, status: 'active', expires_at: new Date(now + 30 * 86400e3).toISOString(), created_at: new Date(now).toISOString(), ...posted }
+      deals.unshift(row)
+      return route.fulfill({ status: 201, json: row })
+    })
+    await page.route(`${SUPABASE}/rest/v1/rpc/deal_riders`, route => route.fulfill({ json: [
+      { user_id: ME, first_name: 'Test', last_initial: 'R', avatar_url: null },
+      { user_id: '22222222-2222-4222-8222-222222222222', first_name: 'Alex', last_initial: 'R', avatar_url: null },
+    ] }))
+    await page.goto('/social')
+    await page.getByRole('tab', { name: 'Deals' }).click()
+    await expect(page.getByTestId('social-hint')).toHaveText(/Good prices your friends found/)
+    const empty = page.getByTestId('deals-empty')
+    await expect(empty.getByRole('heading', { name: 'No deals yet' })).toBeVisible()
+    deals.push({ id: 'd-alex', user_id: '22222222-2222-4222-8222-222222222222', kind: 'listing', title: 'My old Tarmac, 54 cm', item_type: 'Bike',
+      brand: 'Specialized', price: '1800.00', was_price: null, url: null, condition: 'good', area: 'Boulder', note: 'New chain in November.',
+      audience: 'everyone', status: 'active', expires_at: new Date(now + 20 * 86400e3).toISOString(), created_at: new Date(now - 3600e3).toISOString() })
+    await empty.getByRole('button', { name: 'Share a deal' }).click()
+    const form = page.getByTestId('deal-form')
+    await form.getByLabel('Title').fill('Carbon wheels, 40% off')
+    await form.getByLabel('What it is').selectOption('Wheels')
+    await form.getByLabel(/Deal price/).fill('899')
+    await form.getByLabel(/Usual price/).fill('1499')
+    await form.getByLabel('Link to the deal').fill('http://shop.example/wheels')
+    await form.getByRole('button', { name: 'Post' }).click()
+    await expect(form.getByRole('alert')).toHaveText(/https/)
+    await form.getByLabel('Link to the deal').fill('https://www.shop.example/wheels')
+    await form.getByLabel('Every CadenceIQ rider').check()
+    await form.getByRole('button', { name: 'Post' }).click()
+    await expect(page.getByTestId('deal-form')).toHaveCount(0)
+    expect(posted).toMatchObject({ kind: 'link', title: 'Carbon wheels, 40% off', item_type: 'Wheels', price: 899, was_price: 1499, url: 'https://www.shop.example/wheels', audience: 'everyone', condition: null })
+    expect(posted.user_id).toBeUndefined()
+    const mine = page.getByRole('article', { name: 'Carbon wheels, 40% off' })
+    await expect(mine.getByText('40% off', { exact: true })).toBeVisible()
+    await expect(mine.getByText(/Leaves the list in 30 days/)).toBeVisible()
+    const link = mine.getByTestId('deal-link')
+    await expect(link).toHaveText(/View at shop\.example/)
+    await expect(link).toHaveAttribute('rel', 'noopener noreferrer nofollow ugc')
+    const theirs = page.getByRole('article', { name: 'My old Tarmac, 54 cm' })
+    await expect(theirs.getByText(/Alex R\. · selling/)).toBeVisible()
+    await expect(theirs.getByText('Bike · Specialized · Good · Boulder')).toBeVisible()
+    await expect(theirs.getByRole('button', { name: 'Delete' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'For sale' }).click()
+    await expect(page.getByTestId('deal-card')).toHaveCount(1)
+  })
+
   // CIQ-223: drag a planned ride to another day (mouse, and a held finger), then clear the week.
   test('Calendar: move a workout and clear the week', async ({ page, isMobile }) => {
     const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`

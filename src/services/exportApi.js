@@ -66,6 +66,7 @@ export const EXPORT_TABLES = [
   { table: 'ride_sharing', order: ['user_id'] },
   { table: 'ride_kudos', order: ['activity_id'] },
   { table: 'ride_comments', order: ['id'] },
+  { table: 'deals', order: ['id'] },
 ]
 const BUCKETS = ['bike-photos', 'fit-reports', 'feedback', 'ride-samples', 'lab-reports']
 
