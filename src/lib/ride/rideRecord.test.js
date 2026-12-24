@@ -26,7 +26,7 @@ describe('samples file', () => {
     const back = unpackSamples(packSamples(START, samples))
     expect(back.startMs).toBe(START)
     expect(back.samples).toHaveLength(1200)
-    expect(back.samples[700]).toEqual({ ...samples[700], step: null, target: null })
+    expect(back.samples[700]).toEqual({ ...samples[700], step: null, target: null, speed: null })
     expect(back.samples[5].hr).toBeNull()
   })
   it('keeps each second\'s step and target and the workout\'s steps (CIQ-201)', () => {
@@ -38,7 +38,7 @@ describe('samples file', () => {
   it('still reads a version-1 file (no steps)', () => {
     const v1 = gzipSync(strToU8(JSON.stringify({ v: 1, start: START, t: [0, 1], power: [100, 110], hr: [null, 120], cadence: [90, 91] })))
     const back = unpackSamples(v1)
-    expect(back.samples[1]).toEqual({ t: START + 1000, power: 110, hr: 120, cadence: 91, step: null, target: null })
+    expect(back.samples[1]).toEqual({ t: START + 1000, power: 110, hr: 120, cadence: 91, step: null, target: null, speed: null })
     expect(back.steps).toEqual([])
   })
   it('is small: well under 100 kB an hour', () => {
@@ -152,5 +152,22 @@ describe('an FTP test ridden in CadenceIQ (CIQ-201)', () => {
     const e = rideActivity({ startMs: START, endMs: START + 3600e3, samples: Array.from({ length: 3600 }, (_, i) => ({ t: START + i * 1000, power: i < 5 ? 800 : 200 })), ftp: 250 }).best_efforts
     expect(e[5]).toBe(800)
     expect(e[3600]).toBeGreaterThan(200)
+  })
+})
+
+describe('speed and distance (CIQ-273)', () => {
+  const moving = samples.map(x => ({ ...x, speed: 9.5 }))
+  it('are kept with the recording and add up to the ride\'s distance', () => {
+    expect(unpackSamples(packSamples(START, moving)).samples[3].speed).toBe(9.5)
+    expect(samplesSummary(moving, 250)).toMatchObject({ distanceM: 11400, avgSpeed: 9.5, maxSpeed: 9.5 })
+    expect(rideActivity({ startMs: START, endMs: START + 1230000, samples: moving, ftp: 250 }).distance_m).toBe(11400)
+    expect(samplesSummary(samples, 250)).toMatchObject({ distanceM: null, avgSpeed: null })
+  })
+  it('go into the FIT file, per second and in total', async () => {
+    const fit = await parse(rideToFit({ startMs: START, samples: moving, ftp: 250 }))
+    expect(fit.records.at(-1).distance).toBeCloseTo(11400, 0)
+    expect(fit.records[10].speed).toBeCloseTo(9.5, 2)
+    expect(fit.sessions[0].total_distance).toBeCloseTo(11400, 0)
+    expect(fit.sessions[0].avg_speed).toBeCloseTo(9.5, 2)
   })
 })

@@ -117,7 +117,8 @@ function feedRouter({ getDb = getAdmin } = {}) {
     try {
       const file = must(await db.storage.from(lib.RECORD.BUCKET).download(path), 'recording')
       const { samples } = lib.unpackSamples(new Uint8Array(await file.arrayBuffer()))
-      return lib.seriesFrom(samples.map(s => ({ t: s.t / 1000, power: s.power, hr: s.hr, cad: s.cadence })))
+      let dist = 0 // worked-out speed, one sample a second (CIQ-273)
+      return lib.seriesFrom(samples.map(s => ({ t: s.t / 1000, power: s.power, hr: s.hr, cad: s.cadence, speed: s.speed, ...(s.speed != null && { dist: (dist += s.speed) }) })))
     } catch (err) {
       console.error('Feed recording failed:', err.message)
       return null

@@ -90,3 +90,5 @@ export function distanceInText(text, units) {
 // A speed in km/h (what trainers send, CIQ-198) in the profile's units, to 1 decimal.
 export const speedUnit = units => (units === 'metric' ? 'km/h' : 'mph')
 export const speedFromKmh = (kmh, units) => Math.round((units === 'metric' ? kmh : kmh / KM_PER_MI) * 10) / 10
+// A ride's distance in the ride view and its summary: metres → '12.34' km or mi.
+export const rideDistance = (m, units) => (m / 1000 / (units === 'metric' ? 1 : KM_PER_MI)).toFixed(2)

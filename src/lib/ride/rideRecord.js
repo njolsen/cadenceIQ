@@ -6,8 +6,9 @@ import { normalizedPower } from '../trackFiles.js'
 import { INVALID, T, fitFile, fitTime } from '../fit/fitEncode.js'
 
 // A ride recorded in CadenceIQ (CIQ-200): what's saved and what can be downloaded. Pure.
-//   samples = one per second the clock ran: { t: Unix ms, power, hr, cadence, step, target } (null
-//   when missing; step = the workout step's index, target = its watts then, since CIQ-201).
+//   samples = one per second the clock ran: { t: Unix ms, power, hr, cadence, step, target, speed } (null
+//   when missing; step = the workout step's index, target = its watts then, since CIQ-201; speed in
+//   m/s worked out from power, speed.js, since CIQ-273).
 //   steps = the workout's steps ridden ([{ dur: s, v: share of FTP }], CIQ-201), kept with them.
 //   A free ride's laps (CIQ-228) are its steps, with v 0.
 //   The summary goes to `activities` (source 'cadenceiq', external_id = the start in ms);
@@ -15,7 +16,7 @@ import { INVALID, T, fitFile, fitTime } from '../fit/fitEncode.js'
 
 export const RECORD = {
   MIN_SAVE_S: 60,        // a ride pedaled for less than this isn't saved (a tap on Start, a test)
-  SAMPLES_VERSION: 2,    // 2 adds step, target and the steps (CIQ-201); 1 is still read
+  SAMPLES_VERSION: 3,    // 2 adds step, target and the steps (CIQ-201), 3 speed (CIQ-273); older are still read
   BUCKET: 'ride-samples',
 }
 
@@ -36,18 +37,19 @@ export function packSamples(startMs, samples, steps) {
   const body = {
     v: RECORD.SAMPLES_VERSION, start: startMs, t: samples.map(s => Math.round((s.t - startMs) / 1000)),
     power: col('power'), hr: col('hr'), cadence: col('cadence'), step: col('step'), target: col('target'),
+    speed: samples.map(s => (Number.isFinite(s.speed) ? +s.speed.toFixed(2) : null)),
     steps: cleanSteps(steps),
   }
   return gzipSync(strToU8(JSON.stringify(body)))
 }
-// → { startMs, samples, steps } (a version-1 file has no step, target or steps: null / []).
+// → { startMs, samples, steps } (an older file has no speed, or no step, target or steps: null / []).
 export function unpackSamples(bytes) {
   const body = JSON.parse(strFromU8(gunzipSync(bytes)))
-  if (![1, RECORD.SAMPLES_VERSION].includes(body?.v) || !Array.isArray(body.t)) throw new Error('Not a CadenceIQ ride file')
+  if (![1, 2, RECORD.SAMPLES_VERSION].includes(body?.v) || !Array.isArray(body.t)) throw new Error('Not a CadenceIQ ride file')
   const at = (k, i) => num(body[k]?.[i])
   return {
     startMs: body.start,
-    samples: body.t.map((t, i) => ({ t: body.start + t * 1000, power: at('power', i), hr: at('hr', i), cadence: at('cadence', i), step: at('step', i), target: at('target', i) })),
+    samples: body.t.map((t, i) => ({ t: body.start + t * 1000, power: at('power', i), hr: at('hr', i), cadence: at('cadence', i), step: at('step', i), target: at('target', i), speed: at('speed', i) })),
     steps: cleanSteps(body.steps),
   }
 }
@@ -62,7 +64,11 @@ export function samplesSummary(samples, ftp) {
   const np = hasPower ? normalizedPower(watts) || null : null
   const avgPower = hasPower ? avg(watts) : null
   const load = rideLoad({ seconds, normalizedPower: np, avgPower, ftp })
+  // One sample a second, so the speeds add up to the distance.
+  const speeds = samples.map(s => num(s.speed)).filter(v => v != null)
+  const distanceM = speeds.length ? Math.round(speeds.reduce((a, b) => a + b, 0)) : null
   return {
+    distanceM, avgSpeed: distanceM == null ? null : distanceM / seconds, maxSpeed: speeds.length ? Math.max(...speeds) : null,
     seconds, avgPower, np, maxPower: hasPower ? Math.max(...watts) : null,
     avgHr: avg(hrs), maxHr: hrs.length ? Math.max(...hrs) : null, avgCadence: avg(cads),
     tss: load.tss, tssEstimated: load.tssEstimated, intensityFactor: load.intensityFactor,
@@ -104,6 +110,7 @@ export function rideActivity({ workout, startMs, endMs, samples, ftp, devices, f
     start_time: new Date(startMs).toISOString(),
     moving_time_s: s.seconds,
     elapsed_time_s: Math.max(s.seconds, Math.round((endMs - startMs) / 1000)),
+    distance_m: s.distanceM,
     avg_power: s.avgPower,
     normalized_power: s.np,
     heart_rate: s.avgHr,
@@ -141,21 +148,31 @@ export function rideToFit({ startMs, samples, ftp }) {
   const timerMs = s.seconds * 1000
   const u8 = v => or(v == null ? null : Math.min(254, Math.round(v)), INVALID.uint8)
   const u16 = v => or(v == null ? null : Math.min(65534, Math.round(v)), INVALID.uint16)
+  const u32 = v => or(v == null ? null : Math.round(v), INVALID.uint32)
+  const mmps = v => u16(v == null ? null : v * 1000) // FIT speeds are in mm/s, distances in cm
+  let covered = null
+  const records = samples.map(x => {
+    if (num(x.speed) != null) covered = (covered ?? 0) + x.speed
+    return [2, MSG.record, [[253, T.uint32, fitTime(x.t)], [7, T.uint16, u16(x.power)], [3, T.uint8, u8(x.hr)], [4, T.uint8, u8(x.cadence)],
+      [5, T.uint32, u32(covered == null ? null : covered * 100)], [6, T.uint16, mmps(num(x.speed))]]]
+  })
   const totals = [
+    [9, T.uint32, u32(s.distanceM == null ? null : s.distanceM * 100)],
     [253, T.uint32, end], [2, T.uint32, start], [7, T.uint32, elapsedMs], [8, T.uint32, timerMs],
     [0, T.enum, EVENT.lap], [1, T.enum, TYPE.stop],
   ]
   const messages = [
     [0, MSG.fileId, [[0, T.enum, 4], [1, T.uint16, 255], [2, T.uint16, 0], [3, T.uint32z, start || 1], [4, T.uint32, start]]], // activity, development
     [1, MSG.event, [[253, T.uint32, start], [0, T.enum, EVENT.timer], [1, T.enum, TYPE.start]]],
-    ...samples.map(x => [2, MSG.record, [[253, T.uint32, fitTime(x.t)], [7, T.uint16, u16(x.power)], [3, T.uint8, u8(x.hr)], [4, T.uint8, u8(x.cadence)]]]),
+    ...records,
     [1, MSG.event, [[253, T.uint32, end], [0, T.enum, EVENT.timer], [1, T.enum, TYPE.stopAll]]],
     [3, MSG.lap, [...totals.map(f => (f[0] === 0 ? [0, T.enum, 9] : f)), // event: lap
-      [19, T.uint16, u16(s.avgPower)], [20, T.uint16, u16(s.maxPower)], [15, T.uint8, u8(s.avgHr)], [16, T.uint8, u8(s.maxHr)], [17, T.uint8, u8(s.avgCadence)]]],
+      [19, T.uint16, u16(s.avgPower)], [20, T.uint16, u16(s.maxPower)], [15, T.uint8, u8(s.avgHr)], [16, T.uint8, u8(s.maxHr)], [17, T.uint8, u8(s.avgCadence)], [13, T.uint16, mmps(s.avgSpeed)], [14, T.uint16, mmps(s.maxSpeed)]]],
     [4, MSG.session, [...totals.map(f => (f[0] === 0 ? [0, T.enum, 8] : f)), // event: session
       [5, T.enum, SPORT.cycling], [6, T.enum, SUB_SPORT.indoorCycling],
       [20, T.uint16, u16(s.avgPower)], [21, T.uint16, u16(s.maxPower)], [16, T.uint8, u8(s.avgHr)], [17, T.uint8, u8(s.maxHr)], [18, T.uint8, u8(s.avgCadence)],
       [34, T.uint16, u16(s.np)], [35, T.uint16, u16(s.tss != null ? s.tss * 10 : null)], [36, T.uint16, u16(s.intensityFactor != null ? s.intensityFactor * 1000 : null)],
+      [14, T.uint16, mmps(s.avgSpeed)], [15, T.uint16, mmps(s.maxSpeed)],
       [25, T.uint16, 0], [26, T.uint16, 1]]],
     [5, MSG.activity, [[253, T.uint32, end], [0, T.uint32, timerMs], [1, T.uint16, 1], [2, T.enum, 0], [3, T.enum, EVENT.activity], [4, T.enum, TYPE.stop]]],
   ]

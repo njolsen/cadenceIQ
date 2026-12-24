@@ -2,6 +2,7 @@ import FuelReminder from './FuelReminder'
 import FuelTracker from './FuelTracker'
 import RideControls from './RideControls'
 import RideNotices from './RideNotices'
+import SpeedDistance from './SpeedDistance'
 import { dim } from './rideStyle'
 import { clock, stepLabel } from '../../lib/ride/ride'
 import { VIEWS } from './views'
@@ -29,6 +30,7 @@ export default function RideScreen({ ride, ftp, zones, fuel, view, onMenu, child
       <FuelReminder fuel={fuel} />
       {children}
       <RideNotices ride={ride} onMenu={onMenu} />
+      <SpeedDistance ride={ride} />
       <View ride={ride} ftp={ftp} zones={zones} />
       <FuelTracker fuel={fuel} />
       <RideControls ride={ride} />
