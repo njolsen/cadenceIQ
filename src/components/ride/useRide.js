@@ -7,13 +7,14 @@ import { changeStep, insertAfter, layoutSteps, removeStep, repeatInterval } from
 import { addEffortSecond } from '../../lib/cpTest'
 import { addSecond, backTo, pedaling, clampBias, clampHold, combine, emptyStats, RIDE, rideLength, rideSteps, ergWatts, skipTo, stepAt, targetWatts } from '../../lib/ride/ride'
 import { calibrating as isCalibrating } from '../../lib/ble/calibration'
-import { TRAINER, clampGrade, clampLevel, trainerLevel, trainerModes, virtualSpeedKmh } from '../../lib/ride/trainerMode'
+import { TRAINER, clampGrade, clampLevel, trainerLevel, trainerModes } from '../../lib/ride/trainerMode'
+import { advanceSpeed } from '../../lib/ride/speed'
 
 // One ride of a workout (CIQ-199): the clock, the numbers, ERG and the screen kept awake.
 // The clock runs once a second while riding and only while the rider pedals (power above 0,
 // `pedaling()`): at 0 W the interval waits, and it stops when the trainer drops (it picks up again
 // when the trainer is back or the pedals turn) or nothing is connected any more. Each second it runs is kept as
-// a sample ({ t, power, hr, cadence, step, target }) for saving the ride (CIQ-200: record()), and counted into
+// a sample ({ t, power, hr, cadence, step, target, speed }) for saving the ride (CIQ-200: record()), and counted into
 // the rider's power and heart rate zones (CIQ-211: zones = { power, hr }, each [{ low, high }] or null).
 // The steps can change while riding (CIQ-227: `edit`, lib/ride/editSteps.js); each keeps its id, so
 // what's ridden stays with its step. A free ride (CIQ-228: workout.openEnded) has no steps and no
@@ -24,7 +25,9 @@ import { TRAINER, clampGrade, clampLevel, trainerLevel, trainerModes, virtualSpe
 // CIQ-202: how the trainer is driven (`mode`): a free ride picks free (nothing), ERG (`hold` watts),
 // gradient (`grade` %) or resistance (`level` % of the trainer's range), each changed with − / +; a
 // workout rides ERG, and its by-feel steps (step.feel) on the gradient. Nothing is sent while the
-// trainer calibrates. speedKmh = the road speed for the power and slope at the rider's weight (kg).
+// trainer calibrates. speed (m/s) and distanceM are worked out from power, the gradient ridden (flat
+// but in gradient mode) and the rider's weight (kg), as on the road (CIQ-273, lib/ride/speed.js);
+// null until there's power.
 // → everything the ride view draws.
 export default function useRide(workout, ftp, zones = {}, { weightKg = null } = {}) {
   const { devices, drive, releaseErg, resetAverage } = useDevices()
@@ -35,7 +38,7 @@ export default function useRide(workout, ftp, zones = {}, { weightKg = null } = 
   const [s, setS] = useState(() => ({
     steps: layoutSteps(rideSteps(workout.blocks)), started: false, paused: false, ended: false, t: 0, bias: 100, ergOn: true,
     stats: emptyStats(), inZone: { power: [], hr: [] }, byStep: {}, trace: [], lap: 0, hold: null,
-    mode: 'free', grade: 0, level: TRAINER.START_LEVEL,
+    mode: 'free', grade: 0, level: TRAINER.START_LEVEL, speed: null, distanceM: null,
   }))
   const { steps } = s
   const length = open ? null : rideLength(steps)
@@ -99,11 +102,14 @@ export default function useRide(workout, ftp, zones = {}, { weightKg = null } = 
     const reading = readingAt(Date.now())
     if (!pedaling(reading)) return
     const at = Date.now()
-    samples.current.push({ t: at, power: reading.power ?? null, hr: reading.hr ?? null, cadence: reading.cadence ?? null, seg, target })
+    // A second without a power reading covers no distance, and keeps the speed for the next one.
+    const speed = reading.power == null ? null : advanceSpeed(s.speed, reading.power, mode === 'gradient' ? s.grade : 0, weightKg)
+    samples.current.push({ t: at, power: reading.power ?? null, hr: reading.hr ?? null, cadence: reading.cadence ?? null, seg, target, speed })
     const finished = !open && s.t + 1 >= length
     if (finished) times.current.end = at
     setS(p => ({
       ...p, t: p.t + 1, stats: addSecond(p.stats, reading),
+      ...(speed != null && { speed, distanceM: (p.distanceM ?? 0) + speed }),
       inZone: { power: addZoneSecond(p.inZone.power, zones.power, reading.power), hr: addZoneSecond(p.inZone.hr, zones.hr, reading.hr) },
       trace: [...p.trace, { t: p.t, seg, power: reading.power ?? null, hr: reading.hr ?? null, target }],
       byStep: addEffortSecond(p.byStep, where.step?.index, reading.power),
@@ -147,7 +153,7 @@ export default function useRide(workout, ftp, zones = {}, { weightKg = null } = 
     open, steps, length, where, seg, target, free, freeSteps: workout.free ?? [], running, done, trainerLost, noDevice, canErg, ergActive,
     ergProblem: mode !== 'free' && s.started && !done && !calibrating && trainer?.erg?.ok === false ? trainer.erg.reason : null,
     mode, modes, grade: s.grade, level: s.level, calibrating, feel,
-    speedKmh: mode === 'gradient' ? virtualSpeedKmh(live.power3s ?? live.power, s.grade, weightKg) : null,
+    speed: s.speed, distanceM: s.distanceM,
     coasting: running && !pedaling(live),
     record: s.record ?? null,
     t: s.t, started: s.started, paused: s.paused, bias: s.bias, ergOn: s.ergOn, stats: s.stats, inZone: s.inZone, byStep: s.byStep,

@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { Check, Download } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { clock } from '../../lib/ride/ride'
+import { useProfile } from '../../context/ProfileContext'
+import { distanceUnit, rideDistance, speedFromKmh, speedUnit } from '../../lib/units'
 import { RECORD, longEnough, rideToFit, samplesSummary } from '../../lib/ride/rideRecord'
 import { formatTss } from '../../lib/tss'
 import { canSaveRides, downloadFit, saveIndoorRide } from '../../services/indoorRideApi'
@@ -28,6 +30,7 @@ function Stat({ label, value, unit }) {
 export default function RideSummary({ workout, record, fuel, ftp, onClose }) {
   const { user } = useAuth()
   const userId = user?.id ?? null
+  const { profile: { units } } = useProfile()
   const samples = record?.samples ?? []
   const s = samplesSummary(samples, ftp)
   const [status, setStatus] = useState(() => (!longEnough(samples) ? 'short' : !canSaveRides(userId) ? 'local' : 'saving'))
@@ -52,6 +55,8 @@ export default function RideSummary({ workout, record, fuel, ftp, onClose }) {
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
           <Stat label="Time" value={clock(s.seconds)} />
+          <Stat label="Distance" value={s.distanceM == null ? null : rideDistance(s.distanceM, units)} unit={distanceUnit(units)} />
+          <Stat label="Avg speed" value={s.avgSpeed == null ? null : speedFromKmh(s.avgSpeed * 3.6, units).toFixed(1)} unit={speedUnit(units)} />
           <Stat label="Avg power" value={s.avgPower} unit="W" />
           <Stat label="Normalized power" value={s.np} unit="W" />
           <Stat label="TSS" value={s.seconds ? formatTss(s.tss, s.tssEstimated) : null} />

@@ -1095,6 +1095,11 @@ test.describe('signed in', () => {
     const power = view.getByText('Power · 3 s', { exact: true }).locator('..').locator('.data-value').first()
     await expect.poll(async () => parseInt(await power.innerText(), 10)).toBeGreaterThanOrEqual(watts)
     expect(parseInt(await power.innerText(), 10)).toBeLessThanOrEqual(watts + 10)
+    // Speed and distance worked out from the power (CIQ-273): both grow as the ride goes.
+    const stat = name => view.getByText(name, { exact: true }).locator('..').locator('dd')
+    await expect.poll(async () => parseFloat(await stat('Speed').innerText())).toBeGreaterThan(5)
+    await expect.poll(async () => parseFloat(await stat('Distance').innerText())).toBeGreaterThan(0)
+    await expect(stat('Avg speed')).toContainText(/(mph|km\/h)/)
 
     // A trainer that won't hand over control says so, and ERG picks up again once it does.
     await page.evaluate(() => window.__ciqBleSim.refuse(true))
@@ -1127,6 +1132,7 @@ test.describe('signed in', () => {
     await view.getByRole('button', { name: 'End ride' }).last().click()
     await expect(view.getByText('Ride done')).toBeVisible()
     await expect(view.getByText('Avg heart rate')).toBeVisible()
+    await expect(view.getByText('Distance', { exact: true })).toBeVisible()
     await expect(view.getByTestId('confetti')).toHaveCount(0) // under a minute
     await view.getByRole('button', { name: 'Close' }).click()
     await expect(view).toHaveCount(0)
@@ -1295,7 +1301,6 @@ test.describe('signed in', () => {
     await modes.getByRole('button', { name: 'Gradient' }).click()
     for (let i = 0; i < 4; i++) await view.getByRole('button', { name: 'Steeper' }).click()
     await expect(view.getByTitle('Gradient')).toContainText('+2.0%')
-    await expect(view.getByTitle('Gradient')).toContainText(/\d+(\.\d)? (mph|km\/h)/)
     await expect.poll(sim).toMatchObject({ mode: 'gradient', grade: 2 })
 
     await modes.getByRole('button', { name: 'Resistance' }).click()

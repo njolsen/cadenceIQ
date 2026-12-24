@@ -11,7 +11,7 @@ export const TRAINER = {
   LEVEL_MAX: 100,
   START_LEVEL: 30,     // where resistance starts
   LEVEL_RANGE: { min: 0, max: 25.4, step: 0.1 }, // FTMS levels when the trainer doesn't say its own
-  DEFAULT_KG: 75,      // rider weight for the speed when the profile has none
+  DEFAULT_KG: 75,      // rider weight for the speed (speed.js) when the profile has none
   BIKE_KG: 8,
   CRR: 0.004,          // rolling resistance on a smooth road (the trainer is sent the same, ftmsControl.js)
   CDA: 0.32,           // m², a rider on the hoods
@@ -49,24 +49,6 @@ export function trainerLevel(percent, range = TRAINER.LEVEL_RANGE) {
   const r = range ?? TRAINER.LEVEL_RANGE
   const level = r.min + (r.max - r.min) * clampLevel(percent) / 100
   return +clamp(snap(level, r.step || 0.1), 0, 25.4).toFixed(1)
-}
-
-// The speed a rider of riderKg (+ the bike) would go at this power on this gradient, in km/h:
-// P = v · (m g (sin θ + Crr cos θ) + ½ ρ CdA v²), solved for v. 0 at 0 W or when the slope wins.
-export function virtualSpeedKmh(power, gradePct, riderKg) {
-  if (!(power > 0)) return 0
-  const m = (riderKg > 0 ? riderKg : TRAINER.DEFAULT_KG) + TRAINER.BIKE_KG
-  const theta = Math.atan((Number(gradePct) || 0) / 100)
-  const slope = m * TRAINER.G * (Math.sin(theta) + TRAINER.CRR * Math.cos(theta))
-  const need = v => v * (slope + 0.5 * TRAINER.RHO * TRAINER.CDA * v * v)
-  let lo = 0, hi = 40 // m/s
-  if (need(hi) < power) return hi * 3.6
-  for (let i = 0; i < 60; i++) {
-    const mid = (lo + hi) / 2
-    if (need(mid) < power) lo = mid
-    else hi = mid
-  }
-  return +(lo * 3.6).toFixed(1)
 }
 
 // One second of power match: both devices' watts, kept only while both are pedaled.
