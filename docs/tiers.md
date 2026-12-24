@@ -97,7 +97,7 @@ built, the proposal is Base.
 The Overview was rebuilt (CIQ-234). The Free rows for the readiness score and for today's choices
 and the coach's take became **Your week at a glance** and **Today's call** (what the Overview does
 now), and the Base row for the morning's call worded by the AI coach was removed (owner,
-2026-12-23): the app no longer asks for it, so `/api/coach/story` is refused on every plan.
+2026-12-23); its route and code were removed in CIQ-264.
 
 ## AI allowances and models by tier (CIQ-160)
 
@@ -155,7 +155,7 @@ words say only what the app does today; a feature that isn't built stays `coming
 One check, two places, both reading `FEATURES` in `src/lib/tiers.js`:
 
 - **The server enforces it** (`server/tierGate.cjs`): `requireFeature(key)` sits in front of every
-  AI route (`/api/coach/ask` coachChat, `/api/coach/story` aiStory (in no tier since CIQ-258, so refused), `/api/coach/review`
+  AI route (`/api/coach/ask` coachChat, `/api/coach/review`
   weeklyReview, `/api/plan-ai/read` and `/build` aiPlans). It reads the rider's grants and
   `app_admins` with the service key; a tier without the feature gets 403 `{ code: 'tier', feature,
   needs }`, and a plan it can't read gets 503 (it never guesses Free or Peak). The overnight weekly

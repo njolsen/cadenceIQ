@@ -157,7 +157,8 @@ describe('the AI coach switch (CIQ-70)', () => {
   it('is off and $0 until the owner changes it, and checks what is saved', async () => {
     const got = await (await fetch(`${base}/coach`)).json()
     expect(got).toMatchObject({ enabled: false, dailyCap: 20, monthlyLimitUsd: 0, keySet: false, spentUsd: 0.33 })
-    expect(got.models).toMatchObject({ story: { model: 'claude-haiku-5-5', effort: 'low' }, chat: { model: 'claude-sonnet-5-5', effort: 'low' } })
+    expect(got.models).toMatchObject({ chat: { model: 'claude-sonnet-5-5', effort: 'low' } })
+    expect(got.models.story).toBeUndefined()
     expect(got.byJob.chat).toMatchObject({ calls: 1, costUsd: 0.125, cacheReadTokens: 900 })
     expect(got.byJob.story).toMatchObject({ calls: 1, costUsd: 0.2 })
     expect(got.byJob.review.calls).toBe(0)

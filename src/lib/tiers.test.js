@@ -113,7 +113,6 @@ describe('what each tier includes (CIQ-156)', () => {
     expect(limitFor('base', 'garage')).toBe(null)
     expect(limitFor('base', 'overview')).toBe(null)
     expect(includes('base', 'nonsense')).toBe(false)
-    expect(includes('peak', 'aiStory')).toBe(false) // removed with the old Overview (CIQ-258)
     expect(limitFor(undefined, 'coachChat')).toBe(3)
     expect(tierFor('nonsense')).toBe(null)
   })

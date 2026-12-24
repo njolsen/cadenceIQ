@@ -9,14 +9,12 @@
 const COACH_OFF = 'Coach is off'
 
 // The right model for each AI job (CIQ-151): each has its own setting, a default, and an effort
-// chosen on purpose. Short wording on a cheap fast model; chat on Sonnet at low effort (the tool
+// chosen on purpose. Chat on Sonnet at low effort (the tool
 // loop does the reading, the answer is short); reviews and plans need more thought, so medium.
-//   story:  the Overview's 'So today' and Coach's take (coachStory.cjs)
 //   chat:   the coach chat's tool loop (coach.cjs)
 //   review: the weekly review (coachReview.cjs)
 //   plan:   reading a plan file / building a plan (planAi.cjs); its rows are plan_read / plan_build
 const JOBS = {
-  story:  { env: 'STORY_MODEL',  model: 'claude-haiku-5-5',  effort: 'low' },
   chat:   { env: 'CHAT_MODEL',   model: 'claude-sonnet-5-5', effort: 'low' },
   // CIQ-153: every chat question starts here and is handed over to CHAT_MODEL when it needs it.
   chat_first: { env: 'CHAT_FIRST_MODEL', model: 'claude-haiku-5-5', effort: 'low' },
@@ -24,7 +22,8 @@ const JOBS = {
   plan:   { env: 'PLAN_MODEL',   model: 'claude-sonnet-5-5', effort: 'medium' },
 }
 // What coach_usage.job can hold (a plan is recorded by what it did; chat_first's calls are
-// part of the chat question they started).
+// part of the chat question they started). 'story' = the old Overview's AI wording (CIQ-71),
+// removed in CIQ-264; kept so this month's spend still reads older rows.
 const USAGE_JOBS = ['chat', 'story', 'review', 'plan_read', 'plan_build']
 // Why a chat question went to the bigger model (coach_usage.handover; null = the small one answered):
 //   asked: the small model called hand_over; long: a lookup over LONG_LOOKUP_DAYS, or the
@@ -35,7 +34,7 @@ const USAGE_TIERS = ['free', 'base', 'peak']
 
 // Peak's stronger models (CIQ-160, the owner's 2026-12-19 decision: 'stronger model, small model
 // first'): the chat's bigger model, the weekly review and plans run on Opus for Peak riders. The
-// chat still starts on CHAT_FIRST_MODEL, and the morning's wording stays on Haiku for everyone.
+// chat still starts on CHAT_FIRST_MODEL.
 // Free and Base use JOBS. Each has its own setting, like JOBS.
 const TIER_JOBS = {
   peak: {
