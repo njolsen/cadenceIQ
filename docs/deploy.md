@@ -576,8 +576,8 @@ limit; roughly 3–5 cents a review on Opus 5.5. The privacy update at switch-on
 saved reviews.
 
 **The Overview's wording (CIQ-71)** was removed with the old Overview (CIQ-264): no route, no
-`STORY_MODEL`. Days saved before keep their `schedule_days.ai_story` value, which the app no
-longer reads. If `STORY_MODEL` is set on Vercel it does nothing and can be deleted.
+`STORY_MODEL`, and its `schedule_days.ai_story` column was dropped in CIQ-274. If `STORY_MODEL`
+is set on Vercel it does nothing and can be deleted.
 
 ## Free-tier limits to watch
 Hobby includes about 1 million function invocations a month and up to 300 s per request.
