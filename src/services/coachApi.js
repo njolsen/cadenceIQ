@@ -22,19 +22,6 @@ export async function loadCoachStatus() {
   }
 }
 
-// CIQ-71: the coach's wording for a logged day → { today, take, why, facts } or null (off,
-// a limit, a failure: the Overview keeps the rules wording). facts: aiStory.js storyFacts().
-export async function requestStory(date, facts) {
-  try {
-    const res = await apiFetch('/api/coach/story', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date, facts }) })
-    if (!res.ok) return null
-    const json = await res.json()
-    return json.story?.today ? json.story : null
-  } catch {
-    return null
-  }
-}
-
 // CIQ-72: the chat. The conversation is saved by the server; the rider reads and clears their
 // own (RLS). → [{ id, at, role: 'rider' | 'coach', body, seen, stopped }], oldest first, the
 // last 100. Local-only mode has no saved conversation.

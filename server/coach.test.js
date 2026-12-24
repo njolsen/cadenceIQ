@@ -211,9 +211,10 @@ describe('spending guards', () => {
 
   it('has a model and an effort for each job (CIQ-151)', () => {
     expect(Object.fromEntries(Object.keys(JOBS).map(j => [j, [jobModel(j, {}), JOBS[j].effort]]))).toEqual({
-      story: ['claude-haiku-5-5', 'low'], chat: ['claude-sonnet-5-5', 'low'], chat_first: ['claude-haiku-5-5', 'low'], review: ['claude-sonnet-5-5', 'medium'], plan: ['claude-sonnet-5-5', 'medium'],
+      chat: ['claude-sonnet-5-5', 'low'], chat_first: ['claude-haiku-5-5', 'low'], review: ['claude-sonnet-5-5', 'medium'], plan: ['claude-sonnet-5-5', 'medium'],
     })
-    expect(jobModel('story', { STORY_MODEL: 'claude-sonnet-5-5' })).toBe('claude-sonnet-5-5')
+    expect(jobModel('review', { REVIEW_MODEL: 'claude-opus-5-5' })).toBe('claude-opus-5-5')
+    expect(JOBS.story).toBeUndefined() // the old Overview's AI wording is gone (CIQ-264)
     expect(jobModel('chat', { COACH_MODEL: 'claude-opus-5-5' })).toBe('claude-sonnet-5-5') // the old one setting is gone
     for (const j of Object.keys(JOBS)) expect(costUsd(jobModel(j, {}), usage(1, 1))).toBeGreaterThan(0) // every default has a price
   })
@@ -585,7 +586,6 @@ describe('allowances and models by tier (CIQ-160)', () => {
     expect(jobModel('chat', {}, 'peak')).toBe('claude-opus-5-5')
     expect(jobModel('review', {}, 'peak')).toBe('claude-opus-5-5')
     expect(jobModel('plan', {}, 'peak')).toBe('claude-opus-5-5')
-    expect(jobModel('story', {}, 'peak')).toBe('claude-haiku-5-5') // the morning's wording stays small
     expect(jobModel('chat_first', {}, 'peak')).toBe('claude-haiku-5-5') // small model first, still
     expect(jobModel('chat', {}, 'base')).toBe('claude-sonnet-5-5')
     expect(jobModel('chat', { PEAK_CHAT_MODEL: 'claude-sonnet-5-5' }, 'peak')).toBe('claude-sonnet-5-5')

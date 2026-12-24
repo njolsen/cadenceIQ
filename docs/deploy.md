@@ -54,7 +54,6 @@ Supabase key with that prefix is the publishable one.
 | `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile widget's **secret key** (see "Sign-up from the landing page") | API only: checks the robot test; without it sign-up stays closed |
 | `VITE_TURNSTILE_SITE_KEY` | the same widget's **site key** | browser (build time): shows the robot test |
 | `ANTHROPIC_API_KEY` | leave unset until the owner approves AI spending (CIQ-75; see "The AI coach") | API only, **Sensitive**: the coach's key to Claude. Never a `VITE_` variable |
-| `STORY_MODEL` | optional, default `claude-haiku-5-5` (low effort) | API: the Overview's wording (CIQ-71, CIQ-151) |
 | `CHAT_MODEL` | optional, default `claude-sonnet-5-5` (low effort) | API: the coach chat's bigger model, for questions handed over (CIQ-72, CIQ-151, CIQ-153) |
 | `CHAT_FIRST_MODEL` | optional, default `claude-haiku-5-5` (low effort) | API: where every chat question starts (CIQ-153); it hands over to `CHAT_MODEL` for long stretches of data, plan changes, race strategy or when it asks to. The same as `CHAT_MODEL` = one model |
 | `REVIEW_MODEL` | optional, default `claude-sonnet-5-5` (medium effort) | API: the weekly review (CIQ-74, CIQ-151) |
@@ -576,15 +575,9 @@ asks Claude once and saves the review in `coach_reviews`, one per rider per week
 limit; roughly 3–5 cents a review on Opus 5.5. The privacy update at switch-on should mention
 saved reviews.
 
-**The Overview's wording (CIQ-71)** uses the same switch, caps and log (`server/coachStory.cjs`,
-`POST /api/coach/story`, `STORY_MODEL`): once today is logged, Claude rewrites 'So today' and the
-Coach's take from the facts the rules already show that don't come from rides (today's call, the
-body's reasons, the planned session, the free window, a race within 2 weeks, the coach's
-sentence). Lines built from rides (form, yesterday's ride, the week's TSS) keep the rules wording,
-so Strava data never reaches Claude. The story is saved on the day (`schedule_days.ai_story`)
-with the facts it came from: a reload reads it; changed facts (re-logging, a pick) write it again,
-within the daily cap. Roughly 2–3 cents a story on Opus 5.5. Off, at a limit or on a failure, the
-Overview shows the rules wording; the AI's words are tagged "AI coach".
+**The Overview's wording (CIQ-71)** was removed with the old Overview (CIQ-264): no route, no
+`STORY_MODEL`. Days saved before keep their `schedule_days.ai_story` value, which the app no
+longer reads. If `STORY_MODEL` is set on Vercel it does nothing and can be deleted.
 
 ## Free-tier limits to watch
 Hobby includes about 1 million function invocations a month and up to 300 s per request.
