@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest'
+import { canRenew, daysLeft, dealError, dealLine, dealRow, emptyDeal, filterDeals, ITEM_TYPES, ownState, percentOff, postedAgo, safeLink } from './deals'
+
+const NOW = Date.parse('2026-12-24T12:00:00Z')
+const at = days => new Date(NOW + days * 86400000).toISOString()
+
+describe('safeLink', () => {
+  it('keeps https links and shows the host without www', () => {
+    expect(safeLink(' https://www.shop.example/wheels?id=4 ')).toEqual({ href: 'https://www.shop.example/wheels?id=4', host: 'shop.example' })
+  })
+  it('refuses anything that is not a plain https link', () => {
+    for (const bad of ['http://shop.example', 'javascript:alert(1)', 'data:text/html,x', 'https://me:pw@shop.example',
+      'https://me@shop.example/x', 'shop.example', 'https://localhost/x', 'https://10.0.0.1/x', 'https://[::1]/x',
+      'https://shop.example/a b', '', 'https://' + 'a'.repeat(500) + '.com']) {
+      expect(safeLink(bad), bad).toBeNull()
+    }
+  })
+})
+
+describe('dealRow', () => {
+  const link = { ...emptyDeal('link'), title: 'Carbon wheels 40% off', url: 'https://shop.example/w', price: '899', wasPrice: '1,499' }
+  it('turns a link deal into its row', () => {
+    expect(dealRow(link)).toEqual({ row: {
+      kind: 'link', title: 'Carbon wheels 40% off', item_type: 'Wheels', brand: null, price: 899, note: null,
+      audience: 'friends', url: 'https://shop.example/w', was_price: 1499, condition: null, area: null,
+    } })
+  })
+  it('needs a safe link for a deal found online', () => {
+    expect(dealRow({ ...link, url: 'http://shop.example' }).error).toMatch(/https/)
+    expect(dealRow({ ...link, url: '' }).error).toMatch(/link/)
+  })
+  it('checks prices', () => {
+    expect(dealRow({ ...link, price: 'cheap' }).error).toMatch(/dollars/)
+    expect(dealRow({ ...link, wasPrice: '800' }).error).toMatch(/more than/)
+    expect(dealRow({ ...link, price: '', wasPrice: '' }).row.price).toBeNull()
+  })
+  it('turns a listing into its row, with condition and area and no usual price', () => {
+    const listing = { ...emptyDeal('listing'), title: 'My old Tarmac, 54 cm', price: '$1800', area: ' Boulder, CO ', audience: 'everyone', wasPrice: '3000' }
+    expect(dealRow(listing).row).toMatchObject({ kind: 'listing', item_type: 'Bike', price: 1800, condition: 'good', area: 'Boulder, CO', was_price: null, url: null, audience: 'everyone' })
+    expect(dealRow({ ...listing, condition: '' }).error).toMatch(/condition/)
+    expect(dealRow({ ...listing, url: 'ftp://x' }).error).toMatch(/https/)
+  })
+  it('needs a title, a known type and audience', () => {
+    expect(dealRow({ ...link, title: '  ' }).error).toMatch(/title/)
+    expect(dealRow({ ...link, itemType: 'Car' }).error).toMatch(/what it is/)
+    expect(dealRow({ ...link, audience: 'world' }).error).toMatch(/who sees/)
+    expect(ITEM_TYPES[0]).toBe('Bike')
+  })
+})
+
+describe('cards', () => {
+  const deal = { id: 'a', userId: 'me', kind: 'link', title: 'x', itemType: 'Wheels', brand: 'Zipp', price: 900, wasPrice: 1500, status: 'active', createdAt: at(-1), expiresAt: at(29) }
+  it('works out percent off and the detail line', () => {
+    expect(percentOff(deal)).toBe(40)
+    expect(percentOff({ ...deal, wasPrice: null })).toBeNull()
+    expect(dealLine({ ...deal, kind: 'listing', condition: 'like_new', area: 'Boulder' })).toBe('Wheels · Zipp · Like new · Boulder')
+  })
+  it('counts the days left and offers Renew in the last week', () => {
+    expect(daysLeft(deal, NOW)).toBe(29)
+    expect(canRenew(deal, NOW)).toBe(false)
+    expect(canRenew({ ...deal, expiresAt: at(5) }, NOW)).toBe(true)
+    expect(canRenew({ ...deal, expiresAt: at(5), status: 'sold' }, NOW)).toBe(false)
+    expect(ownState({ ...deal, expiresAt: at(-1) }, NOW)).toMatch(/Ended/)
+    expect(ownState({ ...deal, status: 'sold' }, NOW)).toMatch(/Sold/)
+    expect(ownState({ ...deal, expiresAt: at(0.5) }, NOW)).toBe('Leaves the list today')
+  })
+  it('filters by kind, type and mine, newest first, own ended deals only under Mine', () => {
+    const deals = [
+      deal,
+      { ...deal, id: 'b', userId: 'them', kind: 'listing', itemType: 'Bike', createdAt: at(0) },
+      { ...deal, id: 'c', userId: 'me', status: 'sold', createdAt: at(-2) },
+    ]
+    expect(filterDeals(deals, {}, 'me').map(d => d.id)).toEqual(['b', 'a'])
+    expect(filterDeals(deals, { filter: 'listing' }, 'me').map(d => d.id)).toEqual(['b'])
+    expect(filterDeals(deals, { itemType: 'Wheels' }, 'me').map(d => d.id)).toEqual(['a'])
+    expect(filterDeals(deals, { filter: 'mine' }, 'me').map(d => d.id)).toEqual(['a', 'c'])
+  })
+  it('says how long ago it was posted', () => {
+    expect(postedAgo(at(-0.5 / 24), NOW)).toBe('30m ago')
+    expect(postedAgo(at(-25), NOW)).toBe('25d ago')
+  })
+  it('says the posting limit in words', () => {
+    expect(dealError({ message: 'deal_limit', hint: 'At most 10 deals a day' }, 'x')).toBe('At most 10 deals a day. Try again later.')
+    expect(dealError({ message: 'other' }, 'Couldn’t post')).toBe('Couldn’t post')
+  })
+})

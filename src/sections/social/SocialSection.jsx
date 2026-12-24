@@ -9,6 +9,7 @@ import RidePage from './RidePage'
 import ProfileTab from './ProfileTab'
 import ScoreboardTab from './ScoreboardTab'
 import FriendsTab from './FriendsTab'
+import DealsTab from './deals/DealsTab'
 import SocialEmpty from './SocialEmpty'
 import { Users } from 'lucide-react'
 import useFriends from './useFriends'
@@ -19,14 +20,15 @@ import { friendCodeFromSearch, splitFriends } from './friends'
 // Social (CIQ-55): the feed of groups' and friends' rides (CIQ-125) and group events (CIQ-194), friends (CIQ-253), groups, their events, the group-ride scoreboard (CIQ-249) and shared race
 // plans, and the rider's own profile. Riders see each other only as friends or inside a group, and only first
 // name, last initial, photo, events, answers, races they chose to share and the rides they chose to
-// share, with what they chose to show (CIQ-125). No health data unless they turn heart rate on.
-const TABS = ['Feed', 'Friends', 'Groups', 'Events', 'Scoreboard', 'My profile']
+// share, with what they chose to show (CIQ-125). Deals (CIQ-275) can also go to every signed-in rider. No health data unless they turn heart rate on.
+const TABS = ['Feed', 'Friends', 'Groups', 'Events', 'Deals', 'Scoreboard', 'My profile']
 // The header's line for each tab (CIQ-260): what the tab is, in one sentence.
 const TAB_HINTS = {
   Feed: 'Rides from you, your groups and your friends.',
   Friends: 'People you ride with, outside a group.',
   Groups: 'Your club, team or crew: its rides, members and shared races.',
   Events: 'Races and rides coming up, from your friends and groups.',
+  Deals: 'Good prices your friends found, and bikes and parts riders are selling.',
   Scoreboard: 'Points from group rides, for riders who turned it on.',
   'My profile': 'Your races, results and best rides.',
 }
@@ -78,6 +80,7 @@ export default function SocialSection() {
           : tab === 'Friends' ? <FriendsTab userId={userId} friends={friends} inviteCode={friendCode} onInviteDone={() => setFriendCode(null)} />
           : tab === 'Feed' ? <FeedTab userId={userId} groups={groups} onOpenGroups={() => setTab('Groups')} onOpenFriends={() => setTab('Friends')} />
           : tab === 'Groups' ? <GroupsTab userId={userId} groups={groups} joinCode={joinCode} friends={friends} />
+          : tab === 'Deals' ? <DealsTab userId={userId} onOpenFriends={() => setTab('Friends')} />
           : tab === 'Scoreboard' ? <ScoreboardTab userId={userId} groups={groups} onOpenGroups={() => setTab('Groups')} />
           : <EventsTab userId={userId} groups={groups} />}
         </>
