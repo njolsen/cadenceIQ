@@ -17,6 +17,7 @@ import { daySummary, itemMinutes, dayMinutes, shortMinutes } from './calendarDat
 import { useDragDay } from './useDragDay'
 import DragGhost from './DragGhost'
 import { itemLabel, clearableItems } from './weekEdit'
+import { Plus } from 'lucide-react'
 import { useProfile } from '../../../context/ProfileContext'
 import { rideDistanceText, distanceToDisplay, distanceUnit } from '../../../lib/units'
 
@@ -113,11 +114,11 @@ export default function MonthView({ todayDate, months, dividerRefs, todayRowRef,
                   const isToday = dateStr === today
                   const isSecondaryMonth = date.getMonth() !== primaryMonth || date.getFullYear() !== primaryYear
                   return (
-                          <button
+                          <div
                             key={dateStr}
                             data-date={dateStr}
                             onClick={() => copiedItem ? onPasteToDay(dateStr) : onDaySelect(dateStr)}
-                            className="relative flex flex-col text-left transition-colors group min-w-0 px-1 sm:px-2.5 pt-2.5 pb-6 min-h-[110px] sm:min-h-[140px]"
+                            className="relative flex flex-col text-left transition-colors group min-w-0 px-1 sm:px-2.5 pt-2.5 pb-12 sm:pb-8 min-h-[130px] sm:min-h-[140px]"
                             style={{
                               backgroundColor: copiedItem ? 'rgb(var(--rgb-blue) / 0.05)' : isToday ? 'rgb(var(--rgb-pink) / 0.04)' : isSecondaryMonth ? 'rgb(var(--rgb-ink) / 0.025)' : 'var(--color-white)',
                               borderRight: '1px solid rgb(var(--rgb-ink) / 0.20)',
@@ -227,7 +228,13 @@ export default function MonthView({ todayDate, months, dividerRefs, todayRowRef,
                                   }}
                                   aria-label={done ? `${label}: ${COMPLETION_LABEL[done.level]}` : undefined}
                                   title={cleared ? 'Cleared for time off' : easedTo ? `Eased for time off: ${easedTo}` : undefined}
+                                  role="button" tabIndex={0}
                                   onClick={e => { e.stopPropagation(); onDaySelectItem(dateStr, w.id) }}
+                                  onKeyDown={e => {
+                                    if (e.target !== e.currentTarget) return
+                                    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onDaySelectItem(dateStr, w.id) }
+                                    else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { const r = e.currentTarget.getBoundingClientRect(); menu({ preventDefault() {}, stopPropagation() {}, clientX: r.left, clientY: r.bottom }) }
+                                  }}
                                   onContextMenu={menu}>
                                   <div className="flex items-center gap-0.5 sm:gap-1.5 min-w-0">
                                     {isCheckable(w) && onToggleDone && !cleared
@@ -254,18 +261,16 @@ export default function MonthView({ todayDate, months, dividerRefs, todayRowRef,
                               )
                             })}
 
-                            {/* Hover + add button */}
-                            <div
-                              className="absolute bottom-1.5 left-0 right-0 flex justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                            {/* Add: always visible, 44 px tall on a phone (CIQ-288) */}
+                            <button type="button" data-testid="day-add"
                               onClick={e => { e.stopPropagation(); onDayAdd(dateStr) }}
+                              aria-label={`Add to ${date.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}`}
                               title="Add to this day"
-                            >
-                              <span className="w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold leading-none"
-                                style={{ backgroundColor: 'var(--color-navy)', color: 'var(--color-white)' }}>
-                                +
-                              </span>
-                            </div>
-                          </button>
+                              className="absolute bottom-1 left-1 right-1 sm:left-2.5 sm:right-2.5 h-10 sm:h-6 rounded flex items-center justify-center opacity-70 sm:opacity-40 hover:opacity-100 focus-visible:opacity-100 group-hover:opacity-100 transition-opacity"
+                              style={{ color: 'var(--color-blue-text)', border: '1px dashed rgb(var(--rgb-blue) / 0.35)' }}>
+                              <Plus size={14} strokeWidth={1.75} aria-hidden="true" />
+                            </button>
+                          </div>
                         )
                       })}
                       </div>

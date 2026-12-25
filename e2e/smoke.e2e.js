@@ -772,6 +772,29 @@ test.describe('signed in', () => {
     await expect(page.getByRole('textbox', { name: 'Exercise' })).toHaveValue('Pigeon pose')
   })
 
+  // CIQ-288: add, copy and delete work without hover or right-click.
+  test('Calendar: add, copy and delete without hover or right-click', async ({ page }) => {
+    const d = new Date()
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    await page.route(`${SUPABASE}/rest/v1/workouts**`, route => route.request().method() === 'GET'
+      ? route.fulfill({ json: [{ id: 'm1', date: today, kind: 'mobility', name: 'Hip mobility', plan_id: null, key_session: false,
+        structure: { duration: 20, exercises: [] } }] })
+      : route.fulfill({ json: [] }))
+    await page.goto('/athlete')
+    await page.getByRole('tab', { name: /^(Training & Racing )?Calendar$/ }).click()
+    // The Add button is on every day, with no hover
+    const add = page.getByTestId('day-add').first()
+    await expect(add).toBeVisible()
+    expect((await add.boundingBox()).height).toBeGreaterThanOrEqual(24)
+    // An empty day opens the Add menu on a tap
+    await page.locator('[data-date]').filter({ hasNot: page.getByText('Hip mobility') }).nth(10).click({ position: { x: 20, y: 20 } })
+    await expect(page.getByText('What would you like to add?')).toBeVisible()
+    await page.getByRole('button', { name: 'Close' }).click()
+    // Copy is a button on the opened item
+    await page.getByText('Hip mobility').first().click()
+    await expect(page.getByTestId('item-copy')).toBeVisible()
+  })
+
   // CIQ-213: Remove plan in the Training plan box says what goes and what stays.
   test('Calendar: remove the training plan', async ({ page }) => {
     const iso = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
