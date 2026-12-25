@@ -14,8 +14,8 @@ export default function RideFitDownload({ act }) {
   const [state, setState] = useState('idle')
   const ftp = profile.ftp > 0 ? profile.ftp : null
   const fitFile = async () => {
-    const { startMs, samples } = await loadRideSamples(act.samples_path)
-    return rideToFit({ startMs, samples, ftp })
+    const { samples } = await loadRideSamples(act.samples_path)
+    return rideToFit({ samples, ftp })
   }
   const download = async () => {
     setState('loading')

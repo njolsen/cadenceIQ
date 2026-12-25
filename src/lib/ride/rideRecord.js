@@ -11,7 +11,8 @@ import { INVALID, T, fitFile, fitTime } from '../fit/fitEncode.js'
 //   m/s worked out from power, speed.js, since CIQ-273).
 //   steps = the workout's steps ridden ([{ dur: s, v: share of FTP }], CIQ-201), kept with them.
 //   A free ride's laps (CIQ-228) are its steps, with v 0.
-//   The summary goes to `activities` (source 'cadenceiq', external_id = the start in ms);
+//   The summary goes to `activities` (source 'cadenceiq', external_id = when Start ride was pressed,
+//   in ms; start_time = the first second pedaled);
 //   the samples go, gzipped, to the private bucket `ride-samples` (services/indoorRideApi.js).
 
 export const RECORD = {
@@ -99,6 +100,9 @@ function trainerRecord(t) {
 
 export function rideActivity({ workout, startMs, endMs, samples, ftp, devices, fuel, trainer }) {
   const s = samplesSummary(samples, ftp)
+  // The ride starts at the first second pedaled, not at the tap on Start ride: the clock waits
+  // for pedaling, and every other copy of the ride (Strava, a head unit) starts there too.
+  const firstMs = samples[0]?.t ?? startMs
   return {
     source: SOURCE,
     external_id: String(startMs),
@@ -106,10 +110,10 @@ export function rideActivity({ workout, startMs, endMs, samples, ftp, devices, f
     sport: 'cycling',
     sport_type: 'ride',
     trainer: true,
-    date: toIsoDate(new Date(startMs)),
-    start_time: new Date(startMs).toISOString(),
+    date: toIsoDate(new Date(firstMs)),
+    start_time: new Date(firstMs).toISOString(),
     moving_time_s: s.seconds,
-    elapsed_time_s: Math.max(s.seconds, Math.round((endMs - startMs) / 1000)),
+    elapsed_time_s: Math.max(s.seconds, Math.round((endMs - firstMs) / 1000)),
     distance_m: s.distanceM,
     avg_power: s.avgPower,
     normalized_power: s.np,
@@ -139,10 +143,10 @@ const or = (v, invalid) => (Number.isFinite(v) ? v : invalid)
 
 // The ride as a standard FIT activity file, to upload to Strava, Garmin Connect, TrainingPeaks…
 // One record per second ridden, one lap, one session (indoor cycling).
-export function rideToFit({ startMs, samples, ftp }) {
+export function rideToFit({ samples, ftp }) {
   if (!samples?.length) throw new Error('Nothing was recorded')
   const s = samplesSummary(samples, ftp)
-  const start = fitTime(startMs)
+  const start = fitTime(samples[0].t) // the first second pedaled
   const end = fitTime(samples[samples.length - 1].t)
   const elapsedMs = Math.max(0, end - start) * 1000
   const timerMs = s.seconds * 1000

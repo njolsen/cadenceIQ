@@ -7,7 +7,7 @@ export const BIKE_COLUMNS = 'id, name, category, purchased_on, base_distance_m, 
 export const COMP_COLUMNS = 'id, bike_id, name, installed_on, installed_with_bike, base_distance_m, limit_m, note'
 // Saved bike rides: cycling, or naming a Strava bike or a picked bike (CIQ-118).
 export const RIDE_COLUMNS = 'source, external_id, bike_id, gear_external_id, date, start_time, distance_m, sport, sport_type, ' +
-  'trainer, moving_time_s, elevation_gain_m, avg_power, normalized_power, avg_hr'
+  'trainer, moving_time_s, elevation_gain_m, avg_power, normalized_power, avg_hr, strava_id:raw->strava->>activityId'
 export const RIDE_FILTER = 'sport.eq.cycling,gear_external_id.not.is.null,bike_id.not.is.null'
 
 export const toM = mi => Math.round((Number(mi) || 0) * M_PER_MI * 10) / 10

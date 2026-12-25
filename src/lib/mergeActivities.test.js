@@ -141,3 +141,21 @@ describe('routes (CIQ-247)', () => {
     expect(merged.route).toBe('abc')
   })
 })
+
+describe('a CadenceIQ ride and its Strava copy (CIQ-208)', () => {
+  const at = (start_time, moving_time_s) => ({ start_time, date: '2026-12-24', moving_time_s, sport: 'cycling', trainer: true })
+  // Start was pressed 27 minutes before the first pedal stroke, where Strava's copy starts.
+  const ciq = { ...at('2026-12-24T16:26:28Z', 10800), id: 'cadenceiq_1', source: 'cadenceiq', strava_id: '99', est_tss: 129 }
+  const strava = { ...at('2026-12-24T16:53:48Z', 12268), id: 'strava_99', source: 'strava', est_tss: 143, distance_mi: 65.8 }
+  const whoop = { ...at('2026-12-24T16:53:48Z', 12268), id: 'whoop_w', source: 'whoop', calories: 2966, strain: 17 }
+
+  it('is one ride however far apart the start times are, and the other copies join it', () => {
+    const merged = mergeActivities([ciq, whoop, strava])
+    expect(merged).toHaveLength(1)
+    expect(merged[0]).toMatchObject({ id: 'cadenceiq_1', est_tss: 129, distance_mi: 65.8, calories: 2966 })
+    expect(merged[0].merged_ids).toEqual(['strava_99', 'whoop_w'])
+  })
+  it('leaves another Strava ride alone', () => {
+    expect(mergeActivities([ciq, { ...strava, id: 'strava_100' }])).toHaveLength(2)
+  })
+})

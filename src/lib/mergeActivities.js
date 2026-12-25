@@ -4,7 +4,9 @@
 // becomes one activity, so its training load is counted once everywhere.
 //
 // Two activities are the same ride when they come from different sources, start
-// within START_WINDOW of each other and overlap for most of the longer one.
+// within START_WINDOW of each other and overlap for most of the longer one. A CadenceIQ
+// ride and the Strava activity made from it (`strava_id`, CIQ-208) are the same ride
+// whatever their times say.
 // Activities without a start time are never merged. Two activities from the same
 // source are never merged: those are separate rides.
 //
@@ -62,6 +64,9 @@ export function sameRide(a, b) {
   return overlap / longer >= MIN_OVERLAP
 }
 
+// Is `b` the Strava activity CadenceIQ made by sending ride `a` there (CIQ-208)?
+const sentAs = (a, b) => a.source === 'cadenceiq' && !!a.strava_id && b.source === 'strava' && b.id === `strava_${a.strava_id}`
+
 function rank(order, act) {
   const i = order.indexOf(act.source)
   return i === -1 ? order.length : i
@@ -116,8 +121,14 @@ export function mergeActivities(activities) {
   const timed   = activities.filter(a => interval(a)).sort((a, b) => interval(a).start - interval(b).start)
   const untimed = activities.filter(a => !interval(a))
 
+  // Rides sent to Strava are paired first, so another copy can match either half.
   const groups = []
   for (const act of timed) {
+    const copy = timed.find(b => sentAs(act, b))
+    if (copy) groups.push([act, copy])
+  }
+  const paired = new Set(groups.flat())
+  for (const act of timed.filter(a => !paired.has(a))) {
     const group = groups.find(g => !g.some(m => m.source === act.source) && g.some(m => sameRide(m, act)))
     if (group) group.push(act)
     else groups.push([act])
