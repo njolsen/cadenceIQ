@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Plus, ShoppingBag } from 'lucide-react'
 import { addPart, loadParts } from '../../../services/partsApi'
-import { addDeal, loadDeals, markSold, removeDeal, renewDeal, updateDeal } from '../../../services/dealsApi'
+import { addDeal, loadDeals, loadMyReports, markSold, removeDeal, renewDeal, reportDeal, updateDeal } from '../../../services/dealsApi'
+import { blockRider } from '../../../services/friendsApi'
+import { memberName } from '../groups'
 import SocialEmpty from '../SocialEmpty'
 import DealCard from './DealCard'
 import DealForm from './DealForm'
@@ -24,6 +26,14 @@ export default function DealsTab({ userId, onOpenFriends }) {
   useEffect(() => {
     let current = true
     loadParts(userId).then(d => { if (current) setParts(d.parts) }).catch(() => {})
+    return () => { current = false }
+  }, [userId])
+
+  // Deals this rider has reported (CIQ-277), so the card says so; unreadable = none shown.
+  const [reported, setReported] = useState(() => new Set())
+  useEffect(() => {
+    let current = true
+    loadMyReports().then(r => { if (current) setReported(r) }).catch(() => {})
     return () => { current = false }
   }, [userId])
 
@@ -64,6 +74,16 @@ export default function DealsTab({ userId, onOpenFriends }) {
     finally { setBusy(null) }
   }
 
+  async function report(deal, reason, note) {
+    await reportDeal(deal.id, reason, note)
+    setReported(r => new Set([...r, deal.id]))
+  }
+
+  // Blocking hides each other's deals, groups' shared rides and friend requests both ways.
+  const block = (deal, rider) => act(deal, () => blockRider(deal.userId),
+    `Block ${memberName(rider)}? You won’t see each other’s deals, and any friendship between you ends. You can unblock them in Friends.`)
+
+  const removedMine = data.deals.filter(d => d.userId === userId && d.removedAt).length
   const shown = filterDeals(data.deals, { filter, itemType }, userId)
   const newButtons = !editing?.kind && (
     <>
@@ -107,6 +127,13 @@ export default function DealsTab({ userId, onOpenFriends }) {
           {newButtons}
         </div>
       )}
+      {removedMine > 0 && filter !== 'mine' && (
+        <p className="text-xs rounded px-3 py-2" role="note" data-testid="deals-removed-note"
+          style={{ color: 'var(--color-bad-text)', backgroundColor: 'rgb(var(--rgb-bad) / 0.08)' }}>
+          CadenceIQ removed {removedMine === 1 ? 'one of your posts' : `${removedMine} of your posts`}.{' '}
+          <button type="button" className="underline font-medium" onClick={() => setFilter('mine')}>See why in Mine</button>
+        </p>
+      )}
       {actionError && <p className="text-xs" role="alert" style={{ color: 'var(--color-bad-text)' }}>{actionError}</p>}
       {data.deals.length > 0 && !shown.length && (
         <p className="text-sm" style={{ color: 'var(--color-text-muted)' }} data-testid="deals-none">Nothing here for that filter.</p>
@@ -118,7 +145,8 @@ export default function DealsTab({ userId, onOpenFriends }) {
         </div>
       ) : (
         <DealCard key={deal.id} deal={deal} rider={data.riders[deal.userId]} mine={deal.userId === userId} now={now} busy={busy === deal.id}
-          saved={onWishlist(parts, deal)} onWishlist={() => saveToWishlist(deal)}
+          saved={onWishlist(parts, deal)} onWishlist={() => saveToWishlist(deal)} reported={reported.has(deal.id)}
+          onReport={(reason, note) => report(deal, reason, note)} onBlock={() => block(deal, data.riders[deal.userId])}
           onEdit={() => setEditing(deal.id)}
           onSold={() => act(deal, () => markSold(deal.id, deal.status !== 'sold'))}
           onRenew={() => act(deal, () => renewDeal(deal.id))}
