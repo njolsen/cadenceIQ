@@ -66,6 +66,7 @@ export default function AthleteSection() {
   const todayLoads = useRef(0)
   const daySaves  = useRef(Promise.resolve())
   const [workouts, setWorkouts]         = useState({}) // planned bike / gym / plan items by date
+  const [workoutsLoaded, setWorkoutsLoaded] = useState(false)
   const [trainingPlan, setTrainingPlan] = useState(undefined) // the active training plan (CIQ-85) | null (none) | undefined (loading)
   const [showPlanGuide, setShowPlanGuide] = useState(false)
   const [showPlanUpload, setShowPlanUpload] = useState(false)
@@ -129,7 +130,7 @@ export default function AthleteSection() {
       .then(data => { if (current) { setSeasonData(data); setSeasonLoaded(true) } })
       .catch(err => { if (current) setDataError(err.message) })
     loadWorkouts(userId)
-      .then(data => { if (current) { setWorkouts(data.workouts); setLegacyEvents(data.legacyEvents) } })
+      .then(data => { if (current) { setWorkouts(data.workouts); setLegacyEvents(data.legacyEvents); setWorkoutsLoaded(true) } })
       .catch(err => { if (current) setDataError(err.message) })
     loadActivePlan(userId)
       .then(plan => { if (current) { setTrainingPlan(plan); openPlanStart(plan) } })
@@ -201,6 +202,9 @@ export default function AthleteSection() {
   const rideLoads = useMemo(() => Object.entries(activityByDate).flatMap(([date, rides]) => rides.map(r => ({ date, est_tss: r.est_tss }))), [activityByDate])
   const usual = useMemo(() => usualWeek(rideLoads, todayDate), [rideLoads, todayDate])
   // Today's fitness, for the target CTL and its path (CIQ-184); null until the rides are in.
+  // Nothing to draw yet (CIQ-293): everything loaded, and no plan, no rides, no races and no sessions.
+  const calendarEmpty = ['ready', 'saved'].includes(ridesStatus) && seasonLoaded && workoutsLoaded && trainingPlan === null
+    && Object.values(activityByDate).every(rides => !rides.length) && (seasonData.races ?? []).length === 0 && Object.values(workouts).every(items => !items.length)
   const todayCtl = useMemo(() => (['ready', 'saved'].includes(ridesStatus) ? pmcSeries(rideLoads, todayDate).at(-1)?.ctl ?? null : null), [ridesStatus, rideLoads, todayDate])
   // Race-day form for each upcoming race (CIQ-37), from today's fitness and the planned load.
   // The plan around time off (CIQ-182): what every screen reads as planned (the calendar shows the
@@ -432,6 +436,7 @@ export default function AthleteSection() {
             booked={calendars.booked}
             onActivitySelect={day => setActivityModal(day)}
             onActivitiesChanged={refreshActivities}
+            empty={calendarEmpty}
           />
         </div>
         {showSeasonDateModal && (

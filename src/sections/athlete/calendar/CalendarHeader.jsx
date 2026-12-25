@@ -79,7 +79,7 @@ export default function CalendarHeader({ seasonData, plan, forecasts, trainingPl
             {offerNext && <button onClick={offerNext} className="font-semibold" style={link}>Set up next season</button>}
           </span>
         ) : (
-          <button onClick={onOpenSeason} className="font-semibold" style={link}>Set up your season</button>
+          <button onClick={onOpenSeason} className="btn-ghost border-thin text-[13px] px-3 py-1 font-semibold" style={link}>Set up your season</button>
         )}
         {doneTss != null && (
           <span style={muted} title={target?.source === 'plan' ? 'Training stress this week so far, against your plan\'s target' : 'Training stress this week so far, against the season plan\'s target'}>

@@ -867,9 +867,14 @@ test.describe('signed in', () => {
     await page.route(`${SUPABASE}/rest/v1/workouts**`, route => route.request().method() === 'GET' ? route.fulfill({ json: [] }) : route.fallback())
     await page.goto('/athlete')
     await page.getByRole('tab', { name: /^(Training & Racing )?Calendar$/ }).click()
-    await expect(page.getByTestId('day-add').first()).toBeVisible()
+    // CIQ-293: one short line with its steps, not weeks of blank cells
+    await expect(page.getByTestId('calendar-empty')).toContainText('Nothing on your calendar yet')
+    await expect(page.getByRole('button', { name: 'Upload .fit files' })).toBeVisible()
+    await expect(page.getByTestId('day-add')).toHaveCount(0)
     await expect(page.getByText('Yesterday', { exact: true })).toHaveCount(0)
     await expect(page.getByText('Long ride')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Add your first session' }).click()
+    await expect(page.getByText('What would you like to add?')).toBeVisible()
   })
 
   // CIQ-289: on a phone the calendar lists each day in full, with the week's totals.

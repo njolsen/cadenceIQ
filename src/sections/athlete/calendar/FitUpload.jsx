@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { Upload } from 'lucide-react'
 import { uploadFitFile } from '../../../services/activitiesApi'
 import { saveRides } from '../../../services/ridesApi'
 import { useAuth } from '../../../context/AuthContext'
@@ -80,9 +81,9 @@ export default function FitUpload({ ftp, onUploaded }) {
         onChange={e => handleFiles(e.target.files)} />
       <button onClick={() => inputRef.current?.click()} disabled={busy}
         title="Add rides from any bike computer or app (Garmin, Wahoo, Zwift, Rouvy, MyWhoosh…): pick as many .fit files as you like"
-        className="shrink-0 px-2.5 py-1 rounded text-[11px] font-medium"
+        className="shrink-0 px-2.5 py-1 rounded text-[11px] font-medium inline-flex items-center gap-1"
         style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text)', opacity: busy ? 0.6 : 1 }}>
-        {busy ? progressText(progress.done, progress.total) : '↑ Upload .fit'}
+        {busy ? progressText(progress.done, progress.total) : <><Upload size={12} strokeWidth={1.75} aria-hidden="true" /> Upload .fit files</>}
       </button>
       {result && open && createPortal(
         <div role="region" aria-label="Upload results" className="fixed z-50 w-80 max-w-[90vw] rounded p-2 text-[12px]"

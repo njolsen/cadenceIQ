@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useMemo } from 'react'
 import { MONTH_NAMES, DAY_NAMES, monthsAround, daySummary } from './calendarData'
 import DayAddModal from './DayAddModal'
 import FitUpload from './FitUpload'
+import CalendarEmpty from './CalendarEmpty'
 import MonthView from './MonthView'
 import { toggleDone } from './checkOff'
 import TodayRecommendation from './TodayRecommendation'
@@ -31,6 +32,7 @@ export default function WeeklyCalendar({
   booked = {},
   onActivitySelect,
   onActivitiesChanged,
+  empty = false, // no plan, no rides and no races (CIQ-293)
 }) {
   const [dayModal, setDayModal] = useState(null)   // null | { date, mode: 'pick'|'bike'|'gym'|'event'|'plan' }
   const [copiedItem, setCopiedItem] = useState(null) // item copied for paste to another day
@@ -150,9 +152,10 @@ export default function WeeklyCalendar({
   }
 
   return (
-    <div className="h-full flex flex-col overflow-hidden rounded-xl"
+    <div className={`${empty ? '' : 'h-full '}flex flex-col overflow-hidden rounded-xl`}
       style={{ backgroundColor: 'var(--color-white)', border: 'var(--border)' }}>
 
+      {empty ? <CalendarEmpty onAdd={() => handleDayAdd(todayDate)} ftp={athleteFtp} onUploaded={onActivitiesChanged} /> : (<>
       {/* ── FROZEN: everything above the day grid ── */}
       <div className="shrink-0">
 
@@ -232,6 +235,7 @@ export default function WeeklyCalendar({
           onClearWeek={setClearing}
         />
       </div>
+      </>)}
 
       {/* ── Day add modal ── */}
       {dayModal && (
@@ -250,7 +254,7 @@ export default function WeeklyCalendar({
           onCopyItem={item => setCopiedItem(item)}
           seasonRaces={races}
           dayRides={activityByDate[dayModal.date] ?? []}
-          onClearWeek={() => { setClearing(weekDates(dayModal.date)[0]); setDayModal(null) }}
+          onClearWeek={clearableItems(weekDates(dayModal.date), items, activityByDate, todayDate).length > 0 ? () => { setClearing(weekDates(dayModal.date)[0]); setDayModal(null) } : null}
         />
       )}
 
