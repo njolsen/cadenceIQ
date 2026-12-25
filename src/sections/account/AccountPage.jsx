@@ -141,6 +141,7 @@ export default function AccountPage() {
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           {launch}
+          <Link to="/athlete?settings=password" className="text-[15px] font-semibold ml-auto" style={{ color: 'var(--color-blue-text)' }}>Change password</Link>
           <button type="button" onClick={() => signOut()} className="text-[15px] font-semibold px-4 py-2 rounded-lg"
             style={{ color: 'var(--color-text)', border: 'var(--border)', backgroundColor: 'var(--color-surface)' }}>Sign out</button>
         </div>

@@ -57,6 +57,29 @@ test.describe('signed out', () => {
   test('sign-in screen', async ({ page }) => {
     await page.goto('/athlete')
     await expect(page.getByPlaceholder('you@example.com')).toBeVisible()
+    await expect(page.getByLabel('Password')).toBeVisible()
+    await page.getByRole('button', { name: 'Forgot password?' }).click()
+    await expect(page.getByText('Reset your password')).toBeVisible()
+    await page.getByRole('button', { name: 'Back to sign in' }).click()
+    await page.getByRole('button', { name: 'Email me a link instead' }).click()
+    await expect(page.getByRole('button', { name: 'Send link' })).toBeVisible()
+  })
+
+  // CIQ-286: signed in by an emailed link with no password yet, the app asks for one first.
+  test('choose a password before the app', async ({ page }) => {
+    await page.route(`${SUPABASE}/auth/v1/user**`, route => route.fulfill({ json: { id: ME, email: 'rider@test.invalid', aud: 'authenticated', role: 'authenticated' } }))
+    await page.addInitScript(sessionScript, ME)
+    await page.addInitScript(() => {
+      const s = JSON.parse(localStorage.getItem('sb-fake-auth-token'))
+      delete s.user.user_metadata
+      localStorage.setItem('sb-fake-auth-token', JSON.stringify(s))
+    })
+    await page.goto('/athlete')
+    await expect(page.getByText('Choose your password')).toBeVisible()
+    await page.getByLabel('New password').fill('long enough one')
+    await page.getByLabel('Type it again').fill('something else')
+    await page.getByRole('button', { name: 'Save password' }).click()
+    await expect(page.getByRole('alert')).toContainText("don't match")
   })
 
   test('privacy policy', async ({ page }) => {
@@ -1147,6 +1170,15 @@ test.describe('signed in', () => {
   })
 
   // The link in the parts email opens Settings at that card.
+  // CIQ-287: changing the password asks for the current one.
+  test('Settings: change password', async ({ page }) => {
+    await page.goto('/athlete?settings=password')
+    const card = page.getByRole('region', { name: 'Password' })
+    await card.getByRole('button', { name: 'Change password' }).click()
+    await expect(card.getByLabel('Current password')).toBeVisible()
+    await expect(card.getByRole('button', { name: 'Save new password' })).toBeDisabled()
+  })
+
   test('Settings: the parts email link', async ({ page }) => {
     await page.goto('/athlete?settings=email')
     await expect(page.getByRole('region', { name: 'Emails' })).toBeInViewport()
