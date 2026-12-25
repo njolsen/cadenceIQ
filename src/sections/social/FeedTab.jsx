@@ -1,15 +1,22 @@
-import { useState } from 'react'
-import { Settings2, Users } from 'lucide-react'
+import { Fragment, useEffect, useRef, useState } from 'react'
+import { Users } from 'lucide-react'
 import SocialEmpty from './SocialEmpty'
 import GarminNotice from '../../components/GarminNotice'
 import WahooNotice from '../../components/WahooNotice'
 import { useProfile } from '../../context/ProfileContext'
 import { useLoad } from '../../hooks/useLoad'
+import useEvents from './useEvents'
+import { eventsSince } from './groups'
 import { loadRideFeed } from '../../services/feedApi'
 import { loadRecentRides } from '../../services/groupRideApi'
-import { loadFeed, loadPostedEvents, setReaction } from '../../services/socialApi'
+import { loadFeed, setReaction } from '../../services/socialApi'
 import FeedEvent from './FeedEvent'
 import FeedRow from './FeedRow'
+import Composer from './Composer'
+import FeedRail from './FeedRail'
+import DealItem from './deals/DealItem'
+import useDeals from './deals/useDeals'
+import { shownDeals } from './deals/deals'
 import RideCard from './RideCard'
 import RideResultRow from './RideResultRow'
 import RideSharing from './RideSharing'
@@ -17,10 +24,12 @@ import { feedByDay, feedItem, mergeFeed, reactionSummary, toggleReaction } from 
 
 const muted = { color: 'var(--color-text-muted)' }
 
-// The Social feed: the rider's own rides and those shared by group members and friends (CIQ-125),
-// newest first, a page at a time, with the groups' events, answers and shared races between them (CIQ-194), by day.
-// groups: useGroups().
-export default function FeedTab({ userId, groups, onOpenGroups, onOpenFriends }) {
+// The Social feed, home of Social (CIQ-294): post an event or a deal at the top, then the rider's
+// own rides and those shared by group members and friends (CIQ-125), events, deals, and the
+// groups' answers and shared races (CIQ-194), newest first, by day. Beside it, riders to add and
+// what's coming up. groups: useGroups(), friends: useFriends(); onOpen(view) leaves for groups,
+// friends or the scoreboard.
+export default function FeedTab({ userId, groups, friends, onOpen }) {
   const [sharing, setSharing] = useState(false)
   const [version, setVersion] = useState(0)
 
@@ -29,60 +38,45 @@ export default function FeedTab({ userId, groups, onOpenGroups, onOpenFriends })
       ? <RideSharing userId={userId} groups={groups} onDone={saved => { setSharing(false); if (saved) setVersion(v => v + 1) }} />
       : <p className="text-sm" style={muted}>Loading your groups…</p>
   }
+  return <Feed key={version} userId={userId} groups={groups} friends={friends} onOpen={onOpen} onSharing={() => setSharing(true)} />
+}
+
+function Failed({ error, onRetry }) {
   return (
-    <div className="space-y-4">
-      <div className="flex justify-end">
-        <button type="button" className="btn-ghost text-xs min-h-[36px] inline-flex items-center gap-1.5 shrink-0" onClick={() => setSharing(true)}>
-          <Settings2 size={14} strokeWidth={1.75} aria-hidden="true" /> Ride sharing
-        </button>
-      </div>
-      <Feed key={version} userId={userId} groups={groups}
-        onOpenGroups={onOpenGroups} onOpenFriends={onOpenFriends} onSharing={() => setSharing(true)} />
+    <div className="card px-5 py-4 text-sm flex items-center gap-3">
+      <span style={{ color: 'var(--color-bad-text)' }}>{error}</span>
+      <button type="button" className="btn-ghost text-xs" onClick={onRetry}>Retry</button>
     </div>
   )
 }
 
-function Feed({ userId, groups, onOpenGroups, onOpenFriends, onSharing }) {
+function Feed({ userId, groups, friends, onOpen, onSharing }) {
   const { profile } = useProfile()
   const rides = useLoad(userId, () => loadRideFeed())
   const groupKey = groups.status === 'ready' ? groups.list.map(g => g.id).join(',') : null
-  const events = useLoad(groupKey ? `${userId}:${groupKey}` : null, loadFeed, { keep: true })
+  const rows = useLoad(groupKey ? `${userId}:${groupKey}` : null, loadFeed, { keep: true })
   const results = useLoad(groupKey ? `results:${userId}:${groupKey}` : null, () => loadRecentRides())
   // Events the rider can see, in their groups and from friends (CIQ-270).
-  const posted = useLoad(`posted:${userId}`, loadPostedEvents, { keep: true })
-  const [mine, setMine] = useState(null) // { for: the loaded events, summary }: reactions as tapped
+  const events = useEvents(groups)
+  const deals = useDeals(userId)
+  const [mine, setMine] = useState(null) // { for: the loaded rows, summary }: reactions as tapped
   const [error, setError] = useState(null)
   const [loadingMore, setLoadingMore] = useState(false)
+  const [editing, setEditing] = useState(null) // the deal being edited
+  const [openId, setOpenId] = useState(null)   // the event opened from Coming up
   const [now] = useState(() => Date.now())
+  const openedRef = useRef(null)
+  // On a phone Coming up sits above the feed, so bring the opened event into view.
+  useEffect(() => { openedRef.current?.scrollIntoView({ block: 'nearest' }) }, [openId])
 
-  const failed = [rides, events, results, posted, groups].find(l => l.status === 'error')
-  if (failed) {
-    return (
-      <div className="card px-5 py-4 text-sm flex items-center gap-3">
-        <span style={{ color: 'var(--color-bad-text)' }}>{failed.error}</span>
-        <button type="button" className="btn-ghost text-xs" onClick={() => failed.reload()}>Retry</button>
-      </div>
-    )
-  }
-  if (rides.status !== 'ready' || groups.status === 'loading' || posted.status !== 'ready' || (groups.list.length > 0 && (events.status !== 'ready' || results.status !== 'ready'))) {
-    return <p className="text-sm" style={muted}>Loading the feed…</p>
-  }
+  const loading = rides.status === 'loading' || rides.status === 'idle' || groups.status === 'loading'
+    || (groups.list.length > 0 && (rows.status === 'loading' || results.status === 'loading'))
 
   // group_feed() still keys a group event's reactions; its card is built from the event itself.
-  const eventItems = events.value ? events.value.rows.filter(r => r.kind !== 'event').map(feedItem) : []
-  const postedItems = posted.value.events.map(e => ({
-    kind: 'event', key: `event:${e.id}`, at: e.createdAt, event: e, riders: posted.value.riders,
-    groupId: e.groupId, groupName: groups.list.find(g => g.id === e.groupId)?.name ?? '',
-  }))
-  const resultItems = (results.value ?? [])
-    .map(e => ({ kind: 'result', key: `result:${e.id}`, at: e.startsAt, event: e }))
-  const items = mergeFeed([...eventItems, ...postedItems, ...resultItems], rides.value.rides, rides.value.more)
-  if (!items.length) return <Empty onOpenGroups={onOpenGroups} onOpenFriends={onOpenFriends} onSharing={onSharing} />
-
-  const summary = mine && mine.for === events.value ? mine.summary : reactionSummary(events.value?.reactions, userId)
+  const summary = mine && mine.for === rows.value ? mine.summary : reactionSummary(rows.value?.reactions, userId)
   const react = (item, kind, on) => {
     setError(null)
-    setMine({ for: events.value, summary: toggleReaction(summary, item.key, kind) })
+    setMine({ for: rows.value, summary: toggleReaction(summary, item.key, kind) })
     setReaction({ groupId: item.groupId, itemKey: item.key, kind, userId, on })
       .catch(err => { setError(err.message); setMine(null) })
   }
@@ -99,46 +93,105 @@ function Feed({ userId, groups, onOpenGroups, onOpenFriends, onSharing }) {
     setLoadingMore(false)
   }
 
+  const failed = [rides, rows, results, groups].find(l => l.status === 'error')
+  const all = events.data?.events ?? []
+  const upcoming = all.filter(e => e.startsAt >= eventsSince(now))
+  const opened = all.find(e => e.id === openId)
+  const eventCard = e => (
+    <FeedEvent event={e} events={events} userId={userId} groups={groups} now={now}
+      item={{ key: `event:${e.id}`, groupId: e.groupId }} reactions={summary[`event:${e.id}`]} onReact={react} />
+  )
+  const monthAgo = new Date(now - 30 * 86400000).toISOString()
+  const items = loading || failed ? [] : mergeFeed([
+    ...(rows.value?.rows ?? []).filter(r => r.kind !== 'event').map(feedItem),
+    ...all.filter(e => e.createdAt >= monthAgo && e.id !== openId).map(e => ({ kind: 'event', key: `event:${e.id}`, at: e.createdAt, event: e })),
+    ...shownDeals(deals.data?.deals ?? [], userId, { now: deals.now }).map(d => ({ kind: 'deal', key: `deal:${d.id}`, at: d.createdAt, deal: d })),
+    ...(results.value ?? []).map(e => ({ kind: 'result', key: `result:${e.id}`, at: e.startsAt, event: e })),
+  ], rides.value.rides, rides.value.more)
+  const removed = (deals.data?.deals ?? []).filter(d => d.userId === userId && d.removedAt).length
+
+  const rail = part => (
+    <FeedRail part={part} userId={userId} groups={groups} friends={friends} rosters={events.data?.rosters ?? {}}
+      upcoming={upcoming} onOpenEvent={setOpenId} onOpen={onOpen} />
+  )
+  const days = feedByDay(items)
+
   return (
-    <div className="space-y-4">
-      {error && <p className="text-sm" role="alert" style={{ color: 'var(--color-bad-text)' }}>{error}</p>}
-      {feedByDay(items).map(day => (
-        <section key={day.date} className="space-y-3" aria-label={day.title}>
-          <h2 className="section-title">{day.title}</h2>
-          {day.items.map(item => (item.kind === 'ride'
-            ? <RideCard key={item.key} ride={item.ride} units={profile.units} now={now} onChange={patch => change(item.ride.id, patch)} />
-            : item.kind === 'result' ? (
-              <RideResultRow key={item.key} event={item.event} userId={userId} group={groups.list.find(g => g.id === item.event.groupId)} />
-            ) : item.kind === 'event' ? (
-              <FeedEvent key={item.key} item={item} userId={userId} units={profile.units} showGroup={groups.list.length > 1}
-                now={now} reactions={summary[item.key]} onReact={react} onChanged={posted.reload} />
-            ) : (
-              <ul key={`${item.groupId}:${item.key}`}>
-                <FeedRow item={item} reactions={summary[item.key]} showGroup={groups.list.length > 1} now={now} onReact={react} />
-              </ul>
-            )))}
-        </section>
-      ))}
-      <GarminNotice rides={rides.value.rides} />
-      <WahooNotice rides={rides.value.rides} />
-      {rides.value.more && (
-        <button type="button" className="btn-ghost w-full" onClick={more} disabled={loadingMore}>
-          {loadingMore ? 'Loading…' : 'Show older rides'}
-        </button>
-      )}
+    <div className="grid gap-4 items-start lg:grid-cols-[minmax(0,1fr)_18rem]">
+      <div className="min-w-0">
+        <Composer groups={groups.list} onEvent={events.add} onDeal={deals.add} onSharing={onSharing} />
+      </div>
+      <aside className="min-w-0 lg:col-start-2 lg:row-start-1 lg:row-span-2">
+        <div className="hidden lg:block">{rail()}</div>
+        <div className="lg:hidden">{rail('top')}</div>
+      </aside>
+
+      <div className="min-w-0 space-y-4">
+        {[error, deals.actionError, events.actionError].filter(Boolean).map(m => (
+          <p key={m} className="text-sm" role="alert" style={{ color: 'var(--color-bad-text)' }}>{m}</p>
+        ))}
+        {events.error && <Failed error={events.error} onRetry={events.retry} />}
+        {deals.error && <Failed error={deals.error} onRetry={deals.retry} />}
+        {removed > 0 && (
+          <p className="text-xs rounded px-3 py-2" role="note" data-testid="deals-removed-note"
+            style={{ color: 'var(--color-bad-text)', backgroundColor: 'rgb(var(--rgb-bad) / 0.08)' }}>
+            CadenceIQ removed {removed === 1 ? 'one of your posts' : `${removed} of your posts`}.{' '}
+            <button type="button" className="underline font-medium" onClick={() => onOpen('profile')}>See why in My profile</button>
+          </p>
+        )}
+        {opened && (
+          <section ref={openedRef} aria-label="Opened event" className="space-y-2">
+            {eventCard(opened)}
+            <button type="button" className="btn-ghost text-xs" onClick={() => setOpenId(null)}>Close</button>
+          </section>
+        )}
+        {failed && <Failed error={failed.error} onRetry={failed.reload} />}
+        {!failed && loading && <p className="text-sm" style={muted}>Loading the feed…</p>}
+        {!failed && !loading && !items.length && events.data && deals.data && <Empty onSharing={onSharing} />}
+        {days.map((day, i) => (
+          <Fragment key={day.date}>
+          <section className="space-y-3" aria-label={day.title}>
+            <h2 className="section-title">{day.title}</h2>
+            {day.items.map(item => (item.kind === 'ride'
+              ? <RideCard key={item.key} ride={item.ride} units={profile.units} now={now} onChange={patch => change(item.ride.id, patch)} />
+              : item.kind === 'result' ? (
+                <RideResultRow key={item.key} event={item.event} userId={userId} group={groups.list.find(g => g.id === item.event.groupId)} />
+              ) : item.kind === 'event' ? (
+                <div key={item.key}>{eventCard(item.event)}</div>
+              ) : item.kind === 'deal' ? (
+                <DealItem key={item.key} deal={item.deal} deals={deals} editing={editing === item.deal.id}
+                  onEdit={() => setEditing(item.deal.id)} onDone={() => setEditing(null)} />
+              ) : (
+                <ul key={`${item.groupId}:${item.key}`}>
+                  <FeedRow item={item} reactions={summary[item.key]} showGroup={groups.list.length > 1} now={now} onReact={react} />
+                </ul>
+              )))}
+          </section>
+          {i === 0 && <div className="lg:hidden">{rail('more')}</div>}
+          </Fragment>
+        ))}
+        {!days.length && <div className="lg:hidden">{rail('more')}</div>}
+        {!failed && !loading && (
+          <>
+            <GarminNotice rides={rides.value.rides} />
+            <WahooNotice rides={rides.value.rides} />
+            {rides.value.more && (
+              <button type="button" className="btn-ghost w-full" onClick={more} disabled={loadingMore}>
+                {loadingMore ? 'Loading…' : 'Show older posts'}
+              </button>
+            )}
+          </>
+        )}
+      </div>
     </div>
   )
 }
 
-function Empty({ onOpenGroups, onOpenFriends, onSharing }) {
+function Empty({ onSharing }) {
   return (
-    <SocialEmpty icon={Users} title="No rides here yet" testId="feed-empty"
-      actions={<>
-        <button type="button" className="btn-primary text-xs" onClick={onSharing}>Share your rides</button>
-        <button type="button" className="btn-ghost text-xs" onClick={onOpenGroups}>Groups</button>
-        <button type="button" className="btn-ghost text-xs" onClick={onOpenFriends}>Find friends</button>
-      </>}>
-      <p>Your rides show here as you record or import them. Rides from groups and friends appear once they share them.</p>
+    <SocialEmpty icon={Users} title="Nothing here yet" testId="feed-empty"
+      actions={<button type="button" className="btn-primary text-xs" onClick={onSharing}>Share your rides</button>}>
+      <p>Your rides show here as you record or import them, with events and deals you or your riders post. Rides from groups and friends appear once they share them.</p>
     </SocialEmpty>
   )
 }

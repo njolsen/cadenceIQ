@@ -1,0 +1,77 @@
+import { useState } from 'react'
+import { CalendarDays, Trophy, UserPlus, Users } from 'lucide-react'
+import Avatar from '../../components/Avatar'
+import MemberFriend from './MemberFriend'
+import { eventWhen, memberName } from './groups'
+import { splitFriends } from './friends'
+import { suggestedFriends } from './suggestions'
+
+const muted = { color: 'var(--color-text-muted)' }
+const SHOWN = 3
+
+// Beside the feed: requests to answer, riders to add, what's coming up, and the way to groups,
+// friends and the scoreboard. upcoming: events still to come, soonest first.
+// part, for a phone, where the feed must lead: 'top' (requests and links, above it) or 'more'
+// (suggestions and coming up, after its first day). Beside the feed on a wide screen, both.
+export default function FeedRail({ userId, groups, friends, rosters, upcoming, onOpenEvent, onOpen, part }) {
+  const [error, setError] = useState(null)
+  const [asked, setAsked] = useState([]) // suggestions added here stay listed as 'Request sent'
+  const incoming = splitFriends(friends.list).incoming.length
+  const suggested = friends.status === 'ready'
+    ? suggestedFriends(groups.list, rosters, friends.list.filter(f => !asked.includes(f.userId)), userId).slice(0, SHOWN)
+    : []
+  const reloadFriends = id => async () => { setAsked(a => [...a, id]); await friends.reload() }
+  const top = part !== 'more' ? '' : 'hidden'
+  // On a phone an empty suggestions card would only push the feed down.
+  const more = part === 'top' ? 'hidden lg:block' : ''
+
+  return (
+    <div className="space-y-4">
+      {incoming > 0 && (
+        <section className={`card px-4 py-3 flex items-center gap-3 text-sm ${top}`} aria-label="Friend requests">
+          <span className="flex-1">{incoming === 1 ? '1 friend request' : `${incoming} friend requests`}</span>
+          <button type="button" className="btn-primary text-xs" onClick={() => onOpen('friends')}>Answer</button>
+        </section>
+      )}
+
+      <section className={`card px-4 py-3 space-y-2 ${more}`} aria-label="Suggested friends">
+        <h2 className="section-title">Suggested friends</h2>
+        {suggested.map(m => (
+          <div key={m.userId} className="flex items-center gap-2 text-sm">
+            <Avatar firstName={m.firstName} lastName={m.lastInitial} avatarUrl={m.avatarUrl} size={28} />
+            <span className="flex-1 min-w-0">
+              <span className="block truncate">{memberName(m)}</span>
+              <span className="block text-[11px] truncate" style={muted}>In {m.groupName}</span>
+            </span>
+            <MemberFriend member={m} friends={{ ...friends, reload: reloadFriends(m.userId) }} onError={setError} />
+          </div>
+        ))}
+        {!suggested.length && <p className="text-xs" style={muted}>Riders in your groups show here. You can also send someone your friend link.</p>}
+        {error && <p className="text-xs" role="alert" style={{ color: 'var(--color-bad-text)' }}>{error}</p>}
+        <button type="button" className="text-xs inline-flex items-center gap-1" style={{ color: 'var(--color-blue-text)' }} onClick={() => onOpen('friends')}>
+          <UserPlus size={12} strokeWidth={1.75} aria-hidden="true" /> Invite a friend
+        </button>
+      </section>
+
+      {upcoming.length > 0 && (
+        <section className={`card px-4 py-3 space-y-2 ${more}`} aria-label="Coming up">
+          <h2 className="section-title inline-flex items-center gap-1.5"><CalendarDays size={14} strokeWidth={1.75} aria-hidden="true" /> Coming up</h2>
+          {upcoming.slice(0, SHOWN).map(e => (
+            <button key={e.id} type="button" className="block w-full text-left" onClick={() => onOpenEvent(e.id)}>
+              <span className="block text-sm font-medium truncate">{e.title}</span>
+              <span className="block text-[11px] data-value" style={muted}>{eventWhen(e.startsAt)}</span>
+            </button>
+          ))}
+        </section>
+      )}
+
+      <nav className={`card px-3 py-2 lg:px-4 lg:py-3 flex flex-wrap gap-2 ${top}`} aria-label="More in Social">
+        {[['groups', 'Groups', Users], ['friends', 'Friends', UserPlus], ['scoreboard', 'Scoreboard', Trophy]].map(([view, label, Icon]) => (
+          <button key={view} type="button" className="btn-ghost text-xs inline-flex items-center gap-1.5 min-h-[36px]" onClick={() => onOpen(view)}>
+            <Icon size={14} strokeWidth={1.75} aria-hidden="true" /> {label}
+          </button>
+        ))}
+      </nav>
+    </div>
+  )
+}

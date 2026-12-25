@@ -5,11 +5,11 @@ import EventRoute from './EventRoute'
 import EventTags from './EventTags'
 import RsvpButtons from './RsvpButtons'
 import GroupRide from './ride-plan/GroupRide'
-import { BIKEREG, eventWhen, memberName, rsvpSummary } from './groups'
+import { BIKEREG, eventWhen, rsvpSummary } from './groups'
 
 // One event: what, how hard, when, where, who's going, my answer, its route, and Edit / Delete
 // when allowed. roster: the group's members, or for an event outside a group who's on it.
-export default function EventItem({ event, roster, userId, groupName, isOwner, past, startOpen, canEdit, canDelete, onEdit, onDelete, onChanged }) {
+export default function EventItem({ event, roster, userId, isOwner, past, startOpen, canEdit, canDelete, onEdit, onDelete, onChanged }) {
   const { units } = useProfile().profile
   const [showRide, setShowRide] = useState(Boolean(startOpen))
   const [now] = useState(() => Date.now())
@@ -18,16 +18,15 @@ export default function EventItem({ event, roster, userId, groupName, isOwner, p
   const hasRide = Boolean(event.routeId) || canPlan
   const scores = event.kind === 'ride' && Boolean(event.groupId)
   const { going, maybe, mine } = rsvpSummary(event, roster, userId)
-  const poster = roster?.find(m => m.userId === event.userId)
 
   return (
     <li className="px-5 py-3 space-y-1.5" style={{ borderTop: 'var(--border)' }}>
       <div className="flex items-start gap-3">
         <div className="flex-1 min-w-0">
           <p className="text-xs data-value" style={{ color: 'var(--color-text-muted)' }}>
-            {eventWhen(event.startsAt)}{groupName ? ` · ${groupName}` : ''}
+            {eventWhen(event.startsAt)}
           </p>
-          <p className="text-sm font-semibold mb-1">{event.title}</p>
+          <h3 className="text-base font-semibold leading-snug mb-1">{event.title}</h3>
           <EventTags event={event} units={units} />
           {event.location && (
             <p className="text-xs flex items-center gap-1" style={{ color: 'var(--color-text-muted)' }}>
@@ -47,7 +46,6 @@ export default function EventItem({ event, roster, userId, groupName, isOwner, p
       <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
         {going.length ? <>Going: <span style={{ color: 'var(--color-text)' }}>{going.join(', ')}</span></> : 'Nobody going yet'}
         {maybe.length > 0 && <> · Maybe: {maybe.join(', ')}</>}
-        {poster && <> · Posted by {poster.userId === userId ? 'you' : memberName(poster)}</>}
       </p>
       {event.routeId && <EventRoute routeId={event.routeId} map={!showRide} onOpen={() => setShowRide(true)} />}
       {hasRide && (

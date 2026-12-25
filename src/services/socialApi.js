@@ -161,17 +161,6 @@ export async function loadEventRiders(eventIds) {
   return (data ?? []).map(memberFromRow)
 }
 
-// The feed's posted events: the last 30 days', newest first, with answers and who they are.
-//   → { events, riders }
-export async function loadPostedEvents() {
-  const { data, error } = await supabase.from('group_events').select(EVENT_COLUMNS)
-    .gte('created_at', new Date(Date.now() - 30 * 86400000).toISOString())
-    .order('created_at', { ascending: false }).limit(50)
-  if (error) throw fail('Couldn’t load events', error)
-  const events = await withAnswers(data.map(eventFromRow))
-  return { events, riders: await loadEventRiders(events.map(e => e.id)) }
-}
-
 // One group's members, upcoming events and shared races.
 export async function loadGroup(groupId, since) {
   const [roster, races, events] = await Promise.all([
