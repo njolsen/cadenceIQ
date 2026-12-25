@@ -9,8 +9,10 @@ export default function ComingWeeks({ weeks }) {
       <ul>
         {weeks.map(w => (
           <li key={w.label} className="flex items-baseline gap-2 py-1 text-[13px]" style={{ borderTop: '1px solid var(--color-line)' }}>
-            <span className="w-20 flex-shrink-0" style={{ color: muted }}>{w.label}</span>
-            <span className="flex-1 min-w-0 font-semibold">{w.type}</span>
+            <span className="flex-1 min-w-0">
+              <span className="block text-[12px]" style={{ color: muted }}>{w.label}</span>
+              <span className="block font-semibold">{w.type}</span>
+            </span>
             {w.hours > 0 && <span className="data-value" style={{ color: muted }}>{minutesText(Math.round(w.hours * 60))}</span>}
           </li>
         ))}
