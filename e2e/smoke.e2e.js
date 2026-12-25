@@ -552,6 +552,62 @@ test.describe('signed in', () => {
   })
 
   // CIQ-276: Add to my wishlist copies a deal into My Garage: a part, or a bike for a bike.
+  // CIQ-277: report someone else's deal once, block its poster, and the poster's own removed deal.
+  test('Social: report a deal and block its poster', async ({ page }) => {
+    const now = Date.now()
+    const alex = '22222222-2222-4222-8222-222222222222'
+    const deal = (id, extra) => ({ id, user_id: alex, was_price: null, url: null, condition: null, area: null, note: null, audience: 'everyone', brand: null,
+      status: 'active', expires_at: new Date(now + 20 * 86400e3).toISOString(), created_at: new Date(now - 3600e3).toISOString(), removed_at: null, removed_reason: null, ...extra })
+    let deals = [
+      deal('d-wheels', { kind: 'link', title: 'Carbon wheels', item_type: 'Wheels', price: '99.00', url: 'https://cheap.example/wheels' }),
+      deal('d-mine', { user_id: ME, kind: 'listing', title: 'My old saddle', item_type: 'Saddle', price: '40.00', condition: 'good',
+        removed_at: new Date(now - 600e3).toISOString(), removed_reason: 'stolen' }),
+    ]
+    await page.route(`${SUPABASE}/rest/v1/deals**`, route => route.fulfill({ json: deals }))
+    await page.route(`${SUPABASE}/rest/v1/rpc/deal_riders`, route => route.fulfill({ json: [
+      { user_id: alex, first_name: 'Alex', last_initial: 'R', avatar_url: null }, { user_id: ME, first_name: 'Test', last_initial: 'R', avatar_url: null }] }))
+    const reports = []
+    await page.route(`${SUPABASE}/rest/v1/deal_reports**`, route => {
+      if (route.request().method() !== 'POST') return route.fulfill({ json: [] })
+      reports.push(route.request().postDataJSON())
+      return route.fulfill({ status: 201, body: '' })
+    })
+    const blocked = []
+    await page.route(`${SUPABASE}/rest/v1/rpc/block_rider`, route => {
+      blocked.push(route.request().postDataJSON())
+      deals = deals.filter(d => d.user_id !== alex)
+      return route.fulfill({ status: 204, body: '' })
+    })
+    await page.goto('/social')
+    await page.getByRole('tab', { name: 'Deals' }).click()
+    const note = page.getByTestId('deals-removed-note')
+    await expect(note).toHaveText(/CadenceIQ removed one of your posts/)
+
+    const wheels = page.getByRole('article', { name: 'Carbon wheels' })
+    await wheels.getByTestId('deal-report').click()
+    const form = wheels.getByTestId('report-form')
+    await form.getByRole('button', { name: 'Send report' }).click()
+    await expect(form.getByRole('alert')).toHaveText('Pick a reason')
+    await form.getByLabel('Looks like a scam').check()
+    await form.getByLabel(/Anything to add/).fill('  Way too cheap  ')
+    await form.getByRole('button', { name: 'Send report' }).click()
+    await expect(wheels.getByTestId('deal-reported')).toHaveText(/Reported/)
+    await expect(wheels.getByTestId('report-form')).toHaveCount(0)
+    expect(reports).toEqual([{ deal_id: 'd-wheels', reason: 'scam', note: 'Way too cheap' }])
+
+    page.once('dialog', d => d.accept())
+    await wheels.getByTestId('deal-block').click()
+    await expect(page.getByRole('article', { name: 'Carbon wheels' })).toHaveCount(0)
+    expect(blocked).toEqual([{ target: alex }])
+
+    await note.getByRole('button', { name: 'See why in Mine' }).click()
+    const mine = page.getByRole('article', { name: 'My old saddle' })
+    await expect(mine.getByTestId('deal-removed')).toHaveText(/because it might be stolen goods/)
+    await expect(mine.getByText('Removed: only you see it')).toBeVisible()
+    await expect(mine.getByRole('button', { name: 'Delete' })).toBeVisible()
+    for (const name of ['Edit', 'Mark sold', 'Renew', 'Report', 'Block']) await expect(mine.getByRole('button', { name })).toHaveCount(0)
+  })
+
   test('Social: save a deal to my garage wishlist', async ({ page }) => {
     const now = Date.now()
     const alex = '22222222-2222-4222-8222-222222222222'
@@ -1698,6 +1754,40 @@ test.describe('signed in', () => {
     await expect(admin).toBeVisible()
     await admin.getByText('Admin', { exact: true }).click()
     await expect(admin.getByText('Beta testers').first()).toBeVisible()
+  })
+
+  // CIQ-277: the owner's queue of reported deals: counts and notes, never who reported; Remove
+  // sends the reason picked, Keep clears it.
+  test('Settings: reported deals for the owner', async ({ page }) => {
+    await page.route(`${SUPABASE}/rest/v1/app_admins**`, route => {
+      const one = (route.request().headers().accept ?? '').includes('pgrst.object')
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(one ? { user_id: ME } : [{ user_id: ME }]) })
+    })
+    await page.route(`${SUPABASE}/rest/v1/rpc/reported_deals`, route => route.fulfill({ json: [
+      { id: 'd-bad', user_id: '33333333-3333-4333-8333-333333333333', first_name: 'Sam', last_initial: 'K', kind: 'link', title: 'Too good to be true wheels',
+        item_type: 'Wheels', url: 'https://cheap.example/w', note: null, status: 'active', created_at: '2026-12-20T10:00:00Z',
+        reports: 3, reasons: { scam: 2, spam: 1 }, notes: ['Price makes no sense'], held: true },
+      { id: 'd-ok', user_id: '44444444-4444-4444-8444-444444444444', first_name: 'Jo', last_initial: 'P', kind: 'listing', title: 'Old saddle',
+        item_type: 'Saddle', url: null, note: null, status: 'active', created_at: '2026-12-22T10:00:00Z',
+        reports: 1, reasons: { offensive: 1 }, notes: null, held: false },
+    ] }))
+    const moderated = []
+    await page.route(`${SUPABASE}/rest/v1/rpc/moderate_deal`, route => { moderated.push(route.request().postDataJSON()); return route.fulfill({ status: 204, body: '' }) })
+    await page.goto('/athlete?settings=connections')
+    const admin = page.getByRole('region', { name: 'Admin' })
+    await admin.getByText('Admin', { exact: true }).click()
+    const queue = admin.getByTestId('reported-deals')
+    await expect(queue.getByTestId('reported-deal')).toHaveCount(2)
+    const bad = queue.getByLabel('Too good to be true wheels')
+    await expect(bad.getByText('Hidden until you look')).toBeVisible()
+    await expect(bad.getByText('3 reports: Looks like a scam × 2 · Spam or not a real deal × 1')).toBeVisible()
+    await expect(bad.getByText('Price makes no sense')).toBeVisible()
+    await expect(bad.getByLabel('Remove because')).toHaveValue('scam')
+    await bad.getByRole('button', { name: 'Remove' }).click()
+    await expect(queue.getByTestId('reported-deal')).toHaveCount(1)
+    await queue.getByLabel('Old saddle').getByRole('button', { name: 'Keep' }).click()
+    await expect(queue.getByText('No reported deals.')).toBeVisible()
+    expect(moderated).toEqual([{ target: 'd-bad', action: 'remove', reason: 'scam' }, { target: 'd-ok', action: 'keep', reason: null }])
   })
 
   test('Account', async ({ page }) => {

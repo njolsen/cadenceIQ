@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canRenew, daysLeft, dealError, dealLine, dealRow, emptyDeal, filterDeals, ITEM_TYPES, onWishlist, ownState, percentOff, postedAgo, safeLink, wishlistFromDeal } from './deals'
+import { canRenew, daysLeft, dealError, dealLine, dealRow, emptyDeal, filterDeals, ITEM_TYPES, onWishlist, ownState, percentOff, postedAgo, reasonsLine, removedText, REPORT_NOTE_MAX, reportRow, safeLink, topReason, wishlistFromDeal } from './deals'
 
 const NOW = Date.parse('2026-12-24T12:00:00Z')
 const at = days => new Date(NOW + days * 86400000).toISOString()
@@ -108,5 +108,36 @@ describe('wishlistFromDeal (CIQ-276)', () => {
     expect(onWishlist([saved], found)).toBe(true)
     expect(onWishlist([{ ...saved, status: 'owned' }], found)).toBe(false)
     expect(onWishlist([saved], selling)).toBe(false)
+  })
+})
+
+describe('reports (CIQ-277)', () => {
+  it('builds a report row with a known reason and a trimmed, capped note', () => {
+    expect(reportRow('d1', 'scam', '  too cheap  ')).toEqual({ deal_id: 'd1', reason: 'scam', note: 'too cheap' })
+    expect(reportRow('d1', 'spam', '   ')).toEqual({ deal_id: 'd1', reason: 'spam', note: null })
+    expect(reportRow('d1', 'other', 'x'.repeat(400)).note).toHaveLength(REPORT_NOTE_MAX)
+    expect(() => reportRow('d1', 'nope')).toThrow('Pick a reason')
+  })
+  it('counts reasons most first and picks the top one to remove for', () => {
+    expect(reasonsLine({ spam: 1, scam: 2 })).toBe('Looks like a scam × 2 · Spam or not a real deal × 1')
+    expect(reasonsLine({})).toBe('')
+    expect(topReason({ spam: 1, scam: 2 })).toBe('scam')
+    expect(topReason({ stolen: 1, spam: 1 })).toBe('stolen')
+    expect(topReason({})).toBe('other')
+  })
+  it('tells the poster why a deal was removed, and keeps it out of All', () => {
+    const removed = { id: 'r', userId: 'me', kind: 'link', itemType: 'Chain', status: 'active', createdAt: '2026-12-20T00:00:00Z',
+      expiresAt: new Date(Date.now() + 86400e3).toISOString(), removedAt: '2026-12-24T00:00:00Z', removedReason: 'scam' }
+    expect(removedText(removed)).toMatch(/because it looked like a scam/)
+    expect(removedText({ ...removed, removedReason: null })).toMatch(/broke the terms/)
+    expect(removedText({ ...removed, removedAt: null })).toBeNull()
+    expect(ownState(removed)).toBe('Removed: only you see it')
+    expect(filterDeals([removed], { filter: 'all' }, 'me')).toHaveLength(0)
+    expect(filterDeals([removed], { filter: 'mine' }, 'me')).toHaveLength(1)
+  })
+  it('reads the database refusals', () => {
+    expect(dealError({ message: 'report_limit' }, 'x')).toMatch(/a lot of reports/)
+    expect(dealError({ code: '23505' }, 'x')).toBe('You’ve already reported this one.')
+    expect(dealError({ message: 'deal_removed' }, 'x')).toMatch(/only be deleted/)
   })
 })

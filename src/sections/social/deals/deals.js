@@ -107,6 +107,7 @@ export function dealLine(deal) {
 
 // What the poster sees about their own deal's state.
 export function ownState(deal, now = Date.now()) {
+  if (deal.removedAt) return 'Removed: only you see it'
   if (deal.status === 'sold') return 'Sold: only you see it'
   if (isExpired(deal, now)) return 'Ended: only you see it. Renew to show it again'
   const n = daysLeft(deal, now)
@@ -123,7 +124,7 @@ export function filterDeals(deals, { filter = 'all', itemType = '' } = {}, userI
   return deals
     .filter(d => (filter === 'mine' ? d.userId === userId : filter === 'all' || d.kind === filter))
     .filter(d => !itemType || d.itemType === itemType)
-    .filter(d => filter === 'mine' || d.userId !== userId || (d.status === 'active' && !isExpired(d)))
+    .filter(d => filter === 'mine' || d.userId !== userId || (d.status === 'active' && !isExpired(d) && !d.removedAt))
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
 }
 
@@ -147,5 +148,52 @@ export const onWishlist = (parts, deal) => {
 // The database's refusals, as the rider should read them.
 export function dealError(error, fallback) {
   if (error?.message === 'deal_limit') return error.hint ? `${error.hint}. Try again later.` : 'You’ve posted a lot today. Try again later.'
+  if (error?.message === 'report_limit') return 'You’ve sent a lot of reports today. Try again tomorrow.'
+  if (error?.message === 'deal_removed') return 'This deal was removed, so it can only be deleted.'
+  if (error?.code === '23505') return 'You’ve already reported this one.'
   return fallback
+}
+
+// Reporting (CIQ-277). The reasons a rider picks from, also what the owner removes a deal for
+// and what its poster is told.
+export const REPORT_REASONS = [
+  { key: 'scam', label: 'Looks like a scam' },
+  { key: 'stolen', label: 'Might be stolen' },
+  { key: 'spam', label: 'Spam or not a real deal' },
+  { key: 'offensive', label: 'Offensive' },
+  { key: 'other', label: 'Something else' },
+]
+export const REPORT_NOTE_MAX = 300
+export const HOLD_AT = 3 // reports since the owner last looked that hide a deal until they do
+
+export const reasonLabel = key => REPORT_REASONS.find(r => r.key === key)?.label ?? 'Something else'
+
+// What the poster of a removed deal reads on it.
+export const REMOVED_WHY = {
+  scam: 'it looked like a scam', stolen: 'it might be stolen goods', spam: 'it was spam or not a real deal',
+  offensive: 'it was offensive', other: 'it broke the terms for deals',
+}
+export function removedText(deal) {
+  if (!deal?.removedAt) return null
+  return `CadenceIQ removed this because ${REMOVED_WHY[deal.removedReason] ?? REMOVED_WHY.other}. No one else sees it. You can delete it; see the terms’ Deals and listings.`
+}
+
+// A report as the database takes it: a reason it knows, the note trimmed and capped.
+export function reportRow(dealId, reason, note) {
+  if (!REPORT_REASONS.some(r => r.key === reason)) throw new Error('Pick a reason')
+  const text = (note ?? '').trim().slice(0, REPORT_NOTE_MAX)
+  return { deal_id: dealId, reason, note: text || null }
+}
+
+// The owner's queue: reasons counted, most first ('Looks like a scam × 2 · Spam … × 1').
+export function reasonsLine(reasons = {}) {
+  return Object.entries(reasons ?? {}).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([k, n]) => `${reasonLabel(k)} × ${n}`).join(' · ')
+}
+
+// The reason a deal is removed for: the one reported most (ties: the order above).
+export function topReason(reasons = {}) {
+  let best = 'other'; let n = 0
+  for (const r of REPORT_REASONS) if ((reasons?.[r.key] ?? 0) > n) { best = r.key; n = reasons[r.key] }
+  return best
 }

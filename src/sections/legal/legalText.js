@@ -3,7 +3,7 @@
 // POLICY_VERSION whenever what riders agree to changes: everyone is asked again on next load.
 // Each section is { heading, text: [paragraphs] } or { heading, list: [items] } (or both).
 
-export const POLICY_VERSION = '2026-12-25.1'
+export const POLICY_VERSION = '2026-12-25.2'
 export const POLICY_DATE = 'December 25, 2026'
 
 // Shown on the pages when set (VITE_CONTACT_EMAIL); otherwise riders use the Feedback button.
@@ -46,6 +46,7 @@ export const PRIVACY = [
       'Groups, if you start or join one: the groups you’re in, events you post in them, whether you’re going, whether you share your races and rides with each group, whether you show on its scoreboard (points worked out from group ride results), and the reactions you give in a group’s feed (Nice, Strong, Cheers). For group rides: the routes you add (from a .gpx file you choose, which your browser reads, or from one of your own rides, with everything near where it started and finished cut off first), the segments you mark on them and which ones score. For a group ride’s results, if you add your ride file: your time on each scoring segment and when you started it. The file is read to work those out and is not kept. Whoever posted the ride, or the group’s owner, can take one of your times out of the results; the group sees it marked as removed.',
       'Ride sharing, if you use it: whether you share with friends, what you show (route, how far around your start and finish is hidden, power, heart rate), which rides you’ve hidden, and the kudos and comments you give on rides.',
       'Deals and listings you post in Social → Deals: whether it’s a deal you found or something you’re selling, its title, what it is, brand, price (and the usual price), link, condition, the area you give, your note, who sees it, whether it’s sold, and when it was posted and leaves the list (30 days after posting or renewing). We never open or read the link. You can edit, mark sold or delete it at any time.',
+      'Reports you make on a deal: which deal, the reason you picked and any note you add, and when. Only you and CadenceIQ see a report: the rider who posted the deal is never told who reported it. If CadenceIQ removes one of your deals, the reason is kept with it and shown to you.',
       'Friends, if you add any: who you’ve asked, who’s asked you, who you’re friends with, who you’ve blocked, and your friend link’s code.',
       'Your answers to Build my plan, if you save them: goals, fitness, the time you have, work and family, injuries and preferences.',
       'Your lab tests, if you add them in My Lab: the kind of test (lactate, VO2max, resting metabolic rate, DEXA or another), its date, the lab, the numbers from the report (such as lactate thresholds, VO2max, calories at rest, body fat, lean mass and bone density), your notes, and the report itself if you attach it (a PDF or Word file, kept in your own private folder). When you choose a report, your own browser reads its text to fill in those numbers for you to check; that text isn’t sent to us or anyone else, and only you can open the report.',
@@ -156,7 +157,9 @@ export const TERMS = [
       'Only post things you have the right to sell, described honestly. Nothing stolen, counterfeit, unsafe or illegal, and no weapons, drugs or services.',
       'Don’t post your home address, phone number or payment details, or ask others for theirs. Meet somewhere public if you sell in person.',
       'Links open other websites, which CadenceIQ doesn’t run or check. Don’t post links to scams, malware or anything that isn’t the deal.',
-      'We may remove a deal or listing that breaks these terms.',
+      'Not allowed: scams, stolen or counterfeit goods, spam or fake deals, anything unsafe or illegal, and anything offensive or harassing.',
+      'Anyone who sees a deal can report it or block whoever posted it. Whoever posted it isn’t told who reported it. A deal reported by three riders is hidden until CadenceIQ looks at it.',
+      'We may remove a deal or listing that breaks these terms. You’ll see it on your deal with the reason; it stays visible only to you until you delete it. Repeatedly posting things that break these terms can lose you your account.',
     ],
   },
   {

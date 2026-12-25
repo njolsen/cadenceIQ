@@ -1,18 +1,24 @@
--- CIQ-275: who sees a deal. Run after any change to deals or friendships. Makes riders A (poster),
--- F (A's friend), C (a stranger) and always ends with an exception that rolls everything back:
+-- CIQ-275: who sees a deal; CIQ-277: reports, held deals, the owner's queue, blocking a poster.
+-- Run after any change to deals, deal_reports or friendships. Makes riders A (poster), F (A's
+-- friend), C and G (strangers), an owner (app_admins) and always ends with an exception that rolls everything back:
 -- 'DEALS OK: …' or 'DEALS FAILED: …'.
 do $$
 declare
   a    uuid := gen_random_uuid();
   f    uuid := gen_random_uuid();
   c    uuid := gen_random_uuid();
+  g    uuid := gen_random_uuid();   -- another stranger
+  adm  uuid := gen_random_uuid();   -- an owner (app_admins)
+  rid  uuid;   -- f's deal that gets reported
   fid  uuid;   -- for friends
   eid  uuid;   -- for everyone
   code text;
   n    bigint;
   problems text[] := '{}';
 begin
-  insert into auth.users (id, email) values (a, a || '@test.invalid'), (f, f || '@test.invalid'), (c, c || '@test.invalid');
+  insert into auth.users (id, email) values (a, a || '@test.invalid'), (f, f || '@test.invalid'), (c, c || '@test.invalid'),
+    (g, g || '@test.invalid'), (adm, adm || '@test.invalid');
+  insert into public.app_admins (user_id) values (adm);
   update public.profiles set first_name = 'Alex', last_name = 'Rivera' where id = a;
 
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
@@ -72,8 +78,11 @@ begin
   update public.deals set status = 'sold' where id = fid;
   select count(*) into n from public.deals; if n <> 2 then problems := problems || 'poster lost a sold deal'; end if;
   reset role;
-  -- Blocking a stranger from a deal is CIQ-277; here the block is added directly.
-  insert into public.rider_blocks (user_id, blocked_id) values (a, c);
+  -- A stranger blocks a deal's poster from the card (CIQ-277: block_rider() takes a deal's poster).
+  perform set_config('request.jwt.claims', json_build_object('sub', c, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  perform public.block_rider(a);
+  reset role;
 
   perform set_config('request.jwt.claims', json_build_object('sub', f, 'role', 'authenticated')::text, true);
   set local role authenticated;
@@ -83,6 +92,87 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', c, 'role', 'authenticated')::text, true);
   set local role authenticated;
   select count(*) into n from public.deals; if n > 0 then problems := problems || 'blocked rider sees the public deal'; end if;
+  reset role;
+
+  -- Reports (CIQ-277): f posts for everyone; a, c and g can see it.
+  perform set_config('request.jwt.claims', json_build_object('sub', f, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  insert into public.deals (kind, title, item_type, price, url, audience)
+    values ('link', 'Too good to be true', 'Wheels', 99, 'https://shop.example/w', 'everyone') returning id into rid;
+  begin
+    insert into public.deal_reports (deal_id, reason) values (rid, 'spam');
+    problems := problems || 'poster reported their own deal';
+  exception when insufficient_privilege then null; end;
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', g, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  insert into public.deal_reports (deal_id, reason, note) values (rid, 'scam', 'Price makes no sense');
+  begin
+    insert into public.deal_reports (deal_id, reason) values (rid, 'spam');
+    problems := problems || 'reported the same deal twice';
+  exception when unique_violation then null; end;
+  begin
+    insert into public.deal_reports (deal_id, user_id, reason) values (rid, c, 'spam');
+    problems := problems || 'reported as someone else';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform * from public.reported_deals();
+    problems := problems || 'a rider read the owner''s queue';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.moderate_deal(rid, 'remove', 'scam');
+    problems := problems || 'a rider removed a deal';
+  exception when insufficient_privilege then null; end;
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  insert into public.deal_reports (deal_id, reason) values (rid, 'scam');
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', c, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into n from public.deals where id = rid; if n <> 1 then problems := problems || 'deal hidden at 2 reports'; end if;
+  insert into public.deal_reports (deal_id, reason) values (rid, 'spam');
+  select count(*) into n from public.deal_reports; if n <> 1 then problems := problems || format('reporter reads %s reports, not 1', n); end if;
+  select count(*) into n from public.deals where id = rid; if n > 0 then problems := problems || 'held deal still shows at 3 reports'; end if;
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', f, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into n from public.deal_reports; if n > 0 then problems := problems || 'poster sees who reported'; end if;
+  select count(*) into n from public.deals where id = rid; if n <> 1 then problems := problems || 'poster lost their held deal'; end if;
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', adm, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into n from public.reported_deals() q where q.id = rid and q.reports = 3 and q.held
+    and (q.reasons ->> 'scam')::int = 2 and (q.reasons ->> 'spam')::int = 1 and q.notes = array['Price makes no sense'];
+  if n <> 1 then problems := problems || 'owner''s queue misses the held deal or its counts'; end if;
+  perform public.moderate_deal(rid, 'keep');
+  select count(*) into n from public.reported_deals() q where q.id = rid; if n > 0 then problems := problems || 'kept deal still queued'; end if;
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', g, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into n from public.deals where id = rid; if n <> 1 then problems := problems || 'kept deal stays hidden'; end if;
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', adm, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  perform public.moderate_deal(rid, 'remove', 'scam');
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', g, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into n from public.deals where id = rid; if n > 0 then problems := problems || 'removed deal still shows'; end if;
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', f, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into n from public.deals where id = rid and removed_reason = 'scam'; if n <> 1 then problems := problems || 'poster isn''t told why it went'; end if;
+  begin
+    update public.deals set status = 'active', expires_at = now() + interval '30 days' where id = rid;
+    problems := problems || 'poster renewed a removed deal';
+  exception when raise_exception then null; end;
+  begin
+    update public.deals set removed_at = null where id = rid;
+    problems := problems || 'poster un-removed a deal';
+  exception when insufficient_privilege then null; end;
+  delete from public.deals where id = rid; get diagnostics n = row_count;
+  if n <> 1 then problems := problems || 'poster couldn''t delete a removed deal'; end if;
   reset role;
 
   -- A removed rider's deals go from everyone's list.
@@ -95,6 +185,6 @@ begin
   if cardinality(problems) > 0 then
     raise exception 'DEALS FAILED: %', array_to_string(problems, '; ');
   end if;
-  raise exception 'DEALS OK: poster, stranger, friend, sold, blocked and removed checked';
+  raise exception 'DEALS OK: poster, stranger, friend, sold, blocked, reports, held, kept, removed deals and removed riders checked';
 end
 $$;

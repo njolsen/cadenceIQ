@@ -404,6 +404,16 @@ from feedback where status = 'new' order by created_at;
 
 Screenshots are in Storage → `feedback`, one folder per rider. Only admins see everyone's.
 
+### Reported deals (CIQ-277)
+
+Riders can report a deal or listing in Social → Deals. Look at Settings → Admin → **Reported
+deals** at least **weekly** (daily while a deal shows *Hidden until you look*: 3 reports hide it
+from everyone but its poster until you do). Each shows the reasons counted and riders' notes,
+never who reported. **Remove** (pick the reason; the most reported one is chosen) hides it from
+everyone but its poster, who sees the reason and can only delete it; **Keep** clears the reports
+so far. Removing is not reversible from the app. A rider who keeps posting things that break the
+terms can be removed in Beta testers. Nothing here is sent to AI.
+
 ### When the nightly sync breaks (CIQ-33)
 
 - **Email from GitHub.** The Nightly sync run turns red, and GitHub emails you, when a rider's

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ShieldCheck } from 'lucide-react'
 import TestersCard from './TestersCard'
 import FeedbackInbox from './FeedbackInbox'
+import ReportedDeals from './ReportedDeals'
 import { useAdmin } from '../../hooks/useAdmin'
 
 const OPEN_KEY = 'ciq_settings_admin_open'
@@ -29,11 +30,12 @@ export default function AdminSection() {
           <span className="section-title">Admin</span>
           <span className="text-[10px] font-medium px-1.5 py-px rounded-full"
             style={{ border: 'var(--border)', color: 'var(--color-text-muted)' }}>Only you</span>
-          <span className="text-[11px] ml-auto" style={{ color: 'var(--color-text-muted)' }}>Testers, sign-up, sync, AI spend, feedback</span>
+          <span className="text-[11px] ml-auto" style={{ color: 'var(--color-text-muted)' }}>Testers, sign-up, sync, AI spend, feedback, reports</span>
         </summary>
         <div className="px-3 pb-3 pt-1 space-y-4" style={{ borderTop: 'var(--border)' }}>
           <TestersCard />
           <FeedbackInbox />
+          <ReportedDeals />
         </div>
       </details>
     </section>

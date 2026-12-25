@@ -1,18 +1,19 @@
 import { supabase } from './supabase'
-import { dealError } from '../sections/social/deals/deals'
+import { dealError, reportRow } from '../sections/social/deals/deals'
 
 // Bike deals and listings (CIQ-275). Row-level security decides what comes back
 // (supabase/migrations/20261226110000_deals.sql): the rider's own deals, and others' active,
 // unexpired ones posted for everyone or for friends, never from a removed rider or across a block.
 // Names come through deal_riders(): first name, last initial, photo. Signed-in only.
 
-const DEAL_COLUMNS = 'id, user_id, kind, title, item_type, brand, price, was_price, url, condition, area, note, audience, status, expires_at, created_at, updated_at'
+const DEAL_COLUMNS = 'id, user_id, kind, title, item_type, brand, price, was_price, url, condition, area, note, audience, status, expires_at, created_at, updated_at, removed_at, removed_reason'
 const num = v => (v == null ? null : Number(v))
 
 export const dealFromRow = r => ({
   id: r.id, userId: r.user_id, kind: r.kind, title: r.title, itemType: r.item_type, brand: r.brand,
   price: num(r.price), wasPrice: num(r.was_price), url: r.url, condition: r.condition, area: r.area,
   note: r.note, audience: r.audience, status: r.status, expiresAt: r.expires_at, createdAt: r.created_at,
+  removedAt: r.removed_at ?? null, removedReason: r.removed_reason ?? null,
 })
 
 function fail(message, error) {
@@ -55,4 +56,34 @@ export const renewDeal = id => updateDeal(id, { status: 'active', expires_at: ne
 export async function removeDeal(id) {
   const { error } = await supabase.from('deals').delete().eq('id', id)
   if (error) throw fail('Couldn’t delete the deal', error)
+}
+
+// Reports (CIQ-277): a rider reads only their own (which deals they've reported), never who
+// else did; the poster never sees them.
+export async function loadMyReports() {
+  const { data, error } = await supabase.from('deal_reports').select('deal_id').limit(1000)
+  if (error) throw fail('Couldn’t load your reports', error)
+  return new Set(data.map(r => r.deal_id))
+}
+
+export async function reportDeal(dealId, reason, note) {
+  const { error } = await supabase.from('deal_reports').insert(reportRow(dealId, reason, note))
+  if (error) throw fail('Couldn’t send the report', error)
+}
+
+// The owner's queue (app_admins only; the database refuses anyone else).
+export async function loadReportedDeals() {
+  const { data, error } = await supabase.rpc('reported_deals')
+  if (error) throw fail('Couldn’t load reported deals', error)
+  return (data ?? []).map(r => ({
+    id: r.id, userId: r.user_id, firstName: r.first_name, lastInitial: r.last_initial, kind: r.kind, title: r.title,
+    itemType: r.item_type, url: r.url, note: r.note, status: r.status, createdAt: r.created_at,
+    reports: Number(r.reports), reasons: r.reasons ?? {}, notes: r.notes ?? [], held: !!r.held,
+  }))
+}
+
+// action 'remove' (with the reason its poster is shown) or 'keep' (its reports so far stop counting).
+export async function moderateDeal(id, action, reason) {
+  const { error } = await supabase.rpc('moderate_deal', { target: id, action, reason: reason ?? null })
+  if (error) throw fail(action === 'remove' ? 'Couldn’t remove the deal' : 'Couldn’t keep the deal', error)
 }
