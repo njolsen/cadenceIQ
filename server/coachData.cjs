@@ -32,11 +32,17 @@
 //
 // Also left out on purpose: names, emails, locations, ride titles and the day's schedule blocks
 // (Google Calendar event titles are personal).
+//
+// get_training_plan reads the planned sessions (their names and steps) and the uploaded or built
+// plan's blocks and weekly targets. Left out: 'plan' calendar items (travel and notes), every
+// free-text note, and the target CTL (worked out from today's fitness, Garmin rides included).
 
 const MAX_DAYS = 366
 const MAX_MEMORIES = 50 // the Settings list's limit too (CIQ-73)
 const MAX_FEEDBACK = 30
 const PAGE = 1000
+const PLAN_KINDS = ['bike', 'gym', 'mobility', 'rest']
+const MAX_STEPS = 40
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 
 const RIDE_COLUMNS = 'source, sport, sport_type, start_time, date, moving_time_s, distance_m, elevation_gain_m, ' +
@@ -93,6 +99,25 @@ async function ridesBetween(db, userId, start, end, columns = RIDE_COLUMNS, noAi
   const rows = all.filter(r => !noAiRides.includes(r.source))
   if (!noAiHealth.length) return rows
   return rows.filter(r => !noAiHealth.includes(r.source)).map(r => (noAiHealth.includes('whoop') ? { ...r, strain: null } : r))
+}
+
+// A planned bike session's steps → [{ minutes, pct_ftp }], equal neighbours joined; and its
+// planned TSS (the item's own, else from the steps).
+function planned(structure, { workoutSegments, plannedTss }) {
+  const segments = workoutSegments(structure.blocks)
+  const steps = []
+  for (const g of segments) {
+    const pct = Math.round(g.v * 100)
+    const last = steps.at(-1)
+    if (last?.pct_ftp === pct) last.minutes += g.dur
+    else steps.push({ minutes: g.dur, pct_ftp: pct })
+  }
+  const tss = Number.isFinite(Number(structure.tss)) && structure.tss != null ? Number(structure.tss)
+    : segments.length ? plannedTss(segments.map(g => ({ minutes: g.dur, ftpFraction: g.v }))) : null
+  return {
+    steps: steps.slice(0, MAX_STEPS).map(s => ({ ...s, minutes: +s.minutes.toFixed(1) })),
+    planned_tss: tss == null ? null : Math.round(tss),
+  }
 }
 
 // Each lookup: (ctx, input) → a JSON-able result. ctx = { db, userId, today, noAiHealth? }.
@@ -220,6 +245,47 @@ const LOOKUPS = {
     },
   },
 
+  get_training_plan: {
+    description: "The rider's training plan between two dates (default: a week back to three weeks ahead): each planned session (bike with its steps as minutes at % of FTP and planned TSS, strength, mobility, rest day; key_session marks the important ones), the active plan's blocks and weekly TSS targets (null when they have none), and any time off for illness, injury or stress. Sessions are as written: during time off the app clears or eases them.",
+    input_schema: dateSchema(),
+    run: async ({ db, userId, today }, input) => {
+      const from = input?.start ?? addDays(today, -7)
+      const { start, end } = dateRange({ start: from, end: input?.end ?? (ISO_DATE.test(from) && !Number.isNaN(Date.parse(from)) ? addDays(from, 28) : today) }, today)
+      const [{ workoutSegments }, { plannedTss }, { timeOffEnd }, rows, plan, off] = await Promise.all([
+        import('../src/sections/athlete/calendar/workout-builder/workoutMath.js'),
+        import('../src/lib/tss.js'),
+        import('../src/sections/athlete/overview/timeOff.js'),
+        readAll(() => db.from('workouts').select('date, kind, name, structure, plan_id, key_session')
+          .eq('user_id', userId).gte('date', start).lte('date', end).order('date')),
+        db.from('training_plans').select('name, start_date, weeks_count, phases, weeks').eq('user_id', userId).eq('active', true).maybeSingle(),
+        db.from('schedule_days').select('date, modifiers').eq('user_id', userId).gte('date', addDays(start, -60)).lte('date', end).order('date'),
+      ])
+      if (plan.error || off.error) throw new Error('Could not read the training plan')
+      const p = plan.data
+      return {
+        today, start, end,
+        plan: p ? {
+          name: p.name, start_date: p.start_date, weeks: p.weeks_count,
+          blocks: (p.phases ?? []).map(b => ({ name: b.name, from_week: b.startWeek, to_week: b.endWeek, focus: b.focus || null })),
+          weekly_tss_targets: (p.weeks ?? []).filter(w => w.tssTarget != null).map(w => ({ week: w.week, tss: w.tssTarget })),
+        } : null,
+        sessions: rows.filter(r => PLAN_KINDS.includes(r.kind)).map(r => {
+          const s = r.structure ?? {}
+          const minutes = Number(s.totalMin ?? s.duration)
+          return {
+            date: r.date, kind: r.kind, name: r.name, minutes: Number.isFinite(minutes) ? Math.round(minutes) : null,
+            ...(r.kind === 'bike' && planned(s, { workoutSegments, plannedTss })),
+            key_session: r.key_session === true, from_plan: r.plan_id != null, ...(s.done === true && { done: true }),
+          }
+        }),
+        time_off: off.data.flatMap(d => Object.entries(d.modifiers?.timeOff ?? {}).map(([kind, rec]) => {
+          const first = rec?.from ?? d.date
+          return rec?.days && !rec.undone ? { kind, from: first, through: timeOffEnd({ ...rec, from: first }), riding: rec.mode === 'easy' ? 'easy only' : 'none' } : null
+        })).filter(t => t && t.through >= start),
+      }
+    },
+  },
+
   get_upcoming_races: {
     description: 'Races from today on, soonest first: name, date, priority (A = main goal, B, C), type and distance.',
     input_schema: { type: 'object', properties: {}, additionalProperties: false },
@@ -282,6 +348,7 @@ function lookupLabel(name, input, today) {
   if (name === 'get_upcoming_races') return 'upcoming races'
   if (name === 'get_memories') return 'what you asked it to remember'
   if (name === 'get_feedback') return 'your thumbs up / down'
+  if (name === 'get_training_plan') return 'your training plan'
   if (!LABEL[name]) return null
   try {
     const { start, end } = dateRange(input ?? {}, today)
