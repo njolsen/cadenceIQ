@@ -55,6 +55,7 @@ beforeEach(async () => {
     feedback: [`${RIDER}/f1.jpg`, 'other/f2.jpg'],
     'ride-samples': [`${RIDER}/1766242800000.json.gz`, 'other/1.json.gz'], // CIQ-200
     'lab-reports': [`${RIDER}/lab1/r.docx`], // CIQ-215
+    'deal-photos': [`${RIDER}/deal1/a.jpg`, `${RIDER}/deal1/b.jpg`, 'other/deal2/c.jpg'], // CIQ-278
   }
   db = fakeDb(files)
   asUser = RIDER
@@ -69,8 +70,8 @@ describe('delete my account (CIQ-35)', () => {
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ deleted: true })
     expect(disconnected).toEqual(['strava']) // a failing disconnect doesn't stop the deletion
-    expect(files).toEqual({ 'bike-photos': ['other/bike9/x.jpg'], 'fit-reports': [], feedback: ['other/f2.jpg'], 'ride-samples': ['other/1.json.gz'], 'lab-reports': [] })
-    expect(db.steps).toEqual(['remove bike-photos 2', 'remove fit-reports 1', 'remove feedback 1', 'remove ride-samples 1', 'remove lab-reports 1', `delete user ${RIDER}`])
+    expect(files).toEqual({ 'bike-photos': ['other/bike9/x.jpg'], 'fit-reports': [], feedback: ['other/f2.jpg'], 'ride-samples': ['other/1.json.gz'], 'lab-reports': [], 'deal-photos': ['other/deal2/c.jpg'] })
+    expect(db.steps).toEqual(['remove bike-photos 2', 'remove fit-reports 1', 'remove feedback 1', 'remove ride-samples 1', 'remove lab-reports 1', 'remove deal-photos 2', `delete user ${RIDER}`])
   })
 
   it('keeps the account when files can\'t be deleted, so it can be tried again', async () => {

@@ -7,7 +7,7 @@ export default function DealItem({ deal, deals, editing, onEdit, onDone }) {
   return (
     <div className="card p-0 overflow-hidden">
       <p className="section-title px-5 py-3">Edit</p>
-      <DealForm deal={deal} onSave={async row => { await deals.update(deal.id, row); onDone() }} onCancel={onDone} />
+      <DealForm deal={deal} photoUrls={deals.photoUrls} onSave={async (row, photos) => { await deals.update(deal.id, row, photos); onDone() }} onCancel={onDone} />
     </div>
   )
 }

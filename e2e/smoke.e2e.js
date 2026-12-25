@@ -461,7 +461,7 @@ test.describe('signed in', () => {
 
   // CIQ-247: an outdoor ride's route on its map (the map's tiles are stubbed with a blank style),
   // and drawn on its own when the map can't load.
-  test('Calendar: an outdoor ride shows its route', async ({ page }) => {
+  test('Calendar: an outdoor ride shows its route', async ({ page, isMobile }) => {
     const y = new Date(); y.setDate(y.getDate() - 1); y.setHours(9, 0, 0, 0)
     const date = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(y.getDate()).padStart(2, '0')}`
     await page.route(`${SUPABASE}/rest/v1/activities**`, route => {
@@ -475,7 +475,7 @@ test.describe('signed in', () => {
       : route.fulfill({ json: { version: 8, sources: {}, layers: [] } }))
     await page.goto('/athlete')
     await page.getByRole('tab', { name: /^(Training & Racing )?Calendar$/ }).click()
-    await page.locator('p').filter({ hasText: /^1h 0m$/ }).first().click()
+    await (isMobile ? page.getByRole('button', { name: /^cycling.*1h 0m/i }) : page.locator('p').filter({ hasText: /^1h 0m$/ })).first().click()
     await expect(page.getByRole('img', { name: 'The route ridden' })).toBeVisible()
     await expect(page.getByText("Couldn't load the map")).toBeVisible()
     down = false
@@ -647,6 +647,75 @@ test.describe('signed in', () => {
     for (const name of ['Edit', 'Mark sold', 'Renew', 'Report', 'Block']) await expect(mine.getByRole('button', { name })).toHaveCount(0)
   })
 
+  test('Social: sell my own with photos, view them, delete it', async ({ page }) => {
+    const now = Date.now()
+    const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64')
+    let deals = []
+    const patches = []
+    await page.route(`${SUPABASE}/rest/v1/deals**`, async route => {
+      const req = route.request()
+      if (req.method() === 'POST') {
+        const row = { ...req.postDataJSON(), id: 'd-new', user_id: ME, status: 'active', photos: [], removed_at: null, removed_reason: null,
+          expires_at: new Date(now + 30 * 86400e3).toISOString(), created_at: new Date(now).toISOString() }
+        deals = [row]
+        return route.fulfill({ status: 201, json: row })
+      }
+      if (req.method() === 'PATCH') {
+        patches.push(req.postDataJSON())
+        deals = deals.map(d => ({ ...d, ...req.postDataJSON() }))
+        return route.fulfill({ status: 204, body: '' })
+      }
+      if (req.method() === 'DELETE') { deals = []; return route.fulfill({ status: 204, body: '' }) }
+      return route.fulfill({ json: deals })
+    })
+    await page.route(`${SUPABASE}/rest/v1/rpc/deal_riders`, route => route.fulfill({ json: [{ user_id: ME, first_name: 'Test', last_initial: 'R', avatar_url: null }] }))
+    const uploads = []
+    const removed = []
+    await page.route(`${SUPABASE}/storage/v1/**`, route => {
+      const req = route.request()
+      const path = new URL(req.url()).pathname.replace('/storage/v1/object/', '')
+      if (path.startsWith('sign/') && req.method() === 'GET') return route.fulfill({ contentType: 'image/png', body: PNG })
+      if (path.startsWith('sign/')) {
+        return route.fulfill({ json: req.postDataJSON().paths.map(p => ({ path: p, signedURL: `/object/sign/deal-photos/${p}?token=t`, error: null })) })
+      }
+      if (path.startsWith('list/')) return route.fulfill({ json: uploads.map((p, i) => ({ id: String(i), name: p.split('/').pop() })) })
+      if (req.method() === 'DELETE') { removed.push(...req.postDataJSON().prefixes); return route.fulfill({ json: [] }) }
+      uploads.push(path.replace('deal-photos/', ''))
+      return route.fulfill({ json: { Key: path, Id: 'x' } })
+    })
+
+    await page.goto('/social')
+    await page.getByRole('button', { name: 'Sell my own' }).first().click()
+    const form = page.getByTestId('deal-form')
+    await form.getByLabel('Title').fill('Spare wheelset')
+    await form.getByTestId('deal-photo-input').setInputFiles([
+      { name: 'one.png', mimeType: 'image/png', buffer: PNG }, { name: 'two.png', mimeType: 'image/png', buffer: PNG },
+      { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hi') }])
+    await expect(form.getByTestId('deal-photo-chosen')).toHaveCount(2)
+    await expect(form.getByRole('alert')).toHaveText(/must be images/)
+    await expect(form.getByText(/· 2 of 4 photos/)).toBeVisible()
+    await form.getByRole('button', { name: 'Remove photo 2' }).click()
+    await expect(form.getByTestId('deal-photo-chosen')).toHaveCount(1)
+    await form.getByRole('button', { name: 'Post' }).click()
+
+    const card = page.getByRole('article', { name: 'Spare wheelset' })
+    await expect(card.getByTestId('deal-photo')).toHaveCount(1)
+    expect(uploads).toHaveLength(1)
+    expect(uploads[0]).toMatch(new RegExp(`^${ME}/d-new/[0-9a-f-]{36}\\.jpg$`))
+    expect(patches).toEqual([{ photos: uploads }])
+
+    await card.getByTestId('deal-photo').click()
+    const viewer = page.getByTestId('deal-photo-viewer')
+    await expect(viewer).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(viewer).toHaveCount(0)
+
+    page.once('dialog', d => d.accept())
+    await card.getByRole('button', { name: 'Delete' }).click()
+    await expect(page.getByRole('article', { name: 'Spare wheelset' })).toHaveCount(0)
+    expect(removed).toEqual(uploads)
+  })
+
   test('Social: save a deal to my garage wishlist', async ({ page }) => {
     const now = Date.now()
     const alex = '22222222-2222-4222-8222-222222222222'
@@ -707,7 +776,7 @@ test.describe('signed in', () => {
     await page.getByRole('tab', { name: /^(Training & Racing )?Calendar$/ }).click()
     const card = day => page.locator(`[data-date="${day}"]`).getByText('Tempo blocks', { exact: true })
     await expect(card(iso(now))).toBeVisible()
-    await card(iso(now)).scrollIntoViewIfNeeded()
+    await card(iso(now)).evaluate(el => el.scrollIntoView({ block: 'center' })) // both days on screen, for a touch
     const from = await card(iso(now)).boundingBox()
     const to = await page.locator(`[data-date="${iso(other)}"]`).boundingBox()
     const a = { x: from.x + from.width / 2, y: from.y + from.height / 2 }
@@ -732,14 +801,10 @@ test.describe('signed in', () => {
     expect(writes).toHaveLength(1)
     expect(writes[0].body.date).toBe(iso(other))
 
-    // On a phone the Total column is hidden: the day's list offers it instead.
-    if (isMobile) {
-      await page.locator(`[data-date="${iso(other)}"]`).click({ position: { x: 5, y: 5 } })
-      await page.getByRole('button', { name: 'Clear this week…' }).click()
-    } else {
-      const week = page.locator(`[data-date="${iso(other)}"]`).locator('xpath=../..')
-      await week.getByRole('button', { name: 'Clear week' }).click()
-    }
+    // Clear week: in the Total column, or in the phone week's header.
+    const day = page.locator(`[data-date="${iso(other)}"]`)
+    const week = isMobile ? page.getByTestId('phone-week').filter({ has: day }) : day.locator('xpath=../..')
+    await week.getByRole('button', { name: 'Clear week' }).click()
     const confirm = page.getByRole('dialog', { name: 'Clear week' })
     await expect(confirm).toContainText('Tempo blocks')
     await confirm.getByRole('button', { name: 'Clear 1 item' }).click()
@@ -771,6 +836,48 @@ test.describe('signed in', () => {
     await expect(page.getByText('· Done')).toBeVisible()
     await page.getByRole('button', { name: 'Edit' }).click()
     await expect(page.getByRole('textbox', { name: 'Exercise' })).toHaveValue('Pigeon pose')
+  })
+
+  // CIQ-288: add, copy and delete work without hover or right-click.
+  test('Calendar: add, copy and delete without hover or right-click', async ({ page }) => {
+    const d = new Date()
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    await page.route(`${SUPABASE}/rest/v1/workouts**`, route => route.request().method() === 'GET'
+      ? route.fulfill({ json: [{ id: 'm1', date: today, kind: 'mobility', name: 'Hip mobility', plan_id: null, key_session: false,
+        structure: { duration: 20, exercises: [] } }] })
+      : route.fulfill({ json: [] }))
+    await page.goto('/athlete')
+    await page.getByRole('tab', { name: /^(Training & Racing )?Calendar$/ }).click()
+    // The Add button is on every day, with no hover
+    const add = page.getByTestId('day-add').first()
+    await expect(add).toBeVisible()
+    expect((await add.boundingBox()).height).toBeGreaterThanOrEqual(24)
+    // An empty day opens the Add menu on a tap
+    await page.locator('[data-date]').filter({ hasNot: page.getByText('Hip mobility') }).nth(10).click({ position: { x: 20, y: 20 } })
+    await expect(page.getByText('What would you like to add?')).toBeVisible()
+    await page.getByRole('button', { name: 'Close' }).click()
+    // Copy is a button on the opened item
+    await page.getByText('Hip mobility').first().click()
+    await expect(page.getByTestId('item-copy')).toBeVisible()
+  })
+
+  // CIQ-289: on a phone the calendar lists each day in full, with the week's totals.
+  test('Calendar: a phone lists the days in full', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'phone layout')
+    const d = new Date()
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    await page.route(`${SUPABASE}/rest/v1/workouts**`, route => route.request().method() === 'GET'
+      ? route.fulfill({ json: [{ id: 'b1', date: today, kind: 'bike', name: 'Threshold 3 x 10 min', plan_id: null, key_session: true,
+        structure: { blocks: [{ id: 1, type: 'recovery', durationMin: 75, ftpPct: 68 }], totalMin: 75, tss: 80 } }] })
+      : route.fulfill({ json: [] }))
+    await page.goto('/athlete')
+    await expect(page.getByRole('tab', { name: 'Analytics' })).toBeVisible()
+    expect((await page.getByRole('tab', { name: 'Analytics' }).boundingBox()).width).toBeGreaterThan(50)
+    await page.getByRole('tab', { name: /^(Training & Racing )?Calendar$/ }).click()
+    const week = page.getByTestId('phone-week').filter({ has: page.locator(`[data-date="${today}"]`) })
+    await expect(week).toContainText('Planned')
+    await expect(week.getByText('Threshold 3 x 10 min')).toBeVisible() // the whole name, not 'T…'
+    await expect(week.getByLabel('Key session').first()).toBeVisible()
   })
 
   // CIQ-213: Remove plan in the Training plan box says what goes and what stays.
@@ -876,7 +983,7 @@ test.describe('signed in', () => {
   })
 
   // CIQ-244: blocks dragged into place or moved by the handle's arrow keys, and % FTP typed in.
-  test('Calendar: star a ride as a key session', async ({ page }) => {
+  test('Calendar: star a ride as a key session', async ({ page, isMobile }) => {
     const d = new Date()
     const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
     const row = { id: 'k1', date: today, kind: 'bike', name: 'Star me', plan_id: null, key_session: false,
@@ -891,12 +998,13 @@ test.describe('signed in', () => {
     await page.goto('/athlete')
     await page.getByRole('tab', { name: /^(Training & Racing )?Calendar$/ }).click()
     await page.getByText('Star me').last().click()
-    const star = page.getByRole('button', { name: 'Key session' })
+    const star = page.getByRole('button', { name: 'Key session', exact: true })
     await star.click()
     await expect(star).toHaveAttribute('aria-pressed', 'true')
     expect(saved.at(-1).key_session).toBe(true)
     await page.getByRole('button', { name: '✕' }).first().click()
-    await expect(page.getByTitle('Key session', { exact: true })).toContainText('★')
+    if (isMobile) await expect(page.getByLabel('Key session', { exact: true }).first()).toBeVisible()
+    else await expect(page.getByTitle('Key session', { exact: true })).toContainText('★')
     await page.screenshot({ path: `test-results/key-${test.info().project.name}.png` })
   })
 

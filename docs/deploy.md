@@ -419,7 +419,9 @@ from everyone but its poster until you do). Each shows the reasons counted and r
 never who reported. **Remove** (pick the reason; the most reported one is chosen) hides it from
 everyone but its poster, who sees the reason and can only delete it; **Keep** clears the reports
 so far. Removing is not reversible from the app. A rider who keeps posting things that break the
-terms can be removed in Beta testers. Nothing here is sent to AI.
+terms can be removed in Beta testers. A reported listing shows its photos (CIQ-278):
+you can open them only while it's in the queue, not after Keep or Remove. Nothing here is sent
+to AI.
 
 ### When the nightly sync breaks (CIQ-33)
 

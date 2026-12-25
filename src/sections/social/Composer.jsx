@@ -25,7 +25,7 @@ export default function Composer({ groups, onEvent, onDeal, onSharing }) {
         <p className="section-title px-5 py-3">{kind.title}</p>
         {open === 'event'
           ? <EventForm groups={groups} onSave={async (row, groupId) => { await onEvent(row, groupId); done() }} onCancel={done} />
-          : <DealForm kind={open} onSave={async row => { await onDeal(row); done() }} onCancel={done} />}
+          : <DealForm kind={open} onSave={async (row, photos) => { await onDeal(row, photos); done() }} onCancel={done} />}
       </section>
     )
   }

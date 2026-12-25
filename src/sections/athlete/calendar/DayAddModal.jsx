@@ -1,4 +1,4 @@
-import { Bike, CalendarDays, Dumbbell, Flag, MapPin, Moon, PersonStanding, Pin } from 'lucide-react'
+import { Bike, CalendarDays, Copy, Dumbbell, Flag, MapPin, Moon, PersonStanding, Pin, Trash2, X } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { RACE_EVENT_TYPES, RACE_PRIORITIES } from '../../../lib/races'
 import { ITEM_TYPE_COLOR } from './calendarData'
@@ -79,9 +79,9 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
             )}
             <p className="font-semibold text-sm">{label}</p>
           </div>
-          <button onClick={onClose}
-            className="w-7 h-7 rounded-full flex items-center justify-center text-sm"
-            style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }}>✕</button>
+          <button onClick={onClose} aria-label="Close"
+            className="w-9 h-9 sm:w-7 sm:h-7 rounded-full flex items-center justify-center"
+            style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }}><X size={14} strokeWidth={1.75} aria-hidden="true" /></button>
         </div>
 
         {/* Pick mode — existing items + three add options */}
@@ -136,6 +136,11 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
                                   else if (w.type === 'mobility') { setEditMobilityItem(w); onSetMode('edit_mobility') }
                                   else startEdit(w)
                                 }}>Edit</button>}
+                              {onCopyItem && w.type !== 'event' && (
+                                <button className="text-[10px] font-medium px-2 py-1 rounded-lg" data-testid="item-copy"
+                                  style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }}
+                                  onClick={() => { onCopyItem(w); onClose() }}>Copy</button>
+                              )}
                               <button className="text-[10px] font-medium px-2 py-1 rounded-lg"
                                 style={{ backgroundColor: 'rgb(var(--rgb-bad) / 0.08)', color: 'var(--color-bad-text)' }}
                                 onClick={() => onRemoveWorkout(w.id)}>Delete</button>
@@ -368,11 +373,23 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
               {/* An FTP test, today or done (CIQ-138): enter the result here too */}
               {isFtpTest(bikeItem.name) && date <= todayIso() && <FtpTestResult title={bikeItem.name} rides={dayRides} />}
               {/* Saved at once, apart from the builder's Save */}
-              <KeyToggle on={bikeItem.keySession} onToggle={() => {
-                const next = toggleKey(bikeItem)
-                onUpdateWorkout(next)
-                if (editBikeItem) setEditBikeItem(next)
-              }} />
+              <div className="flex flex-wrap items-center gap-2">
+                <KeyToggle on={bikeItem.keySession} onToggle={() => {
+                  const next = toggleKey(bikeItem)
+                  onUpdateWorkout(next)
+                  if (editBikeItem) setEditBikeItem(next)
+                }} />
+                {/* Copy and delete without a right-click (CIQ-288) */}
+                {onCopyItem && (
+                  <button className="btn-ghost min-h-[36px] text-[13px]" data-testid="item-copy" onClick={() => { onCopyItem(bikeItem); onClose() }}>
+                    <Copy size={14} strokeWidth={1.75} aria-hidden="true" /> Copy to another day
+                  </button>
+                )}
+                <button className="btn-ghost min-h-[36px] text-[13px]" data-testid="item-delete" style={{ color: 'var(--color-bad-text)' }}
+                  onClick={() => { onRemoveWorkout(bikeItem.id); setEditBikeItem(null); onClose() }}>
+                  <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" /> Delete
+                </button>
+              </div>
               <WorkoutBuilder
                 dateStr={date}
                 existing={bikeItem}

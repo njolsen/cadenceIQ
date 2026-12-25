@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import DealPhotoPicker from './DealPhotoPicker'
 import { AUDIENCES, CONDITIONS, DEAL_KINDS, dealRow, dealToForm, emptyDeal, ITEM_TYPES, LIMITS } from './deals'
 
 const input = 'w-full rounded px-2.5 py-1.5 text-sm'
@@ -6,9 +7,11 @@ const inputStyle = { border: 'var(--border)', backgroundColor: 'var(--color-surf
 const label = 'block text-xs'
 const labelStyle = { color: 'var(--color-text-muted)' }
 
-// Post or edit a deal (CIQ-275). onSave(row) resolves when saved; throws to show an error.
-export default function DealForm({ deal, kind = 'link', onSave, onCancel }) {
+// Post or edit a deal (CIQ-275). onSave(row, photos) resolves when saved; throws to show an error.
+// photos: a listing's photos as the picker holds them (CIQ-278), always [] for a found deal.
+export default function DealForm({ deal, kind = 'link', photoUrls, onSave, onCancel }) {
   const [form, setForm] = useState(() => (deal ? dealToForm(deal) : emptyDeal(kind)))
+  const [photos, setPhotos] = useState(() => (deal?.photos ?? []).map(path => ({ path })))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const set = key => e => setForm(f => ({ ...f, [key]: e.target.value }))
@@ -20,7 +23,7 @@ export default function DealForm({ deal, kind = 'link', onSave, onCancel }) {
     if (problem) { setError(problem); return }
     setBusy(true)
     setError(null)
-    try { await onSave(row) } catch (err) { setError(err.message); setBusy(false) }
+    try { await onSave(row, form.kind === 'listing' ? photos : []) } catch (err) { setError(err.message); setBusy(false) }
   }
 
   return (
@@ -87,6 +90,7 @@ export default function DealForm({ deal, kind = 'link', onSave, onCancel }) {
           <textarea className={input} style={inputStyle} rows={2} value={form.note} onChange={set('note')} maxLength={LIMITS.note}
             placeholder={isLink ? 'Code, sizes left, when it ends' : 'Size, what’s been replaced, how to try it'} />
         </label>
+        {!isLink && <DealPhotoPicker photos={photos} urls={photoUrls} onChange={setPhotos} disabled={busy} />}
         <fieldset className="sm:col-span-2">
           <legend className={label} style={labelStyle}>Who sees it</legend>
           <div className="flex flex-col sm:flex-row gap-2 mt-1">

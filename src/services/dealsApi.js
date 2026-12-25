@@ -6,14 +6,14 @@ import { dealError, reportRow } from '../sections/social/deals/deals'
 // unexpired ones posted for everyone or for friends, never from a removed rider or across a block.
 // Names come through deal_riders(): first name, last initial, photo. Signed-in only.
 
-const DEAL_COLUMNS = 'id, user_id, kind, title, item_type, brand, price, was_price, url, condition, area, note, audience, status, expires_at, created_at, updated_at, removed_at, removed_reason'
+const DEAL_COLUMNS = 'id, user_id, kind, title, item_type, brand, price, was_price, url, condition, area, note, audience, status, expires_at, created_at, updated_at, removed_at, removed_reason, photos'
 const num = v => (v == null ? null : Number(v))
 
 export const dealFromRow = r => ({
   id: r.id, userId: r.user_id, kind: r.kind, title: r.title, itemType: r.item_type, brand: r.brand,
   price: num(r.price), wasPrice: num(r.was_price), url: r.url, condition: r.condition, area: r.area,
   note: r.note, audience: r.audience, status: r.status, expiresAt: r.expires_at, createdAt: r.created_at,
-  removedAt: r.removed_at ?? null, removedReason: r.removed_reason ?? null,
+  removedAt: r.removed_at ?? null, removedReason: r.removed_reason ?? null, photos: r.photos ?? [],
 })
 
 function fail(message, error) {
@@ -78,7 +78,7 @@ export async function loadReportedDeals() {
   return (data ?? []).map(r => ({
     id: r.id, userId: r.user_id, firstName: r.first_name, lastInitial: r.last_initial, kind: r.kind, title: r.title,
     itemType: r.item_type, url: r.url, note: r.note, status: r.status, createdAt: r.created_at,
-    reports: Number(r.reports), reasons: r.reasons ?? {}, notes: r.notes ?? [], held: !!r.held,
+    reports: Number(r.reports), reasons: r.reasons ?? {}, notes: r.notes ?? [], held: !!r.held, photos: r.photos ?? [],
   }))
 }
 

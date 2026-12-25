@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { weightToDisplay, weightFromDisplay, weightError, weightUnit, timezoneOptions, distanceUnit, distanceToDisplay, formatDistance, distanceFromDisplay, distanceInText, speedUnit, speedFromKmh } from './units'
+import { weightToDisplay, weightFromDisplay, weightError, weightUnit, timezoneOptions, distanceUnit, distanceToDisplay, formatDistance, distanceFromDisplay, distanceInText, rideDistanceText, milesIn, speedUnit, speedFromKmh } from './units'
 
 describe('weight units', () => {
   it('shows kg as lb to one decimal for imperial, unchanged for metric', () => {
@@ -76,5 +76,14 @@ describe('trainer speed (CIQ-198)', () => {
     expect(speedUnit('imperial')).toBe('mph')
     expect(speedFromKmh(32.44, 'metric')).toBe(32.4)
     expect(speedUnit('metric')).toBe('km/h')
+  })
+})
+
+describe('a ride distance in the profile units (CIQ-291)', () => {
+  it('shows miles or kilometres with a decimal', () => {
+    expect(rideDistanceText(10, 'imperial')).toBe('10.0 mi')
+    expect(rideDistanceText(10, 'metric')).toBe('16.1 km')
+    expect(rideDistanceText('12.34', 'imperial', 2)).toBe('12.34 mi')
+    expect(milesIn(0.5, 'metric')).toBe('0.8')
   })
 })
