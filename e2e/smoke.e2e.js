@@ -675,6 +675,10 @@ test.describe('signed in', () => {
       return route.fulfill({ status: 201, body: '' })
     })
     await page.goto('/social')
+    // CIQ-295: the question waiting on my listing is counted on Social and My profile.
+    await expect(page.getByTestId('nav-questions-waiting')).toHaveText('1')
+    await expect(page.getByRole('link', { name: 'Social, 1 question waiting for your answer' })).toBeVisible()
+    await expect(page.getByTestId('profile-questions-waiting')).toHaveText('1')
 
     const tarmac = page.getByRole('article', { name: 'Tarmac SL7, 54 cm' })
     await tarmac.getByTestId('deal-questions-toggle').click()
@@ -699,6 +703,8 @@ test.describe('signed in', () => {
     await mine.getByRole('button', { name: 'Send' }).click()
     await expect(toggle).toHaveText('1 question')
     expect(posted[1]).toEqual({ deal_id: 'd-mine', body: 'Yes, it has standard rails.', parent_id: 'q-1' })
+    await expect(page.getByTestId('nav-questions-waiting')).toHaveCount(0)
+    await expect(page.getByTestId('profile-questions-waiting')).toHaveCount(0)
   })
 
   test('Social: sell my own with photos, view them, delete it', async ({ page }) => {

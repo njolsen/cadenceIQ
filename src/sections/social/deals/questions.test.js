@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canAnswer, canAsk, canDelete, dealOpen, hasContactDetail, questionDbError, questionError, questionsLabel, threads, waiting } from './questions'
+import { canAnswer, canAsk, canDelete, countWaiting, dealOpen, hasContactDetail, questionDbError, questionError, questionsLabel, threads, waiting } from './questions'
 
 const now = Date.parse('2026-12-25T12:00:00Z')
 const deal = { id: 'd', userId: 'seller', status: 'active', removedAt: null, expiresAt: '2027-01-10T00:00:00Z' }
@@ -57,5 +57,18 @@ describe('deal questions (CIQ-279)', () => {
     expect(questionDbError({ message: 'question_limit', hint: 'At most 5 in a minute' }, 'x')).toBe('At most 5 in a minute. Try again later.')
     expect(questionDbError({ code: '42501' }, 'x')).toMatch(/isn’t taking questions/)
     expect(questionDbError({ code: 'other' }, 'Couldn’t post')).toBe('Couldn’t post')
+  })
+
+  it('counts what waits across the poster’s open deals only (CIQ-295)', () => {
+    const sold = { ...deal, id: 'e', status: 'sold' }
+    const other = { ...deal, id: 'f' }
+    const byDeal = {
+      d: [q('q1', 'b', 2), q('a1', 'seller', 3, 'q1'), q('q2', 'c', 3)],
+      e: [q('q3', 'b', 2)],
+      f: [q('q4', 'c', 2), q('q5', 'b', 3), q('a5', 'b', 4, 'q5')],
+    }
+    expect(countWaiting([deal, sold, other], byDeal, now)).toBe(3)
+    expect(countWaiting([sold], byDeal, now)).toBe(0)
+    expect(countWaiting([deal], {}, now)).toBe(0)
   })
 })

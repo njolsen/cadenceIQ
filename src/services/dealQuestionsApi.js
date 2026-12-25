@@ -1,5 +1,5 @@
 import { supabase } from './supabase'
-import { questionDbError } from '../sections/social/deals/questions'
+import { countWaiting, questionDbError } from '../sections/social/deals/questions'
 
 // Questions and answers on deals (CIQ-279). Row-level security decides what comes back
 // (supabase/migrations/20261226150000_deal_questions.sql): those on deals the rider can see, never
@@ -19,7 +19,7 @@ function fail(message, error) {
 }
 
 // dealIds → { byDeal: { dealId: [question] }, riders: { userId: { firstName, lastInitial, avatarUrl } } }
-export async function loadQuestions(dealIds) {
+export async function loadQuestions(dealIds, { names = true } = {}) {
   const ids = [...new Set(dealIds)].slice(0, 200)
   if (!ids.length) return { byDeal: {}, riders: {} }
   const { data, error } = await supabase.from('deal_questions').select(COLUMNS).in('deal_id', ids)
@@ -29,7 +29,7 @@ export async function loadQuestions(dealIds) {
   for (const row of data) (byDeal[row.deal_id] ??= []).push(questionFromRow(row))
   let riders = {}
   const withQuestions = Object.keys(byDeal)
-  if (withQuestions.length) {
+  if (names && withQuestions.length) {
     const { data: names, error: namesError } = await supabase.rpc('deal_question_riders', { ids: withQuestions })
     if (namesError) throw fail('Couldn’t load who asked', namesError)
     riders = Object.fromEntries((names ?? []).map(n => [n.user_id, { firstName: n.first_name, lastInitial: n.last_initial, avatarUrl: n.avatar_url }]))
@@ -46,4 +46,17 @@ export async function postQuestion(dealId, body, parentId = null) {
 export async function removeQuestion(id) {
   const { error } = await supabase.from('deal_questions').delete().eq('id', id)
   if (error) throw fail('Couldn’t delete it', error)
+}
+
+// How many questions wait for this rider's answer on their own open deals (CIQ-295). Reads only
+// their deals and the questions on them (row-level security as above); nothing is stored.
+export async function loadWaitingCount(userId) {
+  const { data, error } = await supabase.from('deals').select('id, user_id, status, expires_at, removed_at')
+    .eq('user_id', userId).eq('status', 'active').is('removed_at', null).limit(100)
+  if (error) throw fail('Couldn’t load your deals', error)
+  const deals = data.map(r => ({ id: r.id, userId: r.user_id, status: r.status, expiresAt: r.expires_at, removedAt: r.removed_at }))
+    .filter(d => d.userId === userId)
+  if (!deals.length) return 0
+  const { byDeal } = await loadQuestions(deals.map(d => d.id), { names: false })
+  return countWaiting(deals, byDeal)
 }

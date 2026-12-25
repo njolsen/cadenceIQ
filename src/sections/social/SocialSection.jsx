@@ -14,6 +14,9 @@ import useFriends from './useFriends'
 import useGroups from './useGroups'
 import { joinCodeFromSearch } from './groups'
 import { friendCodeFromSearch } from './friends'
+import CountBadge from '../../components/CountBadge'
+import useQuestionsWaiting from '../../hooks/useQuestionsWaiting'
+import { waitingLabel } from './deals/questions'
 
 // Social (CIQ-55). The feed is home (CIQ-294): rides (CIQ-125), events and deals are posted and
 // read there, and My profile holds the rider's own. Friends (CIQ-253), groups and the group-ride
@@ -44,6 +47,7 @@ export default function SocialSection() {
   const [view, setView] = useState(joinCode ? 'Groups' : friendCode ? 'Friends' : null)
   const groups = useGroups(userId)
   const friends = useFriends(userId)
+  const waiting = useQuestionsWaiting(userId) // on My profile's tab (CIQ-295)
   // 'profile', or one of the pages that open from the feed.
   const open = where => {
     setView(VIEWS[where] ?? null)
@@ -79,7 +83,10 @@ export default function SocialSection() {
           <div className="flex gap-4 mb-5" role="tablist" aria-label="Social" style={{ borderBottom: 'var(--border)' }}>
             {TABS.map(t => (
               <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
-                className={`tab-pill whitespace-nowrap -mb-px ${tab === t ? 'active' : ''}`}>{t}</button>
+                aria-label={t === 'My profile' && waiting ? `${t}, ${waitingLabel(waiting)}` : undefined}
+                className={`tab-pill whitespace-nowrap -mb-px inline-flex items-center ${tab === t ? 'active' : ''}`}>
+                {t}{t === 'My profile' && <CountBadge count={waiting} testId="profile-questions-waiting" />}
+              </button>
             ))}
           </div>
         )}
