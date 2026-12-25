@@ -1,4 +1,4 @@
-import { Check, ChevronDown } from 'lucide-react'
+import { Check, ChevronDown, Star } from 'lucide-react'
 import { STAGE_LEGEND } from './stageWeek'
 import { ringLegend } from './recoveryRing'
 import { scoreColor } from './readiness'
@@ -36,6 +36,7 @@ export default function StageWeek({ stage, rings = null, details = [], onOpenCal
       <div className="grid grid-cols-7 gap-[2px]" role="img" aria-label={`This week as a stage profile. ${label}`}>
         {stage.days.map((d, i) => <DayColumn key={d.date} d={d} ring={rings?.[d.date] ?? null} prev={stage.days[i - 1]} next={stage.days[i + 1]} heightOf={heightOf} onCheckIn={onCheckIn} />)}
       </div>
+      <DayList days={stage.days} />
       {legend && <p className="sm:hidden text-[12px]" style={{ color: 'var(--color-text-muted)' }}>Rings: {legend}</p>}
       {!stage.plan && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="stage-empty">
@@ -55,6 +56,32 @@ export default function StageWeek({ stage, rings = null, details = [], onOpenCal
         </details>
       )}
     </section>
+  )
+}
+
+// On a phone the columns have no room for words, so the week is also listed (CIQ-284): each day's
+// session, its time, a star on a key session, a tick on a day done and Planned on one still to ride.
+// Words and icons carry it, not colour alone; today's row is pink like its column.
+function DayList({ days }) {
+  const rows = days.filter(d => d.session)
+  if (!rows.length) return null
+  return (
+    <ul data-testid="stage-list" aria-label="This week's days" className="sm:hidden -mt-1">
+      {rows.map(d => (
+        <li key={d.date} data-testid={`stage-row-${d.dow}`} className="min-h-[44px] flex items-center gap-3 border-t text-[14px]" style={{ borderColor: 'var(--color-line)' }}>
+          <span className="w-9 shrink-0 font-bold" style={{ color: d.today ? 'var(--color-pink-text)' : 'var(--color-text)' }}>{d.dow}</span>
+          <span className="min-w-0 flex-1 flex items-center gap-1.5">
+            <span className="truncate">{d.session}</span>
+            {d.key && <Star size={13} strokeWidth={1.75} fill="currentColor" className="shrink-0" style={{ color: 'var(--color-icon)' }} aria-label="Key session" />}
+          </span>
+          <span className="shrink-0 flex items-center gap-1.5 data-value text-[13px]" style={{ color: 'var(--color-text-muted)' }}>
+            {d.done ? <Check size={13} strokeWidth={3} aria-label="Done" style={{ color: 'var(--color-good-text)' }} />
+              : d.planned && !d.past ? <span className="text-[12px]">Planned</span> : null}
+            {d.time}
+          </span>
+        </li>
+      ))}
+    </ul>
   )
 }
 

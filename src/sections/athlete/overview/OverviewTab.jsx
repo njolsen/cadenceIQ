@@ -105,6 +105,10 @@ export default function OverviewTab({ todayDate, today, todayStatus, onRetryToda
     checkedIn: morningScore(today?.morning) != null,
   }), [todayDate, seasonWeeks, races, rides, strip, seasonWeek, workouts, recoveryHistory, liveRecovery, choice, ftp, checkIns, today, todayRides, trainingPlan, connected, dayItems])
 
+  // Nothing to show yet (CIQ-283): no rides, no plan, no wearable and check-ins. One setup panel
+  // replaces the cards, the stage and the today bar, each of which would ask for the same steps.
+  const firstRun = ridesStatus !== 'loading' && glance.fitness.rideDays === 0 && glance.week.state === 'none' && glance.body.state === 'none'
+
   // An FTP test today (CIQ-138): Enter your result.
   const ftpTest = dayItems.find(i => i.type === 'bike' && isFtpTest(i.name)) ?? null
   // A tap before today has loaded still opens the check-in, once it has.
@@ -123,7 +127,7 @@ export default function OverviewTab({ todayDate, today, todayStatus, onRetryToda
 
   return (
     <div className="space-y-4">
-      <WeekOverview {...glance} onOpenCalendar={onOpenCalendar} onBuildPlan={onBuildPlan} onUploadPlan={onUploadPlan} onCheckIn={checkIn} todayActions={todayActions} checkIn={todayCheckIn}>
+      <WeekOverview {...glance} firstRun={firstRun} onOpenCalendar={onOpenCalendar} onBuildPlan={onBuildPlan} onUploadPlan={onUploadPlan} onCheckIn={checkIn} todayActions={todayActions} checkIn={todayCheckIn}>
         <StageWeek stage={glance.stage} rings={glance.rings} details={stageDetails(glance.stage, strip)} onOpenCalendar={onOpenCalendar} onBuildPlan={onBuildPlan} onCheckIn={checkIn} />
       </WeekOverview>
       {morningOpen && ready && <MorningCheckIn day={today} save={onSaveToday} onClose={closeMorning} />}

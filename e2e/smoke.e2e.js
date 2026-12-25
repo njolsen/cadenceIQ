@@ -211,6 +211,12 @@ test.describe('signed in', () => {
       await expect(page.getByTestId('stage-Fri')).toContainText('Rest Day')
       await expect(page.getByTestId('stage-Tue')).toContainText(/Tue( · today)? · Key/)
       if (test.info().project.name === 'phone') await expect(page.getByTestId('stage-Tue').getByTestId('stage-key')).toBeVisible()
+      // CIQ-284: a phone lists each day's session and time under the profile; desktop has it in the columns.
+      if (test.info().project.name === 'phone') {
+        await expect(page.getByTestId('stage-row-Tue')).toContainText(/Threshold.*\d+h|Threshold.*\d+ ?min/)
+        await expect(page.getByTestId('stage-row-Tue').getByLabel('Key session')).toBeVisible()
+        await expect(page.getByTestId('stage-row-Fri')).toContainText('Rest Day')
+      } else await expect(page.getByTestId('stage-list')).toBeHidden()
       await stage(page).getByText('Details').click()
       await expect(stage(page).getByText(/TSS is a ride's training load/)).toBeVisible()
       await expect(page.getByTestId('week-overview').getByRole('button', { name: /Connect/ })).toHaveCount(0)
@@ -250,19 +256,27 @@ test.describe('signed in', () => {
       await expect(page.getByTestId('stage-empty')).toHaveCount(0)
     })
 
+    // CIQ-283: with nothing at all, one setup panel replaces the cards, the stage and the today
+    // bar, and each step is asked once.
     test('nothing connected', async ({ page }) => {
       await noRides(page)
       await page.goto('/athlete')
-      const fitness = page.getByTestId('card-fitness')
-      await expect(fitness).toContainText('No rides yet')
-      await expect(fitness.getByRole('button')).toHaveText(['Connect where you ride'])
-      await expect(page.getByTestId('card-week').getByRole('button', { name: /my plan/ })).toHaveText(['Build my plan', 'Upload my plan'])
-      await expect(page.getByTestId('card-body').getByRole('button', { name: 'Tell us how you feel' })).toBeVisible()
-      await expect(page.getByTestId('stage-empty').getByRole('button')).toHaveText(['Build my plan'])
-      await expect(page.getByTestId('today-bar')).toContainText('Nothing connected yet')
-      await expect(page.getByTestId('today-bar').getByRole('button', { name: 'Connect where you ride' })).toBeVisible()
-      // No jargon in the empty states: TSS and CTL only where Details explains them.
-      for (const id of ['card-fitness', 'card-week', 'card-body', 'stage-week', 'today-bar']) await expect(page.getByTestId(id)).not.toContainText(/\b(TSS|CTL)\b/)
+      const overview = page.getByTestId('week-overview')
+      const firstRun = page.getByTestId('first-run')
+      await expect(firstRun).toContainText('Set up your week')
+      for (const id of ['card-fitness', 'card-week', 'card-body', 'stage-week', 'today-bar']) await expect(page.getByTestId(id)).toHaveCount(0)
+      await expect(overview.getByRole('button', { name: 'Build my plan' })).toHaveCount(1)
+      await expect(overview.getByRole('button', { name: 'Upload my plan' })).toHaveCount(1)
+      await expect(overview.getByRole('button', { name: 'Connect where you ride' })).toHaveCount(1)
+      await expect(firstRun.getByRole('button', { name: 'Tell us how you feel' })).toBeVisible()
+      await expect(firstRun.getByRole('button', { name: 'Connect a wearable' })).toBeVisible()
+      // How are you today? stays under the panel.
+      await expect(page.getByTestId('today-section').getByRole('region', { name: 'How you are today' })).toBeVisible()
+      // No jargon: TSS and CTL only where Details explains them.
+      await expect(firstRun).not.toContainText(/\b(TSS|CTL)\b/)
+      // The check-in step opens the three-tap morning check-in.
+      await firstRun.getByRole('button', { name: 'Tell us how you feel' }).click()
+      await expect(page.getByRole('dialog', { name: 'How do you feel this morning?' })).toBeVisible()
     })
   })
 
