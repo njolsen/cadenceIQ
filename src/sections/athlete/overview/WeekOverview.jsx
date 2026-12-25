@@ -15,8 +15,8 @@ const openCheckIn = () => {
 
 // Overview v3 (CIQ-234): the week at a glance. The header (date, the plan's block and week,
 // the next race in pink), three cards (am I getting fitter, what is this week for, how is my
-// body taking it), the week (children: the stage, CIQ-237), then the today bar with Ride it,
-// pinned to the bottom on a phone (room left on its right for the Feedback pill). Every card has its own empty state with one next step.
+// body taking it), the week (children: the stage, CIQ-237) and the today bar with Ride it, which
+// comes right under the header on desktop (CIQ-282) and is pinned to the bottom on a phone (room left on its right for the Feedback pill). Every card has its own empty state with one next step.
 // header: overviewHeader(); fitness / week / body: the summaries in weekOverview.js;
 // today: todayBar(); onOpenCalendar; onBuildPlan / onUploadPlan: the plan flows (CIQ-236);
 // todayActions: TodayBar's swap, busy, onPick, onKeep, onUndo (CIQ-241); checkIn: How are you
@@ -40,9 +40,15 @@ export default function WeekOverview({ header, fitness, week, body, today, check
         )}
       </header>
 
+      {/* On desktop today comes first (CIQ-282): the ride and the check-in sit right under the header; on a phone the section keeps its place after the cards, with the bar pinned to the bottom */}
+      <section aria-label="Today" data-testid="today-section" className="order-last sm:order-none rounded-lg overflow-hidden" style={{ backgroundColor: 'var(--color-navy)', color: 'var(--color-white)' }}>
+        <TodayBar today={today} {...todayActions} onOpenCalendar={onOpenCalendar} onBuildPlan={onBuildPlan} onConnect={openConnections} />
+        {checkIn && <div className="sm:border-t" style={{ borderColor: 'rgb(var(--rgb-white) / 0.12)' }}>{checkIn}</div>}
+      </section>
+
       {/* On a phone the cards and the week interleave: this week, the week itself, fitness, body */}
       <div className="contents sm:grid sm:gap-4 sm:grid-cols-3">
-        <OverviewCard dark testId="card-fitness" className="order-3 sm:order-none" question="Am I getting fitter?"
+        <OverviewCard testId="card-fitness" className="order-3 sm:order-none" question="Am I getting fitter?"
           answer={fitness.answer} sub={fitness.sub} details={fitness.details}
           picture={fitness.state === 'ok' ? <FitnessLine points={fitness.points} /> : null}
           actions={fitness.rideDays === 0 ? [{ label: 'Connect where you ride', onClick: openConnections }] : []} />
@@ -59,11 +65,6 @@ export default function WeekOverview({ header, fitness, week, body, today, check
       </div>
 
       <div className="order-2 sm:order-none">{children}</div>
-
-      <section aria-label="Today" data-testid="today-section" className="order-last sm:order-none rounded-lg overflow-hidden" style={{ backgroundColor: 'var(--color-navy)', color: 'var(--color-white)' }}>
-        <TodayBar today={today} {...todayActions} onOpenCalendar={onOpenCalendar} onBuildPlan={onBuildPlan} onConnect={openConnections} />
-        {checkIn && <div className="sm:border-t" style={{ borderColor: 'rgb(var(--rgb-white) / 0.12)' }}>{checkIn}</div>}
-      </section>
     </div>
   )
 }

@@ -12,11 +12,11 @@ export function FitnessLine({ points }) {
   return (
     <div>
       <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-[70px]" role="img" aria-label={`Fitness over 8 weeks, from ${Math.round(points[0].ctl)} to ${Math.round(points.at(-1).ctl)}`}>
-        <polygon points={`${pad},${h} ${line} ${w - pad},${h}`} fill="rgb(var(--rgb-white) / 0.08)" />
-        <polyline points={line} fill="none" stroke="var(--color-white)" strokeWidth="2" strokeLinejoin="round" />
+        <polygon points={`${pad},${h} ${line} ${w - pad},${h}`} fill="rgb(var(--rgb-blue) / 0.1)" />
+        <polyline points={line} fill="none" stroke="var(--color-blue)" strokeWidth="2" strokeLinejoin="round" />
         <circle cx={lx} cy={ly} r="4.5" fill="var(--color-pink)" />
       </svg>
-      <div className="flex justify-between text-[11px] mt-1" style={{ color: 'rgb(var(--rgb-white) / 0.6)' }}>
+      <div className="flex justify-between text-[11px] mt-1" style={{ color: 'var(--color-text-muted)' }}>
         <span>8 weeks ago</span><span>today</span>
       </div>
     </div>
