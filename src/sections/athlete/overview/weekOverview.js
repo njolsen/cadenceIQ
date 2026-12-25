@@ -1,5 +1,5 @@
 // Overview v3 (CIQ-234): the week at a glance. Pure summaries for the page's header, its three
-// cards (Fitness, Today's purpose, Body status) and the today
+// cards (Fitness, This week's purpose, Body status) and the today
 // bar. Each card answers in a few words and keeps the numbers for its Details dropdown.
 // Every summary works without a wearable, a plan or an FTP: it says what's missing and the
 // one step that fills it (state 'none' / 'baseline'), never a blank chart.
@@ -92,9 +92,11 @@ export function fitnessSummary({ rides = [], day, seasonWeek = null, hasPlan = f
 export const RECOVERY_SHARE = 0.8
 // Bars on the this-week card: at most this many weeks of the block, around this week.
 export const BLOCK_BARS = 8
+// Weeks listed under Coming up on that card.
+export const UPCOMING_WEEKS = 3
 
 // What a week is for (CIQ-236): 'Recovery', 'Taper', 'Race week', or for a loading week
-// 'Peak volume' (the biggest of its block so far and ahead) / 'Building'. week: a season week
+// 'Peak volume' (bigger than every other week of its block; a tie is 'Building') / 'Building'. week: a season week
 // (seasonPlan() / planSeason() shape); block: that block's weeks; prev: the week before | null;
 // load(w): the week's planned load (its TSS target, else its planned hours).
 export function weekType(week, { block = [week], prev = null, load = w => w.tss } = {}) {
@@ -105,8 +107,8 @@ export function weekType(week, { block = [week], prev = null, load = w => w.tss 
   const mine = load(week)
   const before = prev ? load(prev) : null
   if (mine != null && before != null && mine <= before * RECOVERY_SHARE) return 'Recovery'
-  const loads = block.map(load).filter(v => v != null)
-  if (mine != null && loads.length > 1 && mine >= Math.max(...loads)) return 'Peak volume'
+  const others = block.filter(w => w !== week).map(load).filter(v => v != null)
+  if (mine != null && others.length && mine > Math.max(...others)) return 'Peak volume'
   return 'Building'
 }
 
@@ -126,10 +128,11 @@ export function sessionPurpose(info, top = null) {
 const shortDate = iso => new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 
 // weekSummary({ strip, seasonWeeks, rides, workouts }) → { state: 'none' | 'ok', answer, sub,
-//   hours: [{ label, hours, now, future, recovery }], details }
+//   hours: [{ label, hours, now, future, recovery }], upcoming: [{ label, type, hours }], details }
 // strip: weekStrip() for this week; seasonWeeks: the plan's weeks (training plan or season plan).
 // With a plan: this week's type, its hours and key days; bars for the block's weeks (ridden
-// before, done + planned this week, planned ahead, a recovery week after the block added).
+// before, done + planned this week, planned ahead, a recovery week after the block added), and
+// the next weeks' types and hours (hours null when unknown).
 // Without one: 'No plan yet' and the last 6 weeks actually ridden.
 export function weekSummary({ strip, seasonWeeks = [], rides = [], workouts = {} }) {
   const bikes = date => (workouts[date] ?? []).filter(i => i.type === 'bike')
@@ -152,7 +155,7 @@ export function weekSummary({ strip, seasonWeeks = [], rides = [], workouts = {}
       const now = i === 5
       return { label: now ? 'Now' : shortDate(from), hours: round1(riddenMin(from, now ? today : addDays(from, 6)) / 60), now }
     })
-    return { state: 'none', answer: 'No plan yet', sub: 'Build or upload a plan to see what each week is for', hours, details: [] }
+    return { state: 'none', answer: 'No plan yet', sub: 'Build or upload a plan to see what each week is for', hours, upcoming: [], details: [] }
   }
 
   // Hours a week: ridden before this week, planned after; a target TSS without sessions yet
@@ -167,15 +170,19 @@ export function weekSummary({ strip, seasonWeeks = [], rides = [], workouts = {}
     return m ? m / 60 : w.tss != null && tssPerHour ? w.tss / tssPerHour : null
   }
   const load = w => w.tss ?? hoursOf(w)
+  const prevOf = w => seasonWeeks[seasonWeeks.indexOf(w) - 1] ?? null
+  // The run of weeks with the same label that holds week i.
+  const blockOf = i => {
+    let lo = i, hi = i
+    while (lo > 0 && seasonWeeks[lo - 1].label === seasonWeeks[i].label) lo--
+    while (hi < seasonWeeks.length - 1 && seasonWeeks[hi + 1].label === seasonWeeks[i].label) hi++
+    return { weeks: seasonWeeks.slice(lo, hi + 1), hi }
+  }
 
   let type = 'Your planned week', bars = [], blockWeeks = []
   if (week) {
-    // the run of weeks with this label that holds this week
-    let lo = idx, hi = idx
-    while (lo > 0 && seasonWeeks[lo - 1].label === week.label) lo--
-    while (hi < seasonWeeks.length - 1 && seasonWeeks[hi + 1].label === week.label) hi++
-    blockWeeks = seasonWeeks.slice(lo, hi + 1)
-    const prevOf = w => seasonWeeks[seasonWeeks.indexOf(w) - 1] ?? null
+    const { weeks, hi } = blockOf(idx)
+    blockWeeks = weeks
     type = weekType(week, { block: blockWeeks, prev: prevOf(week), load })
     const after = seasonWeeks[hi + 1]
     const shown = [...blockWeeks]
@@ -201,13 +208,24 @@ export function weekSummary({ strip, seasonWeeks = [], rides = [], workouts = {}
   const keys = strip.days.filter(d => d.key && d.planned)
   const keyLine = `${keys.length} key day${keys.length === 1 ? '' : 's'}`
   const lighter = strip.days.filter(d => !d.past && !d.race && (!d.planned || d.kind === 'easy' || d.kind === 'rest')).map(d => d.dow)
-  const next = idx >= 0 ? seasonWeeks[idx + 1] : null
-  const nextType = next ? weekType(next, { block: seasonWeeks.filter(w => w.label === next.label), prev: week, load }) : null
+  // The next weeks: the plan's, else weeks that already hold planned sessions.
+  const ahead = seasonWeeks.length
+    ? seasonWeeks.filter(w => w.start > start).slice(0, UPCOMING_WEEKS).map(w => ({
+      start: w.start, hours: hoursOf(w), type: weekType(w, { block: blockOf(seasonWeeks.indexOf(w)).weeks, prev: prevOf(w), load }),
+    }))
+    : Array.from({ length: UPCOMING_WEEKS }, (_, i) => addDays(start, (i + 1) * 7))
+      .map(from => ({ start: from, hours: plannedMin(from, addDays(from, 6)) / 60, type: 'Planned' }))
+      .filter(w => w.hours > 0)
+  const upcoming = ahead.map(w => ({
+    label: w.start === addDays(start, 7) ? 'Next week' : shortDate(w.start),
+    type: w.type, hours: w.hours == null ? null : round1(w.hours),
+  }))
   const blockLine = week && blockWeeks.length > 1 ? ` · week ${blockWeeks.indexOf(week) + 1} of ${blockWeeks.length} of ${week.label}` : ''
   return {
     state: 'ok', answer: type,
     sub: `${minutesText(Math.round(thisWeekMin))}${strip.planned ? ` · ${keyLine}` : ''}`,
     hours: bars,
+    upcoming,
     details: [
       ...(week?.focus ? [`${week.focus}${blockLine}.`] : []),
       ...keys.map(d => {
@@ -216,7 +234,7 @@ export function weekSummary({ strip, seasonWeeks = [], rides = [], workouts = {}
         return `${d.dow}: ${d.label}${d.sub ? ` (${d.sub})` : ''}${item ? `, ${sessionPurpose(plannedWorkout(item), top || null)}` : ''}`
       }),
       ...(lighter.length ? [`Lighter: ${lighter.join(', ')}`] : []),
-      ...(nextType ? [`Next week: ${nextType}`] : strip.nextWeek ? [strip.nextWeek] : []),
+      ...(!upcoming.length && strip.nextWeek ? [strip.nextWeek] : []),
     ],
   }
 }

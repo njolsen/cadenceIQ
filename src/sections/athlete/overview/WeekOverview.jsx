@@ -1,4 +1,5 @@
 import { Flag } from 'lucide-react'
+import ComingWeeks from './ComingWeeks'
 import OverviewCard from './OverviewCard'
 import { FitnessLine, WeekBars, HrvLine, CheckDots } from './OverviewCharts'
 import { CHECK_IN_ID } from './CheckIn'
@@ -33,7 +34,7 @@ function WeekHeader({ header }) {
 }
 
 // Overview v3 (CIQ-234): the week at a glance. The header (date, the plan's block and week,
-// the next race in pink), three cards (Fitness, Today's purpose, Body
+// the next race in pink), three cards (Fitness, This week's purpose, Body
 // status), the week (children: the stage, CIQ-237) and the today bar with Ride it, which
 // comes right under the header on desktop (CIQ-282) and is pinned to the bottom on a phone (room left on its right for the Feedback pill). Every card has its own empty state with one next step.
 // header: overviewHeader(); fitness / week / body: the summaries in weekOverview.js;
@@ -69,9 +70,10 @@ export default function WeekOverview({ header, fitness, week, body, today, check
           answer={fitness.answer} sub={fitness.sub} details={fitness.details}
           picture={fitness.state === 'ok' ? <FitnessLine points={fitness.points} /> : null}
           actions={fitness.rideDays === 0 ? [{ label: 'Connect where you ride', onClick: openConnections }] : []} />
-        <OverviewCard tour="glance" testId="card-week" className="order-1 sm:order-none" title="Today's purpose"
+        <OverviewCard tour="glance" testId="card-week" className="order-1 sm:order-none" title="This week's purpose"
           answer={week.answer} sub={week.sub} details={week.details}
           picture={week.hours.some(b => b.hours > 0) ? <WeekBars hours={week.hours} /> : null}
+          extra={week.upcoming.length > 0 ? <ComingWeeks weeks={week.upcoming} /> : null}
           actions={week.state === 'none' ? [{ label: 'Build my plan', onClick: onBuildPlan }, { label: 'Upload my plan', onClick: onUploadPlan }] : []} />
         <OverviewCard testId="card-body" className="order-4 sm:order-none" title="Body status"
           answer={body.answer} sub={body.sub} details={body.details}

@@ -6,7 +6,7 @@ export const START_TOUR = 'ciq:start-tour'
 
 export const TOUR_STEPS = [
   { target: 'glance', title: 'Your week at a glance',
-    body: 'Three cards each morning: your fitness, today’s purpose and your body status. Details opens the numbers.' },
+    body: 'Three cards each morning: your fitness, this week’s purpose and your body status. Details opens the numbers.' },
   { target: 'week', title: "This week's stage",
     body: 'Your week drawn like a race stage: peaks are the work, valleys are where it sinks in. Solid days are done, lighter ones planned.' },
   { target: 'tab-calendar', title: 'Training & racing calendar',

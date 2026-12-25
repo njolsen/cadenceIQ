@@ -90,6 +90,10 @@ describe('weekType', () => {
     expect(weekType(block[2], { block, prev: block[1] })).toBe('Peak volume')
     expect(weekType(block[1], { block, prev: block[0] })).toBe('Building')
   })
+  it('calls weeks that tie for biggest building, not peak', () => {
+    const level = [wk('2026-12-07', { tss: 450 }), wk('2026-12-14', { tss: 450 })]
+    expect(weekType(level[1], { block: level, prev: level[0] })).toBe('Building')
+  })
   it('reads recovery, taper and race weeks', () => {
     expect(weekType(wk('2026-12-28', { tss: 300 }), { block, prev: block[2] })).toBe('Recovery')
     expect(weekType(wk('2026-12-28', { easeOff: true }))).toBe('Recovery')
@@ -143,7 +147,10 @@ describe('weekSummary', () => {
     expect(w.details[0]).toBe('Endurance, lots of Z2 · week 3 of 3 of Base.')
     expect(w.details).toContain('Tue: 30/15s (2h 30m), VO2 work: raises your ceiling')
     expect(w.details).toContain('Lighter: Thu, Fri, Sat, Sun')
-    expect(w.details.at(-1)).toBe('Next week: Recovery')
+  })
+  it('lists the weeks coming up, with their type and hours', () => {
+    expect(w.upcoming).toEqual([{ label: 'Next week', type: 'Recovery', hours: expect.any(Number) }])
+    expect(w.details.join(' ')).not.toContain('Next week')
   })
   it('asks for a plan without one, with the last 6 weeks ridden', () => {
     const none = weekSummary({ strip: { ...strip, planned: false }, rides })
@@ -156,6 +163,9 @@ describe('weekSummary', () => {
     const p = weekSummary({ strip, rides, workouts })
     expect(p.answer).toBe('Your planned week')
     expect(p.hours).toHaveLength(6)
+    expect(p.upcoming).toEqual([])
+    const later = weekSummary({ strip, rides, workouts: { ...workouts, '2027-01-06': [{ type: 'bike', totalMin: 90 }] } })
+    expect(later.upcoming).toEqual([{ label: 'Jan 4', type: 'Planned', hours: 1.5 }])
   })
 })
 
