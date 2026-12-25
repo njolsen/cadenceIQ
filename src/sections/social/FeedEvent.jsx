@@ -1,61 +1,49 @@
-import { ExternalLink, MapPin } from 'lucide-react'
+import { useState } from 'react'
 import Avatar from '../../components/Avatar'
-import EventRoute from './EventRoute'
-import EventTags from './EventTags'
+import EventForm from './EventForm'
+import EventItem from './EventItem'
 import FeedReactions from './FeedReactions'
-import RsvpButtons from './RsvpButtons'
-import { BIKEREG, eventWhen, memberName, rsvpSummary } from './groups'
+import { memberName } from './groups'
 import { timeAgo } from './feed'
 
-// A posted event in the feed (CIQ-270): what it is, how hard and fast, when and where, the
-// poster's description, the route and who's going.
-// item: { event, riders, groupId, groupName, key }; reactions only for a group's event.
-export default function FeedEvent({ item, userId, units, showGroup, now, reactions, onReact, onChanged }) {
-  const { event, riders } = item
-  const poster = riders.find(r => r.userId === event.userId)
-  const { going, maybe, mine } = rsvpSummary(event, riders, userId)
-  const upcoming = new Date(event.startsAt).getTime() > now
+// An event in the feed or My profile (CIQ-270): who posted it and when, then the event with its
+// answers, route and, for its poster or the group's owner, Edit and Delete.
+// events: useEvents(). item: { groupId, groupName, key, at } for the reactions.
+export default function FeedEvent({ event, events, userId, groups, now, item, reactions, onReact }) {
+  const [editing, setEditing] = useState(false)
+  const group = groups.list.find(g => g.id === event.groupId)
+  const roster = event.groupId ? events.data.rosters[event.groupId] ?? [] : events.data.riders
+  const poster = events.data.riders.find(r => r.userId === event.userId) ?? roster.find(r => r.userId === event.userId)
+  const mine = event.userId === userId
+  const isOwner = group?.mine.role === 'owner'
+
   return (
-    <article className="card px-5 py-3 space-y-2.5" aria-label={event.title}>
-      <div className="flex gap-3">
+    <article className="card p-0 overflow-hidden" aria-label={event.title}>
+      <div className="flex gap-3 px-5 pt-3 pb-2">
         <Avatar firstName={poster?.firstName} lastName={poster?.lastInitial} avatarUrl={poster?.avatarUrl} size={32} />
         <div className="min-w-0 flex-1">
           <p className="text-sm leading-snug">
-            <span className="font-semibold">{event.userId === userId ? 'You' : memberName(poster)}</span>{' '}
-            <span style={{ color: 'var(--color-text-muted)' }}>posted</span>
+            <span className="font-semibold">{mine ? 'You' : memberName(poster)}</span>{' '}
+            <span style={{ color: 'var(--color-text-muted)' }}>posted an event</span>
           </p>
           <p className="text-[12px] mt-0.5" style={{ color: 'var(--color-text-muted)' }}>
-            {showGroup && item.groupName ? `${item.groupName} · ` : ''}
-            <time dateTime={item.at} title={new Date(item.at).toLocaleString()}>{timeAgo(item.at, now)}</time>
+            {group?.name ?? 'Friends'} ·{' '}
+            <time dateTime={event.createdAt} title={new Date(event.createdAt).toLocaleString()}>{timeAgo(event.createdAt, now)}</time>
           </p>
         </div>
       </div>
-      <div className="space-y-1.5">
-        <EventTags event={event} units={units} />
-        <h3 className="text-base font-semibold leading-snug">{event.title}</h3>
-        <p className="text-xs data-value" style={{ color: 'var(--color-text-muted)' }}>{eventWhen(event.startsAt)}</p>
-        {event.location && (
-          <p className="text-xs flex items-center gap-1" style={{ color: 'var(--color-text-muted)' }}>
-            <MapPin size={12} strokeWidth={1.75} aria-hidden="true" /> {event.location}
-          </p>
-        )}
-        {event.details && <p className="text-sm whitespace-pre-line break-words">{event.details}</p>}
-        {event.url && (
-          <a href={event.url} target="_blank" rel="noopener noreferrer nofollow"
-            className="text-xs inline-flex items-center gap-1" style={{ color: 'var(--color-blue-text)' }}>
-            <ExternalLink size={12} strokeWidth={1.75} aria-hidden="true" /> {BIKEREG.test(event.url) ? 'Register on BikeReg' : 'Link'}
-          </a>
-        )}
-      </div>
-      {event.routeId && <EventRoute routeId={event.routeId} />}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        {upcoming && <RsvpButtons eventId={event.id} userId={userId} mine={mine} onChanged={onChanged} />}
-        <p className="text-xs flex-1 min-w-0" style={{ color: 'var(--color-text-muted)' }}>
-          {going.length ? `Going: ${going.join(', ')}` : upcoming ? 'Nobody going yet' : ''}
-          {maybe.length > 0 && ` · Maybe: ${maybe.join(', ')}`}
-        </p>
-      </div>
-      {event.groupId && <FeedReactions item={item} reactions={reactions} onReact={onReact} />}
+      {editing ? (
+        <EventForm event={event} onCancel={() => setEditing(false)}
+          onSave={async row => { await events.update(event.id, row); setEditing(false) }} />
+      ) : (
+        <ul>
+          <EventItem event={event} roster={roster} userId={userId} isOwner={isOwner}
+            startOpen={events.added === event.id} past={new Date(event.startsAt).getTime() <= now}
+            canEdit={mine} canDelete={mine || isOwner}
+            onEdit={() => setEditing(true)} onDelete={() => events.remove(event)} onChanged={events.reload} />
+        </ul>
+      )}
+      {event.groupId && item && <div className="px-5 pb-3"><FeedReactions item={item} reactions={reactions} onReact={onReact} /></div>}
     </article>
   )
 }

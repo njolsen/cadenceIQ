@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { loadMyGroups, socialAvailable } from '../../services/socialApi'
 
-// The rider's groups, shared by the Groups and Events tabs. → { list, status, error, reload }
+// The rider's groups, shared by the feed, groups and the scoreboard. → { list, status, error, reload }
 // status: 'idle' (not available) | 'loading' | 'ready' | 'error'
 export default function useGroups(userId) {
   const available = socialAvailable(userId)

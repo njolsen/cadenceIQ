@@ -9,12 +9,14 @@ import { wattsPerKg } from '../../lib/rideRecords'
 import { weightToDisplay, weightUnit } from '../../lib/units'
 import { loadRides } from '../../services/ridesApi'
 import { loadSeason, updateRace } from '../../services/seasonApi'
+import ProfilePosts from './ProfilePosts'
 import ProfileRaces from './ProfileRaces'
 import RideRecords from './RideRecords'
 
-// My profile (CIQ-55): the rider's own page. Who they are, their races and results, and their
-// best rides. Seen only by them: groups see first name, last initial and photo, nothing else.
-export default function ProfileTab({ userId }) {
+// My profile (CIQ-55): the rider's own page. Who they are, what they posted (CIQ-294), their races
+// and results, and their best rides. Seen only by them: groups see first name, last initial and
+// photo, nothing else. social: false without an account, so there's nothing posted to show.
+export default function ProfileTab({ userId, groups, social, onOpen }) {
   const { profile } = useProfile()
   const [races, setRaces] = useState({ list: [], status: 'loading' })
   const [rides, setRides] = useState({ list: [], status: 'loading' })
@@ -76,7 +78,16 @@ export default function ProfileTab({ userId }) {
           <Lock size={12} strokeWidth={1.75} />
           Only you see this page. In a group, members see your first name, last initial and photo.
         </p>
+        {social && (
+          <div className="flex flex-wrap gap-2 mt-3">
+            {[['groups', 'Groups'], ['friends', 'Friends'], ['scoreboard', 'Scoreboard']].map(([view, label]) => (
+              <button key={view} type="button" className="btn-ghost text-xs" onClick={() => onOpen(view)}>{label}</button>
+            ))}
+          </div>
+        )}
       </section>
+
+      {social && <ProfilePosts userId={userId} groups={groups} />}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
         <ProfileRaces races={races.list} status={races.status} today={todayIso()} onRetry={retryRaces} onSaveResult={saveResult} />
