@@ -80,6 +80,14 @@ describe('stageWeek', () => {
     const w = stageWeek({ strip: strip(day), workouts: {}, rides: extra, day, ftp: 250 })
     expect(w.days[2]).toMatchObject({ done: true, unplanned: true, zone: 4 })
   })
+  it("names an unplanned hard day as the legend names its colour (CIQ-281)", () => {
+    const st = strip(day)
+    st.days[2] = { ...st.days[2], kind: 'hard', label: 'Hard' }
+    st.days[0] = { ...st.days[0], kind: 'endurance', label: 'Endurance' }
+    const extra = [{ date: '2026-12-23', moving_time_s: 3600, est_tss: 80, intensity_factor: 0.95, tss_estimated: false }]
+    const w = stageWeek({ strip: st, workouts: {}, rides: extra, day, ftp: 250 })
+    expect(w.days[2]).toMatchObject({ session: 'Threshold', zone: 4 })
+  })
   it('without a plan draws only the days ridden and says so', () => {
     const w = stageWeek({ strip: strip(day, { planned: false }), workouts: {}, rides, day, ftp: 250 })
     expect(w.plan).toBe(false)

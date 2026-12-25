@@ -44,6 +44,11 @@ export function riddenZone(rides) {
   return kind === 'rest' ? null : kind === 'easy' ? 1 : kind === 'hard' ? 4 : 2
 }
 
+// An unplanned ridden day is named as the legend names its colour: a hard day is Threshold (CIQ-281);
+// easy, endurance and long keep their own words.
+const legendLabel = zone => STAGE_LEGEND.find(l => l.zone === zone)?.label
+const riddenLabel = (d, zone) => (d.kind === 'hard' ? legendLabel(zone) ?? d.label : d.label)
+
 const itemTss = item => plannedWorkout(item).tss ?? (item.blocks?.length ? asWorkout('', item.blocks).tss : null)
 
 // stageWeek({ strip, workouts, rides, day, ftp }) → { days, header, plan, byTss, namesTss, dayOfWeek }
@@ -74,7 +79,7 @@ export function stageWeek({ strip, workouts = {}, rides = [], day, ftp = null })
     const minutes = done ? actual.seconds / 60 : item ? plannedWorkout(item).minutes : null
     return {
       date: d.date, dow: d.dow, today: Boolean(d.today), past: Boolean(d.past),
-      session: d.race ? d.label : done && !item ? d.label : item ? item.name || 'Planned ride' : d.kind === 'gym' ? d.label : restDay || (d.past && rides.length) || plan ? REST_LABEL : null,
+      session: d.race ? d.label : done && !item ? riddenLabel(d, zone) : item ? item.name || 'Planned ride' : d.kind === 'gym' ? d.label : restDay || (d.past && rides.length) || plan ? REST_LABEL : null,
       time: minutes ? minutesText(Math.round(minutes)) : null,
       done, planned: Boolean(item), unplanned: done && !item,
       zone: load > 0 ? zone : null, load: Math.round(load), key: Boolean(d.key && item),
