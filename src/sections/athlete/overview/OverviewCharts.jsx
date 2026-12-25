@@ -23,18 +23,18 @@ export function FitnessLine({ points }) {
   )
 }
 
-// Weekly hours (CIQ-236): weeks done navy, this week pink, weeks ahead outlined, a recovery
+// Weekly hours (CIQ-236): weeks done navy, this week blue (pink stays for today and the race), weeks ahead outlined, a recovery
 // week ahead dashed.
 export function WeekBars({ hours }) {
   const max = Math.max(1, ...hours.map(b => b.hours))
-  const fill = b => (b.now ? 'var(--color-pink)' : b.future ? 'transparent' : 'var(--color-navy)')
+  const fill = b => (b.now ? 'var(--color-blue)' : b.future ? 'transparent' : 'var(--color-navy)')
   const border = b => (b.future ? `1.5px ${b.recovery ? 'dashed' : 'solid'} var(--color-faint)` : 'none')
   return (
     <div className="flex items-end gap-2 h-[78px]" role="img" aria-label={hours.map(b => `${b.label}${b.now ? ' (this week)' : ''} ${b.hours} h${b.future ? ' planned' : ''}`).join(', ')}>
       {hours.map((b, i) => (
         <div key={`${b.label}-${i}`} className="flex-1 min-w-0 flex flex-col items-center gap-1 h-full justify-end">
           <div className="w-full max-w-[28px] rounded-sm box-border" style={{ height: `${Math.max(4, (b.hours / max) * 60)}px`, backgroundColor: fill(b), border: border(b) }} />
-          <span className="text-[11px] truncate max-w-full" style={{ color: b.now ? 'var(--color-pink-text)' : 'var(--color-text-muted)', fontWeight: b.now ? 700 : 400 }}>{b.label}</span>
+          <span className="text-[11px] truncate max-w-full" style={{ color: b.now ? 'var(--color-blue-text)' : 'var(--color-text-muted)', fontWeight: b.now ? 700 : 400 }}>{b.label}</span>
         </div>
       ))}
     </div>

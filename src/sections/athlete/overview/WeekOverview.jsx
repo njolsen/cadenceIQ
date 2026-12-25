@@ -54,7 +54,7 @@ export default function WeekOverview({ header, fitness, week, body, today, check
     </div>
   )
   return (
-    <div className={`flex flex-col gap-4 ${todayActions.swap ? 'pb-52' : 'pb-24'} sm:pb-0`} data-testid="week-overview">
+    <div className="flex flex-col gap-4" data-testid="week-overview">
       <WeekHeader header={header} />
 
       {/* On desktop today comes first (CIQ-282): the ride and the check-in sit right under the header; on a phone the section keeps its place after the cards, with the bar pinned to the bottom */}
