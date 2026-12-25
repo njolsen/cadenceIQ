@@ -18,6 +18,8 @@ import { useDragDay } from './useDragDay'
 import DragGhost from './DragGhost'
 import { itemLabel, clearableItems } from './weekEdit'
 import { Plus } from 'lucide-react'
+import PhoneWeek from './PhoneWeek'
+import useMediaQuery from '../../../hooks/useMediaQuery'
 import { useProfile } from '../../../context/ProfileContext'
 import { rideDistanceText, distanceToDisplay, distanceUnit } from '../../../lib/units'
 
@@ -27,6 +29,7 @@ const garminAct = day => (day.all ?? [day.primary]).find(fromGarmin)
 // MonthView renders only the scrollable grid content — nav/headers live in WeeklyCalendar
 export default function MonthView({ todayDate, months, dividerRefs, todayRowRef, onDaySelect, onDayAdd, onDaySelectItem, onRemoveItem, onCopyItem, onPasteToDay, getDaySummary, userWorkouts, copiedItem, booked = {}, seasonWeeks = [], trainingPlan = null, timeOffNotes = {}, onActivitySelect, onToggleDone, onMoveItem, onClearWeek }) {
   const today = todayDate
+  const phone = !useMediaQuery('(min-width: 640px)') // a list of days on a phone, the grid from sm up (CIQ-289)
   const { profile: { units } } = useProfile()
   const seasonWeek = Object.fromEntries(seasonWeeks.map(w => [w.start, w])) // CIQ-36: by Monday
   const [contextMenu, setContextMenu] = useState(null)
@@ -101,6 +104,12 @@ export default function MonthView({ todayDate, months, dividerRefs, todayRowRef,
                 {/* The season plan's block, as a thin stripe (also on a phone, where Total is hidden) */}
                 <div className="shrink-0" style={{ width: 3, backgroundColor: season ? PHASE_COLORS[season.phase] : 'transparent' }}
                   title={season ? `${season.label} ${season.blockWeek}${target ? ` · ${target.tss} TSS target${target.source === 'plan' ? ' (plan)' : ''}` : ''}` : undefined} />
+                {phone ? (
+                  <PhoneWeek weekDays={weekDays} today={today} totals={{ planTSS, planSecs, actTSS, actSecs, actMiles }} season={season} target={target} units={units}
+                    userWorkouts={userWorkouts} getDaySummary={getDaySummary} timeOffNotes={timeOffNotes} copiedItem={copiedItem} booked={booked}
+                    canClear={canClear} onClearWeek={onClearWeek} onDaySelect={onDaySelect} onDayAdd={onDayAdd} onDaySelectItem={onDaySelectItem}
+                    onPasteToDay={onPasteToDay} onActivitySelect={onActivitySelect} onToggleDone={onToggleDone} drag={drag} dragProps={dragProps} />
+                ) : (<>
                 <div className="grid flex-1" style={{ gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' }}>
                 {weekDays.map((date) => {
                   const dateStr = toIsoDate(date)
@@ -333,6 +342,7 @@ export default function MonthView({ todayDate, months, dividerRefs, todayRowRef,
                           </button>
                         )}
                       </div>
+                </>)}
                     </div>
               </div>
             )

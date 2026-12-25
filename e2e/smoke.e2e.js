@@ -460,7 +460,7 @@ test.describe('signed in', () => {
 
   // CIQ-247: an outdoor ride's route on its map (the map's tiles are stubbed with a blank style),
   // and drawn on its own when the map can't load.
-  test('Calendar: an outdoor ride shows its route', async ({ page }) => {
+  test('Calendar: an outdoor ride shows its route', async ({ page, isMobile }) => {
     const y = new Date(); y.setDate(y.getDate() - 1); y.setHours(9, 0, 0, 0)
     const date = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(y.getDate()).padStart(2, '0')}`
     await page.route(`${SUPABASE}/rest/v1/activities**`, route => {
@@ -474,7 +474,7 @@ test.describe('signed in', () => {
       : route.fulfill({ json: { version: 8, sources: {}, layers: [] } }))
     await page.goto('/athlete')
     await page.getByRole('tab', { name: /^(Training & Racing )?Calendar$/ }).click()
-    await page.locator('p').filter({ hasText: /^1h 0m$/ }).first().click()
+    await (isMobile ? page.getByRole('button', { name: /^cycling.*1h 0m/i }) : page.locator('p').filter({ hasText: /^1h 0m$/ })).first().click()
     await expect(page.getByRole('img', { name: 'The route ridden' })).toBeVisible()
     await expect(page.getByText("Couldn't load the map")).toBeVisible()
     down = false
@@ -775,7 +775,7 @@ test.describe('signed in', () => {
     await page.getByRole('tab', { name: /^(Training & Racing )?Calendar$/ }).click()
     const card = day => page.locator(`[data-date="${day}"]`).getByText('Tempo blocks', { exact: true })
     await expect(card(iso(now))).toBeVisible()
-    await card(iso(now)).scrollIntoViewIfNeeded()
+    await card(iso(now)).evaluate(el => el.scrollIntoView({ block: 'center' })) // both days on screen, for a touch
     const from = await card(iso(now)).boundingBox()
     const to = await page.locator(`[data-date="${iso(other)}"]`).boundingBox()
     const a = { x: from.x + from.width / 2, y: from.y + from.height / 2 }
@@ -800,14 +800,10 @@ test.describe('signed in', () => {
     expect(writes).toHaveLength(1)
     expect(writes[0].body.date).toBe(iso(other))
 
-    // On a phone the Total column is hidden: the day's list offers it instead.
-    if (isMobile) {
-      await page.locator(`[data-date="${iso(other)}"]`).click({ position: { x: 5, y: 5 } })
-      await page.getByRole('button', { name: 'Clear this week…' }).click()
-    } else {
-      const week = page.locator(`[data-date="${iso(other)}"]`).locator('xpath=../..')
-      await week.getByRole('button', { name: 'Clear week' }).click()
-    }
+    // Clear week: in the Total column, or in the phone week's header.
+    const day = page.locator(`[data-date="${iso(other)}"]`)
+    const week = isMobile ? page.getByTestId('phone-week').filter({ has: day }) : day.locator('xpath=../..')
+    await week.getByRole('button', { name: 'Clear week' }).click()
     const confirm = page.getByRole('dialog', { name: 'Clear week' })
     await expect(confirm).toContainText('Tempo blocks')
     await confirm.getByRole('button', { name: 'Clear 1 item' }).click()
@@ -862,6 +858,25 @@ test.describe('signed in', () => {
     // Copy is a button on the opened item
     await page.getByText('Hip mobility').first().click()
     await expect(page.getByTestId('item-copy')).toBeVisible()
+  })
+
+  // CIQ-289: on a phone the calendar lists each day in full, with the week's totals.
+  test('Calendar: a phone lists the days in full', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'phone layout')
+    const d = new Date()
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    await page.route(`${SUPABASE}/rest/v1/workouts**`, route => route.request().method() === 'GET'
+      ? route.fulfill({ json: [{ id: 'b1', date: today, kind: 'bike', name: 'Threshold 3 x 10 min', plan_id: null, key_session: true,
+        structure: { blocks: [{ id: 1, type: 'recovery', durationMin: 75, ftpPct: 68 }], totalMin: 75, tss: 80 } }] })
+      : route.fulfill({ json: [] }))
+    await page.goto('/athlete')
+    await expect(page.getByRole('tab', { name: 'Analytics' })).toBeVisible()
+    expect((await page.getByRole('tab', { name: 'Analytics' }).boundingBox()).width).toBeGreaterThan(50)
+    await page.getByRole('tab', { name: /^(Training & Racing )?Calendar$/ }).click()
+    const week = page.getByTestId('phone-week').filter({ has: page.locator(`[data-date="${today}"]`) })
+    await expect(week).toContainText('Planned')
+    await expect(week.getByText('Threshold 3 x 10 min')).toBeVisible() // the whole name, not 'T…'
+    await expect(week.getByLabel('Key session').first()).toBeVisible()
   })
 
   // CIQ-213: Remove plan in the Training plan box says what goes and what stays.
@@ -967,7 +982,7 @@ test.describe('signed in', () => {
   })
 
   // CIQ-244: blocks dragged into place or moved by the handle's arrow keys, and % FTP typed in.
-  test('Calendar: star a ride as a key session', async ({ page }) => {
+  test('Calendar: star a ride as a key session', async ({ page, isMobile }) => {
     const d = new Date()
     const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
     const row = { id: 'k1', date: today, kind: 'bike', name: 'Star me', plan_id: null, key_session: false,
@@ -982,12 +997,13 @@ test.describe('signed in', () => {
     await page.goto('/athlete')
     await page.getByRole('tab', { name: /^(Training & Racing )?Calendar$/ }).click()
     await page.getByText('Star me').last().click()
-    const star = page.getByRole('button', { name: 'Key session' })
+    const star = page.getByRole('button', { name: 'Key session', exact: true })
     await star.click()
     await expect(star).toHaveAttribute('aria-pressed', 'true')
     expect(saved.at(-1).key_session).toBe(true)
     await page.getByRole('button', { name: '✕' }).first().click()
-    await expect(page.getByTitle('Key session', { exact: true })).toContainText('★')
+    if (isMobile) await expect(page.getByLabel('Key session', { exact: true }).first()).toBeVisible()
+    else await expect(page.getByTitle('Key session', { exact: true })).toContainText('★')
     await page.screenshot({ path: `test-results/key-${test.info().project.name}.png` })
   })
 
