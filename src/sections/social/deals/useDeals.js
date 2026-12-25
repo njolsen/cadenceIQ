@@ -6,6 +6,7 @@ import { dealPhotoUrls, deleteDealPhotos, saveDealPhotos } from '../../../servic
 import { loadQuestions, postQuestion, removeQuestion } from '../../../services/dealQuestionsApi'
 import { memberName } from '../groups'
 import { onWishlist, photosChanged, wishlistFromDeal } from './deals'
+import { QUESTIONS_CHANGED } from './questions'
 
 // Deals and everything a rider can do with one (CIQ-275), for the feed and My profile.
 // data is null while loading; error is set when the deals can't be read.
@@ -86,8 +87,9 @@ export default function useDeals(userId) {
     deal, now, photoUrls, rider: data?.riders[deal.userId], mine: deal.userId === userId, busy: busy === deal.id, userId,
     questions: questions.byDeal[deal.id] ?? [], questionRiders: { ...questions.riders, ...data?.riders },
     // Errors are shown by the questions box itself, so these throw.
-    onAsk: async (body, parentId) => { await postQuestion(deal.id, body, parentId); await reloadQuestions(data.deals.map(x => x.id)) },
-    onDeleteQuestion: async id => { await removeQuestion(id); await reloadQuestions(data.deals.map(x => x.id)) },
+    // QUESTIONS_CHANGED: the waiting counts on Social and My profile load again (CIQ-295).
+    onAsk: async (body, parentId) => { await postQuestion(deal.id, body, parentId); await reloadQuestions(data.deals.map(x => x.id)); window.dispatchEvent(new Event(QUESTIONS_CHANGED)) },
+    onDeleteQuestion: async id => { await removeQuestion(id); await reloadQuestions(data.deals.map(x => x.id)); window.dispatchEvent(new Event(QUESTIONS_CHANGED)) },
     saved: onWishlist(parts, deal), reported: reported.has(deal.id),
     onWishlist: () => saveToWishlist(deal),
     onReport: async (reason, note) => {

@@ -71,3 +71,15 @@ export function questionDbError(error, fallback) {
   if (error?.code === '23514') return 'Write something first.'
   return fallback
 }
+
+// The poster's questions still waiting across their own open deals (CIQ-295): the count on Social
+// in the nav and on My profile. deals: the rider's own; byDeal: questions by deal id.
+export function countWaiting(deals, byDeal, now = Date.now()) {
+  return deals.filter(d => dealOpen(d, now))
+    .reduce((n, d) => n + waiting(d, threads(byDeal[d.id] ?? [])), 0)
+}
+
+// Fired after the rider asks, answers or deletes, so the counts load again at once.
+export const QUESTIONS_CHANGED = 'ciq:questions-changed'
+
+export const waitingLabel = n => `${n} question${n === 1 ? '' : 's'} waiting for your answer`
