@@ -17,6 +17,8 @@ import { daySummary, itemMinutes, dayMinutes, shortMinutes } from './calendarDat
 import { useDragDay } from './useDragDay'
 import DragGhost from './DragGhost'
 import { itemLabel, clearableItems } from './weekEdit'
+import { useProfile } from '../../../context/ProfileContext'
+import { rideDistanceText, distanceToDisplay, distanceUnit } from '../../../lib/units'
 
 // The day's ride recorded by a Garmin device, for Garmin's attribution (CIQ-114).
 const garminAct = day => (day.all ?? [day.primary]).find(fromGarmin)
@@ -24,6 +26,7 @@ const garminAct = day => (day.all ?? [day.primary]).find(fromGarmin)
 // MonthView renders only the scrollable grid content — nav/headers live in WeeklyCalendar
 export default function MonthView({ todayDate, months, dividerRefs, todayRowRef, onDaySelect, onDayAdd, onDaySelectItem, onRemoveItem, onCopyItem, onPasteToDay, getDaySummary, userWorkouts, copiedItem, booked = {}, seasonWeeks = [], trainingPlan = null, timeOffNotes = {}, onActivitySelect, onToggleDone, onMoveItem, onClearWeek }) {
   const today = todayDate
+  const { profile: { units } } = useProfile()
   const seasonWeek = Object.fromEntries(seasonWeeks.map(w => [w.start, w])) // CIQ-36: by Monday
   const [contextMenu, setContextMenu] = useState(null)
 
@@ -167,7 +170,7 @@ export default function MonthView({ todayDate, months, dividerRefs, todayRowRef,
                                 )}
                                 <div className="flex items-center gap-1 mt-1 flex-wrap">
                                   {looseDay.totalDist > 0 && (
-                                    <span className="data-value text-[10px] hidden sm:inline" style={{ color: 'var(--color-text-muted)' }}>{parseFloat(looseDay.totalDist).toFixed(1)} mi</span>
+                                    <span className="data-value text-[10px] hidden sm:inline" style={{ color: 'var(--color-text-muted)' }}>{rideDistanceText(looseDay.totalDist, units)}</span>
                                   )}
                                   <span className="data-value text-[10px] font-semibold" style={{ color: 'var(--color-good-text)' }}
                                     title={looseDay.tssMethod ?? undefined}>{formatTss(looseDay.totalTSS, looseDay.tssEstimated)}<span className="hidden sm:inline"> TSS</span></span>
@@ -268,7 +271,7 @@ export default function MonthView({ todayDate, months, dividerRefs, todayRowRef,
                       </div>
 
                       {/* Week total (hidden on a phone, where the seven days need the width) */}
-                      <div className="hidden sm:flex flex-col justify-center gap-3" style={{ width: 112, paddingLeft: 12, backgroundColor: 'rgb(var(--rgb-ink) / 0.09)' }}>
+                      <div className="hidden sm:flex flex-col justify-center gap-2.5 py-2 min-w-0" style={{ width: 112, paddingLeft: 12, backgroundColor: 'rgb(var(--rgb-ink) / 0.09)' }}>
                         {(season || target) && <SeasonWeekTag week={season} target={target} />}
                         {(planTSS > 0 || actTSS > 0 || userBikeMins > 0) && (
                           <>
@@ -285,10 +288,6 @@ export default function MonthView({ todayDate, months, dividerRefs, todayRowRef,
                                   <div className="flex items-baseline gap-0.5">
                                     <span className="data-value text-sm font-bold" style={{ color: 'var(--color-text)' }}>{(planSecs / 3600).toFixed(1)}</span>
                                     <span className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>h</span>
-                                  </div>
-                                  <div className="flex items-baseline gap-0.5">
-                                    <span className="data-value text-sm font-bold" style={{ color: 'var(--color-text-muted)' }}>—</span>
-                                    <span className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>mi</span>
                                   </div>
                                 </>
                               ) : (
@@ -309,14 +308,12 @@ export default function MonthView({ todayDate, months, dividerRefs, todayRowRef,
                                     <span className="data-value text-sm font-bold" style={{ color: 'var(--color-good-text)' }}>{(actSecs / 3600).toFixed(1)}</span>
                                     <span className="text-[11px]" style={{ color: 'rgb(var(--rgb-good) / 0.6)' }}>h</span>
                                   </div>
-                                  <div className="flex items-baseline gap-0.5">
-                                    {actMiles > 0 ? (
-                                      <span className="data-value text-sm font-bold" style={{ color: 'var(--color-good-text)' }}>{actMiles.toFixed(0)}</span>
-                                    ) : (
-                                      <span className="data-value text-sm font-bold" style={{ color: 'rgb(var(--rgb-good) / 0.4)' }}>—</span>
-                                    )}
-                                    <span className="text-[11px]" style={{ color: 'rgb(var(--rgb-good) / 0.6)' }}>mi</span>
-                                  </div>
+                                  {actMiles > 0 && (
+                                    <div className="flex items-baseline gap-0.5">
+                                      <span className="data-value text-sm font-bold" style={{ color: 'var(--color-good-text)' }}>{distanceToDisplay(actMiles, units)}</span>
+                                      <span className="text-[11px]" style={{ color: 'rgb(var(--rgb-good) / 0.6)' }}>{distanceUnit(units)}</span>
+                                    </div>
+                                  )}
                                 </>
                               ) : (
                                 <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>—</span>
