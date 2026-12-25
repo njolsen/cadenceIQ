@@ -211,6 +211,12 @@ test.describe('signed in', () => {
       await expect(page.getByTestId('stage-Fri')).toContainText('Rest Day')
       await expect(page.getByTestId('stage-Tue')).toContainText(/Tue( · today)? · Key/)
       if (test.info().project.name === 'phone') await expect(page.getByTestId('stage-Tue').getByTestId('stage-key')).toBeVisible()
+      // CIQ-284: a phone lists each day's session and time under the profile; desktop has it in the columns.
+      if (test.info().project.name === 'phone') {
+        await expect(page.getByTestId('stage-row-Tue')).toContainText(/Threshold.*\d+h|Threshold.*\d+ ?min/)
+        await expect(page.getByTestId('stage-row-Tue').getByLabel('Key session')).toBeVisible()
+        await expect(page.getByTestId('stage-row-Fri')).toContainText('Rest Day')
+      } else await expect(page.getByTestId('stage-list')).toBeHidden()
       await stage(page).getByText('Details').click()
       await expect(stage(page).getByText(/TSS is a ride's training load/)).toBeVisible()
       await expect(page.getByTestId('week-overview').getByRole('button', { name: /Connect/ })).toHaveCount(0)
