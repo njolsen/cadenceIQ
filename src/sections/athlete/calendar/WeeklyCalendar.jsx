@@ -150,8 +150,8 @@ export default function WeeklyCalendar({
   }
 
   return (
-    <div className="h-full flex flex-col overflow-hidden rounded-2xl"
-      style={{ backgroundColor: 'var(--color-white)', border: 'var(--border)', boxShadow: '0 1px 6px rgb(var(--rgb-ink) / 0.07)' }}>
+    <div className="h-full flex flex-col overflow-hidden rounded-xl"
+      style={{ backgroundColor: 'var(--color-white)', border: 'var(--border)' }}>
 
       {/* ── FROZEN: everything above the day grid ── */}
       <div className="shrink-0">

@@ -1,10 +1,10 @@
-import { Check, Minus, X } from 'lucide-react'
+import { Check, Minus, Plus, X } from 'lucide-react'
 import { COMPLETION_LABEL, COMPLETION_TONE, completionText } from './planCompletion'
 
 // How a planned ride went, on its card in the calendar (CIQ-210): a ring that fills to the share
 // of the plan ridden, with a tick (to plan), a dash (partly) or a cross (off plan / missed),
 // and the words. Colours are the status colours (COMPLETION_TONE): they carry meaning here.
-const ICON = { plan: Check, some: Minus, off: X, missed: X }
+const ICON = { plan: Check, some: Minus, more: Plus, off: X, missed: X }
 
 const R = 7
 const LEN = 2 * Math.PI * R

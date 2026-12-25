@@ -69,7 +69,7 @@ export default function SeasonViewModal({ season, races, pastSeasons, forecasts 
         <div className="px-6 pt-5 pb-0 shrink-0">
           <div className="flex items-start justify-between mb-4">
             <div>
-              <p className="font-semibold text-base">Season Races</p>
+              <p className="font-semibold text-base">Season races</p>
               <p className="text-xs mt-0.5" style={{ color: 'var(--color-text-muted)' }}>
                 {start && end
                   ? `${new Date(start + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} – ${new Date(end + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`
@@ -297,7 +297,7 @@ export default function SeasonViewModal({ season, races, pastSeasons, forecasts 
                 {!adding && (
                   <button onClick={() => setAdding(true)}
                     className="text-[11px] font-semibold px-2.5 py-1 rounded"
-                    style={{ backgroundColor: 'rgb(var(--rgb-pink) / 0.08)', color: 'var(--color-pink-text)' }}>
+                    style={{ backgroundColor: 'rgb(var(--rgb-blue) / 0.08)', color: 'var(--color-blue-text)' }}>
                     + Add manually
                   </button>
                 )}
