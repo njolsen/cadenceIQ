@@ -174,7 +174,7 @@ class; added to `EXPORT_TABLES` / the bucket lists in `services/exportApi.js` an
 | OpenFreeMap | the map behind a ride's route (CIQ-247), loaded by the browser from `tiles.openfreemap.org` when a route is shown on a map (a ride's detail, feed cards and group events, CIQ-269); free, no key, no uptime promise | the browser's address and the map area requested; no account, name or route | EU / global |
 | Google Fonts | the app's fonts, loaded by the browser | the browser's address on page load | global |
 | OpenStreetMap (Overpass, Nominatim) | Find shops near me in My Garage, called by the browser | the rider's location, only when they click it; not saved by us | EU |
-| Anthropic | the AI coach, only when switched on (CIQ-75) | the rider's question + lookups (their own Whoop days included, answers only), never Strava, Garmin, Wahoo or Oura data, names or calendar titles; overnight reviews (CIQ-154) go as a batch, without Whoop, and Anthropic keeps batch results 29 days; Anthropic doesn't train on API data | US |
+| Anthropic | the AI coach, only when switched on (CIQ-75) | the rider's question + lookups (planned sessions and the training plan without notes, CIQ-280; their own Whoop days included, answers only), never Strava, Garmin, Wahoo or Oura data, names or calendar titles; overnight reviews (CIQ-154) go as a batch, without Whoop, and Anthropic keeps batch results 29 days; Anthropic doesn't train on API data | US |
 
 A new service is added here, to the privacy policy's "Who can see it" and to the Garmin
 application's processor list (CIQ-27) before it receives any rider data.

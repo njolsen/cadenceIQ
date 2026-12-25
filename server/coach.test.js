@@ -381,6 +381,30 @@ describe('the lookups', () => {
     expect((await run('get_upcoming_races')).races).toEqual([{ name: 'Spring Crit', date: '2999-04-01', priority: 'A', event_type: 'Crit', distance: '40 km' }])
   })
 
+  it('read the training plan: sessions with steps, targets and time off, no notes (CIQ-280)', async () => {
+    const tables = {
+      workouts: [
+        { user_id: ME, date: fixture.d(-2), kind: 'bike', name: 'Threshold', plan_id: 'p1', key_session: true,
+          structure: { totalMin: 20, notes: 'Ride past the clinic', blocks: [{ type: 'hard_easy', sets: 1, workMin: 10, workFtpPct: 100, restMin: 10, restFtpPct: 50 }] } },
+        { user_id: ME, date: fixture.d(-3), kind: 'plan', name: 'Flight to Denver', structure: {} },
+        { user_id: OTHER, date: fixture.d(-2), kind: 'bike', name: 'Not mine', structure: {} },
+      ],
+      training_plans: [{ user_id: ME, active: true, name: 'Spring build', start_date: fixture.d(7), weeks_count: 8, phases: [{ name: 'Build', startWeek: 1, endWeek: 4, focus: 'FTP' }], weeks: [{ week: 1, tssTarget: 300, note: 'private' }] }],
+      schedule_days: [{ user_id: ME, date: fixture.d(1), modifiers: { timeOff: { illness: { days: 3, mode: 'off' } } } }],
+    }
+    const c = { db: fakeDb(tables), userId: ME, today: fixture.today }
+    const text = (await runLookup(c, 'get_training_plan', {})).content
+    const out = JSON.parse(text)
+    expect(out.sessions).toHaveLength(1)
+    expect(out.sessions[0]).toMatchObject({ name: 'Threshold', minutes: 20, key_session: true, from_plan: true })
+    expect(out.sessions[0].steps).toEqual([{ minutes: 10, pct_ftp: 100 }, { minutes: 10, pct_ftp: 50 }])
+    expect(out.sessions[0].planned_tss).toBeGreaterThan(15)
+    expect(out.plan).toMatchObject({ name: 'Spring build', weekly_tss_targets: [{ week: 1, tss: 300 }], blocks: [{ name: 'Build', focus: 'FTP' }] })
+    expect(out.time_off).toMatchObject([{ kind: 'illness', riding: 'none' }])
+    expect(text).not.toMatch(/clinic|Denver|private|Not mine/)
+    expect(lookupLabel('get_training_plan', {}, fixture.today)).toBe('your training plan')
+  })
+
   it('never pass on Oura data: no Oura days, no recovery on a day Oura scored (CIQ-170)', async () => {
     const tables = {
       recovery_days: [
@@ -421,7 +445,7 @@ describe('the lookups', () => {
       const journal = JSON.parse((await runLookup(c, 'get_readiness_journal', { start: fixture.d(30) })).content)
       const day = journal.days.find(d => d.date === fixture.d(2))
       expect(day.readiness).toMatchObject({ score: 90, recovery: null })
-      expect(JSON.stringify(day)).not.toMatch(/41|47|23|59/)
+      expect(JSON.stringify({ ...day, date: null })).not.toMatch(/41|47|23|59/)
     }
   })
 

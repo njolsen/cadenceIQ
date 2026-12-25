@@ -67,9 +67,10 @@ function parseReview(reply) {
 async function weekFacts(ctx, week) {
   const range = { start: week, end: addDays(week, 6) }
   const run = (name, input = {}) => LOOKUPS[name].run(ctx, input)
-  const [profile, journal, rides, recovery, fitness, races, memories, feedback] = await Promise.all([
+  const [profile, journal, rides, recovery, fitness, races, memories, feedback, plan] = await Promise.all([
     run('get_profile'), run('get_readiness_journal', range), run('get_rides', range), run('get_recovery', range),
     run('get_fitness', { start: addDays(week, -1), end: range.end }), run('get_upcoming_races'), run('get_memories'), run('get_feedback'),
+    run('get_training_plan', { start: week, end: addDays(week, 13) }), // the week and the one after
   ])
   if (!journal.days.length && !rides.rides.length && !recovery.days.length) return null
   const day = date => fitness.days.find(d => d.date === date) ?? null
@@ -80,6 +81,7 @@ async function weekFacts(ctx, week) {
     logged_days: journal.days,
     rides: rides.rides,
     recovery: recovery.days,
+    training_plan: { plan: plan.plan, sessions: plan.sessions, time_off: plan.time_off },
     fitness: { before: point(day(addDays(week, -1))), end: point(day(range.end)) },
     upcoming_races: races.races.filter(r => r.date <= addDays(range.end, 7 * REVIEW_WEEKS)).slice(0, 3),
     memories: memories.memories,
