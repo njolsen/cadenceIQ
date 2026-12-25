@@ -19,6 +19,8 @@ import { useConnections } from '../../hooks/useConnections'
 import { OPEN_SETTINGS, SETTINGS_PARAM } from '../../lib/connections'
 import { HOME_PATH, HOME_LABEL, goOverview } from '../../lib/nav'
 import { startTour } from '../../lib/tour'
+import { useWaitingQuestions } from '../../hooks/useWaitingQuestions'
+import CountBadge from '../CountBadge'
 
 const NAV_ITEMS = [
   { to: '/athlete',   label: 'Athlete' },
@@ -115,6 +117,7 @@ function LegalLinks() {
 export default function TopNav() {
   const { profile } = useProfile()
   const { user, signOut } = useAuth()
+  const waitingQuestions = useWaitingQuestions(user?.id ?? null) // on the seller's deals (CIQ-295)
   const navigate = useNavigate()
   const [dropOpen, setDropOpen] = useState(false)
   // Sent here from another page (the account page's Manage connections): ?settings=<section>
@@ -193,6 +196,7 @@ export default function TopNav() {
             })}
           >
             {label}
+            {to === '/social' && <CountBadge count={waitingQuestions} onDark />}
           </NavLink>
         ))}
       </nav>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canAnswer, canAsk, canDelete, dealOpen, hasContactDetail, questionDbError, questionError, questionsLabel, threads, waiting } from './questions'
+import { canAnswer, canAsk, canDelete, dealOpen, hasContactDetail, questionDbError, questionError, questionsLabel, threads, waiting, waitingText, waitingTotal } from './questions'
 
 const now = Date.parse('2026-12-25T12:00:00Z')
 const deal = { id: 'd', userId: 'seller', status: 'active', removedAt: null, expiresAt: '2027-01-10T00:00:00Z' }
@@ -51,6 +51,27 @@ describe('deal questions (CIQ-279)', () => {
     expect(questionsLabel(deal, list, 'b')).toBe('2 questions')
     expect(questionsLabel(deal, [], 'b')).toBe('Ask a question')
     expect(questionsLabel(deal, [], 'seller')).toBeNull()
+  })
+
+  it('counts the questions waiting on the rider across their own open deals (CIQ-295)', () => {
+    const other = { ...deal, id: 'd2' }
+    const mine = (id, dealId, userId, at, parentId = null) => ({ ...q(id, userId, at, parentId), dealId })
+    const qs = [
+      mine('q1', 'd', 'b', 2), mine('q2', 'd', 'c', 3), mine('a1', 'd', 'seller', 4, 'q2'), // q1 waits, q2 answered
+      mine('q3', 'd2', 'b', 2), mine('q4', 'd2', 'c', 3),                                    // both wait
+      mine('q5', 'sold', 'b', 2),                                                              // a deal that ended
+    ]
+    const sold = { ...deal, id: 'sold', status: 'sold' }
+    expect(waitingTotal([deal, other, sold], qs, now)).toBe(3)
+    // the asker's follow-up after the seller's answer is waiting again only as a new question
+    expect(waitingTotal([deal], [...qs, mine('f1', 'd', 'c', 5, 'q2')], now)).toBe(1)
+    expect(waitingTotal([deal, other], [], now)).toBe(0)
+    expect(waitingTotal([{ ...deal, expiresAt: '2026-12-01T00:00:00Z' }], qs, now)).toBe(0)
+  })
+
+  it('says it for screen readers', () => {
+    expect(waitingText(1)).toBe('1 question to answer')
+    expect(waitingText(3)).toBe('3 questions to answer')
   })
 
   it('puts the database’s refusals into words', () => {

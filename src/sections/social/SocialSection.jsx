@@ -11,6 +11,8 @@ import FriendsTab from './FriendsTab'
 import SocialEmpty from './SocialEmpty'
 import { ArrowLeft, Users } from 'lucide-react'
 import useFriends from './useFriends'
+import CountBadge from '../../components/CountBadge'
+import { useWaitingQuestions } from '../../hooks/useWaitingQuestions'
 import useGroups from './useGroups'
 import { joinCodeFromSearch } from './groups'
 import { friendCodeFromSearch } from './friends'
@@ -44,6 +46,7 @@ export default function SocialSection() {
   const [view, setView] = useState(joinCode ? 'Groups' : friendCode ? 'Friends' : null)
   const groups = useGroups(userId)
   const friends = useFriends(userId)
+  const waitingQuestions = useWaitingQuestions(userId) // on the rider's own deals (CIQ-295)
   // 'profile', or one of the pages that open from the feed.
   const open = where => {
     setView(VIEWS[where] ?? null)
@@ -79,7 +82,9 @@ export default function SocialSection() {
           <div className="flex gap-4 mb-5" role="tablist" aria-label="Social" style={{ borderBottom: 'var(--border)' }}>
             {TABS.map(t => (
               <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
-                className={`tab-pill whitespace-nowrap -mb-px ${tab === t ? 'active' : ''}`}>{t}</button>
+                className={`tab-pill whitespace-nowrap -mb-px ${tab === t ? 'active' : ''}`}>
+                {t}{t === 'My profile' && <CountBadge count={waitingQuestions} />}
+              </button>
             ))}
           </div>
         )}

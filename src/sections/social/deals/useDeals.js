@@ -3,7 +3,7 @@ import { addPart, loadParts } from '../../../services/partsApi'
 import { addDeal, loadDeals, loadMyReports, markSold, removeDeal, renewDeal, reportDeal, updateDeal } from '../../../services/dealsApi'
 import { blockRider } from '../../../services/friendsApi'
 import { dealPhotoUrls, deleteDealPhotos, saveDealPhotos } from '../../../services/dealPhotosApi'
-import { loadQuestions, postQuestion, removeQuestion } from '../../../services/dealQuestionsApi'
+import { loadQuestions, postQuestion, questionsChanged, removeQuestion } from '../../../services/dealQuestionsApi'
 import { memberName } from '../groups'
 import { onWishlist, photosChanged, wishlistFromDeal } from './deals'
 
@@ -86,8 +86,8 @@ export default function useDeals(userId) {
     deal, now, photoUrls, rider: data?.riders[deal.userId], mine: deal.userId === userId, busy: busy === deal.id, userId,
     questions: questions.byDeal[deal.id] ?? [], questionRiders: { ...questions.riders, ...data?.riders },
     // Errors are shown by the questions box itself, so these throw.
-    onAsk: async (body, parentId) => { await postQuestion(deal.id, body, parentId); await reloadQuestions(data.deals.map(x => x.id)) },
-    onDeleteQuestion: async id => { await removeQuestion(id); await reloadQuestions(data.deals.map(x => x.id)) },
+    onAsk: async (body, parentId) => { await postQuestion(deal.id, body, parentId); questionsChanged(); await reloadQuestions(data.deals.map(x => x.id)) },
+    onDeleteQuestion: async id => { await removeQuestion(id); questionsChanged(); await reloadQuestions(data.deals.map(x => x.id)) },
     saved: onWishlist(parts, deal), reported: reported.has(deal.id),
     onWishlist: () => saveToWishlist(deal),
     onReport: async (reason, note) => {

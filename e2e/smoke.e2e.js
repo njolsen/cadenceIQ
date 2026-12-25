@@ -676,6 +676,12 @@ test.describe('signed in', () => {
     })
     await page.goto('/social')
 
+    // CIQ-295: the seller sees a question is waiting, on the nav and on My profile.
+    const socialLink = page.getByRole('navigation').getByRole('link', { name: /^Social/ })
+    await expect(socialLink.getByTestId('count-badge')).toHaveText(/1/)
+    await expect(socialLink.getByTestId('count-badge')).toContainText('1 question to answer')
+    await expect(page.getByRole('tab', { name: /My profile/ }).getByTestId('count-badge')).toBeVisible()
+
     const tarmac = page.getByRole('article', { name: 'Tarmac SL7, 54 cm' })
     await tarmac.getByTestId('deal-questions-toggle').click()
     await expect(tarmac.getByTestId('deal-safety')).toHaveText(/meet somewhere public/)
@@ -698,6 +704,7 @@ test.describe('signed in', () => {
     await mine.getByLabel('Answer').fill('Yes, it has standard rails.')
     await mine.getByRole('button', { name: 'Send' }).click()
     await expect(toggle).toHaveText('1 question')
+    await expect(page.getByTestId('count-badge')).toHaveCount(0) // answered: nothing waits any more
     expect(posted[1]).toEqual({ deal_id: 'd-mine', body: 'Yes, it has standard rails.', parent_id: 'q-1' })
   })
 

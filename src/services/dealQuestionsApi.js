@@ -1,5 +1,5 @@
 import { supabase } from './supabase'
-import { questionDbError } from '../sections/social/deals/questions'
+import { questionDbError, waitingTotal } from '../sections/social/deals/questions'
 
 // Questions and answers on deals (CIQ-279). Row-level security decides what comes back
 // (supabase/migrations/20261226150000_deal_questions.sql): those on deals the rider can see, never
@@ -35,6 +35,27 @@ export async function loadQuestions(dealIds) {
     riders = Object.fromEntries((names ?? []).map(n => [n.user_id, { firstName: n.first_name, lastInitial: n.last_initial, avatarUrl: n.avatar_url }]))
   }
   return { byDeal, riders }
+}
+
+// Fired after a question or answer is posted or deleted, so the count in the nav follows (CIQ-295).
+export const QUESTIONS_CHANGED = 'ciq:questions-changed'
+export const questionsChanged = () => window.dispatchEvent(new Event(QUESTIONS_CHANGED))
+
+// How many questions wait on the rider's own open deals (CIQ-295): no reply from them yet.
+// Worked out from the rows, nothing stored.
+export async function loadWaitingCount(userId) {
+  const { data: deals, error } = await supabase.from('deals').select('id, user_id, status, expires_at, removed_at')
+    .eq('user_id', userId).eq('status', 'active').limit(100)
+  if (error) throw fail('Couldn’t count questions', error)
+  const own = deals.filter(d => d.user_id === userId)
+  if (!own.length) return 0
+  const { data, error: qError } = await supabase.from('deal_questions').select('id, deal_id, user_id, parent_id, created_at')
+    .in('deal_id', own.map(d => d.id)).limit(2000)
+  if (qError) throw fail('Couldn’t count questions', qError)
+  return waitingTotal(
+    own.map(d => ({ id: d.id, userId: d.user_id, status: d.status, expiresAt: d.expires_at, removedAt: d.removed_at })),
+    data.map(questionFromRow),
+  )
 }
 
 // A question (no parentId) or an answer in a question's thread.

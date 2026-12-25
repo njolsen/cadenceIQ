@@ -54,6 +54,19 @@ export function waiting(deal, list) {
   return list.filter(t => !t.answers.some(a => a.userId === deal.userId)).length
 }
 
+// How many questions wait on the rider across their own open deals (CIQ-295): worked out from the
+// questions, nothing stored. deals: the rider's own, as { id, userId, status, expiresAt, removedAt };
+// questions: those on them (any order).
+export function waitingTotal(deals, questions, now = Date.now()) {
+  const byDeal = new Map()
+  for (const q of questions) (byDeal.get(q.dealId) ?? byDeal.set(q.dealId, []).get(q.dealId)).push(q)
+  return deals.filter(d => dealOpen(d, now))
+    .reduce((sum, d) => sum + waiting(d, threads(byDeal.get(d.id) ?? [])), 0)
+}
+
+// For screen readers beside the count: '1 question to answer'.
+export const waitingText = n => `${n} question${n === 1 ? '' : 's'} to answer`
+
 // The card's button: 'Ask a question', '2 questions', '2 questions · 1 to answer' (the poster).
 export function questionsLabel(deal, list, userId) {
   const n = list.length
