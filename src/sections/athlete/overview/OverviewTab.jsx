@@ -126,7 +126,9 @@ export default function OverviewTab({ todayDate, today, todayStatus, onRetryToda
   )
 
   return (
-    <div className="space-y-4">
+    // On a phone the pinned today bar covers the page's end, so the room for it goes there, after the
+    // notices, not between the sections (CIQ-285); the first-run panel has no bar.
+    <div className={`space-y-4 ${firstRun ? '' : swap ? 'pb-52 sm:pb-0' : 'pb-24 sm:pb-0'}`}>
       <WeekOverview {...glance} firstRun={firstRun} onOpenCalendar={onOpenCalendar} onBuildPlan={onBuildPlan} onUploadPlan={onUploadPlan} onCheckIn={checkIn} todayActions={todayActions} checkIn={todayCheckIn}>
         <StageWeek stage={glance.stage} rings={glance.rings} details={stageDetails(glance.stage, strip)} onOpenCalendar={onOpenCalendar} onBuildPlan={onBuildPlan} onCheckIn={checkIn} />
       </WeekOverview>
