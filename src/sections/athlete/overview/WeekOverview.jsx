@@ -4,6 +4,7 @@ import { FitnessLine, WeekBars, HrvLine, CheckDots } from './OverviewCharts'
 import { CHECK_IN_ID } from './CheckIn'
 import { OPEN_SETTINGS } from '../../../lib/connections'
 import TodayBar from './TodayBar'
+import FirstRun from './FirstRun'
 
 const openConnections = () => window.dispatchEvent(new CustomEvent(OPEN_SETTINGS, { detail: 'connections' }))
 // Tell us how you feel: How are you today?, further down the Overview (TodayCheckIn).
@@ -11,6 +12,24 @@ const openCheckIn = () => {
   const el = document.getElementById(CHECK_IN_ID)
   el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   el?.querySelector('button')?.focus({ preventScroll: true })
+}
+
+// The date, the plan's block and week, the next race in pink.
+function WeekHeader({ header }) {
+  return (
+    <header className="order-first sm:order-none flex items-end justify-between gap-3 flex-wrap px-1">
+      <div>
+        <p className="text-[13px]" style={{ color: 'var(--color-text-muted)' }}>{header.date}</p>
+        <h2 className="text-[24px] sm:text-[30px] font-bold leading-tight tracking-tight">{header.title}</h2>
+      </div>
+      {header.race && (
+        <p className="flex items-center gap-1.5 text-[14px] font-semibold" style={{ color: 'var(--color-pink-text)' }}>
+          <Flag size={15} strokeWidth={1.75} aria-hidden="true" />
+          {header.race.name} {header.race.days === 0 ? 'today' : `in ${header.race.days} day${header.race.days === 1 ? '' : 's'}`}
+        </p>
+      )}
+    </header>
+  )
 }
 
 // Overview v3 (CIQ-234): the week at a glance. The header (date, the plan's block and week,
@@ -22,23 +41,21 @@ const openCheckIn = () => {
 // todayActions: TodayBar's swap, busy, onPick, onKeep, onUndo (CIQ-241); checkIn: How are you
 // today? (TodayCheckIn), drawn in the same navy Today section under the today bar. On a phone the
 // bar stays pinned to the bottom and the check-in keeps the section's place in the page.
-export default function WeekOverview({ header, fitness, week, body, today, checkedIn = false, onOpenCalendar, onBuildPlan, onUploadPlan, onCheckIn = null, todayActions = {}, checkIn = null, children }) {
+// firstRun: no rides, no plan and no wearable (CIQ-283): one setup panel (FirstRun) and the
+// check-in, instead of the cards, the stage and the today bar.
+export default function WeekOverview({ header, fitness, week, body, today, checkedIn = false, firstRun = false, onOpenCalendar, onBuildPlan, onUploadPlan, onCheckIn = null, todayActions = {}, checkIn = null, children }) {
   // Tell us how you feel: the three-tap morning check-in (CIQ-240), else the day's check-in below.
   const tellUs = onCheckIn ?? openCheckIn
+  if (firstRun) return (
+    <div className="flex flex-col gap-4" data-testid="week-overview">
+      <WeekHeader header={header} />
+      <FirstRun onConnect={openConnections} onBuildPlan={onBuildPlan} onUploadPlan={onUploadPlan} onCheckIn={tellUs} />
+      {checkIn && <section aria-label="Today" data-testid="today-section" className="rounded-lg overflow-hidden" style={{ backgroundColor: 'var(--color-navy)', color: 'var(--color-white)' }}>{checkIn}</section>}
+    </div>
+  )
   return (
     <div className={`flex flex-col gap-4 ${todayActions.swap ? 'pb-52' : 'pb-24'} sm:pb-0`} data-testid="week-overview">
-      <header className="order-first sm:order-none flex items-end justify-between gap-3 flex-wrap px-1">
-        <div>
-          <p className="text-[13px]" style={{ color: 'var(--color-text-muted)' }}>{header.date}</p>
-          <h2 className="text-[24px] sm:text-[30px] font-bold leading-tight tracking-tight">{header.title}</h2>
-        </div>
-        {header.race && (
-          <p className="flex items-center gap-1.5 text-[14px] font-semibold" style={{ color: 'var(--color-pink-text)' }}>
-            <Flag size={15} strokeWidth={1.75} aria-hidden="true" />
-            {header.race.name} {header.race.days === 0 ? 'today' : `in ${header.race.days} day${header.race.days === 1 ? '' : 's'}`}
-          </p>
-        )}
-      </header>
+      <WeekHeader header={header} />
 
       {/* On desktop today comes first (CIQ-282): the ride and the check-in sit right under the header; on a phone the section keeps its place after the cards, with the bar pinned to the bottom */}
       <section aria-label="Today" data-testid="today-section" className="order-last sm:order-none rounded-lg overflow-hidden" style={{ backgroundColor: 'var(--color-navy)', color: 'var(--color-white)' }}>
