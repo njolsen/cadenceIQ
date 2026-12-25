@@ -2,6 +2,8 @@ import { createPortal } from 'react-dom'
 import { formatTss, TSS_METHOD_TEXT } from '../../lib/tss'
 import { stravaActivityId, stravaActivityUrl, VIEW_ON_STRAVA } from '../../lib/strava'
 import { sourcesLabel } from '../../lib/garmin'
+import { useProfile } from '../../context/ProfileContext'
+import { rideDistanceText, milesIn, distanceUnit } from '../../lib/units'
 import { supabase } from '../../services/supabase'
 import RideBike from './RideBike'
 import RideRoute from './RideRoute'
@@ -68,6 +70,7 @@ function PlannedPart({ planned, day, onClose }) {
 // onBikeChange(): a ride's bike was changed (CIQ-118), so the rides reload.
 // day.planned (CIQ-210): { workout, completion, edit() } when the ride was a planned workout.
 export default function ActivityDetailModal({ day, ftp, onClose, onBikeChange }) {
+  const { profile: { units } } = useProfile()
   const acts = day.all ?? [day.primary]
   const fmtDate = d => {
     if (!d) return ''
@@ -116,7 +119,7 @@ export default function ActivityDetailModal({ day, ftp, onClose, onBikeChange })
             {day.totalDist > 0 && (
               <span className="data-value text-xs px-2.5 py-1 rounded"
                 style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.05)', color: 'var(--color-text)' }}>
-                {parseFloat(day.totalDist).toFixed(1)} mi
+                {rideDistanceText(day.totalDist, units)}
               </span>
             )}
           </div>
@@ -136,7 +139,7 @@ export default function ActivityDetailModal({ day, ftp, onClose, onBikeChange })
               )}
               {act.route && <RideRoute act={act} />}
               <StatRow label="Duration"          value={act.duration} />
-              <StatRow label="Distance"          value={act.distance_mi ? parseFloat(act.distance_mi).toFixed(1) : null} unit=" mi" />
+              <StatRow label="Distance"          value={act.distance_mi ? milesIn(act.distance_mi, units) : null} unit={` ${distanceUnit(units)}`} />
               <StatRow label="Elevation"         value={act.elevation_ft ? Math.round(act.elevation_ft) : null} unit=" ft" />
               <StatRow label="Avg Power"         value={act.avg_power || null} unit=" W" />
               <StatRow label="Normalized Power"  value={act.normalized_power || null} unit=" W" />

@@ -71,6 +71,14 @@ export function distanceToDisplay(mi, units) {
 // '1,234 km' / '767 mi'.
 export const formatDistance = (mi, units) => `${distanceToDisplay(mi, units).toLocaleString('en-US')} ${distanceUnit(units)}`
 
+// A ride's distance (miles) in the profile's units with `digits` decimals: '12.3 km' / '7.6 mi'
+// (CIQ-291: the calendar and the ride detail follow the units, not a hardcoded 'mi').
+export function milesIn(mi, units, digits = 1) {
+  const n = Number(mi)
+  return Number.isFinite(n) ? (units === 'metric' ? n * KM_PER_MI : n).toFixed(digits) : ''
+}
+export const rideDistanceText = (mi, units, digits = 1) => `${milesIn(mi, units, digits)} ${distanceUnit(units)}`
+
 // What the rider typed in the profile's units → miles, unrounded so km round-trip exactly.
 // '' → null; not a number or below 0 → NaN.
 export function distanceFromDisplay(value, units) {
