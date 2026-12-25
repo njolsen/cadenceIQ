@@ -421,7 +421,7 @@ describe('the lookups', () => {
       const journal = JSON.parse((await runLookup(c, 'get_readiness_journal', { start: fixture.d(30) })).content)
       const day = journal.days.find(d => d.date === fixture.d(2))
       expect(day.readiness).toMatchObject({ score: 90, recovery: null })
-      expect(JSON.stringify(day)).not.toMatch(/41|47|23|59/)
+      expect(JSON.stringify({ ...day, date: null })).not.toMatch(/41|47|23|59/) // the date itself can hold 23
     }
   })
 

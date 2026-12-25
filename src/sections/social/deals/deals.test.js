@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canRenew, daysLeft, dealError, dealLine, dealRow, emptyDeal, filterDeals, ITEM_TYPES, ownState, percentOff, postedAgo, safeLink } from './deals'
+import { canRenew, daysLeft, dealError, dealLine, dealRow, emptyDeal, filterDeals, ITEM_TYPES, onWishlist, ownState, percentOff, postedAgo, safeLink, wishlistFromDeal } from './deals'
 
 const NOW = Date.parse('2026-12-24T12:00:00Z')
 const at = days => new Date(NOW + days * 86400000).toISOString()
@@ -82,5 +82,31 @@ describe('cards', () => {
   it('says the posting limit in words', () => {
     expect(dealError({ message: 'deal_limit', hint: 'At most 10 deals a day' }, 'x')).toBe('At most 10 deals a day. Try again later.')
     expect(dealError({ message: 'other' }, 'Couldn’t post')).toBe('Couldn’t post')
+  })
+})
+
+describe('wishlistFromDeal (CIQ-276)', () => {
+  const found = { id: 'd1', userId: 'u2', kind: 'link', title: 'Zipp 303 Firecrest', itemType: 'Wheels', brand: 'Zipp', price: 999, wasPrice: 1500, url: 'https://shop.example/zipp', condition: null }
+  const selling = { id: 'd2', userId: 'u3', kind: 'listing', title: 'Tarmac SL7, 56', itemType: 'Bike', brand: 'Specialized', price: 3200, url: null, condition: 'like_new' }
+
+  it('copies what it is, the price and the link, never the deal or its poster', () => {
+    const part = wishlistFromDeal(found)
+    expect(part).toEqual({ name: 'Zipp 303 Firecrest', type: 'Wheels', brand: 'Zipp', status: 'wishlist', price: 999, condition: '', note: '', url: 'https://shop.example/zipp', fromDeal: 'link' })
+    expect(JSON.stringify(part)).not.toMatch(/d1|u2/)
+  })
+
+  it('makes a wishlist bike from a bike, with a listing\'s condition', () => {
+    expect(wishlistFromDeal(selling)).toMatchObject({ type: 'Bike', status: 'wishlist', condition: 'Like new', url: null, fromDeal: 'listing' })
+  })
+
+  it('drops a link that is not plain https', () => {
+    expect(wishlistFromDeal({ ...found, url: 'http://shop.example/zipp' }).url).toBeNull()
+  })
+
+  it('knows when it is on the wishlist already', () => {
+    const saved = { ...wishlistFromDeal(found), id: 'p1' }
+    expect(onWishlist([saved], found)).toBe(true)
+    expect(onWishlist([{ ...saved, status: 'owned' }], found)).toBe(false)
+    expect(onWishlist([saved], selling)).toBe(false)
   })
 })

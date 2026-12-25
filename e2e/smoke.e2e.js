@@ -551,6 +551,49 @@ test.describe('signed in', () => {
     await expect(page.getByTestId('deal-card')).toHaveCount(1)
   })
 
+  // CIQ-276: Add to my wishlist copies a deal into My Garage: a part, or a bike for a bike.
+  test('Social: save a deal to my garage wishlist', async ({ page }) => {
+    const now = Date.now()
+    const alex = '22222222-2222-4222-8222-222222222222'
+    const deal = (id, extra) => ({ id, user_id: alex, was_price: null, url: null, condition: null, area: null, note: null, audience: 'everyone',
+      status: 'active', expires_at: new Date(now + 20 * 86400e3).toISOString(), created_at: new Date(now - 3600e3).toISOString(), ...extra })
+    await page.route(`${SUPABASE}/rest/v1/deals**`, route => route.fulfill({ json: [
+      deal('d-bike', { kind: 'listing', title: 'My old Tarmac, 54 cm', item_type: 'Bike', brand: 'Specialized', price: '1800.00', condition: 'good', area: 'Boulder' }),
+      deal('d-wheels', { kind: 'link', title: 'Carbon wheels', item_type: 'Wheels', brand: 'Zipp', price: '899.00', was_price: '1499.00', url: 'https://www.shop.example/wheels' }),
+    ] }))
+    await page.route(`${SUPABASE}/rest/v1/rpc/deal_riders`, route => route.fulfill({ json: [{ user_id: alex, first_name: 'Alex', last_initial: 'R', avatar_url: null }] }))
+    const parts = []
+    const sent = []
+    await page.route(`${SUPABASE}/rest/v1/parts**`, route => {
+      if (route.request().method() !== 'POST') return route.fulfill({ json: parts })
+      const body = route.request().postDataJSON()
+      sent.push(body)
+      const row = { id: `p-${parts.length + 1}`, build_id: null, build_slot: null, ...body }
+      parts.push(row)
+      return route.fulfill({ status: 201, json: row })
+    })
+    await page.goto('/social')
+    await page.getByRole('tab', { name: 'Deals' }).click()
+    const bike = page.getByRole('article', { name: 'My old Tarmac, 54 cm' })
+    await bike.getByTestId('deal-wishlist').click()
+    await expect(bike.getByTestId('deal-saved')).toHaveText(/On your wishlist/)
+    const wheels = page.getByRole('article', { name: 'Carbon wheels' })
+    await wheels.getByTestId('deal-wishlist').click()
+    await expect(wheels.getByTestId('deal-saved')).toBeVisible()
+    expect(sent[0]).toMatchObject({ name: 'My old Tarmac, 54 cm', type: 'Bike', status: 'wishlist', price: 1800, condition: 'Good', url: null, from_deal: 'listing' })
+    expect(sent[1]).toMatchObject({ name: 'Carbon wheels', type: 'Wheels', status: 'wishlist', brand: 'Zipp', price: 899, url: 'https://www.shop.example/wheels', from_deal: 'link' })
+    for (const body of sent) expect(JSON.stringify(body)).not.toMatch(/d-bike|d-wheels|2222/)
+
+    await bike.getByTestId('deal-saved').click()
+    await expect(page).toHaveURL(/\/equipment/)
+    const bikes = page.getByTestId('bike-wishlist')
+    await expect(bikes.getByTestId('wishlist-bike')).toHaveCount(1)
+    await expect(bikes.getByText('Specialized · Good · From a listing on CadenceIQ')).toBeVisible()
+    await expect(page.getByText('Zipp · From a deal on CadenceIQ')).toBeVisible()
+    // The garage's own bikes are untouched: the bike on the wishlist is not one of them.
+    await expect(page.getByTestId('garage-summary')).not.toHaveText(/2 bikes/)
+  })
+
   // CIQ-223: drag a planned ride to another day (mouse, and a held finger), then clear the week.
   test('Calendar: move a workout and clear the week', async ({ page, isMobile }) => {
     const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`

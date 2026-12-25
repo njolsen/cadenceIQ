@@ -2,6 +2,9 @@
 // for their friends or every signed-in CadenceIQ rider. Pure: the form's rules, the link check,
 // what a card says. CadenceIQ never fetches a deal's link; it's only ever opened by the rider.
 import { PART_TYPES } from '../../equipment/partsData'
+import { safeLink } from '../../../lib/links'
+
+export { safeLink }
 
 export const ITEM_TYPES = ['Bike', ...PART_TYPES]
 export const DEAL_KINDS = [
@@ -23,20 +26,6 @@ export const DEAL_DAYS = 30
 export const RENEW_FROM_DAYS = 7
 
 const DAY = 86400000
-
-// A link a rider may open: https only, no user name or password in it, a real host.
-//   → { href, host } | null
-export function safeLink(text) {
-  const raw = String(text ?? '').trim()
-  if (!raw || raw.length > LIMITS.url || /\s/.test(raw)) return null
-  let url
-  try { url = new URL(raw) } catch { return null }
-  if (url.protocol !== 'https:' || url.username || url.password) return null
-  const host = url.hostname.toLowerCase()
-  if (!host.includes('.') || host.endsWith('.') || /^[\d.]+$/.test(host) || host.startsWith('[')) return null
-  if (!raw.toLowerCase().startsWith(`https://${host}`)) return null
-  return { href: url.href, host: host.replace(/^www\./, '') }
-}
 
 // Dollars typed in → a number, '' → null, anything else → NaN.
 function money(text) {
@@ -136,6 +125,23 @@ export function filterDeals(deals, { filter = 'all', itemType = '' } = {}, userI
     .filter(d => !itemType || d.itemType === itemType)
     .filter(d => filter === 'mine' || d.userId !== userId || (d.status === 'active' && !isExpired(d)))
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+}
+
+// A deal as a wishlist part or bike (CIQ-276): what it is, the brand, the price, the link and
+// which kind of deal it came from. Never the deal's id or who posted it, so the copy is the
+// rider's own and stays if the deal goes.
+export function wishlistFromDeal(deal) {
+  return {
+    name: deal.title.slice(0, 120), type: deal.itemType, brand: deal.brand ?? '', status: 'wishlist',
+    price: deal.price ?? null, condition: deal.kind === 'listing' ? (CONDITIONS.find(c => c.key === deal.condition)?.label ?? '') : '',
+    note: '', url: safeLink(deal.url)?.href ?? null, fromDeal: deal.kind,
+  }
+}
+
+// Already on the wishlist: the same name and link (or both without a link).
+export const onWishlist = (parts, deal) => {
+  const item = wishlistFromDeal(deal)
+  return parts.some(p => p.status === 'wishlist' && p.name === item.name && (p.url ?? null) === item.url)
 }
 
 // The database's refusals, as the rider should read them.
