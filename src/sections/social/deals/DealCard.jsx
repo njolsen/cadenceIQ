@@ -1,14 +1,16 @@
-import { ExternalLink, Tag } from 'lucide-react'
+import { Check, Heart, Tag } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import SafeLink from '../../../components/SafeLink'
 import Avatar from '../../../components/Avatar'
 import { memberName } from '../groups'
-import { AUDIENCES, canRenew, dealLine, isExpired, ownState, percentOff, postedAgo, safeLink } from './deals'
+import { AUDIENCES, canRenew, dealLine, isExpired, ownState, percentOff, postedAgo } from './deals'
 
 const money = n => `$${n.toLocaleString(undefined, { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`
 
 // One deal or listing (CIQ-275). The link opens at the shop, never through CadenceIQ, and
-// carries no referrer; the poster gets Edit, Mark sold, Renew and Delete.
-export default function DealCard({ deal, rider, mine, now, onEdit, onSold, onRenew, onDelete, busy }) {
-  const link = deal.url ? safeLink(deal.url) : null
+// carries no referrer; the poster gets Edit, Mark sold, Renew and Delete. Add to my wishlist
+// copies it into My Garage (CIQ-276): a wishlist part, or a wishlist bike for a bike.
+export default function DealCard({ deal, rider, mine, now, saved, onWishlist, onEdit, onSold, onRenew, onDelete, busy }) {
   const off = percentOff(deal)
   const expired = isExpired(deal, now)
   const ended = deal.status === 'sold' || expired
@@ -39,11 +41,15 @@ export default function DealCard({ deal, rider, mine, now, onEdit, onSold, onRen
       </div>
       {deal.note && <p className="text-sm whitespace-pre-line break-words" style={{ color: 'var(--color-text)' }}>{deal.note}</p>}
       <div className="flex flex-wrap items-center gap-2">
-        {link && (
-          <a href={link.href} target="_blank" rel="noopener noreferrer nofollow ugc" referrerPolicy="no-referrer"
-            className="btn-ghost text-xs inline-flex items-center gap-1" data-testid="deal-link">
-            View at {link.host} <ExternalLink size={12} strokeWidth={1.75} aria-hidden="true" />
-          </a>
+        <SafeLink url={deal.url} testId="deal-link" />
+        {saved ? (
+          <Link to="/equipment" className="btn-ghost text-xs inline-flex items-center gap-1" data-testid="deal-saved">
+            <Check size={12} strokeWidth={1.75} aria-hidden="true" /> On your wishlist
+          </Link>
+        ) : !ended && (
+          <button type="button" className="btn-ghost text-xs inline-flex items-center gap-1" onClick={onWishlist} disabled={busy} data-testid="deal-wishlist">
+            <Heart size={12} strokeWidth={1.75} aria-hidden="true" /> Add to my wishlist
+          </button>
         )}
         {mine && (
           <>

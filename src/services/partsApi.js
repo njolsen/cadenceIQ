@@ -1,16 +1,19 @@
 import { supabase } from './supabase'
+import { safeLink } from '../lib/links'
 
 // Parts inventory and bike builds (CIQ-54): the `parts` and `bike_builds` tables for the
 // signed-in rider, or localStorage when the app runs local-only (no Supabase keys).
 //
 // App shapes:
 //   part:  { id, name, type, brand, status: 'owned' | 'wishlist', price (dollars | null),
-//            condition, note, buildId, buildSlot }   (buildSlot only counts with buildId)
+//            condition, note, buildId, buildSlot,   (buildSlot only counts with buildId)
+//            url (an https link | null), fromDeal: 'link' | 'listing' | null (CIQ-276) }
+//   A wishlist bike is a part of type 'Bike' (BIKE_TYPE), always on the wishlist, never in a build.
 //   build: { id, name, bikeType, budget (dollars | null), slots: [slot names in order] }
 // loadParts → { parts, builds }. Every save resolves with the saved row, or throws.
 
 const LOCAL_KEY = 'ciq_parts'
-const PART_COLUMNS = 'id, name, type, brand, status, price, condition, note, build_id, build_slot'
+const PART_COLUMNS = 'id, name, type, brand, status, price, condition, note, build_id, build_slot, url, from_deal'
 const BUILD_COLUMNS = 'id, name, bike_type, budget, slots'
 
 const inDb = userId => Boolean(supabase && userId)
@@ -20,6 +23,7 @@ const partFromRow = r => ({
   id: r.id, name: r.name, type: r.type, brand: r.brand ?? '', status: r.status, price: num(r.price),
   condition: r.condition ?? '', note: r.note ?? '',
   buildId: r.build_id ?? null, buildSlot: r.build_id ? r.build_slot : null,
+  url: r.url ?? null, fromDeal: r.from_deal ?? null,
 })
 function partToRow(p) {
   const row = {}
@@ -30,6 +34,8 @@ function partToRow(p) {
   if ('price' in p)     row.price = num(p.price)
   if ('condition' in p) row.condition = p.condition?.trim() || null
   if ('note' in p)      row.note = p.note?.trim() || null
+  if ('url' in p)       row.url = safeLink(p.url)?.href ?? null
+  if ('fromDeal' in p)  row.from_deal = p.fromDeal ?? null
   if ('buildId' in p) { row.build_id = p.buildId ?? null; row.build_slot = p.buildId ? p.buildSlot : null }
   return row
 }

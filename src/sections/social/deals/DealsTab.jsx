@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Plus, ShoppingBag } from 'lucide-react'
+import { addPart, loadParts } from '../../../services/partsApi'
 import { addDeal, loadDeals, markSold, removeDeal, renewDeal, updateDeal } from '../../../services/dealsApi'
 import SocialEmpty from '../SocialEmpty'
 import DealCard from './DealCard'
 import DealForm from './DealForm'
-import { FILTERS, filterDeals, ITEM_TYPES } from './deals'
+import { FILTERS, filterDeals, ITEM_TYPES, onWishlist, wishlistFromDeal } from './deals'
 
 // Social → Deals (CIQ-275): good prices riders found and their own bikes and parts for sale,
 // for their friends or every CadenceIQ rider. 30 days each, then gone unless renewed.
@@ -17,6 +18,14 @@ export default function DealsTab({ userId, onOpenFriends }) {
   const [busy, setBusy] = useState(null)
   const [actionError, setActionError] = useState(null)
   const [now, setNow] = useState(() => Date.now())
+  // The rider's own parts, to know which deals are on their wishlist already (CIQ-276). If they
+  // can't be read the deals still show; saving then just can't tell what's saved.
+  const [parts, setParts] = useState([])
+  useEffect(() => {
+    let current = true
+    loadParts(userId).then(d => { if (current) setParts(d.parts) }).catch(() => {})
+    return () => { current = false }
+  }, [userId])
 
   const reload = useCallback(() => loadDeals()
     .then(d => { setError(null); setNow(Date.now()); setData(d) })
@@ -45,6 +54,14 @@ export default function DealsTab({ userId, onOpenFriends }) {
     setActionError(null)
     setBusy(deal.id)
     try { await fn(); await reload() } catch (err) { setActionError(err.message) } finally { setBusy(null) }
+  }
+
+  async function saveToWishlist(deal) {
+    setActionError(null)
+    setBusy(deal.id)
+    try { const saved = await addPart(userId, wishlistFromDeal(deal)); setParts(p => [...p, saved]) }
+    catch (err) { setActionError(err.message) }
+    finally { setBusy(null) }
   }
 
   const shown = filterDeals(data.deals, { filter, itemType }, userId)
@@ -101,6 +118,7 @@ export default function DealsTab({ userId, onOpenFriends }) {
         </div>
       ) : (
         <DealCard key={deal.id} deal={deal} rider={data.riders[deal.userId]} mine={deal.userId === userId} now={now} busy={busy === deal.id}
+          saved={onWishlist(parts, deal)} onWishlist={() => saveToWishlist(deal)}
           onEdit={() => setEditing(deal.id)}
           onSold={() => act(deal, () => markSold(deal.id, deal.status !== 'sold'))}
           onRenew={() => act(deal, () => renewDeal(deal.id))}

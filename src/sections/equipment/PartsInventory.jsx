@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { money, PART_STATUSES } from './partsData'
+import { fromDealText, money, PART_STATUSES } from './partsData'
 import PartForm from './PartForm'
+import SafeLink from '../../components/SafeLink'
 
 const FILTERS = [['all', 'All'], ['owned', 'Owned'], ['wishlist', 'Wishlist']]
 const pill = active => ({
@@ -51,12 +52,16 @@ export default function PartsInventory({ parts, builds, onAdd, onUpdate, onRemov
               <div className="px-5 py-2 flex items-center gap-3 text-xs">
                 <span className="text-[10px] px-2 py-0.5 rounded shrink-0 w-20 sm:w-24 text-center truncate"
                   style={{ backgroundColor: 'rgb(var(--rgb-icon) / 0.08)', color: 'var(--color-icon)' }}>{p.type}</span>
-                <button onClick={() => setEditing(p.id)} className="min-w-0 flex-1 text-left">
+                <div className="min-w-0 flex-1">
+                <button onClick={() => setEditing(p.id)} className="w-full text-left">
                   <span className="font-medium block truncate" style={{ color: 'var(--color-text)' }}>{p.name}</span>
                   <span className="block truncate text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
-                    {[p.brand, p.condition, p.buildId && buildName[p.buildId] && `for ${buildName[p.buildId]} · ${p.buildSlot}`].filter(Boolean).join(' · ') || '—'}
+                    {[p.brand, p.condition, p.buildId && buildName[p.buildId] && `for ${buildName[p.buildId]} · ${p.buildSlot}`, fromDealText(p)].filter(Boolean).join(' · ') || '—'}
                   </span>
                 </button>
+                <SafeLink url={p.url} className="text-[11px] sm:hidden inline-flex mt-0.5" short />
+                </div>
+                <SafeLink url={p.url} className="text-[11px] shrink-0 hidden sm:inline-flex" testId="part-link" short />
                 <span className="text-[10px] px-2 py-0.5 rounded shrink-0 hidden sm:inline"
                   style={p.status === 'owned'
                     ? { backgroundColor: 'rgb(var(--rgb-blue) / 0.10)', color: 'var(--color-blue-text)' }

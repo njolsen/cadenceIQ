@@ -32,4 +32,12 @@ describe('parts and builds, local-only (CIQ-54)', () => {
     expect(builds).toHaveLength(0)
     expect(parts[0]).toMatchObject({ name: 'Zipp 303', buildId: null, buildSlot: null })
   })
+
+  it('keeps a wishlist link only when it is plain https, and where it came from (CIQ-276)', async () => {
+    const p = await addPart(null, { name: 'Aeroad', type: 'Bike', status: 'wishlist', url: ' https://shop.example/aeroad ', fromDeal: 'link' })
+    expect(p).toMatchObject({ type: 'Bike', status: 'wishlist', url: 'https://shop.example/aeroad', fromDeal: 'link' })
+    expect(await updatePart(null, p.id, { url: 'javascript:alert(1)' })).toMatchObject({ url: null, fromDeal: 'link' })
+    const plain = await addPart(null, { name: 'Chain', type: 'Chain' })
+    expect(plain).toMatchObject({ url: null, fromDeal: null })
+  })
 })

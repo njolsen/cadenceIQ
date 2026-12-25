@@ -7,6 +7,12 @@ export const PART_TYPES = [
   'Stem', 'Aero Bars', 'Bar Tape', 'Grips', 'Pedals', 'Brakes', 'Rotors', 'Headset', 'Power Meter', 'Other',
 ]
 
+// A wishlist bike is kept as a part of this type (CIQ-276): never owned, never in a build.
+export const BIKE_TYPE = 'Bike'
+export const isWishlistBike = p => p.type === BIKE_TYPE
+// Where a wishlist part came from: only the kind of deal, never who posted it.
+export const fromDealText = p => (p.fromDeal === 'listing' ? 'From a listing on CadenceIQ' : p.fromDeal === 'link' ? 'From a deal on CadenceIQ' : '')
+
 export const PART_STATUSES = { owned: 'Owned', wishlist: 'Wishlist' }
 
 // The slots a new build starts with, by bike type (the garage's BIKE_TYPES).

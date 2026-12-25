@@ -3,9 +3,10 @@ import { useState, useEffect } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import { loadParts, addPart, updatePart, removePart, addBuild, updateBuild, removeBuild } from '../../services/partsApi'
 import { BIKE_TYPES } from './garageData'
-import { BUILD_TEMPLATES } from './partsData'
+import { BUILD_TEMPLATES, isWishlistBike } from './partsData'
 import PartsInventory from './PartsInventory'
 import BuildCard from './BuildCard'
+import WishlistBikes from './WishlistBikes'
 import GarageSection, { AddButton } from './GarageSection'
 
 const fieldStyle = { border: 'var(--border)', backgroundColor: 'var(--color-white)', color: 'var(--color-text)' }
@@ -56,8 +57,12 @@ export default function PartsAndBuilds() {
     if (partId) setPart(await updatePart(userId, partId, { buildId: build.id, buildSlot: slot }))
   })
 
+  // Wishlist bikes (CIQ-276) are parts rows of type Bike, listed on their own.
+  const parts = data.parts.filter(p => !isWishlistBike(p))
+  const wishBikes = data.parts.filter(isWishlistBike)
+
   return (
-    <GarageSection icon={Package} title="Parts & builds" hint="Spare parts, your wishlist and the bikes you're planning."
+    <GarageSection icon={Package} title="Parts & builds" hint="Spare parts, your wishlist, the bikes you're planning and the ones you'd like."
       action={status === 'ready' && !newBuild ? <AddButton onClick={() => setNewBuild({ name: '', bikeType: 'Road', budget: '' })}>+ New build</AddButton> : null}>
       {error && (
         <div className="mb-3 px-4 py-3 rounded-xl text-sm flex items-center justify-between"
@@ -109,12 +114,13 @@ export default function PartsAndBuilds() {
             </form>
           )}
           {data.builds.map(b => (
-            <BuildCard key={b.id} build={b} parts={data.parts}
+            <BuildCard key={b.id} build={b} parts={parts}
               onUpdate={patch => handleUpdateBuild(b.id, patch)} onRemove={() => handleRemoveBuild(b.id)}
               onPlace={(slot, partId) => handlePlace(b, slot, partId)} />
           ))}
-          <PartsInventory parts={data.parts} builds={data.builds}
+          <PartsInventory parts={parts} builds={data.builds}
             onAdd={handleAddPart} onUpdate={handleUpdatePart} onRemove={handleRemovePart} />
+          <WishlistBikes bikes={wishBikes} onAdd={handleAddPart} onUpdate={handleUpdatePart} onRemove={handleRemovePart} />
         </div>
       )}
     </GarageSection>

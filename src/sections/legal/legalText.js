@@ -3,8 +3,8 @@
 // POLICY_VERSION whenever what riders agree to changes: everyone is asked again on next load.
 // Each section is { heading, text: [paragraphs] } or { heading, list: [items] } (or both).
 
-export const POLICY_VERSION = '2026-12-24.2'
-export const POLICY_DATE = 'December 24, 2026'
+export const POLICY_VERSION = '2026-12-25.1'
+export const POLICY_DATE = 'December 25, 2026'
 
 // Shown on the pages when set (VITE_CONTACT_EMAIL); otherwise riders use the Feedback button.
 export const CONTACT_EMAIL = import.meta.env.VITE_CONTACT_EMAIL || ''
@@ -49,7 +49,7 @@ export const PRIVACY = [
       'Friends, if you add any: who you’ve asked, who’s asked you, who you’re friends with, who you’ve blocked, and your friend link’s code.',
       'Your answers to Build my plan, if you save them: goals, fitness, the time you have, work and family, injuries and preferences.',
       'Your lab tests, if you add them in My Lab: the kind of test (lactate, VO2max, resting metabolic rate, DEXA or another), its date, the lab, the numbers from the report (such as lactate thresholds, VO2max, calories at rest, body fat, lean mass and bone density), your notes, and the report itself if you attach it (a PDF or Word file, kept in your own private folder). When you choose a report, your own browser reads its text to fill in those numbers for you to check; that text isn’t sent to us or anyone else, and only you can open the report.',
-      'Your garage: bikes, parts, wear, bike fits, any bike photos or fit reports you upload, and any upgrade tests you set up (the course, how you rode it, which of your rides were runs, and the wind and temperature you noted).',
+      'Your garage: bikes, parts, wear, bike fits, any bike photos or fit reports you upload, and any upgrade tests you set up (the course, how you rode it, which of your rides were runs, and the wind and temperature you noted). Parts and bikes on your wishlist can keep a link you add, and, when you saved them from a deal in Social, that they came from a deal or a listing. The wishlist copy is yours: it doesn’t say who posted the deal and stays if the deal is deleted. We never open or read the link.',
       'Your plan: which tier you\'re on (Free, Base or Peak), how you got it (a beta grant, the thank-you year after the beta, given by us, or a paid plan) and when it starts and ends. When a plan ends you go back to Free and nothing you\'ve saved is deleted.',
       'Feedback you send, with a picture of the screen if you leave that ticked, and which plan you were on.',
       'The keys that let us read Strava, Garmin Connect, Wahoo, Whoop, Oura and Google Calendar for you (never your passwords for those apps), a fingerprint of your Apple Health key (the key itself is never kept), and the private links of calendars you add by link. These are stored encrypted, and a link is never shown again or included in your data download (its name and web address are).',
