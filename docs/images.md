@@ -34,7 +34,12 @@ webp, gif, avif, svg and ico) and every image address in `src/` and `index.html`
 ## The rider's own
 
 Bike photos (CIQ-65), fit report PDFs (CIQ-64) and feedback screenshots (CIQ-31) are uploaded
-by the rider, kept in private storage and shown only to them (feedback also to the owner). The
+by the rider, kept in private storage and shown only to them (feedback also to the owner).
+Photos on a rider's own listings (CIQ-278, bucket `deal-photos`) are their own pictures of what
+they're selling, shrunk and re-encoded in the browser (location and camera details dropped) and
+shown only to riders who can see the listing, and to the owner while it's reported; the terms
+ask for photos the rider took of the item itself. Deals found online carry no pictures: they
+link to the shop. The
 profile photo is shrunk to 160 px in the browser and kept on the rider's profile row; a group's
 members see it too (CIQ-55). The privacy policy covers all of them.
 

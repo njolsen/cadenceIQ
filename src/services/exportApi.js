@@ -69,7 +69,7 @@ export const EXPORT_TABLES = [
   { table: 'deals', order: ['id'] },
   { table: 'deal_reports', order: ['id'] },
 ]
-const BUCKETS = ['bike-photos', 'fit-reports', 'feedback', 'ride-samples', 'lab-reports']
+const BUCKETS = ['bike-photos', 'fit-reports', 'feedback', 'ride-samples', 'lab-reports', 'deal-photos']
 
 async function readTable(userId, { table, own = 'user_id', either, columns = '*', order }) {
   const rows = []

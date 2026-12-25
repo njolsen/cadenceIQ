@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import SafeLink from '../SafeLink'
 import { loadReportedDeals, moderateDeal } from '../../services/dealsApi'
+import { dealPhotoUrls } from '../../services/dealPhotosApi'
+import DealPhotos from '../../sections/social/deals/DealPhotos'
 import { REPORT_REASONS, reasonsLine, topReason } from '../../sections/social/deals/deals'
 import { memberName } from '../../sections/social/groups'
 
@@ -9,16 +11,19 @@ const when = iso => new Date(iso).toLocaleDateString('en-US', { month: 'short', 
 // Settings → Admin → Reported deals (CIQ-277): deals riders reported since the owner last
 // looked, most reports first, with the reasons counted and their notes, never who reported.
 // Remove hides it from everyone but its poster, who is told the reason picked here; Keep
-// clears the reports so far (a deal held at 3 shows again).
+// clears the reports so far (a deal held at 3 shows again). A listing's photos show too (CIQ-278):
+// Storage lets the owner read them only while the listing is reported.
 export default function ReportedDeals() {
   const [state, setState] = useState({ status: 'loading', items: [], error: null })
   const [reasons, setReasons] = useState({})
   const [busy, setBusy] = useState(null)
+  const [photoUrls, setPhotoUrls] = useState({})
 
   const reload = useCallback(async () => {
     try {
       const items = await loadReportedDeals()
       setState({ status: 'ready', items, error: null })
+      dealPhotoUrls(items.flatMap(d => d.photos)).then(setPhotoUrls).catch(() => {})
     } catch (err) {
       setState(s => ({ ...s, status: 'error', error: err.message }))
     }
@@ -68,6 +73,7 @@ export default function ReportedDeals() {
             <p className="text-[11px] data-value" style={{ color: 'var(--color-text)' }}>
               {d.reports} {d.reports === 1 ? 'report' : 'reports'}: {reasonsLine(d.reasons)}
             </p>
+            <DealPhotos title={d.title} paths={d.photos} urls={photoUrls} />
             {d.note && <p className="text-[11px] whitespace-pre-line break-words" style={{ color: 'var(--color-text-muted)' }}>Their note: {d.note}</p>}
             {d.notes.map((n, i) => (
               <p key={i} className="text-[11px] break-words pl-2" style={{ color: 'var(--color-text)', borderLeft: 'var(--border)' }}>{n}</p>

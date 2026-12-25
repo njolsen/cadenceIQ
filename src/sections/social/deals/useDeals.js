@@ -2,8 +2,9 @@ import { useCallback, useEffect, useState } from 'react'
 import { addPart, loadParts } from '../../../services/partsApi'
 import { addDeal, loadDeals, loadMyReports, markSold, removeDeal, renewDeal, reportDeal, updateDeal } from '../../../services/dealsApi'
 import { blockRider } from '../../../services/friendsApi'
+import { dealPhotoUrls, deleteDealPhotos, saveDealPhotos } from '../../../services/dealPhotosApi'
 import { memberName } from '../groups'
-import { onWishlist, wishlistFromDeal } from './deals'
+import { onWishlist, photosChanged, wishlistFromDeal } from './deals'
 
 // Deals and everything a rider can do with one (CIQ-275), for the feed and My profile.
 // data is null while loading; error is set when the deals can't be read.
@@ -30,14 +31,35 @@ export default function useDeals(userId) {
     return () => { current = false }
   }, [userId])
 
+  // Listing photos (CIQ-278): signed for an hour each load; unsigned ones just don't show.
+  const [photoUrls, setPhotoUrls] = useState({})
   const reload = useCallback(() => loadDeals()
-    .then(d => { setError(null); setNow(Date.now()); setData(d) })
+    .then(d => {
+      setError(null); setNow(Date.now()); setData(d)
+      dealPhotoUrls(d.deals.flatMap(x => x.photos)).then(setPhotoUrls).catch(() => {})
+    })
     .catch(err => setError(err.message)), [])
   useEffect(() => { reload() }, [reload])
   const retry = () => { setError(null); reload() }
 
-  async function add(row) { await addDeal(row); await reload() }
-  async function update(id, row) { await updateDeal(id, row); await reload() }
+  // photos: a listing's photos as DealForm holds them (CIQ-278). A new listing is posted first
+  // (its photos need its id); if its photos then fail it stays posted and says so, rather than
+  // keeping the form open to post it twice.
+  async function add(row, photos = []) {
+    setActionError(null)
+    const deal = await addDeal(row)
+    if (photos.length) {
+      try { await saveDealPhotos(userId, deal, photos) }
+      catch (err) { setActionError(`Your listing is posted, but its photos didn’t save: ${err.message.replace(/\.$/, '')}. Edit it to add them again.`) }
+    }
+    await reload()
+  }
+  async function update(id, row, photos = []) {
+    const deal = data.deals.find(d => d.id === id)
+    await updateDeal(id, row)
+    if (deal?.kind === 'listing' && photosChanged(deal.photos, photos)) await saveDealPhotos(userId, deal, photos)
+    await reload()
+  }
 
   async function act(deal, fn, confirmText) {
     if (confirmText && !window.confirm(confirmText)) return
@@ -56,7 +78,7 @@ export default function useDeals(userId) {
 
   // Everything a DealCard takes, apart from onEdit.
   const cardProps = deal => ({
-    deal, now, rider: data?.riders[deal.userId], mine: deal.userId === userId, busy: busy === deal.id,
+    deal, now, photoUrls, rider: data?.riders[deal.userId], mine: deal.userId === userId, busy: busy === deal.id,
     saved: onWishlist(parts, deal), reported: reported.has(deal.id),
     onWishlist: () => saveToWishlist(deal),
     onReport: async (reason, note) => {
@@ -68,8 +90,9 @@ export default function useDeals(userId) {
       `Block ${memberName(data?.riders[deal.userId])}? You won’t see each other’s deals, and any friendship between you ends. You can unblock them in Friends.`),
     onSold: () => act(deal, () => markSold(deal.id, deal.status !== 'sold')),
     onRenew: () => act(deal, () => renewDeal(deal.id)),
-    onDelete: () => act(deal, () => removeDeal(deal.id), `Delete ${deal.title}?`),
+    // Its photos first, so a listing is never deleted with its photos still stored (CIQ-278).
+    onDelete: () => act(deal, async () => { await deleteDealPhotos(userId, deal.id); await removeDeal(deal.id) }, `Delete ${deal.title}?`),
   })
 
-  return { data, error, retry, actionError, now, add, update, cardProps }
+  return { data, error, retry, actionError, now, photoUrls, add, update, cardProps }
 }

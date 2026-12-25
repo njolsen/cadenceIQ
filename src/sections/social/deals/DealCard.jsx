@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import SafeLink from '../../../components/SafeLink'
 import Avatar from '../../../components/Avatar'
 import { memberName } from '../groups'
+import DealPhotos from './DealPhotos'
 import ReportForm from './ReportForm'
 import { AUDIENCES, canRenew, dealLine, isExpired, ownState, percentOff, postedAgo, removedText } from './deals'
 
@@ -13,8 +14,8 @@ const money = n => `$${n.toLocaleString(undefined, { minimumFractionDigits: n % 
 // carries no referrer; the poster gets Edit, Mark sold, Renew and Delete. Add to my wishlist
 // copies it into My Garage (CIQ-276): a wishlist part, or a wishlist bike for a bike. On
 // someone else's deal, Report and Block (CIQ-277); a deal CadenceIQ removed tells its poster why
-// and offers only Delete.
-export default function DealCard({ deal, rider, mine, now, saved, reported, onWishlist, onReport, onBlock, onEdit, onSold, onRenew, onDelete, busy }) {
+// and offers only Delete. A listing shows its photos (CIQ-278).
+export default function DealCard({ deal, photoUrls, rider, mine, now, saved, reported, onWishlist, onReport, onBlock, onEdit, onSold, onRenew, onDelete, busy }) {
   const [reporting, setReporting] = useState(false)
   const off = percentOff(deal)
   const expired = isExpired(deal, now)
@@ -45,6 +46,7 @@ export default function DealCard({ deal, rider, mine, now, saved, reported, onWi
           {deal.status === 'sold' && <p className="text-xs font-medium" style={{ color: 'var(--color-text-muted)' }}>Sold</p>}
         </div>
       </div>
+      <DealPhotos title={deal.title} paths={deal.photos} urls={photoUrls} />
       {deal.note && <p className="text-sm whitespace-pre-line break-words" style={{ color: 'var(--color-text)' }}>{deal.note}</p>}
       {removed && (
         <p className="text-xs flex gap-1.5 rounded px-2 py-1.5" role="note" data-testid="deal-removed"
