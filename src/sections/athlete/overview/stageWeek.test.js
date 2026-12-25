@@ -16,9 +16,12 @@ describe('zones', () => {
     expect(plannedZone(ride([steady(30, 50)]))).toBe(1)
     expect(plannedZone({ type: 'bike' })).toBe(null)
   })
-  it("colours a ride by its intensity, or by the kind of day without power", () => {
+  it("colours a ridden day by the kind of day its label names", () => {
     expect(riddenZone([{ moving_time_s: 3600, intensity_factor: 0.7, tss_estimated: false }])).toBe(2)
     expect(riddenZone([{ moving_time_s: 3600, intensity_factor: 0.95, tss_estimated: false }])).toBe(4)
+    // An 'Endurance' day (IF 0.65–0.84) is Endurance's colour even when its IF sits in Tempo (CIQ-281).
+    expect(riddenZone([{ moving_time_s: 3600, intensity_factor: 0.8, tss_estimated: false }])).toBe(2)
+    expect(riddenZone([{ moving_time_s: 3600, intensity_factor: 0.5, tss_estimated: false }])).toBe(1)
     expect(riddenZone([{ moving_time_s: 7200, est_tss: 100, tss_estimated: true }])).toBe(2)
   })
 })

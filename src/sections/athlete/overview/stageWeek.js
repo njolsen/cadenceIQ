@@ -36,14 +36,10 @@ export function plannedZone(item) {
   return held.length ? Math.max(...held) : zones.sort((a, b) => byZone[b] - byZone[a])[0]
 }
 
-// A ridden day's zone: from its intensity factor when measured, else from what kind of day it
-// was (actualDay()): easy Z1, endurance and long Z2, hard Z4.
+// A ridden day's zone, from the same kind of day the stage names it by (actualDay(), the label under
+// the day), so the colour and the words always agree (CIQ-281): easy Z1, endurance and long Z2, hard Z4.
+// Reading the ride's IF zone instead drew an 'Endurance' day in Tempo's green.
 export function riddenZone(rides) {
-  const measured = rides.filter(r => !r.tss_estimated && r.intensity_factor != null)
-  if (measured.length) {
-    const secs = measured.reduce((s, r) => s + (r.moving_time_s || 0), 0) || 1
-    return zoneOf(measured.reduce((s, r) => s + r.intensity_factor * (r.moving_time_s || 0), 0) / secs)
-  }
   const kind = actualDay(rides).kind
   return kind === 'rest' ? null : kind === 'easy' ? 1 : kind === 'hard' ? 4 : 2
 }
