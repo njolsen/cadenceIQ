@@ -35,7 +35,7 @@ export async function loadRideSamples(path) {
 
 // Download the ride as a .fit activity file (to upload to Strava, Garmin Connect, TrainingPeaks…).
 export function downloadFit({ name, startMs, samples, ftp }) {
-  const bytes = rideToFit({ startMs, samples, ftp })
+  const bytes = rideToFit({ samples, ftp })
   const url = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }))
   const a = document.createElement('a')
   a.href = url
@@ -69,8 +69,8 @@ export async function sendMissedRides(userId, ftp) {
     tried = { ...tried, [row.external_id]: today }
     storage()?.setItem(CATCH_UP.TRIED_KEY, JSON.stringify(tried))
     try {
-      const { startMs, samples } = await loadRideSamples(row.samples_path)
-      const answer = await sendRideToStrava(row.external_id, rideToFit({ startMs, samples, ftp }))
+      const { samples } = await loadRideSamples(row.samples_path)
+      const answer = await sendRideToStrava(row.external_id, rideToFit({ samples, ftp }))
       if (answer.state === 'sent' || answer.state === 'processing') sent += 1
       if (answer.state === 'scope') break
     } catch { /* this one waits for tomorrow; the ride's detail has Send to Strava */ }

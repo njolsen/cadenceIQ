@@ -53,6 +53,18 @@ describe('samples file', () => {
   })
 })
 
+describe('when the ride starts', () => {
+  it('is the first second pedaled, not the tap on Start ride', async () => {
+    const pressed = START - 27 * 60 * 1000
+    const ride = rideActivity({ workout: null, startMs: pressed, endMs: START + 1230 * 1000, samples, ftp: 250 })
+    expect(ride.external_id).toBe(String(pressed))
+    expect(ride.start_time).toBe(new Date(START).toISOString())
+    expect(ride.elapsed_time_s).toBe(1230)
+    const fit = await parse(rideToFit({ samples, ftp: 250 }))
+    expect(new Date(fit.sessions[0].start_time).getTime()).toBe(START)
+  })
+})
+
 describe('summary', () => {
   it('scores the ride with the one TSS formula at the rider\'s FTP', () => {
     const s = samplesSummary(samples, 250)
@@ -111,7 +123,7 @@ describe('the saved ride', () => {
 
 describe('the .fit file', () => {
   it('is a valid FIT activity that other apps read back', async () => {
-    const bytes = rideToFit({ startMs: START, samples, ftp: 250 })
+    const bytes = rideToFit({ samples, ftp: 250 })
     expect(fitCrc(bytes)).toBe(0)
     const data = await parse(bytes)
     expect(data.records).toHaveLength(1200)
@@ -130,7 +142,7 @@ describe('the .fit file', () => {
     expect(data.file_id?.type ?? data.file_ids?.[0]?.type).toBe('activity')
   })
   it('needs something recorded', () => {
-    expect(() => rideToFit({ startMs: START, samples: [] })).toThrow()
+    expect(() => rideToFit({ samples: [] })).toThrow()
   })
   it('gets a plain file name', () => {
     expect(fitFileName('Threshold 2 × 10', START)).toMatch(/^cadenceiq-2026-12-20-\d{4}-threshold-2-10\.fit$/)
@@ -164,7 +176,7 @@ describe('speed and distance (CIQ-273)', () => {
     expect(samplesSummary(samples, 250)).toMatchObject({ distanceM: null, avgSpeed: null })
   })
   it('go into the FIT file, per second and in total', async () => {
-    const fit = await parse(rideToFit({ startMs: START, samples: moving, ftp: 250 }))
+    const fit = await parse(rideToFit({ samples: moving, ftp: 250 }))
     expect(fit.records.at(-1).distance).toBeCloseTo(11400, 0)
     expect(fit.records[10].speed).toBeCloseTo(9.5, 2)
     expect(fit.sessions[0].total_distance).toBeCloseTo(11400, 0)

@@ -81,7 +81,7 @@ export default function RideSummary({ workout, record, fuel, ftp, onClose }) {
           {status === 'local' && <p style={muted}>Sign in to save rides. You can still download this one.</p>}
         </div>
         {status === 'saved' && (
-          <StravaSend auto externalId={String(record.startMs)} getFit={() => rideToFit({ startMs: record.startMs, samples, ftp })} />
+          <StravaSend auto externalId={String(record.startMs)} getFit={() => rideToFit({ samples, ftp })} />
         )}
 
         <div className="flex flex-col sm:flex-row gap-2">

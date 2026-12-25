@@ -71,7 +71,7 @@ export const stravaActivityRow = (userId, a) => activityRow(userId, { ...a, sour
 // Columns rowToActivity needs.
 export const ACTIVITY_COLUMNS = 'id, source, external_id, name, sport, sport_type, start_time, date, moving_time_s, ' +
   'distance_m, elevation_gain_m, calories, avg_cadence, avg_hr, max_hr, avg_power, normalized_power, strain, device, ' +
-  'trainer, gear_external_id, bike_id, best_efforts, samples_path, workout_id:raw->workout->>id'
+  'trainer, gear_external_id, bike_id, best_efforts, samples_path, workout_id:raw->workout->>id, strava_id:raw->strava->>activityId'
 
 function fmtTime(s) {
   const h = Math.floor(s / 3600)
@@ -120,5 +120,6 @@ export function rowToActivity(r, scoring) {
     tss_estimated:    load.tssEstimated,
     tss_method:       load.tssMethod,
     intensity_factor: load.intensityFactor,
+    strava_id:        r.strava_id ?? null,         // the Strava activity made from this ride (CIQ-208)
   }
 }
