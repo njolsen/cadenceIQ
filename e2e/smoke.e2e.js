@@ -121,10 +121,10 @@ test.describe('signed in', () => {
     // CIQ-234: the week at a glance first, with no readiness score on the page
     const glance = page.getByTestId('week-overview')
     await expect(glance.getByRole('heading', { name: 'This week', exact: true })).toBeVisible()
-    for (const q of ['Am I getting fitter?', 'What is this week for?', 'How is my body taking it?']) {
-      await expect(glance.getByRole('heading', { name: q })).toBeVisible()
+    for (const q of ['Fitness', "This week's purpose", 'Body status']) {
+      await expect(glance.getByRole('heading', { name: q, exact: true })).toBeVisible()
     }
-    await expect(page.getByTestId('card-fitness')).toContainText('Yes, rising')
+    await expect(page.getByTestId('card-fitness')).toContainText('Rising')
     await expect(page.getByTestId('card-week')).toContainText('No plan yet')
     await expect(page.getByTestId('card-week').getByRole('button', { name: 'Build my plan' })).toBeVisible()
     await expect(page.getByTestId('card-week').getByRole('button', { name: 'Upload my plan' })).toBeVisible()
@@ -250,6 +250,7 @@ test.describe('signed in', () => {
       await page.goto('/athlete')
       await expect(page.getByTestId('card-fitness')).toContainText(/Fitness \d+/)
       await expect(page.getByTestId('card-week')).not.toContainText('No plan yet')
+      await expect(page.getByTestId('card-week').getByTestId('coming-weeks')).toContainText('Next week')
       await expect(page.getByTestId('card-body')).toContainText('No wearable yet')
       await expect(page.getByTestId('card-body').getByRole('button', { name: 'Tell us how you feel' })).toBeVisible()
       await expect(page.getByTestId('stage-empty')).toHaveCount(0)
@@ -1068,7 +1069,7 @@ test.describe('signed in', () => {
     expect(saved.at(-1).key_session).toBe(true)
     await page.getByRole('button', { name: '✕' }).first().click()
     if (isMobile) await expect(page.getByLabel('Key session', { exact: true }).first()).toBeVisible()
-    else await expect(page.getByTitle('Key session', { exact: true })).toContainText('★')
+    else await expect(page.getByTitle('Key session', { exact: true })).toContainText('Key')
     await page.screenshot({ path: `test-results/key-${test.info().project.name}.png` })
   })
 

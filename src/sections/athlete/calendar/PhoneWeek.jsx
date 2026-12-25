@@ -32,8 +32,9 @@ export default function PhoneWeek({ weekDays, today, totals, season, target, uni
         {canClear && <button onClick={() => onClearWeek(toIsoDate(weekDays[0]))} className="ml-auto min-h-[32px] text-[12px] underline" style={{ color: 'var(--color-text-muted)' }}>Clear week</button>}
       </div>
 
-      {weekDays.map(date => {
+      {weekDays.map((date, di) => {
         const dateStr = toIsoDate(date)
+        const prevStatus = di > 0 ? timeOffNotes[toIsoDate(weekDays[di - 1])]?.status : null
         const actDay = getDaySummary(dateStr)
         const notes = timeOffNotes[dateStr]
         const planned = (userWorkouts[dateStr] ?? []).filter(w => !notes?.cleared.includes(w.id) && !notes?.eased[w.id])
@@ -55,7 +56,7 @@ export default function PhoneWeek({ weekDays, today, totals, season, target, uni
 
             <div className="flex-1 min-w-0 flex flex-col justify-center min-h-[44px]">
               {empty && <button type="button" onClick={() => onDaySelect(dateStr)} aria-label="Open this day" className="min-h-[44px] text-left text-[13px] px-2" style={{ color: 'var(--color-text-muted)' }}>{booked[dateStr] > 0 ? `${booked[dateStr]} h booked` : ''}</button>}
-              {notes?.status && <p className="px-2 text-[12px] font-semibold" style={{ color: 'var(--color-bad-text)' }}>{STATUS_LABEL[notes.status]}</p>}
+              {notes?.status && notes.status !== prevStatus && <p className="px-2 text-[12px] font-semibold" style={{ color: 'var(--color-bad-text)' }}>{STATUS_LABEL[notes.status]}</p>}
               {notes?.movedIn.map(n => <p key={n} className="px-2 text-[12px] truncate" style={{ color: 'var(--color-text-muted)' }}>Moved here: {n}</p>)}
 
               {looseDay && (
@@ -92,7 +93,6 @@ export default function PhoneWeek({ weekDays, today, totals, season, target, uni
                         <span className="flex items-center gap-1.5 min-w-0">
                           <span className="text-[14px] font-medium truncate" style={{ color: 'var(--color-text)', textDecoration: cleared ? 'line-through' : undefined }}>{label}</span>
                           {w.keySession && <Star size={13} strokeWidth={1.75} fill="currentColor" className="shrink-0" style={{ color: 'var(--color-icon)' }} aria-label="Key session" />}
-                          {w.planId && <span className="shrink-0 text-[11px]" style={{ color: 'var(--color-text-muted)' }}>Plan</span>}
                         </span>
                       {!cleared && !easedTo && (
                         <span className="block data-value text-[13px]" style={{ color: 'var(--color-text-muted)' }}>

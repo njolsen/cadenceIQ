@@ -17,7 +17,7 @@ import { daySummary, itemMinutes, dayMinutes, shortMinutes } from './calendarDat
 import { useDragDay } from './useDragDay'
 import DragGhost from './DragGhost'
 import { itemLabel, clearableItems } from './weekEdit'
-import { Plus } from 'lucide-react'
+import { Copy, Plus, Star, Trash2 } from 'lucide-react'
 import PhoneWeek from './PhoneWeek'
 import useMediaQuery from '../../../hooks/useMediaQuery'
 import { useProfile } from '../../../context/ProfileContext'
@@ -111,7 +111,7 @@ export default function MonthView({ todayDate, months, dividerRefs, todayRowRef,
                     onPasteToDay={onPasteToDay} onActivitySelect={onActivitySelect} onToggleDone={onToggleDone} drag={drag} dragProps={dragProps} />
                 ) : (<>
                 <div className="grid flex-1" style={{ gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' }}>
-                {weekDays.map((date) => {
+                {weekDays.map((date, di) => {
                   const dateStr = toIsoDate(date)
                   const actDay  = getDaySummary(dateStr)
                   // CIQ-210: a ridden planned workout and its ride are one item; other rides stay on their own
@@ -131,20 +131,21 @@ export default function MonthView({ todayDate, months, dividerRefs, todayRowRef,
                             style={{
                               backgroundColor: copiedItem ? 'rgb(var(--rgb-blue) / 0.05)' : isToday ? 'rgb(var(--rgb-pink) / 0.04)' : isSecondaryMonth ? 'rgb(var(--rgb-ink) / 0.025)' : 'var(--color-white)',
                               borderRight: '1px solid rgb(var(--rgb-ink) / 0.20)',
+                              borderTop: timeOffNotes[dateStr]?.status ? '2px solid rgb(var(--rgb-bad) / 0.4)' : undefined,
                               cursor: copiedItem ? 'copy' : 'pointer',
                               overflow: 'hidden',
                               outline: drag?.over === dateStr && drag.from !== dateStr ? '2px solid var(--color-blue)' : undefined,
                               outlineOffset: -2,
                             }}
                           >
-                            {/* Date + tick */}
+                            {/* Date, and the day's total when it holds more than one thing (one thing already says its own time) */}
                             <div className="flex items-center justify-between w-full mb-1.5">
                               <span className={`data-value text-sm font-bold${isToday ? ' w-6 h-6 rounded-full flex items-center justify-center text-white text-xs' : ''}`}
                                 style={{ backgroundColor: isToday ? 'var(--color-pink)' : 'transparent', color: isToday ? 'var(--color-white)' : 'var(--color-text-muted)' }}>
                                 {date.getDate()}
                               </span>
                               <span className="flex items-center gap-1.5">
-                                {totalMin > 0 && (
+                                {totalMin > 0 && (looseDay ? 1 : 0) + (userWorkouts[dateStr] ?? []).length > 1 && (
                                   <span className="data-value text-[10px] font-semibold hidden sm:inline" title={`${shortMinutes(totalMin)} of training on this day: ridden and planned`} style={{ color: 'var(--color-text)' }}>
                                     {shortMinutes(totalMin)}
                                   </span>
@@ -153,9 +154,6 @@ export default function MonthView({ todayDate, months, dividerRefs, todayRowRef,
                                   <span className="data-value text-[10px]" title={`${booked[dateStr]} h booked on your schedule`} style={{ color: 'var(--color-text-muted)' }}>
                                     {booked[dateStr]}<span className="hidden sm:inline"> h booked</span><span className="sm:hidden">h</span>
                                   </span>
-                                )}
-                                {actDay && (
-                                  <span className="text-[10px] font-bold" style={{ color: 'var(--color-good-text)' }}>✓</span>
                                 )}
                               </span>
                             </div>
@@ -189,10 +187,10 @@ export default function MonthView({ todayDate, months, dividerRefs, todayRowRef,
                             )}
 
                             {/* Time off (CIQ-182): the plan stays as written here, with what changed marked */}
-                            {timeOffNotes[dateStr] && (timeOffNotes[dateStr].status || timeOffNotes[dateStr].movedIn.length > 0) && (
+                            {timeOffNotes[dateStr] && ((timeOffNotes[dateStr].status && timeOffNotes[dateStr].status !== (di > 0 && timeOffNotes[toIsoDate(weekDays[di - 1])]?.status)) || timeOffNotes[dateStr].movedIn.length > 0) && (
                               <div className="mt-1 text-[10px] leading-tight" style={{ color: 'var(--color-text-muted)' }}>
-                                {timeOffNotes[dateStr].status && <span className="font-semibold px-1 rounded" style={{ backgroundColor: 'rgb(var(--rgb-bad) / 0.08)', color: 'var(--color-bad-text)' }}>{STATUS_LABEL[timeOffNotes[dateStr].status]}</span>}
-                                {timeOffNotes[dateStr].movedIn.map(n => <span key={n} className="block truncate" title={`${n}: moved here after time off`}>★ Moved here: {n}</span>)}
+                                {timeOffNotes[dateStr].status && timeOffNotes[dateStr].status !== (di > 0 && timeOffNotes[toIsoDate(weekDays[di - 1])]?.status) && <span className="font-semibold px-1 rounded" style={{ backgroundColor: 'rgb(var(--rgb-bad) / 0.08)', color: 'var(--color-bad-text)' }}>{STATUS_LABEL[timeOffNotes[dateStr].status]}</span>}
+                                {timeOffNotes[dateStr].movedIn.map(n => <span key={n} className="block truncate" title={`${n}: moved here after time off`}><Star size={10} strokeWidth={1.75} className="inline -mt-0.5 mr-0.5" aria-hidden="true" />Moved here: {n}</span>)}
                               </div>
                             )}
 
@@ -250,11 +248,9 @@ export default function MonthView({ todayDate, months, dividerRefs, todayRowRef,
                                       ? <DoneTick done={w.done} label={label} size={13} onToggle={() => onToggleDone(dateStr, w)} />
                                       : <SportIcon type={w.type} size={12} color={color} />}
                                     <span className="text-xs font-medium truncate min-w-0" style={{ color, textDecoration: cleared ? 'line-through' : undefined }}>{label}</span>
-                                    {(w.planId || w.keySession) && (
-                                      <span className={`ml-auto shrink-0 ${w.keySession && !w.planId ? '' : 'hidden sm:inline '}text-[11px] font-semibold sm:px-1 rounded`}
-                                        style={{ color: 'var(--color-text-muted)', backgroundColor: 'rgb(var(--rgb-ink) / 0.06)' }}
-                                        title={!w.planId ? 'Key session' : w.keySession ? 'Key session from your training plan' : 'From your training plan'}>
-                                        {w.planId ? (w.keySession ? '★ Plan' : 'Plan') : <>★<span className="hidden sm:inline"> Key</span></>}
+                                    {w.keySession && (
+                                      <span className="ml-auto shrink-0 inline-flex items-center gap-0.5 text-[11px] font-semibold" style={{ color: 'var(--color-text-muted)' }} title="Key session">
+                                        <Star size={11} strokeWidth={1.75} fill="currentColor" aria-hidden="true" /><span className="hidden sm:inline">Key</span><span className="sr-only sm:hidden">Key session</span>
                                       </span>
                                     )}
                                   </div>
@@ -353,8 +349,8 @@ export default function MonthView({ todayDate, months, dividerRefs, todayRowRef,
       {/* Right-click context menu */}
       {contextMenu && (
         <div
-          className="fixed z-[200] rounded-xl overflow-hidden"
-          style={{ top: contextMenu.y, left: contextMenu.x, backgroundColor: 'var(--color-white)', boxShadow: '0 4px 20px rgb(var(--rgb-ink) / 0.18)', border: 'var(--border)', minWidth: 160 }}
+          className="fixed z-[200] rounded-lg overflow-hidden"
+          style={{ top: contextMenu.y, left: contextMenu.x, backgroundColor: 'var(--color-white)', border: '1px solid rgb(var(--rgb-ink) / 0.25)', minWidth: 160 }}
           onClick={e => e.stopPropagation()}
         >
           <div className="px-3 py-2" style={{ borderBottom: 'var(--border)' }}>
@@ -365,7 +361,7 @@ export default function MonthView({ todayDate, months, dividerRefs, todayRowRef,
             style={{ color: 'var(--color-text)' }}
             onClick={() => { onCopyItem(contextMenu.item); setContextMenu(null) }}
           >
-            ⎘ Copy to another day
+            <Copy size={14} strokeWidth={1.75} aria-hidden="true" /> Copy to another day
           </button>
           <button
             className="w-full text-left px-3 py-2.5 text-xs font-medium flex items-center gap-2"
@@ -375,7 +371,7 @@ export default function MonthView({ todayDate, months, dividerRefs, todayRowRef,
               setContextMenu(null)
             }}
           >
-            ✕ Delete
+            <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" /> Delete
           </button>
         </div>
       )}

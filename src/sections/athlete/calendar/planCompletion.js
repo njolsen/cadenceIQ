@@ -10,9 +10,10 @@ export const COMPLETION = {
 }
 
 // The status colour each level is drawn in (good / medium / bad tokens).
-export const COMPLETION_TONE = { plan: 'good', some: 'medium', off: 'bad', missed: 'bad' }
+export const COMPLETION_TONE = { plan: 'good', some: 'medium', more: 'medium', off: 'bad', missed: 'bad' }
 
-export const COMPLETION_LABEL = { plan: 'To plan', some: 'Partly', off: 'Off plan', missed: 'Missed' }
+// 'more' (CIQ-292): well over the plan is a heads-up, not a failure.
+export const COMPLETION_LABEL = { plan: 'To plan', some: 'Partly', more: 'Over plan', off: 'Off plan', missed: 'Missed' }
 
 const cycling = r => r && (r.sport === 'cycling' || r.sport_type === 'virtual_ride' || /ride|cycl/i.test(r.sport_type ?? ''))
 
@@ -28,7 +29,7 @@ export function ridesFor(workout, dayRides = [], dayWorkouts = []) {
 }
 
 // → null (nothing to say yet: not a bike workout, today or later with no ride), or
-//   { level: 'plan' | 'some' | 'off' | 'missed', ratio, closeness, by: 'tss' | 'time', done, planned }.
+//   { level: 'plan' | 'some' | 'more' | 'off' | 'missed', ratio, closeness, by: 'tss' | 'time', done, planned }.
 export function planCompletion(workout, { dayRides = [], dayWorkouts = [], past = false } = {}) {
   if (workout?.type !== 'bike') return null
   const rides = ridesFor(workout, dayRides, dayWorkouts)
@@ -42,7 +43,7 @@ export function planCompletion(workout, { dayRides = [], dayWorkouts = [], past 
   const planned = byTss ? plan.tss : Math.round(plan.minutes)
   const ratio = done / planned
   const closeness = Math.max(0, 1 - Math.abs(1 - ratio))
-  const level = closeness >= COMPLETION.TO_PLAN ? 'plan' : closeness >= COMPLETION.SOME ? 'some' : 'off'
+  const level = closeness >= COMPLETION.TO_PLAN ? 'plan' : closeness >= COMPLETION.SOME ? 'some' : ratio > 1 ? 'more' : 'off'
   return { level, ratio, closeness, by: byTss ? 'tss' : 'time', done, planned }
 }
 

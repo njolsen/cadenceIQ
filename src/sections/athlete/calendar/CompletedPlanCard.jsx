@@ -1,6 +1,6 @@
 import SportIcon from './SportIcon'
 import PlanCompletion from './PlanCompletion'
-import { COMPLETION_TONE } from './planCompletion'
+import { COMPLETION_TONE, COMPLETION_LABEL } from './planCompletion'
 import { formatTss } from '../../../lib/tss'
 import { garminLabel, fromGarmin } from '../../../lib/garmin'
 
@@ -13,7 +13,7 @@ export default function CompletedPlanCard({ workout, label, ride, completion, on
   return (
     <div className="rounded-lg px-1 sm:px-2 py-1.5 mt-1 cursor-pointer min-w-0 flex flex-col"
       style={{ backgroundColor: `rgb(var(--rgb-${tone}) / 0.08)`, border: `0.5px solid rgb(var(--rgb-${tone}) / 0.45)` }}
-      aria-label={`${label}: ${completion.level === 'plan' ? 'To plan' : completion.level === 'some' ? 'Partly' : 'Off plan'}`}
+      aria-label={`${label}: ${COMPLETION_LABEL[completion.level]}`}
       onClick={e => { e.stopPropagation(); onOpen() }}
       onContextMenu={onContextMenu}>
       <div className="flex items-center gap-1.5 min-w-0">
