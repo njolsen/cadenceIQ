@@ -186,8 +186,8 @@ export default function WeeklyCalendar({
             style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }}>›</button>
         </div>
 
-        {/* Day-of-week headers */}
-        <div className="flex items-stretch" style={{ borderBottom: '1px solid rgb(var(--rgb-ink) / 0.20)' }}>
+        {/* Day-of-week headers (the phone list names each day itself) */}
+        <div className="hidden sm:flex items-stretch" style={{ borderBottom: '1px solid rgb(var(--rgb-ink) / 0.20)' }}>
           <div className="shrink-0" style={{ width: 3 }} />
           <div className="grid flex-1" style={{ gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' }}>
             {DAY_NAMES.map(d => (
