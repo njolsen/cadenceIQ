@@ -57,6 +57,29 @@ test.describe('signed out', () => {
   test('sign-in screen', async ({ page }) => {
     await page.goto('/athlete')
     await expect(page.getByPlaceholder('you@example.com')).toBeVisible()
+    await expect(page.getByLabel('Password')).toBeVisible()
+    await page.getByRole('button', { name: 'Forgot password?' }).click()
+    await expect(page.getByText('Reset your password')).toBeVisible()
+    await page.getByRole('button', { name: 'Back to sign in' }).click()
+    await page.getByRole('button', { name: 'Email me a link instead' }).click()
+    await expect(page.getByRole('button', { name: 'Send link' })).toBeVisible()
+  })
+
+  // CIQ-286: signed in by an emailed link with no password yet, the app asks for one first.
+  test('choose a password before the app', async ({ page }) => {
+    await page.route(`${SUPABASE}/auth/v1/user**`, route => route.fulfill({ json: { id: ME, email: 'rider@test.invalid', aud: 'authenticated', role: 'authenticated' } }))
+    await page.addInitScript(sessionScript, ME)
+    await page.addInitScript(() => {
+      const s = JSON.parse(localStorage.getItem('sb-fake-auth-token'))
+      delete s.user.user_metadata
+      localStorage.setItem('sb-fake-auth-token', JSON.stringify(s))
+    })
+    await page.goto('/athlete')
+    await expect(page.getByText('Choose your password')).toBeVisible()
+    await page.getByLabel('New password').fill('long enough one')
+    await page.getByLabel('Type it again').fill('something else')
+    await page.getByRole('button', { name: 'Save password' }).click()
+    await expect(page.getByRole('alert')).toContainText("don't match")
   })
 
   test('privacy policy', async ({ page }) => {
@@ -459,9 +482,9 @@ test.describe('signed in', () => {
     await expect(page.getByTestId('route-map')).toHaveAttribute('data-ready', 'true')
   })
 
-  // CIQ-269 / CIQ-270: a posted event's card in the feed and in Events: what it is, how hard and
+  // CIQ-269 / CIQ-270: a posted event's card in the feed and in My profile: what it is, how hard and
   // fast, the description, the route on a map and as a download.
-  test('Social: an event with its details and route, in the feed and in Events', async ({ page }) => {
+  test('Social: an event with its details and route, in the feed and in My profile', async ({ page }) => {
     const rows = body => route => (route.request().method() === 'GET' ? route.fulfill({ json: body }) : route.fallback())
     const starts = new Date(Date.now() + 2 * 86400e3).toISOString()
     await page.route(`${SUPABASE}/rest/v1/group_events**`, rows([{ id: 'e1', group_id: null, user_id: ME, title: 'Airport loop', kind: 'invite', starts_at: starts,
@@ -474,6 +497,7 @@ test.describe('signed in', () => {
     })
     await page.goto('/social')
     const posted = page.getByRole('article', { name: 'Airport loop' })
+    await posted.scrollIntoViewIfNeeded()
     await expect(posted.getByText('Ride', { exact: true })).toBeVisible()
     await expect(posted.getByText('B · 30.6–33.8 km/h')).toBeVisible()
     await expect(posted.getByText('Easy out, hard home.')).toBeVisible()
@@ -481,12 +505,15 @@ test.describe('signed in', () => {
     const download = page.waitForEvent('download')
     await posted.getByRole('button', { name: 'Download route (.gpx)' }).click()
     expect((await download).suggestedFilename()).toBe('Airport-loop.gpx')
-    await page.getByRole('tab', { name: 'Events' }).click()
+    await page.getByRole('region', { name: 'Coming up' }).getByRole('button', { name: /Airport loop/ }).click()
+    await expect(page.getByRole('region', { name: 'Opened event' }).getByRole('article', { name: 'Airport loop' })).toBeVisible()
+    await expect(page.getByRole('article', { name: 'Airport loop' })).toHaveCount(1)
+    await page.getByRole('tab', { name: 'My profile' }).click()
     await expect(page.getByText('Easy out, hard home.')).toBeVisible()
     await expect(page.getByTestId('route-map')).toHaveAttribute('data-ready', 'true')
   })
 
-  // CIQ-270: an event is posted from Events, for friends, with its tag, intensity and speed.
+  // CIQ-270: an event is posted from the feed, for friends, with its tag, intensity and speed.
   test('Social: post an event', async ({ page }) => {
     let posted = null
     await page.route(`${SUPABASE}/rest/v1/group_events**`, route => {
@@ -495,8 +522,7 @@ test.describe('signed in', () => {
       return route.fulfill({ status: 201, json: { id: 'new', user_id: ME, ...posted, group_event_segments: [] } })
     })
     await page.goto('/social')
-    await page.getByRole('tab', { name: 'Events' }).click()
-    await page.getByRole('button', { name: 'Create event' }).click()
+    await page.getByRole('button', { name: 'Post an event' }).click()
     await expect(page.getByLabel('Who sees it')).toHaveValue('')
     await page.getByLabel('Title').fill('Turkey cross')
     await page.getByLabel('Tag').selectOption('race')
@@ -529,14 +555,12 @@ test.describe('signed in', () => {
       { user_id: '22222222-2222-4222-8222-222222222222', first_name: 'Alex', last_initial: 'R', avatar_url: null },
     ] }))
     await page.goto('/social')
-    await page.getByRole('tab', { name: 'Deals' }).click()
-    await expect(page.getByTestId('social-hint')).toHaveText(/Good prices your friends found/)
-    const empty = page.getByTestId('deals-empty')
-    await expect(empty.getByRole('heading', { name: 'No deals yet' })).toBeVisible()
+    await expect(page.getByTestId('social-hint')).toHaveText(/events and deals/)
+    await expect(page.getByRole('article', { name: 'Alex R.: Canyon loop' })).toBeVisible()
     deals.push({ id: 'd-alex', user_id: '22222222-2222-4222-8222-222222222222', kind: 'listing', title: 'My old Tarmac, 54 cm', item_type: 'Bike',
       brand: 'Specialized', price: '1800.00', was_price: null, url: null, condition: 'good', area: 'Boulder', note: 'New chain in November.',
       audience: 'everyone', status: 'active', expires_at: new Date(now + 20 * 86400e3).toISOString(), created_at: new Date(now - 3600e3).toISOString() })
-    await empty.getByRole('button', { name: 'Share a deal' }).click()
+    await page.getByRole('button', { name: 'Share a deal' }).click()
     const form = page.getByTestId('deal-form')
     await form.getByLabel('Title').fill('Carbon wheels, 40% off')
     await form.getByLabel('What it is').selectOption('Wheels')
@@ -561,8 +585,9 @@ test.describe('signed in', () => {
     await expect(theirs.getByText(/Alex R\. · selling/)).toBeVisible()
     await expect(theirs.getByText('Bike · Specialized · Good · Boulder')).toBeVisible()
     await expect(theirs.getByRole('button', { name: 'Delete' })).toHaveCount(0)
-    await page.getByRole('button', { name: 'For sale' }).click()
+    await page.getByRole('tab', { name: 'My profile' }).click()
     await expect(page.getByTestId('deal-card')).toHaveCount(1)
+    await expect(page.getByRole('article', { name: 'Carbon wheels, 40% off' })).toBeVisible()
   })
 
   // CIQ-276: Add to my wishlist copies a deal into My Garage: a part, or a bike for a bike.
@@ -593,7 +618,6 @@ test.describe('signed in', () => {
       return route.fulfill({ status: 204, body: '' })
     })
     await page.goto('/social')
-    await page.getByRole('tab', { name: 'Deals' }).click()
     const note = page.getByTestId('deals-removed-note')
     await expect(note).toHaveText(/CadenceIQ removed one of your posts/)
 
@@ -614,7 +638,7 @@ test.describe('signed in', () => {
     await expect(page.getByRole('article', { name: 'Carbon wheels' })).toHaveCount(0)
     expect(blocked).toEqual([{ target: alex }])
 
-    await note.getByRole('button', { name: 'See why in Mine' }).click()
+    await note.getByRole('button', { name: 'See why in My profile' }).click()
     const mine = page.getByRole('article', { name: 'My old saddle' })
     await expect(mine.getByTestId('deal-removed')).toHaveText(/because it might be stolen goods/)
     await expect(mine.getByText('Removed: only you see it')).toBeVisible()
@@ -660,7 +684,6 @@ test.describe('signed in', () => {
     })
 
     await page.goto('/social')
-    await page.getByRole('tab', { name: 'Deals' }).click()
     await page.getByRole('button', { name: 'Sell my own' }).first().click()
     const form = page.getByTestId('deal-form')
     await form.getByLabel('Title').fill('Spare wheelset')
@@ -713,7 +736,6 @@ test.describe('signed in', () => {
       return route.fulfill({ status: 201, json: row })
     })
     await page.goto('/social')
-    await page.getByRole('tab', { name: 'Deals' }).click()
     const bike = page.getByRole('article', { name: 'My old Tarmac, 54 cm' })
     await bike.getByTestId('deal-wishlist').click()
     await expect(bike.getByTestId('deal-saved')).toHaveText(/On your wishlist/)
@@ -817,6 +839,29 @@ test.describe('signed in', () => {
     await expect(page.getByText('· Done')).toBeVisible()
     await page.getByRole('button', { name: 'Edit' }).click()
     await expect(page.getByRole('textbox', { name: 'Exercise' })).toHaveValue('Pigeon pose')
+  })
+
+  // CIQ-288: add, copy and delete work without hover or right-click.
+  test('Calendar: add, copy and delete without hover or right-click', async ({ page }) => {
+    const d = new Date()
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    await page.route(`${SUPABASE}/rest/v1/workouts**`, route => route.request().method() === 'GET'
+      ? route.fulfill({ json: [{ id: 'm1', date: today, kind: 'mobility', name: 'Hip mobility', plan_id: null, key_session: false,
+        structure: { duration: 20, exercises: [] } }] })
+      : route.fulfill({ json: [] }))
+    await page.goto('/athlete')
+    await page.getByRole('tab', { name: /^(Training & Racing )?Calendar$/ }).click()
+    // The Add button is on every day, with no hover
+    const add = page.getByTestId('day-add').first()
+    await expect(add).toBeVisible()
+    expect((await add.boundingBox()).height).toBeGreaterThanOrEqual(24)
+    // An empty day opens the Add menu on a tap
+    await page.locator('[data-date]').filter({ hasNot: page.getByText('Hip mobility') }).nth(10).click({ position: { x: 20, y: 20 } })
+    await expect(page.getByText('What would you like to add?')).toBeVisible()
+    await page.getByRole('button', { name: 'Close' }).click()
+    // Copy is a button on the opened item
+    await page.getByText('Hip mobility').first().click()
+    await expect(page.getByTestId('item-copy')).toBeVisible()
   })
 
   // CIQ-213: Remove plan in the Training plan box says what goes and what stays.
@@ -1105,24 +1150,44 @@ test.describe('signed in', () => {
     await expect(card.getByRole('button', { name: 'Retire this bike' })).toBeVisible()
   })
 
-  // CIQ-260: one header for every tab, and empty states that lead somewhere.
+  // CIQ-294: the feed is home; groups, friends and the scoreboard open from it.
   test('Social header and empty states', async ({ page }) => {
     await page.goto('/social')
     await expect(page.getByRole('heading', { level: 1, name: 'Social' })).toBeVisible()
-    await expect(page.getByTestId('social-hint')).toHaveText('Rides from you, your groups and your friends.')
-    await page.getByRole('tab', { name: 'Events' }).click()
-    await expect(page.getByTestId('social-hint')).toHaveText('Races and rides coming up, from your friends and groups.')
-    const events = page.getByTestId('events-empty')
-    await expect(events.getByRole('heading', { name: 'Nothing coming up' })).toBeVisible()
-    await expect(events.getByRole('button', { name: 'Create event' })).toBeVisible()
-    await page.getByRole('tab', { name: 'Groups' }).click()
-    await expect(page.getByRole('tab', { name: 'Groups' })).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByTestId('social-hint')).toHaveText('Rides, events and deals from you, your groups and your friends.')
+    await expect(page.getByRole('tab')).toHaveText(['Feed', 'My profile'])
+    const more = page.getByRole('navigation', { name: 'More in Social' })
+    await more.getByRole('button', { name: 'Groups' }).click()
     await expect(page.getByTestId('groups-empty')).toBeVisible()
     await expect(page.getByRole('button', { name: 'New group' })).toHaveAttribute('aria-pressed', 'true')
     await page.getByRole('button', { name: 'Join with a code' }).click()
     await expect(page.getByRole('button', { name: 'Join with a code' })).toHaveAttribute('aria-pressed', 'true')
-    await page.getByRole('tab', { name: 'Scoreboard' }).click()
+    await page.getByRole('button', { name: 'Back to the feed' }).click()
+    await more.getByRole('button', { name: 'Scoreboard' }).click()
     await expect(page.getByTestId('scoreboard-empty').getByRole('heading', { name: 'No points yet' })).toBeVisible()
+    await page.getByRole('button', { name: 'Back to the feed' }).click()
+    await page.getByRole('tab', { name: 'My profile' }).click()
+    await expect(page.getByRole('region', { name: 'Your events' })).toContainText('No events yet')
+    await expect(page.getByRole('region', { name: 'Your deals' })).toContainText('No deals yet')
+  })
+
+  // CIQ-294: a group-mate who isn't a friend yet is suggested, and can be added from the feed.
+  test('Social: suggested friends', async ({ page }) => {
+    const gid = '44444444-4444-4444-8444-444444444444'
+    const serve = (table, rows) => page.route(`${SUPABASE}/rest/v1/${table}?**`, r => (r.request().method() === 'GET' ? r.fulfill({ json: rows }) : r.fallback()))
+    await serve('groups', [{ id: gid, user_id: ME, name: 'Tuesday crew', description: null, invite_code: '0123456789ab', created_at: '2026-12-01T00:00:00Z' }])
+    await serve('group_members', [{ group_id: gid, role: 'owner', share_races: false, share_rides: false }])
+    await page.route(`${SUPABASE}/rest/v1/rpc/group_roster`, r => r.fulfill({ json: [
+      { user_id: ME, first_name: 'Test', last_initial: 'R', avatar_url: null, role: 'owner' },
+      { user_id: '55555555-5555-4555-8555-555555555555', first_name: 'Priya', last_initial: 'N', avatar_url: null, role: 'member' },
+    ] }))
+    await page.goto('/social')
+    const card = page.getByRole('region', { name: 'Suggested friends' })
+    await expect(card.getByText('Priya N.')).toBeVisible()
+    await expect(card.getByText('In Tuesday crew')).toBeVisible()
+    const asked = page.waitForRequest(`${SUPABASE}/rest/v1/rpc/request_friend`)
+    await card.getByRole('button', { name: 'Add friend' }).click()
+    await asked
   })
 
   // CIQ-125: the feed shows shared rides with their route; kudos, comments and Ride sharing.
@@ -1130,6 +1195,7 @@ test.describe('signed in', () => {
     await page.goto('/social')
     await expect(page.getByRole('tab', { name: 'Feed' })).toHaveAttribute('aria-selected', 'true')
     const ride = page.getByRole('article', { name: 'Alex R.: Canyon loop' })
+    await ride.scrollIntoViewIfNeeded()
     await expect(ride.getByTestId('route-map')).toHaveAttribute('data-ready', 'true')
     await expect(page.getByRole('group', { name: 'Which rides' })).toHaveCount(0)
     await ride.getByRole('button', { name: /Kudos/ }).click()
@@ -1141,8 +1207,6 @@ test.describe('signed in', () => {
     await expect(page.getByRole('group', { name: 'Hide near your start and finish' })).toBeVisible()
     await page.getByRole('button', { name: 'Cancel' }).click()
     await expect(ride).toBeVisible()
-    await page.getByRole('tab', { name: 'Groups' }).click()
-    await expect(page.getByRole('tab', { name: 'Groups' })).toHaveAttribute('aria-selected', 'true')
   })
 
   // CIQ-248: a ride opens from the feed; moving through it shows each value at that point.
@@ -1181,7 +1245,6 @@ test.describe('signed in', () => {
       length_m: route.lengthM, climb_m: route.climbM, created_at: '2026-12-01T00:00:00Z', group_segments: [segment] }])
 
     await page.goto('/social')
-    await page.getByRole('tab', { name: 'Events' }).click()
     await page.getByRole('button', { name: 'Route · 1 scoring segment' }).click()
     await expect(page.getByRole('list', { name: 'Scoring segments' }).getByText('The wall')).toBeVisible()
     await page.getByRole('button', { name: 'New segment' }).click()
@@ -1214,7 +1277,7 @@ test.describe('signed in', () => {
     await serve('group_ride_times', [{ event_id: 'e1', segment_id: 's1', user_id: ME, elapsed_s: '247.3' }, { event_id: 'e1', segment_id: 's1', user_id: 'u2', elapsed_s: '251.0' }])
 
     await page.goto('/social')
-    await page.getByRole('tab', { name: 'Scoreboard' }).click()
+    await page.getByRole('navigation', { name: 'More in Social' }).getByRole('button', { name: 'Scoreboard' }).click()
     await page.getByLabel('Season').selectOption('all')
     const board = page.getByRole('region', { name: 'Scoreboard' })
     await board.getByRole('button', { name: /You/ }).click()
@@ -1254,11 +1317,10 @@ test.describe('signed in', () => {
     await expect(page.getByText('Timed on 1 of 1 segment.')).toBeVisible()
   })
 
-  // CIQ-253: a friend link offers to send a request; requests waiting show on the tab.
+  // CIQ-253: a friend link offers to send a request, with the requests waiting listed below.
   test('Social: friends', async ({ page }) => {
     await page.goto('/social?friend=3f9a0c21b7d4')
-    await expect(page.getByRole('tab', { name: /Friends/ })).toHaveAttribute('aria-selected', 'true')
-    await expect(page.getByLabel('1 friend requests')).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: 'Friends' }).first()).toBeVisible()
     const link = page.getByRole('region', { name: 'Friend link', exact: true })
     await link.getByRole('button', { name: 'Send request' }).click()
     await expect(link.getByText('Request sent to Sam K.')).toBeVisible()
@@ -1287,6 +1349,15 @@ test.describe('signed in', () => {
   })
 
   // The link in the parts email opens Settings at that card.
+  // CIQ-287: changing the password asks for the current one.
+  test('Settings: change password', async ({ page }) => {
+    await page.goto('/athlete?settings=password')
+    const card = page.getByRole('region', { name: 'Password' })
+    await card.getByRole('button', { name: 'Change password' }).click()
+    await expect(card.getByLabel('Current password')).toBeVisible()
+    await expect(card.getByRole('button', { name: 'Save new password' })).toBeDisabled()
+  })
+
   test('Settings: the parts email link', async ({ page }) => {
     await page.goto('/athlete?settings=email')
     await expect(page.getByRole('region', { name: 'Emails' })).toBeInViewport()

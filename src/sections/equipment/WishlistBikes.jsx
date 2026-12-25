@@ -29,7 +29,7 @@ export default function WishlistBikes({ bikes, onAdd, onUpdate, onRemove }) {
 
       {bikes.length === 0 && editing !== 'new' && (
         <p className="px-5 py-4 text-xs" style={{ color: 'var(--color-text-muted)' }}>
-          Bikes you&apos;d like, kept apart from the ones you ride. Add one here, or save a bike from Social → Deals.
+          Bikes you&apos;d like, kept apart from the ones you ride. Add one here, or save a bike from a deal in Social.
         </p>
       )}
 

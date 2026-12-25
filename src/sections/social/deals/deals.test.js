@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addPicked, canRenew, daysLeft, dealError, dealLine, dealRow, emptyDeal, filterDeals, ITEM_TYPES, onWishlist, ownState, percentOff, PHOTO_MAX, photoCount, photoPlan, photosChanged, postedAgo, reasonsLine, removedText, REPORT_NOTE_MAX, reportRow, safeLink, topReason, wishlistFromDeal } from './deals'
+import { addPicked, canRenew, daysLeft, dealError, dealLine, dealRow, emptyDeal, ITEM_TYPES, onWishlist, ownState, percentOff, PHOTO_MAX, photoCount, photoPlan, photosChanged, postedAgo, reasonsLine, removedText, REPORT_NOTE_MAX, reportRow, safeLink, shownDeals, topReason, wishlistFromDeal } from './deals'
 
 const NOW = Date.parse('2026-12-24T12:00:00Z')
 const at = days => new Date(NOW + days * 86400000).toISOString()
@@ -64,16 +64,14 @@ describe('cards', () => {
     expect(ownState({ ...deal, status: 'sold' }, NOW)).toMatch(/Sold/)
     expect(ownState({ ...deal, expiresAt: at(0.5) }, NOW)).toBe('Leaves the list today')
   })
-  it('filters by kind, type and mine, newest first, own ended deals only under Mine', () => {
+  it('shows newest first, ended deals only in My profile', () => {
     const deals = [
       deal,
       { ...deal, id: 'b', userId: 'them', kind: 'listing', itemType: 'Bike', createdAt: at(0) },
       { ...deal, id: 'c', userId: 'me', status: 'sold', createdAt: at(-2) },
     ]
-    expect(filterDeals(deals, {}, 'me').map(d => d.id)).toEqual(['b', 'a'])
-    expect(filterDeals(deals, { filter: 'listing' }, 'me').map(d => d.id)).toEqual(['b'])
-    expect(filterDeals(deals, { itemType: 'Wheels' }, 'me').map(d => d.id)).toEqual(['a'])
-    expect(filterDeals(deals, { filter: 'mine' }, 'me').map(d => d.id)).toEqual(['a', 'c'])
+    expect(shownDeals(deals, 'me', { now: NOW }).map(d => d.id)).toEqual(['b', 'a'])
+    expect(shownDeals(deals, 'me', { mine: true, now: NOW }).map(d => d.id)).toEqual(['a', 'c'])
   })
   it('says how long ago it was posted', () => {
     expect(postedAgo(at(-0.5 / 24), NOW)).toBe('30m ago')
@@ -125,15 +123,15 @@ describe('reports (CIQ-277)', () => {
     expect(topReason({ stolen: 1, spam: 1 })).toBe('stolen')
     expect(topReason({})).toBe('other')
   })
-  it('tells the poster why a deal was removed, and keeps it out of All', () => {
+  it('tells the poster why a deal was removed, and keeps it out of the feed', () => {
     const removed = { id: 'r', userId: 'me', kind: 'link', itemType: 'Chain', status: 'active', createdAt: '2026-12-20T00:00:00Z',
       expiresAt: new Date(Date.now() + 86400e3).toISOString(), removedAt: '2026-12-24T00:00:00Z', removedReason: 'scam' }
     expect(removedText(removed)).toMatch(/because it looked like a scam/)
     expect(removedText({ ...removed, removedReason: null })).toMatch(/broke the terms/)
     expect(removedText({ ...removed, removedAt: null })).toBeNull()
     expect(ownState(removed)).toBe('Removed: only you see it')
-    expect(filterDeals([removed], { filter: 'all' }, 'me')).toHaveLength(0)
-    expect(filterDeals([removed], { filter: 'mine' }, 'me')).toHaveLength(1)
+    expect(shownDeals([removed], 'me')).toHaveLength(0)
+    expect(shownDeals([removed], 'me', { mine: true })).toHaveLength(1)
   })
   it('reads the database refusals', () => {
     expect(dealError({ message: 'report_limit' }, 'x')).toMatch(/a lot of reports/)

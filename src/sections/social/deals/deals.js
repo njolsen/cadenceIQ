@@ -114,17 +114,11 @@ export function ownState(deal, now = Date.now()) {
   return n <= 1 ? 'Leaves the list today' : `Leaves the list in ${n} days`
 }
 
-export const FILTERS = [
-  { key: 'all', label: 'All' }, { key: 'link', label: 'Found online' }, { key: 'listing', label: 'For sale' }, { key: 'mine', label: 'Mine' },
-]
-
-// Deals to show for a filter and an item type ('' = any), newest first; others' ended or sold
-// deals never come back from the database, the rider's own always do.
-export function filterDeals(deals, { filter = 'all', itemType = '' } = {}, userId) {
+// Deals to show, newest first. The feed (mine: false) leaves out ended, sold and removed ones,
+// the rider's own too; My profile (mine: true) has all of the rider's own.
+export function shownDeals(deals, userId, { mine = false, now = Date.now() } = {}) {
   return deals
-    .filter(d => (filter === 'mine' ? d.userId === userId : filter === 'all' || d.kind === filter))
-    .filter(d => !itemType || d.itemType === itemType)
-    .filter(d => filter === 'mine' || d.userId !== userId || (d.status === 'active' && !isExpired(d) && !d.removedAt))
+    .filter(d => (mine ? d.userId === userId : d.status === 'active' && !isExpired(d, now) && !d.removedAt))
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
 }
 

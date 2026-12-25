@@ -2,7 +2,7 @@ import { MapPin } from 'lucide-react'
 import { useState } from 'react'
 import { useBikeRegEvents } from '../../../hooks/useBikeRegEvents'
 import { todayIso } from '../../../lib/dates'
-import { RACE_EVENT_TYPES, RACE_PRIORITIES } from '../../../lib/races'
+import { RACE_EVENT_TYPES, RACE_PRIORITIES, daysUntil } from '../../../lib/races'
 import { BIKEREG_REGIONS, bikeRegTypeOptions, filterBikeRegEvents } from '../../../services/bikeregApi'
 import SeasonPlanTab from './SeasonPlanTab'
 import TrainingPlanTab from './TrainingPlanTab'
@@ -314,13 +314,11 @@ export default function SeasonViewModal({ season, races, pastSeasons, forecasts 
                 const nextPri  = RACE_PRIORITIES[(RACE_PRIORITIES.indexOf(r.priority) + 1) % RACE_PRIORITIES.length]
                 const priBg    = r.priority === 'A Race' ? 'rgb(var(--rgb-pink) / 0.08)' : r.priority === 'B Race' ? 'rgb(var(--rgb-medium) / 0.10)' : 'rgb(var(--rgb-ink) / 0.08)'
                 const d        = new Date(r.date + 'T12:00:00')
-                const today    = new Date(todayIso())
-                const days     = Math.ceil((d - today) / 86400000)
+                const days     = daysUntil(r.date, todayIso())
                 const dateLabel = d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
                 const countdown = days < 0 ? { text: 'Past', color: 'var(--color-text-muted)' }
                   : days === 0 ? { text: 'Today', color: 'var(--color-pink-text)' }
-                  : days <= 14 ? { text: `${days}d away`, color: 'var(--color-bad-text)' }
-                  : days <= 60 ? { text: `${days}d away`, color: 'var(--color-medium-text)' }
+                  : days <= 14 ? { text: `${days}d away`, color: 'var(--color-text)' }
                   : { text: `${days}d away`, color: 'var(--color-text-muted)' }
                 return (
                   <div key={r.id} className="rounded-2xl overflow-hidden"

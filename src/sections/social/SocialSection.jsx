@@ -3,34 +3,33 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { socialAvailable } from '../../services/socialApi'
 import GroupsTab from './GroupsTab'
-import EventsTab from './EventsTab'
 import FeedTab from './FeedTab'
 import RidePage from './RidePage'
 import ProfileTab from './ProfileTab'
 import ScoreboardTab from './ScoreboardTab'
 import FriendsTab from './FriendsTab'
-import DealsTab from './deals/DealsTab'
 import SocialEmpty from './SocialEmpty'
-import { Users } from 'lucide-react'
+import { ArrowLeft, Users } from 'lucide-react'
 import useFriends from './useFriends'
 import useGroups from './useGroups'
 import { joinCodeFromSearch } from './groups'
-import { friendCodeFromSearch, splitFriends } from './friends'
+import { friendCodeFromSearch } from './friends'
 
-// Social (CIQ-55): the feed of groups' and friends' rides (CIQ-125) and group events (CIQ-194), friends (CIQ-253), groups, their events, the group-ride scoreboard (CIQ-249) and shared race
-// plans, and the rider's own profile. Riders see each other only as friends or inside a group, and only first
-// name, last initial, photo, events, answers, races they chose to share and the rides they chose to
-// share, with what they chose to show (CIQ-125). Deals (CIQ-275) can also go to every signed-in rider. No health data unless they turn heart rate on.
-const TABS = ['Feed', 'Friends', 'Groups', 'Events', 'Deals', 'Scoreboard', 'My profile']
-// The header's line for each tab (CIQ-260): what the tab is, in one sentence.
-const TAB_HINTS = {
-  Feed: 'Rides from you, your groups and your friends.',
+// Social (CIQ-55). The feed is home (CIQ-294): rides (CIQ-125), events and deals are posted and
+// read there, and My profile holds the rider's own. Friends (CIQ-253), groups and the group-ride
+// scoreboard (CIQ-249) open from the feed. Riders see each other only as friends or inside a group,
+// and only first name, last initial, photo, events, answers, races they chose to share and the
+// rides they chose to share, with what they chose to show (CIQ-125). Deals (CIQ-275) can also go
+// to every signed-in rider. No health data unless they turn heart rate on.
+const TABS = ['Feed', 'My profile']
+const VIEWS = { friends: 'Friends', groups: 'Groups', scoreboard: 'Scoreboard' }
+// The header's line (CIQ-260): what's on screen, in one sentence.
+const HINTS = {
+  Feed: 'Rides, events and deals from you, your groups and your friends.',
+  'My profile': 'Your posts, races, results and best rides.',
   Friends: 'People you ride with, outside a group.',
   Groups: 'Your club, team or crew: its rides, members and shared races.',
-  Events: 'Races and rides coming up, from your friends and groups.',
-  Deals: 'Good prices your friends found, and bikes and parts riders are selling.',
   Scoreboard: 'Points from group rides, for riders who turned it on.',
-  'My profile': 'Your races, results and best rides.',
 }
 
 export default function SocialSection() {
@@ -41,10 +40,17 @@ export default function SocialSection() {
   // An invite link (…/social?join=<code>) opens Groups with the code filled in, then leaves the address.
   const [joinCode] = useState(() => joinCodeFromSearch(location.search))
   const [friendCode, setFriendCode] = useState(() => friendCodeFromSearch(location.search))
-  const [tab, setTab] = useState(joinCode ? 'Groups' : friendCode ? 'Friends' : 'Feed')
+  const [tab, setTab] = useState('Feed')
+  const [view, setView] = useState(joinCode ? 'Groups' : friendCode ? 'Friends' : null)
   const groups = useGroups(userId)
   const friends = useFriends(userId)
-  const waiting = splitFriends(friends.list).incoming.length
+  // 'profile', or one of the pages that open from the feed.
+  const open = where => {
+    setView(VIEWS[where] ?? null)
+    if (where === 'profile') setTab('My profile')
+    window.scrollTo(0, 0)
+  }
+  const shown = view ?? tab
 
   // …/social?ride=<id> is one ride's page (CIQ-248), so Back returns to the feed.
   const rideId = new URLSearchParams(location.search).get('ride')
@@ -60,29 +66,30 @@ export default function SocialSection() {
         <>
         <header className="mb-4">
           <h1 className="text-2xl font-semibold">Social</h1>
-          <p className="text-sm mt-1" style={{ color: 'var(--color-text-muted)' }} data-testid="social-hint">{TAB_HINTS[tab]}</p>
+          <p className="text-sm mt-1" style={{ color: 'var(--color-text-muted)' }} data-testid="social-hint">{HINTS[shown]}</p>
         </header>
-        <div className="flex gap-3 sm:gap-4 mb-5 overflow-x-auto" role="tablist" aria-label="Social" style={{ borderBottom: 'var(--border)' }}>
-          {TABS.map(t => (
-            <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
-              className={`tab-pill inline-flex items-center whitespace-nowrap -mb-px ${tab === t ? 'active' : ''}`}>
-              {t}
-              {t === 'Friends' && waiting > 0 && (
-                <span className="data-value ml-1.5 text-[11px] leading-4 px-1.5 rounded-full" aria-label={`${waiting} friend requests`}
-                  style={{ backgroundColor: 'var(--color-blue-text)', color: 'var(--color-white)' }}>{waiting}</span>
-              )}
+        {view ? (
+          <div className="flex items-center gap-3 mb-4">
+            <button type="button" className="btn-ghost text-xs inline-flex items-center gap-1 min-h-[36px]" onClick={() => setView(null)}>
+              <ArrowLeft size={14} strokeWidth={1.75} aria-hidden="true" /> {tab === 'Feed' ? 'Back to the feed' : 'Back to my profile'}
             </button>
-          ))}
-        </div>
+            <h2 className="text-lg font-semibold">{view}</h2>
+          </div>
+        ) : (
+          <div className="flex gap-4 mb-5" role="tablist" aria-label="Social" style={{ borderBottom: 'var(--border)' }}>
+            {TABS.map(t => (
+              <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
+                className={`tab-pill whitespace-nowrap -mb-px ${tab === t ? 'active' : ''}`}>{t}</button>
+            ))}
+          </div>
+        )}
 
-        {tab === 'My profile' ? <ProfileTab userId={userId} />
-          : !socialAvailable(userId) ? <SignedOut />
-          : tab === 'Friends' ? <FriendsTab userId={userId} friends={friends} inviteCode={friendCode} onInviteDone={() => setFriendCode(null)} />
-          : tab === 'Feed' ? <FeedTab userId={userId} groups={groups} onOpenGroups={() => setTab('Groups')} onOpenFriends={() => setTab('Friends')} />
-          : tab === 'Groups' ? <GroupsTab userId={userId} groups={groups} joinCode={joinCode} friends={friends} />
-          : tab === 'Deals' ? <DealsTab userId={userId} onOpenFriends={() => setTab('Friends')} />
-          : tab === 'Scoreboard' ? <ScoreboardTab userId={userId} groups={groups} onOpenGroups={() => setTab('Groups')} />
-          : <EventsTab userId={userId} groups={groups} />}
+        {!socialAvailable(userId) ? (shown === 'My profile' ? <ProfileTab userId={userId} groups={groups} /> : <SignedOut />)
+          : view === 'Friends' ? <FriendsTab userId={userId} friends={friends} inviteCode={friendCode} onInviteDone={() => setFriendCode(null)} />
+          : view === 'Groups' ? <GroupsTab userId={userId} groups={groups} joinCode={joinCode} friends={friends} />
+          : view === 'Scoreboard' ? <ScoreboardTab userId={userId} groups={groups} onOpenGroups={() => open('groups')} />
+          : tab === 'My profile' ? <ProfileTab userId={userId} groups={groups} social onOpen={open} />
+          : <FeedTab userId={userId} groups={groups} friends={friends} onOpen={open} />}
         </>
         )}
       </div>

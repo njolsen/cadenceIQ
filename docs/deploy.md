@@ -91,12 +91,19 @@ Supabase → Authentication → URL Configuration:
 - **Redirect URLs**: add `https://<your-domain>` and `https://<your-domain>/athlete` (keep
   `http://localhost:5173/**` for local work).
 
+**Passwords (CIQ-286):** Authentication → Sign In / Up → Email: the email provider stays on,
+**Minimum password length** = `10` (the app's `PASSWORD.MIN` in `src/lib/passwords.js`). Leave
+"Require current password when changing password" off: a reset link couldn't save a password
+with it on (the app checks the current one itself in Settings → Password). Leaked-password
+protection needs the Pro plan; turn it on if the project moves there.
+
 The sign-in email link returns to whichever origin asked for it. Use exact addresses: **no
 wildcards on a shared host** such as `https://*-<team>.vercel.app/**`, because anyone can create a
 vercel.app project whose name matches and would then receive riders' sign-in links.
 
 ### 5. Check it
-1. Open `https://<your-domain>` on your phone, request a sign-in link, open it on the phone.
+1. Open `https://<your-domain>` on your phone, use **Email me a link instead**, open it on the
+   phone and choose a password.
 2. Settings → connect Strava, Whoop and Google Calendar; each should come back "connected".
 3. Calendar shows rides; Overview shows today's Whoop recovery.
 
@@ -209,7 +216,7 @@ paste it in Supabase, delete the old one in Resend); sender `no-reply@cadenceiqc
 `CadenceIQ`. Then Authentication → Rate limits: emails per hour can rise above the built-in
 sender's few: set to 30 an hour (well under Resend's 100 a day).
 
-**Test after any change:** a sign-in link, a tester invite and (with sign-up on) a landing-page
+**Test after any change:** a sign-in link, a password reset, a tester invite and (with sign-up on) a landing-page
 sign-up, each to an outside inbox (Gmail is strict): it arrives, isn't in spam, and the message's
 "show original" says SPF, DKIM and DMARC **pass**.
 
@@ -406,7 +413,7 @@ Screenshots are in Storage → `feedback`, one folder per rider. Only admins see
 
 ### Reported deals (CIQ-277)
 
-Riders can report a deal or listing in Social → Deals. Look at Settings → Admin → **Reported
+Riders can report a deal or listing in Social → Feed. Look at Settings → Admin → **Reported
 deals** at least **weekly** (daily while a deal shows *Hidden until you look*: 3 reports hide it
 from everyone but its poster until you do). Each shows the reasons counted and riders' notes,
 never who reported. **Remove** (pick the reason; the most reported one is chosen) hides it from
