@@ -622,6 +622,76 @@ test.describe('signed in', () => {
     for (const name of ['Edit', 'Mark sold', 'Renew', 'Report', 'Block']) await expect(mine.getByRole('button', { name })).toHaveCount(0)
   })
 
+  test('Social: sell my own with photos, view them, delete it', async ({ page }) => {
+    const now = Date.now()
+    const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64')
+    let deals = []
+    const patches = []
+    await page.route(`${SUPABASE}/rest/v1/deals**`, async route => {
+      const req = route.request()
+      if (req.method() === 'POST') {
+        const row = { ...req.postDataJSON(), id: 'd-new', user_id: ME, status: 'active', photos: [], removed_at: null, removed_reason: null,
+          expires_at: new Date(now + 30 * 86400e3).toISOString(), created_at: new Date(now).toISOString() }
+        deals = [row]
+        return route.fulfill({ status: 201, json: row })
+      }
+      if (req.method() === 'PATCH') {
+        patches.push(req.postDataJSON())
+        deals = deals.map(d => ({ ...d, ...req.postDataJSON() }))
+        return route.fulfill({ status: 204, body: '' })
+      }
+      if (req.method() === 'DELETE') { deals = []; return route.fulfill({ status: 204, body: '' }) }
+      return route.fulfill({ json: deals })
+    })
+    await page.route(`${SUPABASE}/rest/v1/rpc/deal_riders`, route => route.fulfill({ json: [{ user_id: ME, first_name: 'Test', last_initial: 'R', avatar_url: null }] }))
+    const uploads = []
+    const removed = []
+    await page.route(`${SUPABASE}/storage/v1/**`, route => {
+      const req = route.request()
+      const path = new URL(req.url()).pathname.replace('/storage/v1/object/', '')
+      if (path.startsWith('sign/') && req.method() === 'GET') return route.fulfill({ contentType: 'image/png', body: PNG })
+      if (path.startsWith('sign/')) {
+        return route.fulfill({ json: req.postDataJSON().paths.map(p => ({ path: p, signedURL: `/object/sign/deal-photos/${p}?token=t`, error: null })) })
+      }
+      if (path.startsWith('list/')) return route.fulfill({ json: uploads.map((p, i) => ({ id: String(i), name: p.split('/').pop() })) })
+      if (req.method() === 'DELETE') { removed.push(...req.postDataJSON().prefixes); return route.fulfill({ json: [] }) }
+      uploads.push(path.replace('deal-photos/', ''))
+      return route.fulfill({ json: { Key: path, Id: 'x' } })
+    })
+
+    await page.goto('/social')
+    await page.getByRole('tab', { name: 'Deals' }).click()
+    await page.getByRole('button', { name: 'Sell my own' }).first().click()
+    const form = page.getByTestId('deal-form')
+    await form.getByLabel('Title').fill('Spare wheelset')
+    await form.getByTestId('deal-photo-input').setInputFiles([
+      { name: 'one.png', mimeType: 'image/png', buffer: PNG }, { name: 'two.png', mimeType: 'image/png', buffer: PNG },
+      { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hi') }])
+    await expect(form.getByTestId('deal-photo-chosen')).toHaveCount(2)
+    await expect(form.getByRole('alert')).toHaveText(/must be images/)
+    await expect(form.getByText(/· 2 of 4 photos/)).toBeVisible()
+    await form.getByRole('button', { name: 'Remove photo 2' }).click()
+    await expect(form.getByTestId('deal-photo-chosen')).toHaveCount(1)
+    await form.getByRole('button', { name: 'Post' }).click()
+
+    const card = page.getByRole('article', { name: 'Spare wheelset' })
+    await expect(card.getByTestId('deal-photo')).toHaveCount(1)
+    expect(uploads).toHaveLength(1)
+    expect(uploads[0]).toMatch(new RegExp(`^${ME}/d-new/[0-9a-f-]{36}\\.jpg$`))
+    expect(patches).toEqual([{ photos: uploads }])
+
+    await card.getByTestId('deal-photo').click()
+    const viewer = page.getByTestId('deal-photo-viewer')
+    await expect(viewer).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(viewer).toHaveCount(0)
+
+    page.once('dialog', d => d.accept())
+    await card.getByRole('button', { name: 'Delete' }).click()
+    await expect(page.getByRole('article', { name: 'Spare wheelset' })).toHaveCount(0)
+    expect(removed).toEqual(uploads)
+  })
+
   test('Social: save a deal to my garage wishlist', async ({ page }) => {
     const now = Date.now()
     const alex = '22222222-2222-4222-8222-222222222222'

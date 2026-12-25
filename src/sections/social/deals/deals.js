@@ -150,6 +150,7 @@ export function dealError(error, fallback) {
   if (error?.message === 'deal_limit') return error.hint ? `${error.hint}. Try again later.` : 'You’ve posted a lot today. Try again later.'
   if (error?.message === 'report_limit') return 'You’ve sent a lot of reports today. Try again tomorrow.'
   if (error?.message === 'deal_removed') return 'This deal was removed, so it can only be deleted.'
+  if (error?.message === 'deal_photos') return 'Couldn’t save the photos on the listing. Try again.'
   if (error?.code === '23505') return 'You’ve already reported this one.'
   return fallback
 }
@@ -196,4 +197,35 @@ export function topReason(reasons = {}) {
   let best = 'other'; let n = 0
   for (const r of REPORT_REASONS) if ((reasons?.[r.key] ?? 0) > n) { best = r.key; n = reasons[r.key] }
   return best
+}
+
+// Photos on a rider's own listings (CIQ-278): up to PHOTO_MAX, only on listings (found deals
+// link to the shop's own pictures). Photos holds what the form shows: { path } for one already
+// saved, { file, url } for one picked (url = a local preview).
+export const PHOTO_MAX = 4
+
+export const photoCount = photos => `${photos.length} of ${PHOTO_MAX} photos`
+
+// Adds picked files to the form's photos, up to PHOTO_MAX. → { photos, skipped }: how many didn't
+// fit, so the form can say so.
+export function addPicked(photos, files, preview = f => URL.createObjectURL(f)) {
+  const room = Math.max(0, PHOTO_MAX - photos.length)
+  const take = [...files].slice(0, room)
+  return { photos: [...photos, ...take.map(file => ({ file, url: preview(file) }))], skipped: files.length - take.length }
+}
+
+// What saving the form's photos means for a listing: the saved paths it keeps (in order), the new
+// files to upload and the saved paths to delete afterwards.
+export function photoPlan(savedPaths = [], photos = []) {
+  const keep = photos.filter(p => p.path).map(p => p.path)
+  return {
+    keep,
+    files: photos.filter(p => p.file).map(p => p.file),
+    drop: savedPaths.filter(p => !keep.includes(p)),
+  }
+}
+
+export const photosChanged = (savedPaths = [], photos = []) => {
+  const plan = photoPlan(savedPaths, photos)
+  return plan.files.length > 0 || plan.drop.length > 0 || plan.keep.join() !== savedPaths.join()
 }

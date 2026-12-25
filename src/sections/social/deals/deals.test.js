@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canRenew, daysLeft, dealError, dealLine, dealRow, emptyDeal, filterDeals, ITEM_TYPES, onWishlist, ownState, percentOff, postedAgo, reasonsLine, removedText, REPORT_NOTE_MAX, reportRow, safeLink, topReason, wishlistFromDeal } from './deals'
+import { addPicked, canRenew, daysLeft, dealError, dealLine, dealRow, emptyDeal, filterDeals, ITEM_TYPES, onWishlist, ownState, percentOff, PHOTO_MAX, photoCount, photoPlan, photosChanged, postedAgo, reasonsLine, removedText, REPORT_NOTE_MAX, reportRow, safeLink, topReason, wishlistFromDeal } from './deals'
 
 const NOW = Date.parse('2026-12-24T12:00:00Z')
 const at = days => new Date(NOW + days * 86400000).toISOString()
@@ -139,5 +139,40 @@ describe('reports (CIQ-277)', () => {
     expect(dealError({ message: 'report_limit' }, 'x')).toMatch(/a lot of reports/)
     expect(dealError({ code: '23505' }, 'x')).toBe('You’ve already reported this one.')
     expect(dealError({ message: 'deal_removed' }, 'x')).toMatch(/only be deleted/)
+  })
+})
+
+describe('listing photos (CIQ-278)', () => {
+  const file = n => ({ name: `${n}.jpg`, type: 'image/jpeg', size: 10 })
+  const preview = f => `blob:${f.name}`
+
+  it('adds picked files up to 4 and says how many did not fit', () => {
+    const saved = [{ path: 'u/d/a.jpg' }, { path: 'u/d/b.jpg' }]
+    const { photos, skipped } = addPicked(saved, [file(1), file(2), file(3)], preview)
+    expect(photos).toHaveLength(PHOTO_MAX)
+    expect(photos.slice(2).map(p => p.url)).toEqual(['blob:1.jpg', 'blob:2.jpg'])
+    expect(skipped).toBe(1)
+    expect(addPicked(photos, [file(9)], preview)).toEqual({ photos, skipped: 1 })
+    expect(photoCount(photos)).toBe('4 of 4 photos')
+  })
+
+  it('plans what to keep, upload and delete, in the order shown', () => {
+    const f = file(1)
+    const plan = photoPlan(['u/d/a.jpg', 'u/d/b.jpg', 'u/d/c.jpg'], [{ path: 'u/d/c.jpg' }, { file: f, url: 'blob:1' }, { path: 'u/d/a.jpg' }])
+    expect(plan).toEqual({ keep: ['u/d/c.jpg', 'u/d/a.jpg'], files: [f], drop: ['u/d/b.jpg'] })
+    expect(photoPlan(undefined, [])).toEqual({ keep: [], files: [], drop: [] })
+  })
+
+  it('knows when nothing changed, including order', () => {
+    const saved = ['u/d/a.jpg', 'u/d/b.jpg']
+    expect(photosChanged(saved, saved.map(path => ({ path })))).toBe(false)
+    expect(photosChanged(saved, [{ path: 'u/d/b.jpg' }, { path: 'u/d/a.jpg' }])).toBe(true)
+    expect(photosChanged(saved, [{ path: 'u/d/a.jpg' }])).toBe(true)
+    expect(photosChanged([], [{ file: file(1), url: 'blob:1' }])).toBe(true)
+    expect(photosChanged([], [])).toBe(false)
+  })
+
+  it('words the database refusing the photos', () => {
+    expect(dealError({ message: 'deal_photos' }, 'x')).toBe('Couldn’t save the photos on the listing. Try again.')
   })
 })

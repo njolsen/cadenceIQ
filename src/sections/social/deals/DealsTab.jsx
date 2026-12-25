@@ -3,11 +3,12 @@ import { Plus, ShoppingBag } from 'lucide-react'
 import { addPart, loadParts } from '../../../services/partsApi'
 import { addDeal, loadDeals, loadMyReports, markSold, removeDeal, renewDeal, reportDeal, updateDeal } from '../../../services/dealsApi'
 import { blockRider } from '../../../services/friendsApi'
+import { dealPhotoUrls, deleteDealPhotos, saveDealPhotos } from '../../../services/dealPhotosApi'
 import { memberName } from '../groups'
 import SocialEmpty from '../SocialEmpty'
 import DealCard from './DealCard'
 import DealForm from './DealForm'
-import { FILTERS, filterDeals, ITEM_TYPES, onWishlist, wishlistFromDeal } from './deals'
+import { FILTERS, filterDeals, ITEM_TYPES, onWishlist, photosChanged, wishlistFromDeal } from './deals'
 
 // Social → Deals (CIQ-275): good prices riders found and their own bikes and parts for sale,
 // for their friends or every CadenceIQ rider. 30 days each, then gone unless renewed.
@@ -37,8 +38,13 @@ export default function DealsTab({ userId, onOpenFriends }) {
     return () => { current = false }
   }, [userId])
 
+  // Listing photos (CIQ-278): signed for an hour each load; unsigned ones just don't show.
+  const [photoUrls, setPhotoUrls] = useState({})
   const reload = useCallback(() => loadDeals()
-    .then(d => { setError(null); setNow(Date.now()); setData(d) })
+    .then(d => {
+      setError(null); setNow(Date.now()); setData(d)
+      dealPhotoUrls(d.deals.flatMap(x => x.photos)).then(setPhotoUrls).catch(() => {})
+    })
     .catch(err => setError(err.message)), [])
   useEffect(() => { reload() }, [reload])
 
@@ -52,9 +58,20 @@ export default function DealsTab({ userId, onOpenFriends }) {
   }
   if (!data) return <p className="text-sm" style={{ color: 'var(--color-text-muted)' }}>Loading deals…</p>
 
-  async function save(row) {
-    if (editing?.kind) await addDeal(row)
-    else await updateDeal(editing, row)
+  // A new listing is posted first (its photos need its id); if its photos then fail, it stays
+  // posted and says so, rather than keeping the form open to post it twice.
+  async function save(row, photos) {
+    if (editing?.kind) {
+      const deal = await addDeal(row)
+      if (photos.length) {
+        try { await saveDealPhotos(userId, deal, photos) }
+        catch (err) { setActionError(`Your listing is posted, but its photos didn’t save: ${err.message.replace(/\.$/, '')}. Edit it to add them again.`) }
+      }
+    } else {
+      const deal = data.deals.find(d => d.id === editing)
+      await updateDeal(editing, row)
+      if (deal.kind === 'listing' && photosChanged(deal.photos, photos)) await saveDealPhotos(userId, deal, photos)
+    }
     setEditing(null)
     await reload()
   }
@@ -141,16 +158,16 @@ export default function DealsTab({ userId, onOpenFriends }) {
       {shown.map(deal => (editing === deal.id ? (
         <div key={deal.id} className="card p-0 overflow-hidden">
           <p className="section-title px-5 py-3">Edit</p>
-          <DealForm deal={deal} onSave={save} onCancel={() => setEditing(null)} />
+          <DealForm deal={deal} photoUrls={photoUrls} onSave={save} onCancel={() => setEditing(null)} />
         </div>
       ) : (
-        <DealCard key={deal.id} deal={deal} rider={data.riders[deal.userId]} mine={deal.userId === userId} now={now} busy={busy === deal.id}
+        <DealCard key={deal.id} deal={deal} photoUrls={photoUrls} rider={data.riders[deal.userId]} mine={deal.userId === userId} now={now} busy={busy === deal.id}
           saved={onWishlist(parts, deal)} onWishlist={() => saveToWishlist(deal)} reported={reported.has(deal.id)}
           onReport={(reason, note) => report(deal, reason, note)} onBlock={() => block(deal, data.riders[deal.userId])}
           onEdit={() => setEditing(deal.id)}
           onSold={() => act(deal, () => markSold(deal.id, deal.status !== 'sold'))}
           onRenew={() => act(deal, () => renewDeal(deal.id))}
-          onDelete={() => act(deal, () => removeDeal(deal.id), `Delete ${deal.title}?`)} />
+          onDelete={() => act(deal, async () => { await deleteDealPhotos(userId, deal.id); await removeDeal(deal.id) }, `Delete ${deal.title}?`)} />
       )))}
     </div>
   )
