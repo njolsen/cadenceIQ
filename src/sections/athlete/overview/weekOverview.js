@@ -1,5 +1,5 @@
 // Overview v3 (CIQ-234): the week at a glance. Pure summaries for the page's header, its three
-// cards (am I getting fitter, what is this week for, how is my body taking it) and the today
+// cards (Fitness, Today's purpose, Body status) and the today
 // bar. Each card answers in a few words and keeps the numbers for its Details dropdown.
 // Every summary works without a wearable, a plan or an FTP: it says what's missing and the
 // one step that fills it (state 'none' / 'baseline'), never a blank chart.
@@ -70,7 +70,7 @@ export function fitnessSummary({ rides = [], day, seasonWeek = null, hasPlan = f
   const change = round1(ctl - at(addDays(day, -7)))
   const points = Array.from({ length: 9 }, (_, i) => addDays(day, (i - 8) * 7)).map(date => ({ date, ctl: at(date) }))
   const dip = change <= -FITNESS_STEP
-  const answer = change >= FITNESS_STEP ? 'Yes, rising' : dip ? (plannedDip(seasonWeek) ? 'Dipping, as planned' : 'Dipping') : 'Holding steady'
+  const answer = change >= FITNESS_STEP ? 'Rising' : dip ? (plannedDip(seasonWeek) ? 'Dipping, as planned' : 'Dipping') : 'Holding steady'
   const from = addDays(day, -41)
   const counts = loadEstimates(rides.filter(r => r.date >= from && r.date <= day))
   const estimated = counts.hr + counts.time > 0
@@ -248,9 +248,9 @@ export function checkLevel(d) {
 // Did the rider say anything that day: a morning check-in, or stress / illness / injury.
 const answered = d => !!d && (morningScore(d.morning) != null || checkLevel(d) > 0)
 
-// Without a wearable: the answer from the last 7 days' check-ins. Struggling = a day that
-// stops training in the last 3, or 3+ heavy days (level 2+); Holding up = any heavy day or
-// 3+ light ones; else Absorbing it. A morning check-in (CIQ-240) counts by its score: red
+// Without a wearable: the answer from the last 7 days' check-ins. Needs recovery = a day that
+// stops training in the last 3, or 3+ heavy days (level 2+); Some fatigue = any heavy day or
+// 3+ light ones; else Well recovered. A morning check-in (CIQ-240) counts by its score: red
 // heavy, yellow light, green fine. No check-ins: ask for one.
 export function checkInSummary({ checkIns = [], day }) {
   const week = Array.from({ length: 7 }, (_, i) => addDays(day, i - 6))
@@ -263,7 +263,7 @@ export function checkInSummary({ checkIns = [], day }) {
   }
   const heavy = said.filter(c => c.level >= 2).length
   const stopped = said.some(c => c.level >= 3 && c.date >= addDays(day, -2))
-  const answer = stopped || heavy >= 3 ? 'Struggling' : heavy >= 1 || said.filter(c => c.level >= 1).length >= 3 ? 'Holding up' : 'Absorbing it'
+  const answer = stopped || heavy >= 3 ? 'Needs recovery' : heavy >= 1 || said.filter(c => c.level >= 1).length >= 3 ? 'Some fatigue' : 'Well recovered'
   // The one thing to name: the heaviest answer on the latest day that had one; a light day
   // names the latest day.
   const latest = [...said].sort((a, b) => b.level - a.level || b.date.localeCompare(a.date))[0]
@@ -312,7 +312,7 @@ export function bodySummary({ recoveries = null, today = null, day, checkIns = [
   }
   const band = [round1(avg - sd), round1(avg + sd)]
   const low = recent.filter(r => r.hrv != null && r.hrv < band[0]).length
-  const answer = low >= 3 ? 'Struggling' : low >= 1 ? 'Holding up' : 'Absorbing it'
+  const answer = low >= 3 ? 'Needs recovery' : low >= 1 ? 'Some fatigue' : 'Well recovered'
   // The one signal that matters most: short sleep, then HRV, then resting HR (HRV first when
   // it's 3+ low days).
   const sleeps = all.map(r => r.sleep).filter(v => v != null)
@@ -322,7 +322,7 @@ export function bodySummary({ recoveries = null, today = null, day, checkIns = [
   const rhrWeek = mean(recent.map(r => r.rhr).filter(v => v != null))
   const signals = []
   if (sleepAvg != null && sleepWeek != null && sleepWeek < sleepAvg - 0.5) signals.push('Sleep is running short')
-  // When HRV is what makes it Struggling, that's the one to name.
+  // When HRV is what makes it Needs recovery, that's the one to name.
   if (low) signals[low >= 3 ? 'unshift' : 'push'](`HRV under your normal on ${low} of 7 days`)
   if (rhrAvg != null && rhrWeek != null && rhrWeek > rhrAvg + 3) signals.push('Resting heart rate is up')
   const fmt = (v, unit, d = 0) => (v == null ? '—' : `${d ? round1(v) : Math.round(v)}${unit}`)

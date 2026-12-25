@@ -33,8 +33,8 @@ function WeekHeader({ header }) {
 }
 
 // Overview v3 (CIQ-234): the week at a glance. The header (date, the plan's block and week,
-// the next race in pink), three cards (am I getting fitter, what is this week for, how is my
-// body taking it), the week (children: the stage, CIQ-237) and the today bar with Ride it, which
+// the next race in pink), three cards (Fitness, Today's purpose, Body
+// status), the week (children: the stage, CIQ-237) and the today bar with Ride it, which
 // comes right under the header on desktop (CIQ-282) and is pinned to the bottom on a phone (room left on its right for the Feedback pill). Every card has its own empty state with one next step.
 // header: overviewHeader(); fitness / week / body: the summaries in weekOverview.js;
 // today: todayBar(); onOpenCalendar; onBuildPlan / onUploadPlan: the plan flows (CIQ-236);
@@ -65,15 +65,15 @@ export default function WeekOverview({ header, fitness, week, body, today, check
 
       {/* On a phone the cards and the week interleave: this week, the week itself, fitness, body */}
       <div className="contents sm:grid sm:gap-4 sm:grid-cols-3">
-        <OverviewCard testId="card-fitness" className="order-3 sm:order-none" question="Am I getting fitter?"
+        <OverviewCard testId="card-fitness" className="order-3 sm:order-none" title="Fitness"
           answer={fitness.answer} sub={fitness.sub} details={fitness.details}
           picture={fitness.state === 'ok' ? <FitnessLine points={fitness.points} /> : null}
           actions={fitness.rideDays === 0 ? [{ label: 'Connect where you ride', onClick: openConnections }] : []} />
-        <OverviewCard tour="glance" testId="card-week" className="order-1 sm:order-none" question="What is this week for?"
+        <OverviewCard tour="glance" testId="card-week" className="order-1 sm:order-none" title="Today's purpose"
           answer={week.answer} sub={week.sub} details={week.details}
           picture={week.hours.some(b => b.hours > 0) ? <WeekBars hours={week.hours} /> : null}
           actions={week.state === 'none' ? [{ label: 'Build my plan', onClick: onBuildPlan }, { label: 'Upload my plan', onClick: onUploadPlan }] : []} />
-        <OverviewCard testId="card-body" className="order-4 sm:order-none" question="How is my body taking it?"
+        <OverviewCard testId="card-body" className="order-4 sm:order-none" title="Body status"
           answer={body.answer} sub={body.sub} details={body.details}
           picture={body.points.some(p => p.hrv != null) ? <HrvLine points={body.points} band={body.band} />
             : body.state === 'checkin' ? <CheckDots checks={body.checks} /> : null}

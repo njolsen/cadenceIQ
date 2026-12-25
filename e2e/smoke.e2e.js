@@ -121,10 +121,10 @@ test.describe('signed in', () => {
     // CIQ-234: the week at a glance first, with no readiness score on the page
     const glance = page.getByTestId('week-overview')
     await expect(glance.getByRole('heading', { name: 'This week', exact: true })).toBeVisible()
-    for (const q of ['Am I getting fitter?', 'What is this week for?', 'How is my body taking it?']) {
-      await expect(glance.getByRole('heading', { name: q })).toBeVisible()
+    for (const q of ['Fitness', "Today's purpose", 'Body status']) {
+      await expect(glance.getByRole('heading', { name: q, exact: true })).toBeVisible()
     }
-    await expect(page.getByTestId('card-fitness')).toContainText('Yes, rising')
+    await expect(page.getByTestId('card-fitness')).toContainText('Rising')
     await expect(page.getByTestId('card-week')).toContainText('No plan yet')
     await expect(page.getByTestId('card-week').getByRole('button', { name: 'Build my plan' })).toBeVisible()
     await expect(page.getByTestId('card-week').getByRole('button', { name: 'Upload my plan' })).toBeVisible()

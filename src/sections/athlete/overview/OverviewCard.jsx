@@ -1,17 +1,17 @@
 import { useId } from 'react'
 import { ChevronDown } from 'lucide-react'
 
-// One Overview v3 card (CIQ-234): a question, a short answer, one picture and a Details
+// One Overview v3 card (CIQ-234): a title, a short answer, one picture and a Details
 // dropdown that starts closed. actions: [{ label, onClick }],
 // an empty state's next steps; details: [string], shown only when there are any;
 // tour: the first-sign-in tour's target name (lib/tour.js).
-export default function OverviewCard({ question, answer, sub, picture = null, details = [], actions = [], testId, tour, className = '' }) {
+export default function OverviewCard({ title, answer, sub, picture = null, details = [], actions = [], testId, tour, className = '' }) {
   const id = useId()
   const muted = 'var(--color-text-muted)'
   const link = 'var(--color-blue-text)'
   return (
     <section aria-labelledby={id} data-testid={testId} data-tour={tour} className={`card px-5 pt-4 pb-2 flex flex-col ${className}`}>
-      <h3 id={id} className="text-[13px] font-semibold" style={{ color: muted }}>{question}</h3>
+      <h3 id={id} className="text-[13px] font-semibold" style={{ color: muted }}>{title}</h3>
       <p className="text-[26px] font-bold leading-tight tracking-tight mt-1">{answer}</p>
       {sub && <p className="text-[13px] mt-0.5" style={{ color: muted }}>{sub}</p>}
       {picture && <div className="mt-3">{picture}</div>}
