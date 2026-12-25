@@ -221,9 +221,15 @@ export function weekSummary({ strip, seasonWeeks = [], rides = [], workouts = {}
     type: w.type, hours: w.hours == null ? null : round1(w.hours),
   }))
   const blockLine = week && blockWeeks.length > 1 ? ` · week ${blockWeeks.indexOf(week) + 1} of ${blockWeeks.length} of ${week.label}` : ''
+  // Hours done so far, so the card moves through the week: of the week's hours (ridden plus
+  // still planned) when it has sessions, else just what's ridden.
+  const done = minutesText(Math.round(riddenMin(start, today)))
+  const hoursLine = plannedMin(start, addDays(start, 6))
+    ? `${done} of ${minutesText(Math.round(thisWeekMin))} done`
+    : `${done} ridden so far`
   return {
     state: 'ok', answer: type,
-    sub: `${minutesText(Math.round(thisWeekMin))}${strip.planned ? ` · ${keyLine}` : ''}`,
+    sub: `${hoursLine}${strip.planned ? ` · ${keyLine}` : ''}`,
     hours: bars,
     upcoming,
     details: [

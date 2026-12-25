@@ -134,7 +134,11 @@ describe('weekSummary', () => {
   it('answers with the week type, its hours and key days', () => {
     expect(w.state).toBe('ok')
     expect(w.answer).toBe('Peak volume')
-    expect(w.sub).toBe('5h 30m · 1 key day') // 1h 30m ridden Monday + 2h 30m + 1h 30m planned
+    expect(w.sub).toBe('1h 30m of 5h 30m done · 1 key day') // 1h 30m ridden Monday + 2h 30m + 1h 30m planned
+  })
+  it('says what is ridden when the week has no sessions yet', () => {
+    const bare = weekSummary({ strip: { ...strip, planned: false }, seasonWeeks, rides })
+    expect(bare.sub).toBe('1h 30m ridden so far')
   })
   it('draws the block: done weeks, this week, and the recovery week ahead', () => {
     expect(w.hours.map(b => b.label)).toEqual(['W1', 'W2', 'W3', 'R'])
