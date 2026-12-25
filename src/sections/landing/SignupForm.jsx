@@ -65,7 +65,7 @@ export default function SignupForm({ id, onClosed }) {
         <span>I agree to the <Link to="/terms" className="landing-link-navy">terms</Link> and the <Link to="/privacy" className="landing-link-navy">privacy policy</Link>.</span>
       </label>
       <Captcha siteKey={CAPTCHA_SITE_KEY} onToken={setToken} resetKey={resetKey} />
-      <p className="text-[14px] mt-1" style={onNavyMuted}>No password: we email you a link. Health data is only used once you agree to it in the app.</p>
+      <p className="text-[14px] mt-1" style={onNavyMuted}>We email you a link, then you choose a password. Health data is only used once you agree to it in the app.</p>
       {state === 'error' && <p role="alert" className="mt-2 text-[15px] font-medium" style={{ color: 'var(--color-bad)' }}>{error}</p>}
     </form>
   )

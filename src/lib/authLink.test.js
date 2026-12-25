@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { cameFromEmailLink } from './authLink'
+import { cameFromEmailLink, cameFromResetLink } from './authLink'
 
 describe('cameFromEmailLink (CIQ-96)', () => {
   it('spots a session or an error from an email link', () => {
@@ -12,5 +12,13 @@ describe('cameFromEmailLink (CIQ-96)', () => {
     expect(cameFromEmailLink({})).toBe(false)
     expect(cameFromEmailLink({ hash: '#signup' })).toBe(false)
     expect(cameFromEmailLink({ search: '?ref=newsletter&postcode=123' })).toBe(false)
+  })
+})
+
+describe('cameFromResetLink', () => {
+  it('knows a password reset link from other email links', () => {
+    expect(cameFromResetLink({ hash: '#access_token=x&type=recovery' })).toBe(true)
+    expect(cameFromResetLink({ hash: '#access_token=x&type=magiclink' })).toBe(false)
+    expect(cameFromResetLink({})).toBe(false)
   })
 })

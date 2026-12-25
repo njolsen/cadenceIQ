@@ -51,7 +51,7 @@ export async function mockSupabase(route) {
   const one = (req.headers().accept ?? '').includes('pgrst.object')
   const json = (body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
 
-  if (path.startsWith('/auth/v1/user')) return json({ id: ME, email: 'rider@test.invalid', aud: 'authenticated', role: 'authenticated' })
+  if (path.startsWith('/auth/v1/user')) return json({ id: ME, email: 'rider@test.invalid', aud: 'authenticated', role: 'authenticated', user_metadata: { password_set: true } })
   if (path.startsWith('/auth/')) return json({})
   if (path.startsWith('/storage/')) return json(path.includes('/list') ? [] : {})
   if (path === '/rest/v1/rpc/friends_list') {
@@ -138,7 +138,7 @@ export function sessionScript(me) {
   localStorage.setItem('sb-fake-auth-token', JSON.stringify({
     access_token: 'e2e.token.x', refresh_token: 'r', token_type: 'bearer', expires_in: 3600,
     expires_at: Math.floor(Date.now() / 1000) + 86400,
-    user: { id: me, email: 'rider@test.invalid', aud: 'authenticated', role: 'authenticated' },
+    user: { id: me, email: 'rider@test.invalid', aud: 'authenticated', role: 'authenticated', user_metadata: { password_set: true } },
   }))
 }
 

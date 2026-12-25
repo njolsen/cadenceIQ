@@ -34,7 +34,7 @@ export const PRIVACY = [
   {
     heading: 'What we keep',
     list: [
-      'Your sign-in email address.',
+      'Your sign-in email address and your password. The password is kept by Supabase only in a scrambled form (a hash) that can’t be turned back into it, so neither we nor anyone else can read it.',
       'Your profile: name, location, photo, FTP, weight, power zones, threshold and max heart rate, heart rate zones you set yourself, units, time zone, racing categories and USA Cycling license number — whatever you choose to enter.',
       'Your rides: time, duration, distance, climbing, power, heart rate, cadence, calories and which bike, from Strava, Garmin Connect, Wahoo, Zwift, Whoop and ride files you upload (.fit, .gpx or .tcx, one at a time or your whole history from Garmin Connect\'s or Strava\'s data export; rides from MyWhoosh and Rouvy come through these). An export file is opened on your device and only its ride files are sent to us, one at a time, to be read; we keep the rides, not the files. From Garmin Connect we also keep the name of the device that recorded the ride, and for an indoor ride the app that recorded it (Zwift, MyWhoosh or Rouvy). From rides that carry second-by-second power (Garmin Connect, Wahoo, .fit files and rides done in CadenceIQ), we keep your best power over 5 seconds and 1, 5, 8, 20 and 60 minutes, so an FTP test can be filled in for you and your power curve drawn. Rides you do in CadenceIQ’s ride view on a smart trainer: the ride’s numbers, the workout you followed, the names of the trainer and sensors you connected, what the trainer says it can do (ERG, gradient, resistance, calibration) and how often its connection dropped during the ride, the carbs you marked as eaten and the carb target for the ride, and its second-by-second power, heart rate, cadence and the workout step and target you were on (kept as a file in your own private folder, so you can download the ride as a .fit file). From Strava we also keep the segment results of a recent ride when you open it (its PRs, KOM / QOM, top 10s and Local Legends), deleted with your other Strava data.',
       'Where your outdoor rides went: from a ride file (.fit, .gpx or .tcx) or Garmin Connect we keep the ride’s route, a simplified line of GPS positions (which can show where you live). No route is kept for indoor or virtual rides, and none is taken from Strava. It isn’t shared unless you share your rides (see Who can see it), and then never near where a ride starts or finishes; it is never sent to an AI model. It’s in your data download and is deleted with the ride or your account.',
@@ -165,7 +165,7 @@ export const TERMS = [
   {
     heading: 'Your account',
     list: [
-      'Keep your sign-in email secure; anyone who can read it can sign in as you.',
+      'Keep your password and your sign-in email secure; anyone who has your password, or can read your email, can sign in as you.',
       'Use CadenceIQ only for your own training, and don’t try to reach other riders’ data or disrupt the service.',
       'Only upload photos, files and plans that you have the right to use.',
     ],

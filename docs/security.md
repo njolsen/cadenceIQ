@@ -51,6 +51,10 @@ Whoever controls these accounts controls CadenceIQ. The owner keeps the status c
 
 - **Passwords:** unique per account, generated and stored in a password manager, with each
   account's 2FA backup codes.
+- **Riders' sign-in (CIQ-286 / CIQ-287):** email + password (at least 10 characters; Supabase
+  keeps only a bcrypt hash), with an emailed one-time link as the backup and an emailed reset
+  link. A session stays in the browser until the rider signs out (that device only) or changes or
+  resets the password (every device; an access token already issued lasts up to an hour).
 - **Admins in the app** are rows in `app_admins`, added only in Supabase's SQL editor. Their cards (testers, sign-up, sync health, Garmin push
   addresses, AI spend, feedback) sit in Settings → Admin, which is drawn only for them (CIQ-190);
   the admin routes answer anyone else 403 and RLS hides the rows, so hiding the section is
@@ -235,6 +239,7 @@ values and no deployment addresses.
 
 | Date | System | Change | Why | By |
 |---|---|---|---|---|
+| 2026-12-25 | Supabase Auth (owner to set) | Email provider: minimum password length 10 (CIQ-286). No schema change; `user_metadata.password_set` marks an account that has chosen one | password sign-in | Owner |
 | 2026-12-23 | Supabase schema + API | Garmin watch as a wearable (CIQ-177): migration `20261225100000_garmin_health_source.sql` lets `profiles.health_source` be `garmin` (recovery_days already allowed `source = 'garmin'`); advisors: only the notes already there. New push kinds `dailies`, `sleeps`, `hrv` on the existing secret Garmin push address (`server/garminHealth.cjs`): saved only for a rider whose saved Garmin permissions include `HEALTH_EXPORT`, dates within the last 60 days, value ranges checked, no raw body kept; Health class, exported and deleted with `recovery_days`, also deleted on Garmin disconnect / deregistration; left out of the coach (`coachData.cjs` `NO_AI_HEALTH`). New env `GARMIN_HEALTH` (not secret). Privacy policy names the Garmin watch's health data, `POLICY_VERSION` 2026-12-23.11. Still for the owner: add the Health API to the Garmin app, enter the three push addresses, set `GARMIN_HEALTH=on`, check with the Data Generator (log that here) | CIQ-177 | Claude |
 | 2026-12-23 | Supabase schema + API | Wahoo (CIQ-149): migration `20261224130000_wahoo.sql` widens the checks (`integration_tokens.provider`, `activities.source`, `sync_runs.provider` allow `wahoo`) and adds a unique index on Wahoo's `account_id`; tokens encrypted like the others and removed on Disconnect / tester removal / account delete; `source = 'wahoo'` rides exported with `activities`, deleted on Disconnect (after revoking at Wahoo) and with the account, left out of the coach (`coachData.cjs`) and the feed (its source list). New public route `POST /api/wahoo/webhook` (256 kB, a constant-time check of `WAHOO_WEBHOOK_TOKEN`, every workout read back from Wahoo as the rider before saving). Privacy policy names Wahoo, `POLICY_VERSION` 2026-12-23.10. Network allow-list for this work: `cloud-api.wahooligan.com` (Wahoo's public docs). Still for the owner: register the app, record its terms, set the env vars and the webhook (log that here) | CIQ-149 | Claude |
 | 2026-12-21 | GitHub repo settings | Private vulnerability reporting on; Dependabot alerts + security updates on (secret scanning + push protection already on); ruleset `Protect main` on the default branch: pull request required (0 approvals), `check` + `browser` CI required, no force pushes or deletion, no bypass. Checked through the API | Repository and supply-chain security (CIQ-107) | Nick, Claude |
