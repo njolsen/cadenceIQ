@@ -130,8 +130,9 @@ export default function WeeklyCalendar({
   }
 
 
+  // An empty day opens the Add menu (CIQ-288); a day with items opens its list.
   function handleDaySelect(dateStr) {
-    if (!items[dateStr]?.length) return
+    if (!items[dateStr]?.length) { handleDayAdd(dateStr); return }
     setDayModal({ date: dateStr, mode: 'pick', addMode: false })
   }
 
