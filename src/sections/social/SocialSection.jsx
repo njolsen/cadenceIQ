@@ -12,8 +12,10 @@ import SocialEmpty from './SocialEmpty'
 import { ArrowLeft, Users } from 'lucide-react'
 import useFriends from './useFriends'
 import useGroups from './useGroups'
-import { joinCodeFromSearch } from './groups'
-import { friendCodeFromSearch } from './friends'
+import { joinCodeFromSearch, eventsSince } from './groups'
+import useEvents from './useEvents'
+import { friendCodeFromSearch, splitFriends } from './friends'
+import PageHero from '../../components/PageHero'
 import CountBadge from '../../components/CountBadge'
 import useQuestionsWaiting from '../../hooks/useQuestionsWaiting'
 import { waitingLabel } from './deals/questions'
@@ -48,6 +50,9 @@ export default function SocialSection() {
   const groups = useGroups(userId)
   const friends = useFriends(userId)
   const waiting = useQuestionsWaiting(userId) // on My profile's tab (CIQ-295)
+  // Events from friends and groups, loaded once for the header, the feed and My profile (CIQ-270).
+  const events = useEvents(groups)
+  const [now] = useState(() => Date.now())
   // 'profile', or one of the pages that open from the feed.
   const open = where => {
     setView(VIEWS[where] ?? null)
@@ -55,6 +60,14 @@ export default function SocialSection() {
     window.scrollTo(0, 0)
   }
   const shown = view ?? tab
+  // The header's numbers; a dash until a load finishes, never a made-up number (CIQ-296).
+  const upcoming = events.data ? events.data.events.filter(e => e.startsAt >= eventsSince(now)).length : null
+  const requests = friends.status === 'ready' ? splitFriends(friends.list).incoming.length : null
+  const tiles = friends.status === 'loading' || friends.status === 'idle' ? null : [
+    { label: 'Requests', value: requests, tone: requests ? 'var(--color-medium)' : undefined },
+    { label: 'Coming up', value: upcoming },
+    { label: 'To answer', value: waiting, tone: waiting ? 'var(--color-medium)' : undefined },
+  ]
 
   // …/social?ride=<id> is one ride's page (CIQ-248), so Back returns to the feed.
   const rideId = new URLSearchParams(location.search).get('ride')
@@ -68,10 +81,9 @@ export default function SocialSection() {
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5">
         {rideId && socialAvailable(userId) ? <RidePage key={rideId} rideId={rideId} onBack={() => navigate('/social')} /> : (
         <>
-        <header className="mb-4">
-          <h1 className="text-2xl font-semibold">Social</h1>
-          <p className="text-sm mt-1" style={{ color: 'var(--color-text-muted)' }} data-testid="social-hint">{HINTS[shown]}</p>
-        </header>
+        <PageHero testId="social-hero" summaryTestId="social-hint" eyebrow="Your riding circle" title="Social"
+          summary={HINTS[shown]} tileCount={3} loading={socialAvailable(userId) && !tiles}
+          tiles={socialAvailable(userId) ? tiles : null} />
         {view ? (
           <div className="flex items-center gap-3 mb-4">
             <button type="button" className="btn-ghost text-xs inline-flex items-center gap-1 min-h-[36px]" onClick={() => setView(null)}>
@@ -95,8 +107,8 @@ export default function SocialSection() {
           : view === 'Friends' ? <FriendsTab userId={userId} friends={friends} inviteCode={friendCode} onInviteDone={() => setFriendCode(null)} />
           : view === 'Groups' ? <GroupsTab userId={userId} groups={groups} joinCode={joinCode} friends={friends} />
           : view === 'Scoreboard' ? <ScoreboardTab userId={userId} groups={groups} onOpenGroups={() => open('groups')} />
-          : tab === 'My profile' ? <ProfileTab userId={userId} groups={groups} social onOpen={open} />
-          : <FeedTab userId={userId} groups={groups} friends={friends} onOpen={open} />}
+          : tab === 'My profile' ? <ProfileTab userId={userId} groups={groups} events={events} social onOpen={open} />
+          : <FeedTab userId={userId} groups={groups} friends={friends} events={events} onOpen={open} />}
         </>
         )}
       </div>

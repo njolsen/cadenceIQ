@@ -10,10 +10,10 @@ import {
 import { tint } from '../../lib/colors'
 import { loadEstimates, estimateText, estimateHint } from '../../lib/tss'
 import CiqTooltip from './CiqTooltip'
-import KpiTile from './KpiTile'
 import EmptyChart from './EmptyChart'
 import { AXIS_STYLE, GRID_PROPS, visiblePmc, groupByWeek, tickInterval } from './analyticsCharts'
-import { pathGap, pathOn, pathPoints } from '../../lib/ctlPath'
+import { pathOn, pathPoints } from '../../lib/ctlPath'
+import { loadNow } from './analyticsTiles'
 import { addDays } from '../../lib/pmc'
 
 const dayLabel = iso => new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
@@ -43,11 +43,7 @@ export default function LoadTab({ pmc, range, ctlTarget = null, rides = [] }) {
     return { text: estimateText(counts), hint: estimateHint(counts) }
   }, [rides, pmcData])
 
-  const today       = pmcData[pmcData.length - 1]        ?? {}
-  const monthAgo    = pmcData[pmcData.length - 29]       ?? {}
-
-  const ctlChange = today.ctl != null && monthAgo.ctl != null ? today.ctl - monthAgo.ctl : null
-  const gap = today.date ? pathGap(ctlTarget, today.date, pmc[pmc.length - 1]?.ctl) : null
+  const { gap } = loadNow(pmc, range.days, ctlTarget)
 
   const lines = [
     { key: 'ctl', name: 'CTL', color: 'var(--color-blue)' },
@@ -58,17 +54,6 @@ export default function LoadTab({ pmc, range, ctlTarget = null, rides = [] }) {
 
   return (
     <div className="space-y-4">
-      <div className={`grid gap-3 ${gap ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
-        <KpiTile label="Fitness"  value={today.ctl} unit="CTL" change={ctlChange} positive={ctlChange > 0} />
-        <KpiTile label="Fatigue"  value={today.atl} unit="ATL" />
-        <KpiTile label="Form"
-          value={today.tsb != null ? (today.tsb > 0 ? `+${today.tsb}` : today.tsb) : null}
-          unit="TSB"
-          change={null}
-        />
-        {gap && <KpiTile label={`Path to ${ctlTarget.target}`} value={gap.text === 'on path' ? 'On' : `${gap.gap > 0 ? '+' : ''}${gap.gap}`} unit={gap.text === 'on path' ? 'path' : `${gap.gap > 0 ? 'above' : 'below'} path`} />}
-      </div>
-
       {/* PMC chart */}
       <div className="card p-5">
         <div className="flex items-center justify-between mb-4 flex-wrap gap-2">

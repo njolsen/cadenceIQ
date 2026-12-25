@@ -5,7 +5,6 @@ import GarminNotice from '../../components/GarminNotice'
 import WahooNotice from '../../components/WahooNotice'
 import { useProfile } from '../../context/ProfileContext'
 import { useLoad } from '../../hooks/useLoad'
-import useEvents from './useEvents'
 import { eventsSince } from './groups'
 import { loadRideFeed } from '../../services/feedApi'
 import { loadRecentRides } from '../../services/groupRideApi'
@@ -29,7 +28,7 @@ const muted = { color: 'var(--color-text-muted)' }
 // groups' answers and shared races (CIQ-194), newest first, by day. Beside it, riders to add and
 // what's coming up. groups: useGroups(), friends: useFriends(); onOpen(view) leaves for groups,
 // friends or the scoreboard.
-export default function FeedTab({ userId, groups, friends, onOpen }) {
+export default function FeedTab({ userId, groups, friends, events, onOpen }) {
   const [sharing, setSharing] = useState(false)
   const [version, setVersion] = useState(0)
 
@@ -38,7 +37,7 @@ export default function FeedTab({ userId, groups, friends, onOpen }) {
       ? <RideSharing userId={userId} groups={groups} onDone={saved => { setSharing(false); if (saved) setVersion(v => v + 1) }} />
       : <p className="text-sm" style={muted}>Loading your groups…</p>
   }
-  return <Feed key={version} userId={userId} groups={groups} friends={friends} onOpen={onOpen} onSharing={() => setSharing(true)} />
+  return <Feed key={version} userId={userId} groups={groups} friends={friends} events={events} onOpen={onOpen} onSharing={() => setSharing(true)} />
 }
 
 function Failed({ error, onRetry }) {
@@ -50,14 +49,12 @@ function Failed({ error, onRetry }) {
   )
 }
 
-function Feed({ userId, groups, friends, onOpen, onSharing }) {
+function Feed({ userId, groups, friends, events, onOpen, onSharing }) {
   const { profile } = useProfile()
   const rides = useLoad(userId, () => loadRideFeed())
   const groupKey = groups.status === 'ready' ? groups.list.map(g => g.id).join(',') : null
   const rows = useLoad(groupKey ? `${userId}:${groupKey}` : null, loadFeed, { keep: true })
   const results = useLoad(groupKey ? `results:${userId}:${groupKey}` : null, () => loadRecentRides())
-  // Events the rider can see, in their groups and from friends (CIQ-270).
-  const events = useEvents(groups)
   const deals = useDeals(userId)
   const [mine, setMine] = useState(null) // { for: the loaded rows, summary }: reactions as tapped
   const [error, setError] = useState(null)

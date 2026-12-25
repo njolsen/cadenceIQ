@@ -1,36 +1,19 @@
 import { useState, useMemo } from 'react'
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts'
 import CiqTooltip from './CiqTooltip'
-import KpiTile from './KpiTile'
 import EmptyChart from './EmptyChart'
 import { AXIS_STYLE, GRID_PROPS } from './analyticsCharts'
 import { weeklyVolume } from './weeklyVolume'
 import PowerCurve from './PowerCurve'
 
-// FTP, W/kg, hours and rides, the power curve (CIQ-201) and weekly volume.
-export default function PerformanceTab({ activities, range, profile, today }) {
+// The power curve (CIQ-201) and weekly volume; FTP, W/kg, hours and rides are in the page header.
+export default function PerformanceTab({ activities, range, weight, today }) {
   const [metric, setMetric] = useState('tss')
 
   const weeklyData = useMemo(() => weeklyVolume(activities, range.days), [activities, range.days])
 
-  const { ftp, weight } = profile
-  const wpkg = ftp && weight ? +(ftp / weight).toFixed(1) : null
-
-  const cutoff = new Date()
-  cutoff.setDate(cutoff.getDate() - range.days)
-  const periodActs = activities.filter(a => a.date && new Date(a.date + 'T12:00:00') >= cutoff)
-  const totalHours = +(periodActs.reduce((s, a) => s + (a.moving_time_s || 0) / 3600, 0)).toFixed(1)
-  const totalRides = periodActs.length
-
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-4 gap-3">
-        <KpiTile label="FTP"              value={ftp}        unit="w"   />
-        <KpiTile label="W/kg"             value={wpkg}                  />
-        <KpiTile label={`Hours, last ${range.long}`} value={totalHours} unit="h" />
-        <KpiTile label={`Rides, last ${range.long}`} value={totalRides}       />
-      </div>
-
       <PowerCurve activities={activities} range={range} today={today} weight={weight} />
 
       {/* Weekly volume */}

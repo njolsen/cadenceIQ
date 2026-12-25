@@ -3,14 +3,12 @@ import DealItem from './deals/DealItem'
 import useDeals from './deals/useDeals'
 import { shownDeals } from './deals/deals'
 import FeedEvent from './FeedEvent'
-import useEvents from './useEvents'
 
 const muted = { color: 'var(--color-text-muted)' }
 
 // What the rider has posted (CIQ-294): their events, upcoming or from the last 90 days, and every
 // deal and listing of theirs, ended and removed ones too. Posting happens in the feed.
-export default function ProfilePosts({ userId, groups }) {
-  const events = useEvents(groups)
+export default function ProfilePosts({ userId, groups, events }) {
   const deals = useDeals(userId)
   const [editing, setEditing] = useState(null)
   const [now] = useState(() => Date.now())

@@ -511,6 +511,8 @@ test.describe('signed in', () => {
     await expect(page.getByRole('article', { name: 'Airport loop' })).toHaveCount(1)
     await page.getByRole('tab', { name: 'My profile' }).click()
     await expect(page.getByText('Easy out, hard home.')).toBeVisible()
+    // The map draws only near the screen (CIQ-269), and the page header pushes it below on a phone.
+    await page.getByText('Easy out, hard home.').evaluate(el => el.scrollIntoView({ block: 'start' }))
     await expect(page.getByTestId('route-map')).toHaveAttribute('data-ready', 'true')
   })
 
@@ -1119,9 +1121,14 @@ test.describe('signed in', () => {
     await page.getByRole('tab', { name: 'Analytics', exact: true }).click()
     await expect(page.getByText('Performance management chart')).toBeVisible()
     await expect(page.locator('.recharts-wrapper').first()).toBeVisible()
+    // CIQ-296: the numbers are in the navy page header, not in tiles on the tab.
+    const hero = page.getByTestId('analytics-hero')
+    await expect(hero.getByText('Fitness (CTL)')).toBeVisible()
+    await expect(hero.getByText('Form (TSB)')).toBeVisible()
     // CIQ-201: the power curve from the rides that keep their best efforts.
     await page.getByRole('tab', { name: 'Performance' }).click()
     await expect(page.getByText('Power curve')).toBeVisible()
+    await expect(page.getByTestId('analytics-hero').getByText('260 W')).toBeVisible()
     await expect(page.getByLabel('Best 20 min')).toContainText('285')
     await expect(page.getByLabel('Best 60 min')).toContainText('240')
     // CIQ-192: the Journal is a grid of the last 90 days, the day table behind a toggle.
@@ -1248,6 +1255,9 @@ test.describe('signed in', () => {
     await page.goto('/social')
     await expect(page.getByRole('heading', { level: 1, name: 'Social' })).toBeVisible()
     await expect(page.getByTestId('social-hint')).toHaveText('Rides, events and deals from you, your groups and your friends.')
+    // CIQ-296: the navy header carries the counts.
+    await expect(page.getByTestId('social-hero').getByText('Requests')).toBeVisible()
+    await expect(page.getByTestId('social-hero').getByText('To answer')).toBeVisible()
     await expect(page.getByRole('tab')).toHaveText(['Feed', 'My profile'])
     const more = page.getByRole('navigation', { name: 'More in Social' })
     await more.getByRole('button', { name: 'Groups' }).click()
