@@ -1014,7 +1014,7 @@ test.describe('signed in', () => {
     expect(saved.at(-1).key_session).toBe(true)
     await page.getByRole('button', { name: '✕' }).first().click()
     if (isMobile) await expect(page.getByLabel('Key session', { exact: true }).first()).toBeVisible()
-    else await expect(page.getByTitle('Key session', { exact: true })).toContainText('★')
+    else await expect(page.getByTitle('Key session', { exact: true })).toContainText('Key')
     await page.screenshot({ path: `test-results/key-${test.info().project.name}.png` })
   })
 

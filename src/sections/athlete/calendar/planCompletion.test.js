@@ -12,11 +12,11 @@ describe('planCompletion', () => {
     expect(planCompletion(plan, { dayRides: [ride(68, 100)], dayWorkouts: [plan] }).level).toBe('plan') // 86%
   })
 
-  it('is partly from 55% to 85%, off plan below, and counts too much the same way', () => {
+  it('is partly from 55% to 85%, off plan below, and far too much reads as longer than plan', () => {
     expect(planCompletion(plan, { dayRides: [ride(50, 70)], dayWorkouts: [plan] }).level).toBe('some')  // 63%
     expect(planCompletion(plan, { dayRides: [ride(30, 40)], dayWorkouts: [plan] }).level).toBe('off')   // 38%
     expect(planCompletion(plan, { dayRides: [ride(110, 170)], dayWorkouts: [plan] }).level).toBe('some') // 139%: 39% over
-    expect(planCompletion(plan, { dayRides: [ride(160, 240)], dayWorkouts: [plan] }).level).toBe('off')
+    expect(planCompletion(plan, { dayRides: [ride(160, 240)], dayWorkouts: [plan] }).level).toBe('more') // far over: longer than plan, not off plan
   })
 
   it('uses time when there is no TSS', () => {

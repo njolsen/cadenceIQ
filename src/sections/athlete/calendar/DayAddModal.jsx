@@ -466,8 +466,8 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
       {/* Right-click context menu for modal items */}
       {modalContextMenu && (
         <div
-          className="fixed z-[300] rounded-xl overflow-hidden"
-          style={{ top: modalContextMenu.y, left: modalContextMenu.x, backgroundColor: 'var(--color-white)', boxShadow: '0 4px 20px rgb(var(--rgb-ink) / 0.18)', border: 'var(--border)', minWidth: 160 }}
+          className="fixed z-[300] rounded-lg overflow-hidden"
+          style={{ top: modalContextMenu.y, left: modalContextMenu.x, backgroundColor: 'var(--color-white)', border: '1px solid rgb(var(--rgb-ink) / 0.25)', minWidth: 160 }}
           onClick={e => e.stopPropagation()}
         >
           <button
@@ -479,14 +479,14 @@ export default function DayAddModal({ date, mode, onSetMode, onSave, onClose, at
               setModalContextMenu(null)
             }}
           >
-            ⎘ Copy to another day
+            <Copy size={14} strokeWidth={1.75} aria-hidden="true" /> Copy to another day
           </button>
           <button
             className="w-full text-left px-3 py-2.5 text-xs font-medium flex items-center gap-2"
             style={{ color: 'var(--color-bad-text)', borderTop: 'var(--border)' }}
             onClick={() => { onRemoveWorkout(modalContextMenu.itemId); setModalContextMenu(null) }}
           >
-            ✕ Delete
+            <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" /> Delete
           </button>
         </div>
       )}
