@@ -4,6 +4,7 @@ import { X } from 'lucide-react'
 import { MORNING_QUESTIONS, morningScore } from './morningCheckIn'
 import { scoreColor } from './readiness'
 import { CHECK_IN_ID } from './CheckIn'
+import { openCheckIn } from './checkInLine'
 
 // The three-tap morning check-in (CIQ-240): sleep, legs, energy, one tap each; the third tap
 // saves it (save({ morning })) and closes. A dialog over the page (a sheet on a phone); Esc or
@@ -39,7 +40,7 @@ export default function MorningCheckIn({ day, save, onClose }) {
   }
   const toDayCheckIn = () => {
     onClose()
-    requestAnimationFrame(() => document.getElementById(CHECK_IN_ID)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+    requestAnimationFrame(() => openCheckIn(CHECK_IN_ID))
   }
   const score = morningScore(answers)
 
