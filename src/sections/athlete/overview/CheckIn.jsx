@@ -30,7 +30,7 @@ function Choice({ label, options, value, onChange, disabled }) {
   )
 }
 
-// The check-in's element id: the body card's Tell us how you feel scrolls here (CIQ-239).
+// The folded check-in's element id: the body card's Tell us how you feel opens it (CIQ-239).
 export const CHECK_IN_ID = 'check-in'
 
 // How the rider is today (CIQ-122): stress, injury and illness, each taking readiness down
@@ -39,7 +39,7 @@ export const CHECK_IN_ID = 'check-in'
 // day: the saved day; bookedHours: dayScores().bookedHours (0 reads Nothing booked); save(patch); onOpenSchedule().
 export default function CheckIn({ day, bookedHours, readOnly, save, onOpenSchedule }) {
   return (
-    <div id={CHECK_IN_ID} className="pt-4 scroll-mt-24" style={{ borderTop: `1px solid ${soft(0.12)}` }}>
+    <div className="pt-3" style={{ borderTop: `1px solid ${soft(0.12)}` }}>
     <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
       <Choice label="Stress" options={STRESS_OPTIONS} value={day.stress ?? 'none'} onChange={v => save(levelPatch(day, 'stress', v))} disabled={readOnly} />
       <Choice label="Injury" options={INJURY_OPTIONS} value={day.injury ?? 'none'} onChange={v => save(levelPatch(day, 'injury', v))} disabled={readOnly} />

@@ -6,13 +6,13 @@ import { CHECK_IN_ID } from './CheckIn'
 import { OPEN_SETTINGS } from '../../../lib/connections'
 import TodayBar from './TodayBar'
 import FirstRun from './FirstRun'
+import { openCheckIn } from './checkInLine'
 
 const openConnections = () => window.dispatchEvent(new CustomEvent(OPEN_SETTINGS, { detail: 'connections' }))
 // Tell us how you feel: How are you today?, further down the Overview (TodayCheckIn).
-const openCheckIn = () => {
-  const el = document.getElementById(CHECK_IN_ID)
-  el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  el?.querySelector('button')?.focus({ preventScroll: true })
+const toCheckIn = () => {
+  openCheckIn(CHECK_IN_ID)
+  document.querySelector(`#${CHECK_IN_ID} button`)?.focus({ preventScroll: true })
 }
 
 // The date, the plan's block and week, the next race in pink.
@@ -46,7 +46,7 @@ function WeekHeader({ header }) {
 // check-in, instead of the cards, the stage and the today bar.
 export default function WeekOverview({ header, fitness, week, body, today, checkedIn = false, firstRun = false, onOpenCalendar, onBuildPlan, onUploadPlan, onCheckIn = null, todayActions = {}, checkIn = null, children }) {
   // Tell us how you feel: the three-tap morning check-in (CIQ-240), else the day's check-in below.
-  const tellUs = onCheckIn ?? openCheckIn
+  const tellUs = onCheckIn ?? toCheckIn
   if (firstRun) return (
     <div className="flex flex-col gap-4" data-testid="week-overview">
       <WeekHeader header={header} />

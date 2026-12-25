@@ -147,9 +147,13 @@ test.describe('signed in', () => {
     await expect(page.getByRole('button', { name: 'Previous day' })).toHaveCount(0)
     // How are you today? is part of the navy Today section, under the today bar (desktop).
     const checkIn = page.getByTestId('today-section').getByRole('region', { name: 'How you are today' })
+    // Folded until tapped, saying what's reported.
+    await expect(checkIn.getByRole('group', { name: 'Stress' })).toBeHidden()
+    await checkIn.getByText('How are you today?').click()
     await checkIn.getByRole('group', { name: 'Stress' }).getByRole('button', { name: 'Mild' }).click()
     await expect(checkIn.getByRole('group', { name: 'Stress' }).getByRole('button', { name: 'Mild' })).toHaveAttribute('aria-pressed', 'true')
     await expect(checkIn.getByRole('button', { name: /Schedule/ })).toBeVisible()
+    await expect(checkIn.locator('summary')).toContainText('Mild stress')
   })
 
   // CIQ-266: Sick offers time off; the rider sets the days, the plan adjusts, and the days can
@@ -157,6 +161,7 @@ test.describe('signed in', () => {
   test('sick: set the days off and change them', async ({ page }) => {
     await page.goto('/athlete')
     const checkIn = page.getByTestId('today-section').getByRole('region', { name: 'How you are today' })
+    await checkIn.getByText('How are you today?').click()
     await checkIn.getByRole('group', { name: 'Illness' }).getByRole('button', { name: 'Sick', exact: true }).click()
     const ask = checkIn.getByRole('group', { name: 'Sick: need time off?' })
     await expect(ask).toBeVisible()
