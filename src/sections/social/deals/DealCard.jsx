@@ -5,6 +5,7 @@ import SafeLink from '../../../components/SafeLink'
 import Avatar from '../../../components/Avatar'
 import { memberName } from '../groups'
 import DealPhotos from './DealPhotos'
+import DealQuestions from './DealQuestions'
 import ReportForm from './ReportForm'
 import { AUDIENCES, canRenew, dealLine, isExpired, ownState, percentOff, postedAgo, removedText } from './deals'
 
@@ -14,8 +15,8 @@ const money = n => `$${n.toLocaleString(undefined, { minimumFractionDigits: n % 
 // carries no referrer; the poster gets Edit, Mark sold, Renew and Delete. Add to my wishlist
 // copies it into My Garage (CIQ-276): a wishlist part, or a wishlist bike for a bike. On
 // someone else's deal, Report and Block (CIQ-277); a deal CadenceIQ removed tells its poster why
-// and offers only Delete. A listing shows its photos (CIQ-278).
-export default function DealCard({ deal, photoUrls, rider, mine, now, saved, reported, onWishlist, onReport, onBlock, onEdit, onSold, onRenew, onDelete, busy }) {
+// and offers only Delete. A listing shows its photos (CIQ-278); any deal its questions (CIQ-279).
+export default function DealCard({ deal, photoUrls, rider, mine, now, saved, reported, onWishlist, onReport, onBlock, onEdit, onSold, onRenew, onDelete, busy, userId, questions, questionRiders, onAsk, onDeleteQuestion }) {
   const [reporting, setReporting] = useState(false)
   const off = percentOff(deal)
   const expired = isExpired(deal, now)
@@ -92,6 +93,10 @@ export default function DealCard({ deal, photoUrls, rider, mine, now, saved, rep
           </>
         )}
       </div>
+      {!removed && onAsk && (
+        <DealQuestions deal={deal} questions={questions} riders={questionRiders} userId={userId} now={now}
+          onPost={onAsk} onDelete={onDeleteQuestion} />
+      )}
       {reporting && !reported && (
         <ReportForm onCancel={() => setReporting(false)}
           onSend={async (reason, note) => { await onReport(reason, note); setReporting(false) }} />

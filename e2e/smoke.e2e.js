@@ -647,6 +647,60 @@ test.describe('signed in', () => {
     for (const name of ['Edit', 'Mark sold', 'Renew', 'Report', 'Block']) await expect(mine.getByRole('button', { name })).toHaveCount(0)
   })
 
+  // CIQ-279: questions on a listing: asking (contact details refused first, with the safety
+  // note), and the seller answering the question waiting on their own listing.
+  test('Social: ask about a listing and answer as the seller', async ({ page }) => {
+    const now = Date.now()
+    const alex = '22222222-2222-4222-8222-222222222222'
+    const deal = (id, extra) => ({ id, user_id: alex, was_price: null, url: null, area: 'Boulder', note: null, audience: 'everyone', brand: null,
+      status: 'active', expires_at: new Date(now + 20 * 86400e3).toISOString(), created_at: new Date(now - 3600e3).toISOString(),
+      removed_at: null, removed_reason: null, photos: [], kind: 'listing', condition: 'good', ...extra })
+    const deals = [
+      deal('d-tarmac', { title: 'Tarmac SL7, 54 cm', item_type: 'Bike', price: '2400.00' }),
+      deal('d-mine', { user_id: ME, title: 'My old saddle', item_type: 'Saddle', price: '40.00' }),
+    ]
+    await page.route(`${SUPABASE}/rest/v1/deals**`, route => route.fulfill({ json: deals }))
+    await page.route(`${SUPABASE}/rest/v1/rpc/deal_riders`, route => route.fulfill({ json: [
+      { user_id: alex, first_name: 'Alex', last_initial: 'R', avatar_url: null }, { user_id: ME, first_name: 'Test', last_initial: 'R', avatar_url: null }] }))
+    await page.route(`${SUPABASE}/rest/v1/rpc/deal_question_riders`, route => route.fulfill({ json: [
+      { user_id: alex, first_name: 'Alex', last_initial: 'R', avatar_url: null }] }))
+    const questions = [{ id: 'q-1', deal_id: 'd-mine', user_id: alex, parent_id: null, body: 'Does it fit a 30 mm seatpost?', created_at: new Date(now - 7200e3).toISOString() }]
+    const posted = []
+    await page.route(`${SUPABASE}/rest/v1/deal_questions**`, route => {
+      const req = route.request()
+      if (req.method() !== 'POST') return route.fulfill({ json: questions })
+      const row = req.postDataJSON()
+      posted.push(row)
+      questions.push({ id: `q-${questions.length + 1}`, user_id: ME, created_at: new Date().toISOString(), ...row })
+      return route.fulfill({ status: 201, body: '' })
+    })
+    await page.goto('/social')
+
+    const tarmac = page.getByRole('article', { name: 'Tarmac SL7, 54 cm' })
+    await tarmac.getByTestId('deal-questions-toggle').click()
+    await expect(tarmac.getByTestId('deal-safety')).toHaveText(/meet somewhere public/)
+    const ask = tarmac.getByLabel('Ask a question')
+    await ask.fill('Can I test ride it? Text me on 555 123 4567')
+    await tarmac.getByRole('button', { name: 'Ask', exact: true }).click()
+    await expect(tarmac.getByRole('alert')).toHaveText(/phone numbers/)
+    expect(posted).toEqual([])
+    await ask.fill('Can I test ride it this weekend?')
+    await tarmac.getByRole('button', { name: 'Ask', exact: true }).click()
+    await expect(tarmac.getByTestId('deal-question')).toHaveText(/You.*Can I test ride it this weekend\?/)
+    expect(posted).toEqual([{ deal_id: 'd-tarmac', body: 'Can I test ride it this weekend?', parent_id: null }])
+
+    const mine = page.getByRole('article', { name: 'My old saddle' })
+    const toggle = mine.getByTestId('deal-questions-toggle')
+    await expect(toggle).toHaveText('1 question · 1 to answer')
+    await toggle.click()
+    await expect(mine.getByTestId('deal-question')).toHaveText(/Alex R\..*30 mm seatpost/)
+    await expect(mine.getByLabel('Ask a question')).toHaveCount(0)
+    await mine.getByLabel('Answer').fill('Yes, it has standard rails.')
+    await mine.getByRole('button', { name: 'Send' }).click()
+    await expect(toggle).toHaveText('1 question')
+    expect(posted[1]).toEqual({ deal_id: 'd-mine', body: 'Yes, it has standard rails.', parent_id: 'q-1' })
+  })
+
   test('Social: sell my own with photos, view them, delete it', async ({ page }) => {
     const now = Date.now()
     const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64')
