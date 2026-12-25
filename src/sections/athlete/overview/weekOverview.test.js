@@ -36,7 +36,7 @@ describe('fitnessSummary', () => {
   it('says rising when fitness climbs over the week', () => {
     const f = fitnessSummary({ rides: ridesEvery(60, 80), day: DAY })
     expect(f.state).toBe('ok')
-    expect(f.answer).toBe('Yes, rising')
+    expect(f.answer).toBe('Rising')
     expect(f.points).toHaveLength(9)
     expect(f.points.at(-1).date).toBe(DAY)
     expect(f.sub).toMatch(/^Fitness \d+ · \+[\d.]+ this week$/)
@@ -90,6 +90,10 @@ describe('weekType', () => {
     expect(weekType(block[2], { block, prev: block[1] })).toBe('Peak volume')
     expect(weekType(block[1], { block, prev: block[0] })).toBe('Building')
   })
+  it('calls weeks that tie for biggest building, not peak', () => {
+    const level = [wk('2026-12-07', { tss: 450 }), wk('2026-12-14', { tss: 450 })]
+    expect(weekType(level[1], { block: level, prev: level[0] })).toBe('Building')
+  })
   it('reads recovery, taper and race weeks', () => {
     expect(weekType(wk('2026-12-28', { tss: 300 }), { block, prev: block[2] })).toBe('Recovery')
     expect(weekType(wk('2026-12-28', { easeOff: true }))).toBe('Recovery')
@@ -130,7 +134,11 @@ describe('weekSummary', () => {
   it('answers with the week type, its hours and key days', () => {
     expect(w.state).toBe('ok')
     expect(w.answer).toBe('Peak volume')
-    expect(w.sub).toBe('5h 30m · 1 key day') // 1h 30m ridden Monday + 2h 30m + 1h 30m planned
+    expect(w.sub).toBe('1h 30m of 5h 30m done · 1 key day') // 1h 30m ridden Monday + 2h 30m + 1h 30m planned
+  })
+  it('says what is ridden when the week has no sessions yet', () => {
+    const bare = weekSummary({ strip: { ...strip, planned: false }, seasonWeeks, rides })
+    expect(bare.sub).toBe('1h 30m ridden so far')
   })
   it('draws the block: done weeks, this week, and the recovery week ahead', () => {
     expect(w.hours.map(b => b.label)).toEqual(['W1', 'W2', 'W3', 'R'])
@@ -143,7 +151,10 @@ describe('weekSummary', () => {
     expect(w.details[0]).toBe('Endurance, lots of Z2 · week 3 of 3 of Base.')
     expect(w.details).toContain('Tue: 30/15s (2h 30m), VO2 work: raises your ceiling')
     expect(w.details).toContain('Lighter: Thu, Fri, Sat, Sun')
-    expect(w.details.at(-1)).toBe('Next week: Recovery')
+  })
+  it('lists the weeks coming up, with their type and hours', () => {
+    expect(w.upcoming).toEqual([{ label: 'Next week', type: 'Recovery', hours: expect.any(Number) }])
+    expect(w.details.join(' ')).not.toContain('Next week')
   })
   it('asks for a plan without one, with the last 6 weeks ridden', () => {
     const none = weekSummary({ strip: { ...strip, planned: false }, rides })
@@ -156,6 +167,9 @@ describe('weekSummary', () => {
     const p = weekSummary({ strip, rides, workouts })
     expect(p.answer).toBe('Your planned week')
     expect(p.hours).toHaveLength(6)
+    expect(p.upcoming).toEqual([])
+    const later = weekSummary({ strip, rides, workouts: { ...workouts, '2027-01-06': [{ type: 'bike', totalMin: 90 }] } })
+    expect(later.upcoming).toEqual([{ label: 'Jan 4', type: 'Planned', hours: 1.5 }])
   })
 })
 
@@ -173,7 +187,7 @@ describe('bodySummary', () => {
   })
   it('absorbs it when HRV stays in the band', () => {
     const b = bodySummary({ recoveries: recoveries(30), day: DAY })
-    expect(b.answer).toBe('Absorbing it')
+    expect(b.answer).toBe('Well recovered')
     expect(b.points).toHaveLength(7)
     expect(b.band[0]).toBeLessThan(b.band[1])
   })
@@ -181,15 +195,15 @@ describe('bodySummary', () => {
     const r = recoveries(30)
     for (let i = 1; i <= 2; i++) Object.assign(r[addDays(DAY, -i)], { hrv: 40, sleep: 6 })
     const b = bodySummary({ recoveries: r, today: { hrv: 61, sleep: 6, rhr: 50 }, day: DAY })
-    expect(b.answer).toBe('Holding up')
+    expect(b.answer).toBe('Some fatigue')
     expect(b.sub).toBe('Sleep is running short')
     expect(b.points.at(-1)).toEqual({ date: DAY, hrv: 61 })
   })
-  it('names HRV first when it makes it Struggling, with a line per signal', () => {
+  it('names HRV first when it makes it Needs recovery, with a line per signal', () => {
     const r = recoveries(30)
     for (let i = 1; i <= 3; i++) Object.assign(r[addDays(DAY, -i)], { hrv: 40, sleep: 6, rhr: 58 })
     const b = bodySummary({ recoveries: r, day: DAY })
-    expect(b).toMatchObject({ answer: 'Struggling', sub: 'HRV under your normal on 3 of 7 days' })
+    expect(b).toMatchObject({ answer: 'Needs recovery', sub: 'HRV under your normal on 3 of 7 days' })
     expect(b.details).toHaveLength(3)
     expect(b.details[0]).toMatch(/^HRV \d+ ms this week, normal/)
     expect(b.details[1]).toMatch(/^Resting heart rate \d+ bpm, usually/)
@@ -235,7 +249,7 @@ describe('body card without a wearable (CIQ-239)', () => {
   })
   it('answers from the check-ins and names the latest heavy one', () => {
     const b = bodySummary({ recoveries: {}, day: DAY, checkIns: [ck(addDays(DAY, -3), { stress: 'mild' }), ck(addDays(DAY, -1), { illness: 'mild' })] })
-    expect(b).toMatchObject({ state: 'checkin', answer: 'Holding up', sub: 'A head cold on Mon' })
+    expect(b).toMatchObject({ state: 'checkin', answer: 'Some fatigue', sub: 'A head cold on Mon' })
     expect(b.checks).toHaveLength(7)
     expect(b.checks.at(-2).level).toBe(2)
     expect(b.checks.at(-1).level).toBe(null)
@@ -243,10 +257,10 @@ describe('body card without a wearable (CIQ-239)', () => {
     expect(b.details.at(-1)).toMatch(/A wearable adds HRV/)
   })
   it('struggles when something stops training in the last 3 days or with 3 heavy days', () => {
-    expect(checkInSummary({ day: DAY, checkIns: [ck(DAY, { illness: 'sick' })] })).toMatchObject({ answer: 'Struggling', sub: 'You are sick today' })
+    expect(checkInSummary({ day: DAY, checkIns: [ck(DAY, { illness: 'sick' })] })).toMatchObject({ answer: 'Needs recovery', sub: 'You are sick today' })
     const heavy = [1, 3, 5].map(n => ck(addDays(DAY, -n), { stress: 'moderate' }))
-    expect(checkInSummary({ day: DAY, checkIns: heavy }).answer).toBe('Struggling')
-    expect(checkInSummary({ day: DAY, checkIns: [ck(addDays(DAY, -4), { stress: 'mild' })] }).answer).toBe('Absorbing it')
+    expect(checkInSummary({ day: DAY, checkIns: heavy }).answer).toBe('Needs recovery')
+    expect(checkInSummary({ day: DAY, checkIns: [ck(addDays(DAY, -4), { stress: 'mild' })] }).answer).toBe('Well recovered')
   })
   it('reads the wearable first when there is one', () => {
     const b = bodySummary({ recoveries: {}, today: { hrv: 60, sleep: 7, rhr: 50 }, day: DAY, checkIns: [ck(DAY, { illness: 'sick' })] })
@@ -255,14 +269,14 @@ describe('body card without a wearable (CIQ-239)', () => {
   it('reads the morning check-in (CIQ-240)', () => {
     const am = (date, sleep, legs, energy) => ck(date, { morning: { sleep, legs, energy } })
     const good = bodySummary({ recoveries: {}, day: DAY, checkIns: [am(DAY, 'good', 'fresh', 'ok')] })
-    expect(good).toMatchObject({ state: 'checkin', answer: 'Absorbing it', sub: 'You felt good this morning' })
+    expect(good).toMatchObject({ state: 'checkin', answer: 'Well recovered', sub: 'You felt good this morning' })
     expect(good.checks.at(-1).level).toBe(0)
     expect(good.details[0]).toBe('Mornings: Tue 88')
     const low = checkInSummary({ day: DAY, checkIns: [am(addDays(DAY, -1), 'poor', 'heavy', 'low')] })
-    expect(low).toMatchObject({ answer: 'Holding up', sub: 'Poor sleep, heavy legs and low energy on Mon' })
+    expect(low).toMatchObject({ answer: 'Some fatigue', sub: 'Poor sleep, heavy legs and low energy on Mon' })
     const sick = checkInSummary({ day: DAY, checkIns: [{ ...am(DAY, 'ok', 'heavy', 'ok'), illness: 'mild' }] })
     expect(sick.sub).toBe('A head cold today')
     const greens = [1, 2, 3].map(n => am(addDays(DAY, -n), 'ok', 'normal', 'ok'))
-    expect(checkInSummary({ day: DAY, checkIns: greens }).answer).toBe('Absorbing it')
+    expect(checkInSummary({ day: DAY, checkIns: greens }).answer).toBe('Well recovered')
   })
 })
