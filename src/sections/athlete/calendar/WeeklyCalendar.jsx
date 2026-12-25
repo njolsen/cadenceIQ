@@ -88,7 +88,7 @@ export default function WeeklyCalendar({
 
     // Open on today's week.
     const todayRow = todayRowRef.current
-    if (todayRow) scroller.scrollTop = getRelativeTop(todayRow) - 8
+    if (todayRow) scroller.scrollTop = getRelativeTop(todayRow) // today's week fully in view, no sliver of the one before (CIQ-290)
     const openTop = scroller.scrollTop
 
     // Header shows the month whose divider most recently passed the top band of the scroller.
@@ -157,20 +157,18 @@ export default function WeeklyCalendar({
       <div className="shrink-0">
 
         {/* Yesterday → Today recommendation */}
-        <div className="px-4 py-2.5" style={{ borderBottom: 'var(--border)' }}>
-          <TodayRecommendation
-            today={today}
-            whoopLive={whoopLive}
-            activityByDate={activityByDate}
-            userWorkouts={items}
-            seasonData={seasonData}
-            seasonWeeks={seasonWeeks}
-            trainingPlan={trainingPlan}
-            recoveryHistory={recoveryHistory}
-            todayDate={todayDate}
-            timeOff={timeOffNotes[todayDate] ?? null}
-          />
-        </div>
+        <TodayRecommendation
+          today={today}
+          whoopLive={whoopLive}
+          activityByDate={activityByDate}
+          userWorkouts={items}
+          seasonData={seasonData}
+          seasonWeeks={seasonWeeks}
+          trainingPlan={trainingPlan}
+          recoveryHistory={recoveryHistory}
+          todayDate={todayDate}
+          timeOff={timeOffNotes[todayDate] ?? null}
+        />
 
         {/* Month nav — centered; .fit upload on the right (its own row on a phone) */}
         <div className="relative flex flex-wrap items-center justify-center gap-2 py-1.5" style={{ borderBottom: 'var(--border)' }}>

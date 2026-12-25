@@ -914,6 +914,17 @@ test.describe('signed in', () => {
     await expect(page.getByTestId('item-copy')).toBeVisible()
   })
 
+  // CIQ-290: with no rides and nothing planned the calendar's Today strip doesn't guess.
+  test('Calendar: no Today strip when there is nothing to say', async ({ page }) => {
+    await page.route(`${SUPABASE}/rest/v1/activities**`, route => route.request().method() === 'GET' ? route.fulfill({ json: [] }) : route.fallback())
+    await page.route(`${SUPABASE}/rest/v1/workouts**`, route => route.request().method() === 'GET' ? route.fulfill({ json: [] }) : route.fallback())
+    await page.goto('/athlete')
+    await page.getByRole('tab', { name: /^(Training & Racing )?Calendar$/ }).click()
+    await expect(page.getByTestId('day-add').first()).toBeVisible()
+    await expect(page.getByText('Yesterday', { exact: true })).toHaveCount(0)
+    await expect(page.getByText('Long ride')).toHaveCount(0)
+  })
+
   // CIQ-289: on a phone the calendar lists each day in full, with the week's totals.
   test('Calendar: a phone lists the days in full', async ({ page, isMobile }) => {
     test.skip(!isMobile, 'phone layout')
