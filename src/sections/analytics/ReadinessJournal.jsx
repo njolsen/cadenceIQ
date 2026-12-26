@@ -3,6 +3,8 @@ import { useLoad } from '../../hooks/useLoad'
 import { loadDays } from '../../services/scheduleApi'
 import { loadRecoveryDays } from '../../services/recoveryApi'
 import { addDays } from '../../lib/pmc'
+import EmptyState from '../../components/EmptyState'
+import { CalendarDrawing } from '../../components/EmptyDrawings'
 import WeeklyReview from './WeeklyReview.jsx'
 import JournalGrid from './JournalGrid.jsx'
 import JournalTable from './JournalTable'
@@ -59,9 +61,9 @@ export default function ReadinessJournal({ userId, activities, today, timeOffPla
       </div>
 
       {rows.length === 0 ? (
-        <div className="card px-5 py-8 text-center text-sm" style={{ color: 'var(--color-text-muted)' }}>
-          Nothing in the last {JOURNAL_DAYS} days yet. The Overview scores each morning, and the day shows up here next to your rides.
-        </div>
+        <EmptyState drawing={<CalendarDrawing />} title="Nothing in the journal yet" testId="journal-empty" minHeight={260}>
+          The last {JOURNAL_DAYS} days are empty. The Overview scores each morning, and the day shows up here next to your rides.
+        </EmptyState>
       ) : (
         <div>
           <button onClick={() => setShowAll(v => !v)} aria-expanded={showAll}

@@ -9,6 +9,8 @@ import {
 import CiqTooltip from './CiqTooltip'
 import KpiTile from './KpiTile'
 import EmptyChart from './EmptyChart'
+import EmptyState from '../../components/EmptyState'
+import { PulseDrawing } from '../../components/EmptyDrawings'
 import { AXIS_STYLE, GRID_PROPS, tickInterval } from './analyticsCharts'
 import { healthSummary, sourcesText } from '../../lib/healthDays'
 import { addDays } from '../../lib/pmc'
@@ -39,16 +41,15 @@ export default function HealthTab({ days, range, today, onRetry }) {
   }
   if (days.length === 0) {
     return (
-      <div className="card p-8 text-center space-y-2">
-        <p className="text-sm font-semibold">No health data saved yet</p>
-        <p className="text-xs" style={muted}>
-          Optional: with a wearable (Whoop or Apple Watch today; Oura and Fitbit are coming) you'd see recovery, HRV, sleep and calories here. Everything else works without one.
-          A newly connected Whoop fills in its last 180 days.
-        </p>
-        <button onClick={() => window.dispatchEvent(new CustomEvent(OPEN_SETTINGS, { detail: 'connections' }))} className="btn-ghost">
-          Open connections
-        </button>
-      </div>
+      <EmptyState drawing={<PulseDrawing />} title="No health data saved yet" testId="health-empty"
+        actions={(
+          <button onClick={() => window.dispatchEvent(new CustomEvent(OPEN_SETTINGS, { detail: 'connections' }))} className="btn-primary text-[13px] px-4 py-2">
+            Open connections
+          </button>
+        )}>
+        Optional: with a wearable (Whoop, Oura, Apple Watch or a Garmin watch) you&apos;d see recovery, HRV, sleep and calories here.
+        Everything else works without one.
+      </EmptyState>
     )
   }
 
