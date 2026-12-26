@@ -3,7 +3,7 @@
 import { addDays } from '../../../lib/pmc'
 import { plannedTss } from '../../../lib/tss'
 import { workoutSegments } from './workout-builder/workoutMath'
-import { ridesFor } from './planCompletion'
+import { ridesFor } from './planCompletion.js'
 
 const daysBetween = (a, b) => Math.round((new Date(`${b}T12:00:00`) - new Date(`${a}T12:00:00`)) / 864e5)
 

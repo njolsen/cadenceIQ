@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { cleanMorning, morningScore, morningLow, morningScores, MORNING_SCORE } from './morningCheckIn'
+import { cleanMorning, morningScore, morningLow, morningScores, MORNING_SCORE } from './morningCheckIn.js'
 
 describe('morning check-in (CIQ-240)', () => {
   it('needs all three answers', () => {

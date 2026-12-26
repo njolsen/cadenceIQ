@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
-import { MORNING_QUESTIONS, morningScore } from './morningCheckIn'
+import { MORNING_QUESTIONS, morningScore } from './morningCheckIn.js'
 import { scoreColor } from './readiness'
 import { CHECK_IN_ID } from './CheckIn'
 import { openCheckIn } from './checkInLine'

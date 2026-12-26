@@ -12,8 +12,8 @@ import RideFitDownload from './RideFitDownload'
 import RideSteps from './RideSteps'
 import WorkoutShape from './overview/WorkoutShape'
 import { plannedWorkout, minutesText } from './overview/todayPlan'
-import PlanCompletion from './calendar/PlanCompletion'
-import { completionText } from './calendar/planCompletion'
+import PlanCompletion from './calendar/PlanCompletion.jsx'
+import { completionText } from './calendar/planCompletion.js'
 
 function StatRow({ label, value, unit }) {
   if (value == null || value === 0 || value === '') return null

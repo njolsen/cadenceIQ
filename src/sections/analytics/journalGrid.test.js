@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { cellState, journalGrid, journalHeadline } from './journalGrid'
+import { cellState, journalGrid, journalHeadline } from './journalGrid.js'
 
 const row = (date, adherence, kind = 'endurance') => ({ date, adherence, actual: { kind } })
 

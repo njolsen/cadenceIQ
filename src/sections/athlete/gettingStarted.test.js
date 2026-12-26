@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { gettingStartedSteps, showGettingStarted, skipStep, hideGettingStarted } from './gettingStarted'
+import { gettingStartedSteps, showGettingStarted, skipStep, hideGettingStarted } from './gettingStarted.js'
 
 const fresh = { ftp: null, strava: { connected: false, configured: true }, whoop: { connected: false, configured: true }, season: null, races: [], bikes: 0 }
 const view = steps => steps.map(s => `${s.key}:${s.done ? 'done' : s.skipped ? 'skipped' : s.checking ? 'checking' : 'todo'}`)

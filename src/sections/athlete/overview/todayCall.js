@@ -12,7 +12,7 @@
 // (offer the harder one, unless todayOptions() blocks it); else 'normal' (say nothing).
 
 import { SCORE_MEDIUM, injuryLevel } from './readiness'
-import { morningScore } from './morningCheckIn'
+import { morningScore } from './morningCheckIn.js'
 import { minutesText as minutes } from './todayPlan'
 import { coachCall } from './todayOptions'
 

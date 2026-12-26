@@ -13,7 +13,7 @@ import { BIKE_TYPES, EQUIPMENT_TYPES, defaultComponents, EXAMPLE_GARAGE, gearRid
 import AddBikeModal from './AddBikeModal'
 import BikeCard from './BikeCard'
 import PartsAndBuilds from './PartsAndBuilds'
-import UpgradeGains from './UpgradeGains'
+import UpgradeGains from './UpgradeGains.jsx'
 import LocalBikeShops from './LocalBikeShops'
 import DIYMaintenance from './DIYMaintenance'
 import GarageSection, { AddButton } from './GarageSection'

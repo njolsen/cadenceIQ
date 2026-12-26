@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { phaseKey, planSeason } from './planSeason'
-import { plannedLoad } from './raceForecast'
+import { plannedLoad } from './raceForecast.js'
 
 const PLAN = {
   id: 'p1', name: 'Unbound', startDate: '2026-12-14', weeksCount: 5, goalRaceId: 'r1',

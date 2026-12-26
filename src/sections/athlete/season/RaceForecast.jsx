@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { forecastText } from './raceForecast'
+import { forecastText } from './raceForecast.js'
 import Locked from '../../../components/Locked'
 import { useFeature } from '../../../hooks/useTier'
 

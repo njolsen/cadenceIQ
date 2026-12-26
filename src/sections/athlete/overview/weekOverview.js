@@ -5,7 +5,7 @@
 // one step that fills it (state 'none' / 'baseline'), never a blank chart.
 // The card stories (CIQ-235 to CIQ-241) refine the rules behind each answer.
 
-import { morningScore, morningLow } from './morningCheckIn'
+import { morningScore, morningLow } from './morningCheckIn.js'
 import { SCORE_GOOD, SCORE_MEDIUM } from './readiness'
 import { addDays, pmcSeries } from '../../../lib/pmc'
 import { loadEstimates, estimateText, estimateHint } from '../../../lib/tss'

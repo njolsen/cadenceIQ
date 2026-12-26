@@ -6,7 +6,7 @@ import { RACE_EVENT_TYPES, RACE_PRIORITIES, daysUntil } from '../../../lib/races
 import { BIKEREG_REGIONS, bikeRegTypeOptions, filterBikeRegEvents } from '../../../services/bikeregApi'
 import SeasonPlanTab from './SeasonPlanTab'
 import TrainingPlanTab from './TrainingPlanTab'
-import RaceForecast from './RaceForecast'
+import RaceForecast from './RaceForecast.jsx'
 import PastSeasons from './PastSeasons'
 
 // initialTab: 'my_races' | 'find_races' | 'plan'. usual: the rider's usual week (TSS) for the

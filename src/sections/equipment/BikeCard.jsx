@@ -6,7 +6,7 @@ import { distanceUnit, distanceToDisplay, distanceFromDisplay, formatDistance } 
 import { todayIso } from '../../lib/dates'
 import { BIKE_TYPES, GROUPSET_BRANDS, GROUPSET_GROUPS, GROUPSET_ACTUATION, STATUS, isAgeBased, computeOwned, mostWorn, partStatuses } from './garageData'
 import ComponentRow from './ComponentRow'
-import BikeDiagram from './BikeDiagram'
+import BikeDiagram from './BikeDiagram.jsx'
 import BikeFitPanel from './BikeFitPanel'
 import BikeThumb from './BikeThumb'
 import BikePhotoPanel from './BikePhotoPanel'

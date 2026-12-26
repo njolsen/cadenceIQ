@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { diagramSpots, DRAWING } from './bikeDiagram'
+import { diagramSpots, DRAWING } from './bikeDiagram.js'
 
 const at = (names) => diagramSpots(names.map((name, i) => ({ id: String(i), name })))
 

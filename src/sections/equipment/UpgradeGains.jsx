@@ -8,7 +8,7 @@ import UpgradeTestRuns from './UpgradeTestRuns'
 import UpgradeTestResult from './UpgradeTestResult'
 import Locked from '../../components/Locked'
 import { useFeature } from '../../hooks/useTier'
-import { equipmentChanges } from './upgradeGains'
+import { equipmentChanges } from './upgradeGains.js'
 import { PACING, COURSE_KINDS, runCandidates, testResult } from './upgradeTest'
 
 const muted = { color: 'var(--color-text-muted)' }

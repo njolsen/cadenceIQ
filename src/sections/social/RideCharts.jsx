@@ -1,4 +1,4 @@
-import { chartPaths, indexAt } from './rideCharts'
+import { chartPaths, indexAt } from './rideCharts.js'
 
 const W = 1000
 const H = 100

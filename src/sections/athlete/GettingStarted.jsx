@@ -7,7 +7,7 @@ import { loadGarage } from '../../services/garageApi'
 import { getGarminStatus } from '../../services/garminApi'
 import { OPEN_PROFILE } from '../../components/layout/ProfileModal'
 import { OPEN_SETTINGS } from '../../lib/connections'
-import { gettingStartedSteps, showGettingStarted, skipStep, hideGettingStarted } from './gettingStarted'
+import { gettingStartedSteps, showGettingStarted, skipStep, hideGettingStarted } from './gettingStarted.js'
 
 // "Getting started" on the Athlete page (CIQ-30): FTP, your apps, season and a bike, each with
 // its button and Skip, ticked from the rider's own data. Connect your apps opens Settings →

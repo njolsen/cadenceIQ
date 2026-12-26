@@ -1,6 +1,6 @@
 import SportIcon from './SportIcon'
-import PlanCompletion from './PlanCompletion'
-import { COMPLETION_TONE, COMPLETION_LABEL } from './planCompletion'
+import PlanCompletion from './PlanCompletion.jsx'
+import { COMPLETION_TONE, COMPLETION_LABEL } from './planCompletion.js'
 import { formatTss } from '../../../lib/tss'
 import { garminLabel, fromGarmin } from '../../../lib/garmin'
 

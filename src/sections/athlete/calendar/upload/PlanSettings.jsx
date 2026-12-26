@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { PLAN_DAYS } from '../../../../lib/planFormat'
-import { cleanPhases, cleanTarget, dayList, defaultRestDays, offBikeCounts, restClearedCount, rideDays, shortDay, startForRace, weekOfDate } from './planSettings'
+import { cleanPhases, cleanTarget, dayList, defaultRestDays, offBikeCounts, restClearedCount, rideDays, shortDay, startForRace, weekOfDate } from './planSettings.js'
 import { addDays, mondayOf } from './planRead'
 
 const muted = { color: 'var(--color-text-muted)' }

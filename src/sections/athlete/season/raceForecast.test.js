@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { addDays } from '../../../lib/pmc'
-import { plannedLoad, raceForecasts, forecastText, forecastLine, forecastOff, FORM_BANDS } from './raceForecast'
+import { plannedLoad, raceForecasts, forecastText, forecastLine, forecastOff, FORM_BANDS } from './raceForecast.js'
 
 const DAY = '2027-03-01' // a Monday
 // 120 days of 60 TSS before DAY: fitness ~57, fatigue ~60.

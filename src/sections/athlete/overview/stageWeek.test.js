@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { zoneOf, plannedZone, riddenZone, stageWeek, stageDetails, MAIN_ZONE_MIN, TSS_LINE, REST_LABEL } from './stageWeek'
+import { zoneOf, plannedZone, riddenZone, stageWeek, stageDetails, MAIN_ZONE_MIN, TSS_LINE, REST_LABEL } from './stageWeek.js'
 import { addDays } from '../../../lib/pmc'
 
 const steady = (min, pct) => ({ type: 'steady', durationMin: min, ftpPct: pct })

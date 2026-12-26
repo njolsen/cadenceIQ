@@ -12,7 +12,7 @@ import { stepLoad, pmcSeries, addDays } from '../../../lib/pmc'
 import { plannedWorkout, minutesText } from './todayPlan'
 import { SCORE_MEDIUM, bodyLimit } from './readiness'
 import { biggerPlan, trimmedPlan, asWorkout } from './planVariants'
-import { forecastOff } from '../season/raceForecast'
+import { forecastOff } from '../season/raceForecast.js'
 
 // Choice keys saved in schedule_days.choice.option. 'conservative' / 'balanced' / 'ambitious'
 // are picks saved before CIQ-83; they still read as the closest new name.

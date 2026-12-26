@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { planCompletion, ridesFor, completionText, dayPlan } from './planCompletion'
+import { planCompletion, ridesFor, completionText, dayPlan } from './planCompletion.js'
 
 const plan = { id: 'w1', type: 'bike', name: '2hr Endurance', tss: 79, blocks: [{ type: 'recovery', durationMin: 120, ftpPct: 65 }] }
 const ride = (tss, mins, extra = {}) => ({ sport: 'cycling', est_tss: tss, moving_time_s: mins * 60, ...extra })

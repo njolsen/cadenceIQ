@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { weekReview, defaultWeek, canReview, weekLabel } from './weeklyReview'
+import { weekReview, defaultWeek, canReview, weekLabel } from './weeklyReview.js'
 import { buildJournal } from './journal'
 
 const ride = (date, tss, extra = {}) => ({ date, moving_time_s: 3600, est_tss: tss, tss_estimated: false, intensity_factor: 0.7, ...extra })
