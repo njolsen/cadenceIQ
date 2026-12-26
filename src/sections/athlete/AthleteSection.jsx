@@ -29,6 +29,7 @@ import { GO_OVERVIEW } from '../../lib/nav'
 import { FREE_RIDE, startRide } from '../../lib/ride/ride'
 import { Bike } from 'lucide-react'
 import CoachPanel from './coach/CoachPanel'
+import { APP_LAYOUT } from '../../lib/native'
 import GettingStarted from './GettingStarted.jsx'
 import { useCalendars } from './useCalendars'
 import { useTimeOff } from './useTimeOff'
@@ -41,6 +42,9 @@ import { raceForecasts } from './season/raceForecast.js'
 const TABS = ['Overview', 'Training & Racing Calendar', 'Analytics']
 // The tabs the first-sign-in tour points at (CIQ-191, lib/tour.js).
 const TOUR_TARGET = { 'Training & Racing Calendar': 'tab-calendar', Analytics: 'tab-analytics' }
+
+// The page's padding; tighter in the iPhone app (CIQ-306).
+const PAGE_PAD = APP_LAYOUT ? 'px-3 pt-3' : 'px-6 pt-4'
 
 export default function AthleteSection() {
   const { profile, updateProfile } = useProfile()
@@ -365,7 +369,7 @@ export default function AthleteSection() {
   // The page top is one row on every tab (tabs, the rider's race categories, Free ride (CIQ-228, on the calendar tab), Ask the coach), in the
   // same place, so switching tabs never moves the tabs (CIQ-121); the calendar starts high (CIQ-101).
   const pageTop = (
-    <div className="flex items-end justify-between gap-2 sm:gap-4 mb-4" style={{ borderBottom: 'var(--border)' }}>
+    <div className={`flex items-end justify-between gap-2 sm:gap-4 ${APP_LAYOUT ? 'mb-3' : 'mb-4'}`} style={{ borderBottom: 'var(--border)' }}>
       <div className="flex items-center gap-4 sm:gap-6 min-w-0 overflow-x-auto" role="tablist">{tabButtons}</div>
       <div className="pb-1.5 shrink-0 flex items-center gap-2 sm:gap-3">
         <RaceCategoryBadges categories={profile.raceCategories} className="hidden md:flex" />
@@ -388,7 +392,7 @@ export default function AthleteSection() {
 
   if (activeTab === 'Analytics') {
     return (
-      <div className="max-w-6xl w-full mx-auto px-6 pt-4">
+      <div className={`max-w-6xl w-full mx-auto ${PAGE_PAD}`}>
         {pageTop}
         <AnalyticsSection key={analyticsTab} embedded initialTab={analyticsTab} timeOffPlan={timeOff.plan} ctlTarget={trainingPlan?.ctlTarget ?? null} />
       </div>
@@ -399,7 +403,7 @@ export default function AthleteSection() {
     return (
       <div className="sm:h-full flex flex-col sm:overflow-hidden">
         {/* Static: header + tabs + season arc — constrained width (on a phone the page scrolls past them) */}
-        <div className="shrink-0 max-w-6xl w-full mx-auto px-6 pt-4">
+        <div className={`shrink-0 max-w-6xl w-full mx-auto ${PAGE_PAD}`}>
           {pageTop}
           {seasonBanner}
           {ridesStatus !== 'ready' && (
@@ -413,7 +417,7 @@ export default function AthleteSection() {
             onPlanGuide={() => setShowPlanGuide(true)} />
         </div>
         {/* Calendar fills the remaining height, full width; on a phone it's one screen tall below the nav */}
-        <div className="h-[calc(100dvh-56px)] shrink-0 sm:h-auto sm:flex-1 sm:shrink overflow-hidden px-4 pb-4">
+        <div className={`${APP_LAYOUT ? 'h-[calc(100dvh-56px-64px)]' : 'h-[calc(100dvh-56px)]'} shrink-0 sm:h-auto sm:flex-1 sm:shrink overflow-hidden ${APP_LAYOUT ? 'px-2 pb-2' : 'px-4 pb-4'}`}>
           <WeeklyCalendar
             todayDate={todayDate}
             seasonData={seasonData}
@@ -465,7 +469,7 @@ export default function AthleteSection() {
   }
 
   return (
-    <div className="max-w-6xl w-full mx-auto px-6 pt-4 pb-6">
+    <div className={`max-w-6xl w-full mx-auto ${PAGE_PAD} pb-6`}>
       {pageTop}
       {seasonBanner}
       {calendars.connectError && (

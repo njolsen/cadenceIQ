@@ -4,17 +4,17 @@ import { ChevronDown } from 'lucide-react'
 // One Overview v3 card (CIQ-234): a title, a short answer, one picture and a Details
 // dropdown that starts closed. actions: [{ label, onClick }],
 // an empty state's next steps (the first a blue button, the others outlined, CIQ-301); details: [string], shown only when there are any;
-// extra: more shown under the picture; tour: the first-sign-in tour's target name (lib/tour.js).
-export default function OverviewCard({ title, answer, sub, picture = null, extra = null, details = [], actions = [], testId, tour, className = '' }) {
+// extra: more shown under the picture; compact: the iPhone app's tighter card (CIQ-306); tour: the first-sign-in tour's target name (lib/tour.js).
+export default function OverviewCard({ title, answer, sub, picture = null, extra = null, details = [], actions = [], testId, tour, className = '', compact = false }) {
   const id = useId()
   const muted = 'var(--color-text-muted)'
   const link = 'var(--color-blue-text)'
   return (
-    <section aria-labelledby={id} data-testid={testId} data-tour={tour} className={`card px-5 pt-4 pb-2 flex flex-col ${className}`}>
+    <section aria-labelledby={id} data-testid={testId} data-tour={tour} className={`card ${compact ? 'px-4 pt-3 pb-1 min-w-0' : 'px-5 pt-4 pb-2'} flex flex-col ${className}`}>
       <h3 id={id} className="text-[13px] font-semibold" style={{ color: muted }}>{title}</h3>
-      <p className="text-[26px] font-bold leading-tight tracking-tight mt-1">{answer}</p>
+      <p className={`${compact ? 'text-[20px]' : 'text-[26px]'} font-bold leading-tight tracking-tight mt-1`}>{answer}</p>
       {sub && <p className="text-[13px] mt-0.5" style={{ color: muted }}>{sub}</p>}
-      {picture && <div className="mt-3">{picture}</div>}
+      {picture && <div className={compact ? 'mt-2' : 'mt-3'}>{picture}</div>}
       {extra}
       {actions.length > 0 && (
         <div className="flex flex-wrap gap-2 mt-3">

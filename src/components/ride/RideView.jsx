@@ -43,7 +43,10 @@ export default function RideView({ workout, onClose }) {
     hr: hrZones({ thresholdHr, maxHr, hrZoneCuts })?.zones ?? null,
     lt: thr,
   }), [ftp, powerZones, thresholdHr, maxHr, hrZoneCuts, thr])
-  const ride = useRide(workout, ftp, zones, { weightKg: profile.weight })
+  const [route, setRoute] = useState(null) // a free ride's .gpx (CIQ-305)
+  const ride = useRide(workout, ftp, zones, { weightKg: profile.weight, route })
+  // A ride on a route takes its name.
+  const ridden = route ? { ...workout, name: route.name } : workout
   const riding = ride.started && !ride.done
   const suggested = workout.openEnded
     ? { rate: 0, source: 'none', reason: `For rides over ${FUEL.NONE_UNDER_MIN} minutes, 30 to 90 g an hour is usual` }
@@ -73,8 +76,8 @@ export default function RideView({ workout, onClose }) {
   return createPortal(
     <div role="dialog" aria-label="Ride" className="fixed inset-0 z-[60] overflow-y-auto flex flex-col"
       style={{ backgroundColor: riding ? 'var(--color-navy)' : 'var(--color-bg)' }}>
-      {riding && <RideTopBar name={workout.name || 'Bike workout'} view={view} open={ride.open} onView={show} onMenu={() => setMenu('devices')} onEnd={ride.end} />}
-      {!ride.started && <RideSetup workout={workout} length={ride.length} ftp={ftp} fuel={fuelSetup} lab={thr} lactate={test && { resting, onResting: setResting }} onFuel={setPicked} onStart={start} onClose={onClose} />}
+      {riding && <RideTopBar name={ridden.name || 'Bike workout'} view={view} open={ride.open} onView={show} onMenu={() => setMenu('devices')} onEnd={ride.end} />}
+      {!ride.started && <RideSetup workout={workout} length={ride.length} ftp={ftp} fuel={fuelSetup} lab={thr} lactate={test && { resting, onResting: setResting }} onFuel={setPicked} onStart={start} onClose={onClose} route={route} onRoute={setRoute} />}
       {riding && (
         <div className="flex-1 min-h-0 overflow-y-auto">
           <RideScreen ride={ride} ftp={ftp} zones={zones} fuel={fuel} view={view} onMenu={() => setMenu('devices')}>
@@ -88,7 +91,7 @@ export default function RideView({ workout, onClose }) {
       {ride.done && test && <LactateResult readings={readings} resting={resting} />}
       {ride.done && workout.cp && <CpResult protocol={workout.cp} byStep={ride.byStep} />}
       {ride.done && isTrainerTest(workout) && <TrainerTestReport workout={workout} record={ride.record} />}
-      {ride.done && <RideSummary workout={workout} record={ride.record} fuel={fuel.totals} ftp={ftp} onClose={onClose} />}
+      {ride.done && <RideSummary workout={ridden} record={ride.record} fuel={fuel.totals} ftp={ftp} onClose={onClose} />}
     </div>,
     document.body,
   )

@@ -6,6 +6,8 @@ import FeedbackButton from '../FeedbackButton'
 import TourGate from '../tour/TourGate'
 import { DevicesProvider } from '../../context/DevicesContext'
 import RideGate from '../ride/RideGate'
+import BottomTabBar from './BottomTabBar'
+import { APP_LAYOUT } from '../../lib/native'
 
 export default function AppShell() {
   return (
@@ -19,7 +21,9 @@ export default function AppShell() {
       <main className="flex-1 overflow-auto" style={{ scrollbarGutter: 'stable' }}>
         <Outlet />
       </main>
-      <FeedbackButton />
+      {/* The iPhone app (CIQ-306): the pages as tabs at the bottom; Feedback lives in the avatar menu */}
+      {APP_LAYOUT && <BottomTabBar />}
+      <FeedbackButton pill={!APP_LAYOUT} />
       <TourGate />
       {/* The ride view, opened by Ride it on a planned workout (CIQ-199) */}
       <RideGate />

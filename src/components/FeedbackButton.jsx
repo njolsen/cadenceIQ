@@ -5,7 +5,8 @@ import { feedbackAvailable, captureScreen, sendFeedback, MAX_NOTE, OPEN_FEEDBACK
 // The Feedback button on every screen (CIQ-31): a note, plus a picture of the screen as it
 // was when the button was pressed (taken first, so the form isn't in it; the rider can leave it
 // out). Lands in the `feedback` table for the owner's weekly review. Hidden in local-only mode.
-export default function FeedbackButton() {
+// pill: false in the app (CIQ-306), where the avatar menu opens the form (OPEN_FEEDBACK) instead.
+export default function FeedbackButton({ pill = true }) {
   const { user } = useAuth()
   const userId = user?.id ?? null
   const [open, setOpen] = useState(false)
@@ -61,7 +62,7 @@ export default function FeedbackButton() {
 
   return (
     <div data-feedback-ui="">
-      {!open && (
+      {pill && !open && (
         <button onClick={start} disabled={taking} data-tour="feedback"
           className="fixed bottom-4 right-4 z-40 text-[12px] font-semibold px-3.5 py-2 rounded"
           style={{ backgroundColor: 'var(--color-navy)', color: 'var(--color-white)', boxShadow: '0 4px 14px rgb(var(--rgb-navy) / 0.3)', opacity: taking ? 0.7 : 1 }}>

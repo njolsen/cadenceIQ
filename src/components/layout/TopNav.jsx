@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import { Link, NavLink, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { SUPPORT_EMAIL } from '../../sections/legal/legalText'
 import { useProfile } from '../../context/ProfileContext'
 import Avatar from '../Avatar'
@@ -23,11 +23,9 @@ import CountBadge from '../CountBadge'
 import useQuestionsWaiting from '../../hooks/useQuestionsWaiting'
 import { waitingLabel } from '../../sections/social/deals/questions'
 
-const NAV_ITEMS = [
-  { to: '/athlete',   label: 'Athlete' },
-  { to: '/social',    label: 'Social' },
-  { to: '/equipment', label: 'My Garage' },
-]
+import { NAV_ITEMS, pageTitle } from './navItems'
+import { APP_LAYOUT } from '../../lib/native'
+import { openFeedback } from '../../services/feedbackApi'
 
 // ─── Settings Modal ────────────────────────────────────────────────────────────
 
@@ -120,7 +118,9 @@ export default function TopNav() {
   const { user, signOut } = useAuth()
   const navigate = useNavigate()
   // Questions waiting on the rider's own deals (CIQ-295), counted on Social.
-  const waiting = useQuestionsWaiting(user?.id ?? null)
+  // In the app the bottom tab bar counts them (CIQ-306), so this one doesn't load.
+  const waiting = useQuestionsWaiting(APP_LAYOUT ? null : user?.id ?? null)
+  const { pathname } = useLocation()
   const [dropOpen, setDropOpen] = useState(false)
   // Sent here from another page (the account page's Manage connections): ?settings=<section>
   // opens Settings there; the effect below tidies the address.
@@ -166,6 +166,12 @@ export default function TopNav() {
     document.querySelector('main')?.scrollTo({ top: 0 })
   }
 
+  // The app's Feedback (CIQ-306): close the menu first, so the screen's picture doesn't show it.
+  function sendFeedback() {
+    setDropOpen(false)
+    requestAnimationFrame(() => requestAnimationFrame(() => openFeedback('')))
+  }
+
   function openPanel(name) {
     setSection(null)
     setPanel(name)
@@ -174,9 +180,14 @@ export default function TopNav() {
 
   return (
     <header
-      className="h-14 px-3 sm:px-6 gap-2 flex items-center justify-between shrink-0"
+      className={`h-14 ${APP_LAYOUT ? 'px-4' : 'px-3 sm:px-6'} gap-2 flex items-center justify-between shrink-0`}
       style={{ backgroundColor: 'var(--color-navy)', borderBottom: '0.5px solid rgb(var(--rgb-white) / 0.08)' }}
     >
+      {/* The app (CIQ-306): the page's name here, the pages in the bottom tab bar */}
+      {APP_LAYOUT ? (
+        <p className="text-[20px] font-bold truncate" style={{ color: 'var(--color-white)' }} data-testid="app-title">{pageTitle(pathname)}</p>
+      ) : (
+      <>
       {/* Logo: home to the Overview from anywhere (CIQ-187); the mark alone on a phone */}
       <Link to={HOME_PATH} aria-label={HOME_LABEL} title="Your Overview" onClick={goHome}
         className="shrink-0 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
@@ -203,6 +214,8 @@ export default function TopNav() {
           </NavLink>
         ))}
       </nav>
+      </>
+      )}
 
       {/* Avatar + dropdown */}
       <div ref={dropRef} className="relative flex items-center shrink-0">
@@ -240,6 +253,13 @@ export default function TopNav() {
                 {item.label}
               </button>
             ))}
+            {APP_LAYOUT && (
+              <button onClick={sendFeedback}
+                className="w-full text-left px-4 py-2.5 text-sm font-medium transition-colors hover:bg-black/[0.04]"
+                style={{ color: 'var(--color-text)' }}>
+                Send feedback
+              </button>
+            )}
             <button onClick={takeTour}
               className="w-full text-left px-4 py-2.5 text-sm font-medium transition-colors hover:bg-black/[0.04]"
               style={{ color: 'var(--color-text)' }}>

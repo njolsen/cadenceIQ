@@ -44,7 +44,7 @@ export default function RideControls({ ride }) {
           {ride.mode === 'erg' && hold != null && (
             <Stepper less="Hold less" more="Hold more" title="Held power" onLess={() => ride.setHold(hold - RIDE.HOLD_STEP)} onMore={() => ride.setHold(hold + RIDE.HOLD_STEP)}>{hold} W</Stepper>
           )}
-          {ride.mode === 'gradient' && <Stepper less="Less steep" more="Steeper" title="Gradient" width="w-20"
+          {ride.mode === 'gradient' && !ride.route && <Stepper less="Less steep" more="Steeper" title="Gradient" width="w-20"
           onLess={() => ride.setGrade(ride.grade - TRAINER.GRADE_STEP)} onMore={() => ride.setGrade(ride.grade + TRAINER.GRADE_STEP)}>
           {gradeText(ride.grade)}
         </Stepper>}

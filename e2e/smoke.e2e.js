@@ -1758,6 +1758,26 @@ test.describe('signed in', () => {
     await view.getByRole('button', { name: 'End ride' }).last().click()
   })
 
+  // CIQ-305: a free ride on a .gpx's climbs: the trainer gets the route's gradient as you ride.
+  test('Free ride: a route from a .gpx', async ({ page }) => {
+    await page.clock.install()
+    await page.goto('/athlete')
+    await page.getByRole('tab', { name: /^(Training & Racing )?Calendar$/ }).click()
+    await page.getByRole('button', { name: 'Free ride' }).click()
+    const view = page.getByRole('dialog', { name: 'Ride' })
+    const points = Array.from({ length: 101 }, (_, i) => `<trkpt lat="${45 + i * 20 / 111320}" lon="7"><ele>${100 + i}</ele></trkpt>`).join('')
+    await view.getByLabel('Choose a .gpx').setInputFiles({ name: 'hill.gpx', mimeType: 'application/gpx+xml', buffer: Buffer.from(`<gpx><trk><name>Test hill</name><trkseg>${points}</trkseg></trk></gpx>`) })
+    await expect(view.getByRole('img', { name: 'Elevation of Test hill' })).toBeVisible()
+    await view.getByRole('listitem', { name: 'Smart trainer' }).getByRole('button', { name: 'Connect' }).click()
+    await view.getByRole('button', { name: 'Start ride' }).click()
+    for (let i = 0; i < 5; i++) await page.clock.runFor(1000)
+    const route = view.getByRole('region', { name: 'Route' })
+    await expect(route).toContainText('+5.0%')
+    await expect(route).toContainText('climbing left')
+    await expect.poll(() => page.evaluate(() => window.__ciqBleSim.trainer())).toMatchObject({ mode: 'gradient', grade: 5 })
+    await expect(view.getByRole('button', { name: 'Steeper' })).toHaveCount(0)
+  })
+
   // CIQ-203: the trainer test from a free ride's setup, its report and Send the report → Feedback.
   test('Trainer test: report and send it with Feedback', async ({ page }) => {
     await page.clock.install()
