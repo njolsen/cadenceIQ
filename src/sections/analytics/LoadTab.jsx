@@ -1,21 +1,23 @@
 import { useState, useMemo } from 'react'
 import {
   ResponsiveContainer,
-  LineChart, Line,
-  BarChart, Bar,
+  ComposedChart, Area, Line,
+  BarChart, Bar, Cell,
   XAxis, YAxis,
-  Tooltip, ReferenceLine,
+  Tooltip, ReferenceLine, ReferenceArea,
   CartesianGrid,
 } from 'recharts'
 import { tint } from '../../lib/colors'
 import { loadEstimates, estimateText, estimateHint } from '../../lib/tss'
 import CiqTooltip from './CiqTooltip'
 import EmptyChart from './EmptyChart'
-import { AXIS_STYLE, GRID_PROPS, visiblePmc, groupByWeek, tickInterval } from './analyticsCharts'
+import { AXIS_STYLE, GRID_PROPS, Y_TICKS, endLabel, visiblePmc, groupByWeek, tickInterval } from './analyticsCharts'
 import { pathOn, pathPoints } from '../../lib/ctlPath'
 import { loadNow } from './analyticsTiles'
 import { addDays } from '../../lib/pmc'
 
+// Form below this is fatigued: tinted red on the chart (the same line the form forecast calls too tired).
+const FATIGUED = -30
 const dayLabel = iso => new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 const shortDate = iso => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 
@@ -44,6 +46,12 @@ export default function LoadTab({ pmc, range, ctlTarget = null, rides = [] }) {
   }, [rides, pmcData])
 
   const { gap } = loadNow(pmc, range.days, ctlTarget)
+
+  // Where the lines end (today): their values are written there, and the form bands span the data.
+  const last = pmcData[pmcData.length - 1]
+  const lastIndex = pmcData.length - 1
+  const values = chartData.flatMap(p => [p.ctl, p.atl, p.tsb, p.path]).filter(v => v != null)
+  const lo = Math.min(0, ...values), hi = Math.max(0, ...values)
 
   const lines = [
     { key: 'ctl', name: 'CTL', color: 'var(--color-blue)' },
@@ -87,33 +95,44 @@ export default function LoadTab({ pmc, range, ctlTarget = null, rides = [] }) {
           </div>
         </div>
         {pmcData.length === 0 ? <EmptyChart /> : (
-          <ResponsiveContainer width="100%" height={220}>
-            <LineChart data={chartData} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>
+          <ResponsiveContainer width="100%" height={240}>
+            <ComposedChart data={chartData} margin={{ top: 8, right: 64, left: -20, bottom: 0 }}>
+              <defs>
+                <linearGradient id="ctl-fill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" style={{ stopColor: 'var(--color-blue)', stopOpacity: 0.28 }} />
+                  <stop offset="100%" style={{ stopColor: 'var(--color-blue)', stopOpacity: 0 }} />
+                </linearGradient>
+              </defs>
               <CartesianGrid {...GRID_PROPS} />
               <XAxis dataKey="label" tick={AXIS_STYLE} tickLine={false} axisLine={false} interval={tickInterval(range.days)} />
-              <YAxis tick={AXIS_STYLE} tickLine={false} axisLine={false} />
+              <YAxis tick={AXIS_STYLE} tickLine={false} axisLine={false} tickCount={Y_TICKS + 1} />
               <Tooltip content={p => <CiqTooltip {...p} />} />
+              {show.tsb && hi > 0 && <ReferenceArea y1={0} y2={hi} fill="rgb(var(--rgb-good) / 0.07)" ifOverflow="hidden" />}
+              {show.tsb && lo < FATIGUED && <ReferenceArea y1={lo} y2={FATIGUED} fill="rgb(var(--rgb-bad) / 0.07)" ifOverflow="hidden" />}
               <ReferenceLine y={0} stroke="rgb(var(--rgb-ink) / 0.18)" strokeDasharray="3 3" />
-              {show.ctl && <Line type="monotone" dataKey="ctl" name="CTL" stroke="var(--color-blue)" strokeWidth={2} dot={false} activeDot={{ r: 4, fill: 'var(--color-blue)' }} />}
-              {show.atl && <Line type="monotone" dataKey="atl" name="ATL" stroke="var(--color-pink)" strokeWidth={2} dot={false} activeDot={{ r: 4, fill: 'var(--color-pink)' }} />}
-              {ctlTarget && show.path && <Line type="linear" dataKey="path" name="Path" stroke="var(--color-navy)" strokeWidth={1.5} dot={false} strokeDasharray="6 4" connectNulls={false} activeDot={{ r: 3, fill: 'var(--color-navy)' }} />}
-              {show.tsb && <Line type="monotone" dataKey="tsb" name="TSB" stroke="var(--color-faint)" strokeWidth={1.5} dot={false} strokeDasharray="4 2" activeDot={{ r: 4, fill: 'var(--color-faint)' }} />}
-            </LineChart>
+              {show.ctl && <Area type="monotone" dataKey="ctl" name="CTL" stroke="var(--color-blue)" strokeWidth={2} fill="url(#ctl-fill)" dot={false} activeDot={{ r: 4, fill: 'var(--color-blue)' }} isAnimationActive={false} label={endLabel(lastIndex, `CTL ${last.ctl}`, 'var(--color-blue-text)')} />}
+              {show.atl && <Line type="monotone" dataKey="atl" name="ATL" stroke="var(--color-pink)" strokeWidth={2} dot={false} activeDot={{ r: 4, fill: 'var(--color-pink)' }} isAnimationActive={false} label={endLabel(lastIndex, `ATL ${last.atl}`, 'var(--color-pink-text)')} />}
+              {ctlTarget && show.path && <Line type="linear" dataKey="path" name="Path" stroke="var(--color-navy)" strokeWidth={1.5} dot={false} strokeDasharray="6 4" connectNulls={false} activeDot={{ r: 3, fill: 'var(--color-navy)' }} isAnimationActive={false} />}
+              {show.tsb && <Line type="monotone" dataKey="tsb" name="TSB" stroke="var(--color-icon)" strokeWidth={1.5} dot={false} strokeDasharray="4 2" activeDot={{ r: 4, fill: 'var(--color-icon)' }} isAnimationActive={false} label={endLabel(lastIndex, `TSB ${last.tsb}`, 'var(--color-icon)')} />}
+            </ComposedChart>
           </ResponsiveContainer>
         )}
       </div>
 
       {/* Weekly TSS */}
       <div className="card p-5">
-        <p className="section-title mb-4">Weekly load (TSS)</p>
+        <p className="section-title mb-1">Weekly load (TSS)</p>
+        <p className="text-[12px] mb-3" style={{ color: 'var(--color-text-muted)' }}>This week is the darker bar.</p>
         {weeklyData.length === 0 ? <EmptyChart /> : (
           <ResponsiveContainer width="100%" height={180}>
             <BarChart data={weeklyData} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>
               <CartesianGrid {...GRID_PROPS} />
               <XAxis dataKey="label" tick={AXIS_STYLE} tickLine={false} axisLine={false} interval="preserveStartEnd" />
-              <YAxis tick={AXIS_STYLE} tickLine={false} axisLine={false} />
+              <YAxis tick={AXIS_STYLE} tickLine={false} axisLine={false} domain={[0, 'auto']} tickCount={Y_TICKS + 1} />
               <Tooltip content={p => <CiqTooltip {...p} suffixes={{ tss: ' TSS' }} />} />
-              <Bar dataKey="tss" name="TSS" fill="var(--color-blue)" fillOpacity={0.80} radius={[3, 3, 0, 0]} />
+              <Bar dataKey="tss" name="TSS" fill="var(--color-blue)" radius={[2, 2, 0, 0]}>
+                {weeklyData.map((w, i) => <Cell key={w.week} fillOpacity={i === weeklyData.length - 1 ? 1 : 0.6} />)}
+              </Bar>
             </BarChart>
           </ResponsiveContainer>
         )}

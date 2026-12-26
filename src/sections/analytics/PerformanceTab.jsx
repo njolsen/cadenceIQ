@@ -1,8 +1,8 @@
 import { useState, useMemo } from 'react'
-import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts'
+import { ResponsiveContainer, BarChart, Bar, Cell, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts'
 import CiqTooltip from './CiqTooltip'
 import EmptyChart from './EmptyChart'
-import { AXIS_STYLE, GRID_PROPS } from './analyticsCharts'
+import { AXIS_STYLE, GRID_PROPS, Y_TICKS } from './analyticsCharts'
 import { weeklyVolume } from './weeklyVolume'
 import PowerCurve from './PowerCurve'
 
@@ -38,9 +38,11 @@ export default function PerformanceTab({ activities, range, weight, today }) {
             <BarChart data={weeklyData} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>
               <CartesianGrid {...GRID_PROPS} />
               <XAxis dataKey="label" tick={AXIS_STYLE} tickLine={false} axisLine={false} interval="preserveStartEnd" />
-              <YAxis tick={AXIS_STYLE} tickLine={false} axisLine={false} />
+              <YAxis tick={AXIS_STYLE} tickLine={false} axisLine={false} domain={[0, 'auto']} tickCount={Y_TICKS + 1} />
               <Tooltip content={p => <CiqTooltip {...p} suffixes={{ tss: ' TSS', hours: 'h' }} />} />
-              <Bar dataKey={metric} name={metric === 'tss' ? 'TSS' : 'Hours'} fill="var(--color-blue)" radius={[3, 3, 0, 0]} />
+              <Bar dataKey={metric} name={metric === 'tss' ? 'TSS' : 'Hours'} fill="var(--color-blue)" radius={[2, 2, 0, 0]}>
+                {weeklyData.map((w, i) => <Cell key={w.week} fillOpacity={i === weeklyData.length - 1 ? 1 : 0.6} />)}
+              </Bar>
             </BarChart>
           </ResponsiveContainer>
         )}

@@ -11,6 +11,17 @@ export const RANGES = [
 
 export const AXIS_STYLE = { fontSize: 11, fill: 'var(--color-text-muted)', fontFamily: 'DM Mono, monospace' }
 export const GRID_PROPS = { strokeDasharray: '3 0', stroke: 'rgb(var(--rgb-ink) / 0.06)', vertical: false }
+export const Y_TICKS = 4
+
+// A label at the end of a line (CIQ-298): "CTL 45" in the line's own colour, on the point at
+// `index` only, so the chart names its series where they end. Use it as a <Line label>; the
+// chart's right margin leaves the room. color: a -text shade, readable on white.
+export function endLabel(index, text, color) {
+  return function EndLabel({ x, y, index: i }) {
+    if (i !== index || x == null || y == null) return null
+    return <text x={x + 8} y={y} dy={4} fontSize={12} fontWeight={600} fill={color} className="data-value">{text}</text>
+  }
+}
 
 // The PMC series comes from lib/pmc.js (shared with the nightly job); this only picks the range.
 export function visiblePmc(series, days) {

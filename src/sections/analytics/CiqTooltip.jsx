@@ -5,9 +5,8 @@ export default function CiqTooltip({ active, payload, label, suffixes = {} }) {
     <div style={{
       backgroundColor: 'var(--color-white)',
       border: '0.5px solid rgb(var(--rgb-ink) / 0.12)',
-      borderRadius: 12,
+      borderRadius: 6,
       padding: '10px 14px',
-      boxShadow: '0 4px 16px rgb(var(--rgb-ink) / 0.10)',
       fontSize: 12,
       minWidth: 120,
     }}>

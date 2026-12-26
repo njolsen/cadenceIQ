@@ -1,6 +1,9 @@
-import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts'
-import { AXIS_STYLE, GRID_PROPS } from './analyticsCharts'
+import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts'
+import { AXIS_STYLE, GRID_PROPS, Y_TICKS } from './analyticsCharts'
 import { curveRideCount, powerCurve } from '../../lib/powerCurve'
+
+// The points that carry their watts on the line: 1, 5, 20 and 60 minutes.
+const LABELLED = [60, 300, 1200, 3600]
 
 function CurveTip({ active, payload }) {
   const p = active ? payload?.[0]?.payload : null
@@ -40,13 +43,21 @@ export default function PowerCurve({ activities, range, today, weight }) {
             ))}
           </div>
           <ResponsiveContainer width="100%" height={160}>
-            <LineChart data={curve} margin={{ top: 4, right: 24, left: -20, bottom: 0 }}>
+            <AreaChart data={curve} margin={{ top: 20, right: 24, left: -20, bottom: 0 }}>
+              <defs>
+                <linearGradient id="curve-fill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" style={{ stopColor: 'var(--color-blue)', stopOpacity: 0.28 }} />
+                  <stop offset="100%" style={{ stopColor: 'var(--color-blue)', stopOpacity: 0 }} />
+                </linearGradient>
+              </defs>
               <CartesianGrid {...GRID_PROPS} />
               <XAxis dataKey="label" tick={AXIS_STYLE} tickLine={false} axisLine={false} />
-              <YAxis tick={AXIS_STYLE} tickLine={false} axisLine={false} />
+              <YAxis tick={AXIS_STYLE} tickLine={false} axisLine={false} domain={[0, 'auto']} tickCount={Y_TICKS + 1} />
               <Tooltip content={CurveTip} />
-              <Line dataKey="watts" name="Best power" stroke="var(--color-blue)" strokeWidth={2} dot={{ r: 3 }} connectNulls isAnimationActive={false} />
-            </LineChart>
+              <Area type="monotone" dataKey="watts" name="Best power" stroke="var(--color-blue)" strokeWidth={2} fill="url(#curve-fill)" dot={{ r: 3, fill: 'var(--color-blue)' }} connectNulls isAnimationActive={false}
+                label={({ x, y, value, index }) => (x != null && value != null && LABELLED.includes(curve[index]?.secs)
+                  ? <text x={x} y={y} dy={-9} textAnchor="middle" fontSize={12} fontWeight={600} fill="var(--color-blue-text)" className="data-value">{value} W</text> : null)} />
+            </AreaChart>
           </ResponsiveContainer>
         </>
       )}
