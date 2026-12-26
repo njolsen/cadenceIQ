@@ -7,7 +7,7 @@ import { weekStart } from '../athlete/overview/recap'
 import CoachThumbs from '../athlete/coach/CoachThumbs'
 import Locked from '../../components/Locked'
 import { useFeature } from '../../hooks/useTier'
-import { weekReview, defaultWeek, canReview, weekLabel, REVIEW_WEEKS } from './weeklyReview'
+import { weekReview, defaultWeek, canReview, weekLabel, REVIEW_WEEKS } from './weeklyReview.js'
 import { KIND_LABEL, ADHERENCE_STYLE as ADHERENCE } from './journal'
 
 const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']

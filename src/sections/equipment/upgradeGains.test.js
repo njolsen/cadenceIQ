@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { equipmentChanges, speedIn } from './upgradeGains'
+import { equipmentChanges, speedIn } from './upgradeGains.js'
 
 const garage = {
   bikes: [

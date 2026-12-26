@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { overviewHeader, fitnessSummary, weekSummary, weekType, sessionPurpose, bodySummary, checkInSummary, checkLevel, todayBar, FITNESS_MIN_DAYS } from './weekOverview'
+import { overviewHeader, fitnessSummary, weekSummary, weekType, sessionPurpose, bodySummary, checkInSummary, checkLevel, todayBar, FITNESS_MIN_DAYS } from './weekOverview.js'
 import { addDays } from '../../../lib/pmc'
 
 const DAY = '2026-12-22' // a Tuesday

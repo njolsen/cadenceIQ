@@ -1,5 +1,5 @@
 import { Check, ChevronDown, Star } from 'lucide-react'
-import { STAGE_LEGEND } from './stageWeek'
+import { STAGE_LEGEND } from './stageWeek.js'
 import { ringLegend } from './recoveryRing'
 import { scoreColor } from './readiness'
 

@@ -3,11 +3,11 @@ import { useLoad } from '../../hooks/useLoad'
 import { loadDays } from '../../services/scheduleApi'
 import { loadRecoveryDays } from '../../services/recoveryApi'
 import { addDays } from '../../lib/pmc'
-import WeeklyReview from './WeeklyReview'
-import JournalGrid from './JournalGrid'
+import WeeklyReview from './WeeklyReview.jsx'
+import JournalGrid from './JournalGrid.jsx'
 import JournalTable from './JournalTable'
 import { buildJournal, journalStats, JOURNAL_DAYS } from './journal'
-import { journalHeadline, MIN_OUTCOME_DAYS } from './journalGrid'
+import { journalHeadline, MIN_OUTCOME_DAYS } from './journalGrid.js'
 
 // Each day's readiness and advice next to what was actually done (CIQ-19), last 90 days. Since
 // CIQ-192 at a glance: the weekly review, one sentence and a GitHub-style grid of the days; the

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chartPaths, effortList, indexAt, rideCharts } from './rideCharts'
+import { chartPaths, effortList, indexAt, rideCharts } from './rideCharts.js'
 
 const series = { v: 1, t: [0, 60, 120], dist: [0, null, 1609.344], alt: [100, 101, 110], speed: [5, 5, 10], hr: [null, null, null] }
 

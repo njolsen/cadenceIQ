@@ -1,5 +1,5 @@
 import { STATUS, componentWear, deriveStatus } from './garageData'
-import { diagramSpots, DRAWING } from './bikeDiagram'
+import { diagramSpots, DRAWING } from './bikeDiagram.js'
 
 const LEGEND = ['good', 'soon', 'now', 'overdue']
 const line = { stroke: 'var(--color-faint)', strokeWidth: 3, strokeLinecap: 'round', strokeLinejoin: 'round', fill: 'none' }

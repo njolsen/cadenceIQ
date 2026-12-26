@@ -1,4 +1,4 @@
-import { dayPlan } from './planCompletion'
+import { dayPlan } from './planCompletion.js'
 import { toIsoDate } from '../../../lib/dates'
 
 // Moving planned items and clearing a week on the calendar (CIQ-223).

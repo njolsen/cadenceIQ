@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { WIND } from './upgradeTest'
-import { speedIn, speedUnit } from './upgradeGains'
+import { speedIn, speedUnit } from './upgradeGains.js'
 import { KM_PER_MI } from '../../lib/units'
 
 const muted = { color: 'var(--color-text-muted)' }

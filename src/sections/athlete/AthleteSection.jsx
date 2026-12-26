@@ -29,14 +29,14 @@ import { GO_OVERVIEW } from '../../lib/nav'
 import { FREE_RIDE, startRide } from '../../lib/ride/ride'
 import { Bike } from 'lucide-react'
 import CoachPanel from './coach/CoachPanel'
-import GettingStarted from './GettingStarted'
+import GettingStarted from './GettingStarted.jsx'
 import { useCalendars } from './useCalendars'
 import { useTimeOff } from './useTimeOff'
 import { calendarNotes } from './overview/planAdjust'
 import SeasonViewModal from './season/SeasonViewModal'
 import { seasonPlan, usualWeek } from './season/seasonPlan'
 import { planSeason } from './season/planSeason'
-import { raceForecasts } from './season/raceForecast'
+import { raceForecasts } from './season/raceForecast.js'
 
 const TABS = ['Overview', 'Training & Racing Calendar', 'Analytics']
 // The tabs the first-sign-in tour points at (CIQ-191, lib/tour.js).

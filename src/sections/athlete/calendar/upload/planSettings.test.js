@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readPlan } from './planRead'
 import { placePlan } from './planRead'
-import { NO_SETTINGS, adjustDraft, defaultRestDays, defaultSettings, cleanPhases, cleanTarget, dayList, offBikeCounts, rideDays, settingsSummary, startForRace, weekOfDate } from './planSettings'
+import { NO_SETTINGS, adjustDraft, defaultRestDays, defaultSettings, cleanPhases, cleanTarget, dayList, offBikeCounts, rideDays, settingsSummary, startForRace, weekOfDate } from './planSettings.js'
 
 const HEAD = ['type', 'week', 'day', 'date', 'title', 'sport', 'duration', 'structure', 'key', 'tss', 'notes']
 const row = o => HEAD.map(k => o[k] ?? '')

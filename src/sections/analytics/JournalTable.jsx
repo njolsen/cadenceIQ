@@ -2,7 +2,7 @@ import { formatTss } from '../../lib/tss'
 import { ROLE_LABEL } from '../athlete/overview/todayOptions'
 import JournalScore from './JournalScore'
 import { KIND_LABEL, ADHERENCE_STYLE as ADHERENCE } from './journal'
-import { dayLabel, duration } from './journalGrid'
+import { dayLabel, duration } from './journalGrid.js'
 
 
 // Every day of the journal as a table (CIQ-19), behind Show every day since CIQ-192: readiness,

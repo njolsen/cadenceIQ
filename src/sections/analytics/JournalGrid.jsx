@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { formatTss } from '../../lib/tss'
 import { ROLE_LABEL } from '../athlete/overview/todayOptions'
 import { KIND_LABEL, ADHERENCE_STYLE } from './journal'
-import { journalGrid, dayLabel, duration } from './journalGrid'
+import { journalGrid, dayLabel, duration } from './journalGrid.js'
 
 const muted = { color: 'var(--color-text-muted)' }
 // The squares' colours: meaning colours for how the day went, blue-grey for riding without

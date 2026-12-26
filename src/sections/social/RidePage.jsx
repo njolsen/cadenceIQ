@@ -10,12 +10,12 @@ import { decodeRoute } from '../../lib/route'
 import { loadRide } from '../../services/feedApi'
 import WorkoutShape from '../athlete/overview/WorkoutShape'
 import KudosButton from './KudosButton'
-import RideCharts from './RideCharts'
+import RideCharts from './RideCharts.jsx'
 import RideComments from './RideComments'
 import RideStats from './RideStats'
 import StravaRideLink from './StravaRideLink'
 import { actorName, rideStats, rideSubline } from './feed'
-import { effortList, rideCharts } from './rideCharts'
+import { effortList, rideCharts } from './rideCharts.js'
 
 const muted = { color: 'var(--color-text-muted)' }
 

@@ -1,5 +1,5 @@
 import { TEST, verdictText } from './upgradeTest'
-import { speedIn, speedUnit } from './upgradeGains'
+import { speedIn, speedUnit } from './upgradeGains.js'
 
 const muted = { color: 'var(--color-text-muted)' }
 const clock = s => `${Math.floor(Math.abs(s) / 60)}:${String(Math.round(Math.abs(s) % 60)).padStart(2, '0')}`
