@@ -1180,7 +1180,7 @@ test.describe('signed in', () => {
     await page.goto('/athlete')
     await page.getByRole('tab', { name: 'Analytics', exact: true }).click()
     await page.getByRole('tab', { name: 'My Lab' }).click()
-    await expect(page.getByText('No lab tests yet')).toBeVisible()
+    await expect(page.getByTestId('lab-empty').getByText('No lab tests yet')).toBeVisible()
     await page.getByRole('button', { name: 'Add a lab test' }).click()
     await expect(page.getByRole('radio', { name: 'Lactate test' })).toHaveAttribute('aria-checked', 'true')
     // CIQ-220: the report comes first and fills the form in (a Word report, read in the browser).

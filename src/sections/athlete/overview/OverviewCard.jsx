@@ -3,7 +3,7 @@ import { ChevronDown } from 'lucide-react'
 
 // One Overview v3 card (CIQ-234): a title, a short answer, one picture and a Details
 // dropdown that starts closed. actions: [{ label, onClick }],
-// an empty state's next steps; details: [string], shown only when there are any;
+// an empty state's next steps (the first a blue button, the others outlined, CIQ-301); details: [string], shown only when there are any;
 // extra: more shown under the picture; tour: the first-sign-in tour's target name (lib/tour.js).
 export default function OverviewCard({ title, answer, sub, picture = null, extra = null, details = [], actions = [], testId, tour, className = '' }) {
   const id = useId()
@@ -17,8 +17,10 @@ export default function OverviewCard({ title, answer, sub, picture = null, extra
       {picture && <div className="mt-3">{picture}</div>}
       {extra}
       {actions.length > 0 && (
-        <div className="flex flex-wrap gap-x-4 gap-y-1 mt-3">
-          {actions.map(a => <button key={a.label} onClick={a.onClick} className="text-[13px] font-semibold" style={{ color: link }}>{a.label}</button>)}
+        <div className="flex flex-wrap gap-2 mt-3">
+          {actions.map((a, i) => (
+            <button key={a.label} onClick={a.onClick} className={`${i === 0 ? 'btn-primary' : 'btn-ghost'} text-[13px] px-3.5 py-1.5`}>{a.label}</button>
+          ))}
         </div>
       )}
       <div className="flex-1" />
