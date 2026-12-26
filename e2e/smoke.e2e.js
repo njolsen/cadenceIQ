@@ -46,6 +46,9 @@ test.describe('signed out', () => {
     await expect(page.getByRole('list', { name: "This week's sessions" })).toBeVisible()
     await expect(page.getByText('Keep the plan')).toBeVisible()
     await expect(page.getByText('Push yourself')).toHaveCount(0)
+    // CIQ-300: Connects to is a grid of tiles, one per source, with its status.
+    await expect(page.getByRole('heading', { name: 'Connects to what you already use' })).toBeVisible()
+    await expect(page.getByRole('listitem').filter({ hasText: 'Garmin Connect' }).filter({ hasText: 'Available' }).first()).toBeVisible()
     // CIQ-261: no prices or plans until the owner is ready to sell.
     await expect(page.getByRole('region', { name: 'Plans' })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Plans' })).toHaveCount(0)

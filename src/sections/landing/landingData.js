@@ -8,6 +8,9 @@ export const EXAMPLE_PARTS = [
   { name: 'Brake pads', status: '55% worn', pct: 55, level: 'good' },
 ]
 
+// The recovery card's seven mornings (an example, ending on today's 72).
+export const EXAMPLE_RECOVERY = [58, 64, 49, 61, 68, 66, 72]
+
 // 36 weeks, January to September: weekly hours, with three race weeks.
 const HOURS = [7, 8, 9, 6, 9, 10, 11, 7, 10, 11, 12, 8, 11, 12, 6, 10, 12, 13, 8, 12, 13, 14, 10, 5, 8, 10, 11, 7, 10, 11, 6, 9, 8, 9, 5, 4]
 const RACE_WEEKS = new Set([14, 23, 30])
