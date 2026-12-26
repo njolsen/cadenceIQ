@@ -9,6 +9,7 @@ import { addSecond, backTo, pedaling, clampBias, clampHold, combine, emptyStats,
 import { calibrating as isCalibrating } from '../../lib/ble/calibration'
 import { TRAINER, clampGrade, clampLevel, trainerLevel, trainerModes } from '../../lib/ride/trainerMode'
 import { advanceSpeed } from '../../lib/ride/speed'
+import { gradeAt } from '../../lib/ride/routeRide'
 import { NATIVE, keepScreenOn } from '../../lib/native'
 
 // One ride of a workout (CIQ-199): the clock, the numbers, ERG and the screen kept awake.
@@ -29,8 +30,10 @@ import { NATIVE, keepScreenOn } from '../../lib/native'
 // trainer calibrates. speed (m/s) and distanceM are worked out from power, the gradient ridden (flat
 // but in gradient mode) and the rider's weight (kg), as on the road (CIQ-273, lib/ride/speed.js);
 // null until there's power.
+// A route (CIQ-305, lib/ride/routeRide.js, a free ride only) sets the gradient from the distance
+// ridden: the ride starts in gradient mode and speed climbs and descends with it in any mode.
 // → everything the ride view draws.
-export default function useRide(workout, ftp, zones = {}, { weightKg = null } = {}) {
+export default function useRide(workout, ftp, zones = {}, { weightKg = null, route = null } = {}) {
   const { devices, drive, releaseErg, resetAverage } = useDevices()
   const open = Boolean(workout.openEnded)
   const samples = useRef([])
@@ -62,6 +65,7 @@ export default function useRide(workout, ftp, zones = {}, { weightKg = null } = 
   const target = open ? hold : free ? null : targetWatts(where.step, ftp, s.bias)
   const ergActive = canErg && (open ? s.mode === 'erg' && hold != null : s.ergOn && !free && !feel && target != null)
   const calibrating = isCalibrating(trainer?.calibration)
+  const grade = route ? gradeAt(route, s.distanceM ?? 0) : s.grade
   // What drives the trainer now: ERG, a gradient, a resistance level, or nothing ('free').
   const mode = open ? (s.mode === 'erg' ? (ergActive ? 'erg' : 'free') : can(s.mode) ? s.mode : 'free')
     : feel && can('gradient') ? 'gradient' : ergActive ? 'erg' : 'free'
@@ -69,7 +73,7 @@ export default function useRide(workout, ftp, zones = {}, { weightKg = null } = 
   const notErg = [...(workout.free ?? []), ...steps.filter(st => st.feel).map(st => st.index)]
   const held = open ? hold : ergWatts(steps, s.t, ftp, s.bias, notErg)
   const command = mode === 'erg' && held != null ? { mode: 'erg', watts: held }
-    : mode === 'gradient' ? { mode: 'gradient', grade: s.grade }
+    : mode === 'gradient' ? { mode: 'gradient', grade }
       : mode === 'resistance' ? { mode: 'resistance', level: trainerLevel(s.level, trainer?.range) } : null
   const commandKey = command ? JSON.stringify(command) : null
   const seg = open ? s.lap : where.step?.id ?? null
@@ -104,7 +108,7 @@ export default function useRide(workout, ftp, zones = {}, { weightKg = null } = 
     if (!pedaling(reading)) return
     const at = Date.now()
     // A second without a power reading covers no distance, and keeps the speed for the next one.
-    const speed = reading.power == null ? null : advanceSpeed(s.speed, reading.power, mode === 'gradient' ? s.grade : 0, weightKg)
+    const speed = reading.power == null ? null : advanceSpeed(s.speed, reading.power, route || mode === 'gradient' ? grade : 0, weightKg)
     samples.current.push({ t: at, power: reading.power ?? null, hr: reading.hr ?? null, cadence: reading.cadence ?? null, seg, target, speed })
     const finished = !open && s.t + 1 >= length
     if (finished) times.current.end = at
@@ -156,7 +160,7 @@ export default function useRide(workout, ftp, zones = {}, { weightKg = null } = 
   return {
     open, steps, length, where, seg, target, free, freeSteps: workout.free ?? [], running, done, trainerLost, noDevice, canErg, ergActive,
     ergProblem: mode !== 'free' && s.started && !done && !calibrating && trainer?.erg?.ok === false ? trainer.erg.reason : null,
-    mode, modes, grade: s.grade, level: s.level, calibrating, feel,
+    mode, modes, grade, route, level: s.level, calibrating, feel,
     speed: s.speed, distanceM: s.distanceM,
     coasting: running && !pedaling(live),
     record: s.record ?? null,
@@ -167,7 +171,7 @@ export default function useRide(workout, ftp, zones = {}, { weightKg = null } = 
       times.current = { start: Date.now(), end: null }
       dropsAt.current = trainer?.drops ?? null
       samples.current = []
-      setS(p => ({ ...p, started: true }))
+      setS(p => ({ ...p, started: true, ...(route ? { mode: 'gradient' } : {}) }))
     },
     togglePause: () => setS(p => ({ ...p, paused: !p.paused })),
     skip: () => {

@@ -4,6 +4,7 @@ import { useStrava } from '../../context/StravaContext'
 import DevicesCard from '../devices/DevicesCard'
 import Logo from '../Logo'
 import FuelSetup from './FuelSetup'
+import RouteSetup from './RouteSetup'
 import WorkoutShape from '../../sections/athlete/overview/WorkoutShape'
 import { clock, startRide } from '../../lib/ride/ride'
 import { trainerTestWorkout } from '../../lib/ride/trainerTest'
@@ -16,7 +17,7 @@ const muted = { color: 'var(--color-text-muted)' }
 // (CIQ-226). lab = the switched-on lab test's LT1 / LT2 (CIQ-217). A free ride (workout.openEnded,
 // CIQ-228) has no shape or length.
 // lactate (CIQ-216) = { resting, onResting } on a lactate step test: an optional resting reading.
-export default function RideSetup({ workout, length, ftp, fuel, lab = null, lactate = null, onFuel, onStart, onClose }) {
+export default function RideSetup({ workout, length, ftp, fuel, lab = null, lactate = null, onFuel, onStart, onClose, route = null, onRoute }) {
   const { devices, support } = useDevices()
   const connected = Object.values(devices).some(d => d.state === 'connected')
   const trainer = devices.trainer
@@ -54,6 +55,12 @@ export default function RideSetup({ workout, length, ftp, fuel, lab = null, lact
           <p className="text-[13px] font-semibold pt-3">1. Connect your devices{open && <span className="font-normal" style={muted}> (now, or from the menu once you&apos;re in)</span>}</p>
         </div>
         <DevicesCard />
+
+        {open && (
+          <div className="pt-3" style={{ borderTop: 'var(--border)' }}>
+            <RouteSetup route={route} onRoute={onRoute} />
+          </div>
+        )}
 
         <div className="pt-3" style={{ borderTop: 'var(--border)' }}>
           <FuelSetup fuel={fuel} lab={lab} onChange={onFuel} />
