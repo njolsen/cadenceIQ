@@ -236,14 +236,16 @@ test.describe('signed in', () => {
       await expect(stage(page).getByRole('img', { name: /: \d+$/ }).first()).toBeAttached()
       // No KEY / ABSORB tags: Key is in the key day's text, a day without riding says Rest Day.
       await expect(stage(page)).not.toContainText(/KEY|ABSORB/)
-      await expect(page.getByTestId('stage-Fri')).toContainText('Rest Day')
+      // The mock rider rides every day, so a past Friday (Saturday and Sunday) has a ride on it: Rest Day only reads before then.
+      const fridayPast = [0, 6].includes(new Date().getDay())
+      if (!fridayPast) await expect(page.getByTestId('stage-Fri')).toContainText('Rest Day')
       await expect(page.getByTestId('stage-Tue')).toContainText(/Tue( · today)? · Key/)
       if (test.info().project.name === 'phone') await expect(page.getByTestId('stage-Tue').getByTestId('stage-key')).toBeVisible()
       // CIQ-284: a phone lists each day's session and time under the profile; desktop has it in the columns.
       if (test.info().project.name === 'phone') {
         await expect(page.getByTestId('stage-row-Tue')).toContainText(/Threshold.*\d+h|Threshold.*\d+ ?min/)
         await expect(page.getByTestId('stage-row-Tue').getByLabel('Key session')).toBeVisible()
-        await expect(page.getByTestId('stage-row-Fri')).toContainText('Rest Day')
+        if (!fridayPast) await expect(page.getByTestId('stage-row-Fri')).toContainText('Rest Day')
       } else await expect(page.getByTestId('stage-list')).toBeHidden()
       await stage(page).getByText('Details').click()
       await expect(stage(page).getByText(/TSS is a ride's training load/)).toBeVisible()

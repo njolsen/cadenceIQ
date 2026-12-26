@@ -19,8 +19,8 @@ const muted = { color: 'var(--color-text-muted)' }
 function Stat({ label, value, sub }) {
   return (
     <div className="rounded-xl px-3 py-2.5" style={{ backgroundColor: 'var(--color-bg)' }}>
-      <p className="section-title mb-1">{label}</p>
-      <div className="text-lg leading-tight">{value}</div>
+      <p className="label mb-1.5">{label}</p>
+      <div className="leading-none">{value}</div>
       {sub && <p className="text-[11px] mt-0.5" style={muted}>{sub}</p>}
     </div>
   )
@@ -128,18 +128,18 @@ export default function WeeklyReview({ userId, rows, activities, today, earliest
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         <Stat label="Training"
-          value={<span className="data-value font-semibold">{formatTss(t.tss, t.tssEstimated)} <span className="text-[11px] font-normal" style={muted}>TSS</span></span>}
+          value={<span className="readout-value">{formatTss(t.tss, t.tssEstimated)}<span className="readout-unit">TSS</span></span>}
           sub={t.count ? `${hours(t.seconds)} · ${t.count} ride${t.count === 1 ? '' : 's'}${tssChange != null ? ` · ${signed(tssChange)}% vs week before` : ''}` : 'no rides'} />
         <Stat label="Followed advice"
-          value={<span className="data-value font-semibold">{w.advice.followedPct == null ? '—' : `${w.advice.followedPct}%`}</span>}
+          value={<span className="readout-value">{w.advice.followedPct == null ? '—' : `${w.advice.followedPct}%`}</span>}
           sub={w.advice.logged ? `${w.advice.followed} of ${w.advice.logged} logged days · ${w.advice.easier} easier, ${w.advice.harder} harder` : 'no logged days'} />
         <Stat label="Recovery"
-          value={w.recovery.avg == null ? <span className="data-value" style={{ color: 'var(--color-faint)' }}>—</span>
-            : <span className="data-value font-semibold" style={{ color: scoreColor(w.recovery.avg).text }}>{w.recovery.avg}</span>}
+          value={w.recovery.avg == null ? <span className="readout-value" style={{ color: 'var(--color-faint)' }}>—</span>
+            : <span className="readout-value" style={{ color: scoreColor(w.recovery.avg).text }}>{w.recovery.avg}</span>}
           sub={w.recovery.days ? `Whoop average, ${w.recovery.days} morning${w.recovery.days === 1 ? '' : 's'}` : 'no Whoop recovery'} />
         <Stat label="Fitness"
-          value={w.fitness ? <span className="data-value font-semibold">{signed(w.fitness.change)} <span className="text-[11px] font-normal" style={muted}>CTL</span></span>
-            : <span className="data-value" style={{ color: 'var(--color-faint)' }}>—</span>}
+          value={w.fitness ? <span className="readout-value">{signed(w.fitness.change)}<span className="readout-unit">CTL</span></span>
+            : <span className="readout-value" style={{ color: 'var(--color-faint)' }}>—</span>}
           sub={w.fitness ? `${w.fitness.ctlBefore} → ${w.fitness.ctl} · form ${signed(w.fitness.tsb)}` : 'no rides yet'} />
       </div>
 

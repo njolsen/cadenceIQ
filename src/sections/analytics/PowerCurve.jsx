@@ -34,8 +34,8 @@ export default function PowerCurve({ activities, range, today, weight }) {
             {curve.map(p => (
               <div key={p.secs} aria-label={`Best ${p.label}`}>
                 <p className="label">{p.label}</p>
-                <p className="data-value text-lg font-semibold">{p.watts ?? '—'}{p.watts != null && <span className="text-xs font-normal ml-0.5" style={{ color: 'var(--color-text-muted)' }}>W</span>}</p>
-                {p.wkg != null && <p className="data-value text-[11px]" style={{ color: 'var(--color-text-muted)' }}>{p.wkg.toFixed(1)} W/kg</p>}
+                <p className="readout-value text-[22px] sm:text-[26px] mt-1">{p.watts ?? '—'}{p.watts != null && <span className="readout-unit">W</span>}</p>
+                {p.wkg != null && <p className="data-value text-[12px] mt-1" style={{ color: 'var(--color-text-muted)' }}>{p.wkg.toFixed(1)} W/kg</p>}
               </div>
             ))}
           </div>

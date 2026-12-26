@@ -80,6 +80,22 @@
     font-weight: 500;
     color: var(--color-text-muted);
   }
+  /* A readout's big number and its small unit (CIQ-297): the number is what you read, the label
+     above it (.label) and the unit beside it stay quiet. */
+  .readout-value {
+    font-family: var(--font-data);
+    font-variant-numeric: tabular-nums;
+    font-size: 32px;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.01em;
+  }
+  .readout-unit {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--color-text-muted);
+    margin-left: 4px;
+  }
 }
 
 /* The ride view's team car (CIQ-233): in from the left, crawls past the rider, away to the right. */
