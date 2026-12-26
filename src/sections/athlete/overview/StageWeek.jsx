@@ -2,6 +2,7 @@ import { Check, ChevronDown, Star } from 'lucide-react'
 import { STAGE_LEGEND } from './stageWeek.js'
 import { ringLegend } from './recoveryRing'
 import { scoreColor } from './readiness'
+import { APP_LAYOUT } from '../../../lib/native'
 
 // This week's stage (CIQ-237): one column per day (the profile slice, the day (· Key on the
 // plan's key sessions), the session or Rest Day, and its time) so they always line up. Each slice is coloured by the
@@ -19,7 +20,7 @@ export default function StageWeek({ stage, rings = null, details = [], onOpenCal
   const heightOf = (d, h) => (d.load > 0 ? Math.max(FLOOR, (d.load / max) * (h - TOP)) : FLOOR / 2)
   const label = stage.days.map(d => `${d.dow}${d.today ? ' (today)' : ''}: ${d.session ?? 'nothing'}${d.done ? ', done' : d.planned ? ', planned' : ''}${d.key ? ', key' : ''}`).join('; ')
   return (
-    <section data-testid="stage-week" data-tour="week" className="card p-4 sm:px-6 flex flex-col gap-3">
+    <section data-testid="stage-week" data-tour="week" className={`card ${APP_LAYOUT ? 'p-3' : 'p-4 sm:px-6'} flex flex-col gap-3`}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
         <div className="flex flex-wrap items-baseline gap-x-3">
           <h3 className="text-[18px] font-bold" style={{ color: 'var(--color-text)' }}>This week's stage</h3>
@@ -36,7 +37,15 @@ export default function StageWeek({ stage, rings = null, details = [], onOpenCal
       <div className="grid grid-cols-7 gap-[2px]" role="img" aria-label={`This week as a stage profile. ${label}`}>
         {stage.days.map((d, i) => <DayColumn key={d.date} d={d} ring={rings?.[d.date] ?? null} prev={stage.days[i - 1]} next={stage.days[i + 1]} heightOf={heightOf} onCheckIn={onCheckIn} />)}
       </div>
-      <DayList days={stage.days} />
+      {/* The iPhone app (CIQ-306): the list folds behind a tap, so the week fits the screen */}
+      {APP_LAYOUT && stage.days.some(d => d.session) ? (
+        <details className="group -mt-1" data-testid="stage-days">
+          <summary className="min-h-[40px] flex items-center gap-1.5 cursor-pointer list-none text-[14px] font-semibold [&::-webkit-details-marker]:hidden" style={{ color: 'var(--color-blue-text)' }}>
+            <ChevronDown size={14} className="transition-transform group-open:rotate-180" aria-hidden="true" />Day by day
+          </summary>
+          <DayList days={stage.days} />
+        </details>
+      ) : <DayList days={stage.days} />}
       {legend && <p className="sm:hidden text-[12px]" style={{ color: 'var(--color-text-muted)' }}>Rings: {legend}</p>}
       {!stage.plan && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="stage-empty">

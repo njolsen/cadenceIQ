@@ -1,3 +1,5 @@
+import { APP_LAYOUT } from '../lib/native'
+
 const soft = a => `rgb(var(--rgb-white) / ${a})`
 
 const COLS = { 2: 'grid-cols-2', 3: 'grid-cols-3', 4: 'grid-cols-2 sm:grid-cols-4' }
@@ -29,14 +31,15 @@ export default function PageHero({ eyebrow, title, as: Title = 'h1', summary, ti
   aside = null, motif = null, testId, summaryTestId }) {
   const count = loading ? tileCount : tiles?.length ?? 0
   return (
-    <header className="rounded-xl px-5 sm:px-6 py-5 mb-6 overflow-hidden relative" data-testid={testId}
+    <header className={`rounded-xl overflow-hidden relative ${APP_LAYOUT ? 'px-4 py-3.5 mb-3' : 'px-5 sm:px-6 py-5 mb-6'}`} data-testid={testId}
       style={{ backgroundColor: 'var(--color-navy)', color: 'var(--color-white)' }}>
       {motif}
-      <div className="relative flex flex-wrap items-center gap-5">
+      <div className={`relative flex flex-wrap items-center ${APP_LAYOUT ? 'gap-3' : 'gap-5'}`}>
         <div className="min-w-0 flex-1 basis-64">
-          <p className="text-[11px] uppercase tracking-[0.14em] font-semibold" style={{ color: 'var(--color-pink)' }}>{eyebrow}</p>
-          <Title className="text-2xl font-semibold mt-1">{title}</Title>
-          {summary && <p className="text-sm mt-1" style={{ color: soft(0.7) }} data-testid={summaryTestId}>{summary}</p>}
+          {/* The app's top bar names the page already (CIQ-306): there the title is for screen readers only */}
+          {!APP_LAYOUT && <p className="text-[11px] uppercase tracking-[0.14em] font-semibold" style={{ color: 'var(--color-pink)' }}>{eyebrow}</p>}
+          <Title className={APP_LAYOUT ? 'sr-only' : 'text-2xl mt-1 font-semibold'}>{title}</Title>
+          {summary && <p className={`text-sm ${APP_LAYOUT ? '' : 'mt-1'}`} style={{ color: soft(0.7) }} data-testid={summaryTestId}>{summary}</p>}
         </div>
         {count > 0 && (
           <div className="flex items-center gap-4 w-full sm:w-auto">

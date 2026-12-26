@@ -19,6 +19,7 @@ import PageHero from '../../components/PageHero'
 import CountBadge from '../../components/CountBadge'
 import useQuestionsWaiting from '../../hooks/useQuestionsWaiting'
 import { waitingLabel } from './deals/questions'
+import { APP_LAYOUT } from '../../lib/native'
 
 // Social (CIQ-55). The feed is home (CIQ-294): rides (CIQ-125), events and deals are posted and
 // read there, and My profile holds the rider's own. Friends (CIQ-253), groups and the group-ride
@@ -78,7 +79,7 @@ export default function SocialSection() {
 
   return (
     <div style={{ backgroundColor: 'var(--color-bg)', minHeight: '100%' }}>
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5">
+      <div className={`max-w-5xl mx-auto ${APP_LAYOUT ? 'px-3 py-3' : 'px-4 sm:px-6 py-5'}`}>
         {rideId && socialAvailable(userId) ? <RidePage key={rideId} rideId={rideId} onBack={() => navigate('/social')} /> : (
         <>
         <PageHero testId="social-hero" summaryTestId="social-hint" eyebrow="Your riding circle" title="Social"
