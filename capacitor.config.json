@@ -4,7 +4,7 @@
   "webDir": "dist",
   "backgroundColor": "#0A1628",
   "ios": {
-    "contentInset": "always",
+    "contentInset": "never",
     "scheme": "CadenceIQ",
     "limitsNavigationsToAppBoundDomains": false
   },
