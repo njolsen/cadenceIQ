@@ -6,6 +6,14 @@ import { Capacitor } from '@capacitor/core'
 export const NATIVE = Capacitor.isNativePlatform()
 export const WEB_ORIGIN = 'https://cadenceiqcycling.com'
 
+// The iPhone app's layout (CIQ-306): a bottom tab bar, a slim top bar, Feedback in the avatar menu
+// and tighter screens. On in the app only; the website never changes. A development build (never
+// production) can preview it with localStorage ciq_app_layout = '1', which the e2e tests use.
+function previewing() {
+  try { return import.meta.env.DEV && window.localStorage.getItem('ciq_app_layout') === '1' } catch { return false }
+}
+export const APP_LAYOUT = NATIVE || previewing()
+
 // The address links and email redirects should point at: the site itself, never capacitor://.
 export const webOrigin = () => (NATIVE ? WEB_ORIGIN : window.location.origin)
 

@@ -11,8 +11,9 @@ const link = 'shrink-0 text-[14px] font-semibold'
 // the day's pick. Pinned to the bottom on a phone (room on the right for
 // the Feedback pill); on a larger screen it heads the Overview's navy Today section (WeekOverview).
 // today: todayBar(); swap: todaySwap() | null; busy: a pick is saving; onPick(option), onKeep(),
-// onUndo() (back to the plan after a pick); onBuildPlan / onOpenCalendar / onConnect.
-export default function TodayBar({ today, swap = null, busy = false, onPick, onKeep, onUndo, onBuildPlan, onOpenCalendar, onConnect }) {
+// onUndo() (back to the plan after a pick); onBuildPlan / onOpenCalendar / onConnect;
+// pinned: false in the iPhone app (CIQ-306), where the bar stays in the Today section.
+export default function TodayBar({ today, swap = null, busy = false, onPick, onKeep, onUndo, onBuildPlan, onOpenCalendar, onConnect, pinned = true }) {
   const canRide = today.state === 'planned' && today.workout && rideable(today.workout)
   // No TSS on the bar: it has no Details to say what TSS is (CIQ-242).
   const detail = today.state === 'ridden'
@@ -32,7 +33,7 @@ export default function TodayBar({ today, swap = null, busy = false, onPick, onK
   const tone = swap?.kind === 'easier' ? 'var(--color-medium)' : 'var(--color-blue)'
 
   return (
-    <div data-testid="today-bar" data-tour="today" className="fixed sm:static bottom-0 inset-x-0 z-20 sm:z-auto pl-4 pr-28 sm:px-6 py-3 sm:py-4"
+    <div data-testid="today-bar" data-tour="today" className={pinned ? 'fixed sm:static bottom-0 inset-x-0 z-20 sm:z-auto pl-4 pr-28 sm:px-6 py-3 sm:py-4' : 'px-4 py-3'}
       style={{ backgroundColor: 'var(--color-navy)', color: 'var(--color-white)' }}>
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">

@@ -23,6 +23,7 @@ import ServiceReminders from '../../components/ServiceReminders'
 import { serviceReminders } from './serviceReminders'
 import Locked from '../../components/Locked'
 import { useFeature } from '../../hooks/useTier'
+import { APP_LAYOUT } from '../../lib/native'
 
 const GROUPS = [
   { label: 'Bikes', icon: Bike, types: BIKE_TYPES, add: '+ Add bike', none: 'No bikes yet.' },
@@ -163,7 +164,7 @@ export default function EquipmentSection() {
   const headline = status !== 'ready' || garage.bikes.length === 0 ? null : garageSummary(active, reminders)
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6">
+    <div className={`max-w-6xl mx-auto ${APP_LAYOUT ? 'px-3 py-3' : 'px-4 sm:px-6 py-6'}`}>
       <GarageHero summary={headline} units={profile.units}
         stats={status === 'ready' && garage.bikes.length > 0 ? garageStats(active, garage.components) : null} />
 
