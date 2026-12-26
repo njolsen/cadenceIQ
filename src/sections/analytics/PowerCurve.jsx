@@ -1,4 +1,6 @@
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts'
+import { Zap } from 'lucide-react'
+import CardHeader from '../../components/CardHeader'
 import { AXIS_STYLE, GRID_PROPS, Y_TICKS } from './analyticsCharts'
 import { curveRideCount, powerCurve } from '../../lib/powerCurve'
 
@@ -23,10 +25,8 @@ export default function PowerCurve({ activities, range, today, weight }) {
   const n = curveRideCount(activities, { days: range.days, today })
   return (
     <div className="card p-5">
-      <div className="flex items-baseline justify-between gap-3 mb-3">
-        <p className="section-title">Power curve</p>
-        {curve && <p className="text-[12px]" style={{ color: 'var(--color-text-muted)' }}>Best of {n} {n === 1 ? 'ride' : 'rides'}, last {range.long}</p>}
-      </div>
+      <CardHeader icon={Zap} title="Power curve" as="h3" className="mb-3"
+        hint={curve && `Best of ${n} ${n === 1 ? 'ride' : 'rides'}, last ${range.long}`} />
       {!curve ? (
         <p className="text-[13px] py-6 text-center" style={{ color: 'var(--color-text-muted)' }}>
           No rides with second-by-second power in the last {range.long}. Ride a workout in CadenceIQ, or upload a .fit file.
