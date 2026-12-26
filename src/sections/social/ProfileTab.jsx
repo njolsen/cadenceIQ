@@ -16,7 +16,7 @@ import RideRecords from './RideRecords'
 // My profile (CIQ-55): the rider's own page. Who they are, what they posted (CIQ-294), their races
 // and results, and their best rides. Seen only by them: groups see first name, last initial and
 // photo, nothing else. social: false without an account, so there's nothing posted to show.
-export default function ProfileTab({ userId, groups, social, onOpen }) {
+export default function ProfileTab({ userId, groups, events, social, onOpen }) {
   const { profile } = useProfile()
   const [races, setRaces] = useState({ list: [], status: 'loading' })
   const [rides, setRides] = useState({ list: [], status: 'loading' })
@@ -87,7 +87,7 @@ export default function ProfileTab({ userId, groups, social, onOpen }) {
         )}
       </section>
 
-      {social && <ProfilePosts userId={userId} groups={groups} />}
+      {social && <ProfilePosts userId={userId} groups={groups} events={events} />}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
         <ProfileRaces races={races.list} status={races.status} today={todayIso()} onRetry={retryRaces} onSaveResult={saveResult} />

@@ -17,6 +17,8 @@ import LoadTab from './LoadTab'
 import PerformanceTab from './PerformanceTab'
 import HealthTab from './HealthTab'
 import RangeSelector from './RangeSelector'
+import PageHero from '../../components/PageHero'
+import { loadTiles, performanceTiles } from './analyticsTiles'
 import { useFeature } from '../../hooks/useTier'
 import { RANGES } from './analyticsCharts'
 
@@ -24,6 +26,14 @@ const TABS   = ['Load', 'Performance', 'Health', 'Journal', 'My Lab']
 // Tabs that don't read the rides (no range, no rides status).
 const NO_RIDES = ['Health', 'My Lab']
 const HEALTH_DAYS = 365 // the longest range
+// The header's line for each tab (CIQ-296).
+const SUMMARIES = {
+  Load: 'Fitness, fatigue and form, worked out from your rides.',
+  Performance: 'Your power, volume and how much you rode.',
+  Health: 'Recovery, HRV and sleep from your wearable.',
+  Journal: 'What the advice said, and what you did.',
+  'My Lab': 'Your lab tests and the numbers rides can use.',
+}
 
 // initialTab: the tab to open on (the Overview's links open Journal, Health or Load).
 export default function AnalyticsSection({ embedded = false, initialTab = 'Load', timeOffPlan = null, ctlTarget = null }) {
@@ -84,14 +94,16 @@ export default function AnalyticsSection({ embedded = false, initialTab = 'Load'
       .catch(err => console.warn('Fitness not saved:', err.message))
   }, [computedPmc, storedPmc]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Load and Performance put their numbers in the header; the other tabs show the line only.
+  const heroTiles = activeTab === 'Load' && pmc ? loadTiles(pmc, range.days, ctlTarget)
+    : activeTab === 'Performance' && ridesIn ? performanceTiles(activities, range, profile)
+    : null
+  const heroLoading = (activeTab === 'Load' || activeTab === 'Performance') && !heroTiles && ridesStatus === 'loading'
+
   return (
     <div className={embedded ? 'pb-6' : 'max-w-4xl mx-auto px-6 py-6'}>
-      {!embedded && (
-        <div className="mb-6">
-          <p className="section-title mb-1">Analytics</p>
-          <h1 className="text-2xl font-semibold">Training insights</h1>
-        </div>
-      )}
+      <PageHero testId="analytics-hero" eyebrow="Analytics" title="Training insights" as={embedded ? 'h2' : 'h1'}
+        summary={SUMMARIES[activeTab]} tiles={heroTiles} loading={heroLoading} tileCount={activeTab === 'Load' && ctlTarget ? 4 : activeTab === 'Load' ? 3 : 4} />
 
       {/* Tab bar + range selector */}
       <div className="flex items-center justify-between mb-5 flex-wrap gap-3">
@@ -116,7 +128,7 @@ export default function AnalyticsSection({ embedded = false, initialTab = 'Load'
             <div className="mb-4"><RidesStatus status={ridesStatus} onRetry={() => setReloadKey(k => k + 1)} /></div>
           )}
           {activeTab === 'Load'        && <LoadTab        pmc={pmc ?? []} range={range} ctlTarget={ctlTarget} rides={activities} />}
-          {activeTab === 'Performance' && <PerformanceTab activities={activities} range={range} profile={profile} today={today} />}
+          {activeTab === 'Performance' && <PerformanceTab activities={activities} range={range} weight={profile.weight} today={today} />}
           {activeTab === 'Health'      && <HealthTab      days={health} range={range} today={today} onRetry={() => setHealthKey(k => k + 1)} />}
           {activeTab === 'Journal'     && <ReadinessJournal userId={userId} activities={activities} today={today} timeOffPlan={timeOffPlan} />}
           {activeTab === 'My Lab'      && <MyLabTab userId={userId} units={profile.units} today={today} />}
