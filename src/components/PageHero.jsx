@@ -6,7 +6,7 @@ function Tile({ label, value, tone, note }) {
   return (
     <div className="rounded-lg px-3 py-2.5 min-w-0" style={{ backgroundColor: soft(0.06), border: `1px solid ${soft(0.1)}` }}>
       <p className="text-[10px] uppercase tracking-wider leading-snug" style={{ color: soft(0.55) }}>{label}</p>
-      <p className="data-value text-[18px] font-semibold leading-tight mt-0.5 whitespace-nowrap" style={{ color: tone ?? 'var(--color-white)' }}>
+      <p className="data-value text-[22px] font-semibold leading-tight mt-0.5 whitespace-nowrap" style={{ color: tone ?? 'var(--color-white)' }}>
         {value ?? '–'}
         {note && <span className="text-[11px] font-medium ml-1.5" style={{ color: soft(0.6) }}>{note}</span>}
       </p>
@@ -16,7 +16,7 @@ function Tile({ label, value, tone, note }) {
 
 function SkeletonTile() {
   return (
-    <div className="rounded-lg px-3 py-2.5 h-[58px]" aria-hidden="true" style={{ backgroundColor: soft(0.06), border: `1px solid ${soft(0.1)}` }} />
+    <div className="rounded-lg px-3 py-2.5 h-[66px]" aria-hidden="true" style={{ backgroundColor: soft(0.06), border: `1px solid ${soft(0.1)}` }} />
   )
 }
 
