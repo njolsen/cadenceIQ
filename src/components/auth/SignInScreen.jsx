@@ -4,6 +4,7 @@ import { DELETED_KEY } from '../../services/accountApi'
 import { PASSWORD_CHANGED_KEY, signInError, linkError } from '../../lib/passwords'
 import AuthCard from './AuthCard'
 import AuthField from './AuthField'
+import { NATIVE, webOrigin } from '../../lib/native'
 
 const muted = { color: 'var(--color-text-muted)' }
 const blue = { color: 'var(--color-blue-text)' }
@@ -37,11 +38,11 @@ export default function SignInScreen() {
     } else if (mode === 'link') {
       const { error: err } = await supabase.auth.signInWithOtp({
         email: address,
-        options: { shouldCreateUser: false, emailRedirectTo: window.location.origin },
+        options: { shouldCreateUser: false, emailRedirectTo: webOrigin() },
       })
       if (err) throw new Error(linkError(err))
     } else {
-      const { error: err } = await supabase.auth.resetPasswordForEmail(address, { redirectTo: `${window.location.origin}/athlete` })
+      const { error: err } = await supabase.auth.resetPasswordForEmail(address, { redirectTo: `${webOrigin()}/athlete` })
       if (err) throw new Error(linkError(err))
     }
   }
@@ -99,7 +100,8 @@ export default function SignInScreen() {
             {mode === 'password' ? (
               <>
                 <button type="button" onClick={() => change('reset')}>Forgot password?</button>
-                <button type="button" onClick={() => change('link')}>Email me a link instead</button>
+                {/* A link would open the site, not the app, so the app signs in with a password only. */}
+                {!NATIVE && <button type="button" onClick={() => change('link')}>Email me a link instead</button>}
               </>
             ) : (
               <button type="button" onClick={() => change('password')}>Back to sign in</button>

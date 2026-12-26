@@ -14,10 +14,16 @@
     "test:watch": "vitest",
     "e2e": "playwright test",
     "backup": "node scripts/backup/backup.cjs",
-    "restore": "node scripts/backup/restore.cjs"
+    "restore": "node scripts/backup/restore.cjs",
+    "ios:sync": "vite build && cap sync ios",
+    "ios:open": "cap open ios"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.22.0",
+    "@capacitor-community/bluetooth-le": "^9.0.0",
+    "@capacitor-community/keep-awake": "^9.0.0",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/ios": "^9.2.1",
     "@supabase/supabase-js": "^2.120.1",
     "concurrently": "^10.1.0",
     "cors": "^2.8.6",
@@ -36,6 +42,7 @@
     "recharts": "^3.11.3"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.2.1",
     "@eslint/js": "^9.39.5",
     "@playwright/test": "1.66.1",
     "@types/react": "^19.3.4",

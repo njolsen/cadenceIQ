@@ -63,7 +63,10 @@ if (!HOSTED) try {
 const PORT = 3001
 const FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN || 'http://localhost:5173'
 
-app.use(cors({ origin: FRONTEND_ORIGIN }))
+// The iPhone / iPad app (CIQ-204) runs the same pages from capacitor://localhost. Safe to allow:
+// the API reads the rider from the Authorization header, never a cookie.
+const APP_ORIGIN = 'capacitor://localhost'
+app.use(cors({ origin: [FRONTEND_ORIGIN, APP_ORIGIN] }))
 // Garmin pushes (CIQ-39): public (Garmin has no session) and before the app's body parser,
 // since activity details can be larger than its limit. Behind a secret path; see garminPush.cjs.
 app.use('/api/garmin/push', garminPushRouter())

@@ -7,21 +7,26 @@ import { GATT, RETRIES, bluetoothSupport, kindOf, retryDelay } from '../lib/ble/
 import { parseFtmsFeatures } from '../lib/ble/readings'
 import { OP, parseControlResponse, parseMachineStatus, parseResistanceRange, parseSpinDownStatus, requestControl, setTargetPower, spinDownIgnore, spinDownStart, spinDownTargets, startOrResume, reset, setResistance, setSimulation } from '../lib/ble/ftmsControl'
 import { installPlatform } from '../lib/install'
+import { NATIVE } from '../lib/native'
 
 export const SIMULATED = import.meta.env.VITE_BLE_SIM === 'true'
   || (import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has('blesim'))
 
 let sim = null
+let native = null
 function bluetooth() {
   if (SIMULATED) return (sim ??= import('./simBluetooth').then(m => m.simBluetooth()))
+  // The iPhone / iPad app (CIQ-204): the Capacitor plugin behind the same interface.
+  if (NATIVE) return (native ??= Promise.all([import('./nativeBluetooth'), import('@capacitor-community/bluetooth-le')])
+    .then(([m, plugin]) => m.nativeBluetooth(plugin.BleClient)))
   return Promise.resolve(navigator.bluetooth)
 }
 
 // Can this browser connect? → { ok } or { ok: false, reason } (lib/ble/devices.js UNSUPPORTED).
 export function bluetoothState() {
   return bluetoothSupport({
-    hasApi: SIMULATED || Boolean(navigator.bluetooth),
-    secure: SIMULATED || window.isSecureContext !== false,
+    hasApi: SIMULATED || NATIVE || Boolean(navigator.bluetooth),
+    secure: SIMULATED || NATIVE || window.isSecureContext !== false,
     platform: installPlatform({ userAgent: navigator.userAgent, maxTouchPoints: navigator.maxTouchPoints }),
   })
 }

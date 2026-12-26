@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Copy, RefreshCw } from 'lucide-react'
 import { deleteGroup, newInviteCode, removeMember, setShareRaces, setShareRides, updateGroup } from '../../services/socialApi'
 import { cleanGroup, inviteLink, LIMITS } from './groups'
+import { webOrigin } from '../../lib/native'
 
 const input = 'w-full rounded px-2.5 py-1.5 text-sm'
 const inputStyle = { border: 'var(--border)', backgroundColor: 'var(--color-surface)' }
@@ -27,7 +28,7 @@ export default function GroupHeader({ userId, group, isOwner, memberCount, onCha
     act(async () => { await updateGroup(group.id, clean); setEditing(false); await onChanged() })
   }
 
-  const link = inviteLink(window.location.origin, group.inviteCode)
+  const link = inviteLink(webOrigin(), group.inviteCode)
   const copy = () => navigator.clipboard?.writeText(link).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000) })
 
   const freshCode = () => {
