@@ -1,4 +1,5 @@
 import { apiFetch } from './apiFetch'
+import { webOrigin } from '../lib/native'
 
 // Apple Watch through the rider's iPhone Shortcut (CIQ-168): the Shortcut posts each morning's
 // Apple Health values to /api/apple/health with the rider's key; these are the rider's own calls.
@@ -29,4 +30,4 @@ export async function disconnectApple() {
 }
 
 // Where the Shortcut sends the days.
-export const appleHealthUrl = () => `${window.location.origin}/api/apple/health`
+export const appleHealthUrl = () => `${webOrigin()}/api/apple/health`

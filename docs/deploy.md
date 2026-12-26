@@ -598,6 +598,28 @@ saved reviews.
 `STORY_MODEL`, and its `schedule_days.ai_story` column was dropped in CIQ-274. If `STORY_MODEL`
 is set on Vercel it does nothing and can be deleted.
 
+## The iPhone and iPad app (CIQ-204)
+
+The app is the same web app inside a Capacitor shell (`capacitor.config.json`, the Xcode project in `ios/`), so the ride view, sign-in and saving are the browser's code. iOS has no Web Bluetooth, so in the app `services/bluetooth.js` talks to trainers and sensors through the Capacitor Bluetooth LE plugin (`services/nativeBluetooth.js` wraps it in the same interface); the KeepAwake plugin keeps the screen on during a ride. The app's pages come from `capacitor://localhost`, so `apiFetch()` sends `/api` calls to https://cadenceiqcycling.com (`lib/native.js` `apiUrl()`), the server allows that origin (`server/server.cjs`, Bearer sessions only, no cookies), and links that leave the app (sign-in emails, invites, the Apple Health address) point at the site (`webOrigin()`). In the app: no Email me a link (it would open the site), no landing page (`/` → `/athlete`), no prices (App Store rule 3.1.1), and connecting Strava / Garmin / Whoop / Oura / Wahoo / Google is done on the website (a provider's login can't come back into the app; the connection then works in the app too). Background Bluetooth isn't used: the screen stays on instead.
+
+**Build it (on the Mac, with Xcode 26+ and Node 24+; the Capacitor CLI needs Node 24, the web app itself builds on 22):**
+
+1. `git pull`, `npm install`, and `.env.local` with `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY` (the same publishable values as Vercel; never a secret key).
+2. `npm run ios:sync` (builds `dist/` and copies it and the plugins into `ios/`), then `npm run ios:open`.
+3. In Xcode, target App → Signing & Capabilities: tick Automatically manage signing and pick the Apple Developer team. The bundle id is `com.cadenceiqcycling.app` (`capacitor.config.json`); change both places if another is wanted before the first upload, it can't change after.
+4. Plug in an iPhone or iPad (Developer Mode on) and Run, to try a ride with a trainer.
+
+**TestFlight (beta testers first, the App Store later, as decided with the owner):**
+
+1. In App Store Connect → Apps → + New App: iOS, name CadenceIQ, the bundle id above, SKU `cadenceiq`.
+2. In Xcode: set the version (General → Version, e.g. 1.0) and a build number that goes up with every upload, choose Any iOS Device, Product → Archive, then Distribute App → App Store Connect → Upload.
+3. In App Store Connect → TestFlight: answer the export compliance question (already answered by `ITSAppUsesNonExemptEncryption = false` in `Info.plist`: only HTTPS), add the privacy policy URL (https://cadenceiqcycling.com/privacy), then add testers by email (internal testers right away; external testers after Apple's beta review).
+4. For Apple's review give a demo account (an invited tester account with a few rides; never the owner's) in Test Information, and note that a smart trainer isn't needed to look around.
+
+**Before the App Store (later):** App Privacy answers (what's collected: as the privacy policy; no tracking), screenshots, a support URL (hello@), and in-app account deletion (Settings → Your data, already there). Any paid upgrade in the app would need Apple's in-app purchase; until then the app shows the plans without prices.
+
+**After a web change:** the site updates on its own; the app only after `npm run ios:sync` and a new upload. The app icon and launch screen are drawn from the logo by `node scripts/brand_assets.cjs` (needs Playwright's Chromium).
+
 ## Free-tier limits to watch
 Hobby includes about 1 million function invocations a month and up to 300 s per request.
 Personal use is far below that. **The Hobby plan is for non-commercial, personal use only**:

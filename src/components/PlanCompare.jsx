@@ -1,5 +1,6 @@
 import { Check, Minus } from 'lucide-react'
 import { TIERS, FEATURES, PRICES, compareCell, tierHighlights } from '../lib/tiers'
+import { NATIVE } from '../lib/native'
 
 const muted = { color: 'var(--color-text-muted)' }
 
@@ -10,7 +11,9 @@ function Coming() {
   )
 }
 
+// No prices in the iPhone app (CIQ-204): the App Store allows no pointers to buying outside it.
 function Price({ tier }) {
+  if (NATIVE) return null
   const p = PRICES[tier]
   if (!p) return <p className="m-0"><span className="data-value text-[28px] font-semibold">$0</span></p>
   return (

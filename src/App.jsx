@@ -16,6 +16,7 @@ import { StravaProvider } from './context/StravaContext'
 import ConnectAppsGate from './components/profile/ConnectAppsGate'
 import PlanSetupGate from './components/profile/PlanSetupGate'
 import './styles/global.css'
+import { NATIVE } from './lib/native'
 
 // / is the public landing page (CIQ-41; signed in, it offers Open CadenceIQ and the account,
 // CIQ-96); /privacy and /terms are public (CIQ-34); everything else is behind sign-in,
@@ -43,7 +44,8 @@ export default function App() {
 // from a sign-in email link (which comes back to /) go straight to the app.
 function Home() {
   const { enabled, loading } = useAuth()
-  if (!enabled) return <Navigate to="/athlete" replace />
+  // The iPhone app (CIQ-204) opens on the app itself, never the landing page.
+  if (!enabled || NATIVE) return <Navigate to="/athlete" replace />
   // Wait for the session first: Supabase reads it from the address while loading.
   if (loading) return <div className="h-screen" style={{ backgroundColor: 'var(--color-navy)' }} />
   if (FROM_EMAIL_LINK) return <Navigate to="/athlete" replace />

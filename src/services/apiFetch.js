@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { apiUrl } from '../lib/native'
 
 // fetch() for the CadenceIQ API (/api/...): adds the rider's Supabase session as
 // "Authorization: Bearer", so the server uses that rider's Whoop / Strava tokens. The hosted
@@ -7,7 +8,9 @@ import { supabase } from './supabase'
 // once wherever the request came from; the caller still gets the response.
 export const RATE_LIMITED = 'ciq:rate-limited'
 
+// In the iPhone app the page isn't on cadenceiqcycling.com, so the path goes to the site (apiUrl()).
 export async function apiFetch(path, init = {}) {
+  path = apiUrl(path)
   const { data } = supabase ? await supabase.auth.getSession() : { data: null }
   const token = data?.session?.access_token
   let res

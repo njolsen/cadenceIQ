@@ -5,6 +5,7 @@
 //   public/favicon.svg, favicon-32.png                          the browser tab
 //   public/apple-touch-icon.png (180), icon-192.png, icon-512.png, icon-maskable-512.png
 //   public/manifest.webmanifest                                  name, colours, icons (home screen, CIQ-32)
+//   ios/App/App/Assets.xcassets: AppIcon (1024, opaque, square) and Splash (2732, the mark small) for the iPhone app (CIQ-204)
 // Colours come from src/styles/tokens.css. PNGs are drawn by Chromium through Playwright:
 //   node scripts/brand_assets.cjs        (NODE_PATH must reach a playwright install)
 
@@ -36,10 +37,10 @@ function icon(size, fill, rounded) {
   return svgDoc(`0 0 ${size} ${size}`, `<rect width="${size}" height="${size}" rx="${r}" fill="${C.navy}"/><g transform="translate(${x.toFixed(2)} ${y.toFixed(2)}) scale(${scale.toFixed(5)})">${markPaths(C.white)}</g>`)
 }
 
-async function png(browser, svg, size, file) {
+async function png(browser, svg, size, file, { opaque = false, to = pub } = {}) {
   const page = await browser.newPage({ viewport: { width: size, height: size } })
   await page.setContent(`<html><body style="margin:0">${svg.replace('<svg ', `<svg width="${size}" height="${size}" `)}</body></html>`)
-  await page.screenshot({ path: pub(file), omitBackground: true })
+  await page.screenshot({ path: to(file), omitBackground: !opaque }) // App Store icons may not have transparency
   await page.close()
 }
 
@@ -59,6 +60,11 @@ async function main() {
   await png(browser, icon(192, 0.66, 0.2), 192, 'icon-192.png')
   await png(browser, icon(512, 0.66, 0.2), 512, 'icon-512.png')
   await png(browser, icon(512, 0.5, 0), 512, 'icon-maskable-512.png') // Android crops to its own shape
+  const ios = p => path.join(root, 'ios/App/App/Assets.xcassets', p)
+  if (fs.existsSync(ios('.'))) {
+    await png(browser, icon(1024, 0.62, 0), 1024, 'AppIcon.appiconset/AppIcon-512@2x.png', { opaque: true, to: ios }) // iOS rounds it
+    for (const n of ['', '-1', '-2']) await png(browser, icon(2732, 0.16, 0), 2732, `Splash.imageset/splash-2732x2732${n}.png`, { opaque: true, to: ios })
+  }
   await browser.close()
 
   fs.writeFileSync(pub('manifest.webmanifest'), JSON.stringify({

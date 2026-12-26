@@ -9,6 +9,7 @@ import { addSecond, backTo, pedaling, clampBias, clampHold, combine, emptyStats,
 import { calibrating as isCalibrating } from '../../lib/ble/calibration'
 import { TRAINER, clampGrade, clampLevel, trainerLevel, trainerModes } from '../../lib/ride/trainerMode'
 import { advanceSpeed } from '../../lib/ride/speed'
+import { NATIVE, keepScreenOn } from '../../lib/native'
 
 // One ride of a workout (CIQ-199): the clock, the numbers, ERG and the screen kept awake.
 // The clock runs once a second while riding and only while the rider pedals (power above 0,
@@ -136,9 +137,12 @@ export default function useRide(workout, ftp, zones = {}, { weightKg = null } = 
   }, [done, s.started, mode, calibrating, releaseErg, trainer?.state, ergBeat])
   useEffect(() => () => { releaseErg() }, [releaseErg])
 
-  // Keep the screen on while the ride view is open (where the browser can).
+  // Keep the screen on while the ride view is open (where the browser can; in the iPhone app the
+  // KeepAwake plugin, CIQ-204).
   useEffect(() => {
-    if (!s.started || done || !navigator.wakeLock) return
+    if (!s.started || done) return
+    if (NATIVE) return keepScreenOn()
+    if (!navigator.wakeLock) return
     let lock = null, live = true
     const take = () => navigator.wakeLock.request('screen').then(l => { if (live) lock = l; else l.release() }).catch(() => {})
     const back = () => { if (document.visibilityState === 'visible') take() }

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useLoad } from '../../hooks/useLoad'
 import { friendCode } from '../../services/friendsApi'
 import { friendLink } from './friends'
+import { webOrigin } from '../../lib/native'
 
 // The rider's own friend link: copy it, or replace it so old ones stop working.
 export default function FriendInvite() {
@@ -9,7 +10,7 @@ export default function FriendInvite() {
   const [fresh, setFresh] = useState(null)
   const [note, setNote] = useState(null)
   const current = fresh ?? code.value
-  const link = current ? friendLink(window.location.origin, current) : ''
+  const link = current ? friendLink(webOrigin(), current) : ''
 
   async function copy() {
     try { await navigator.clipboard.writeText(link); setNote('Copied.') } catch { setNote('Select the link and copy it.') }

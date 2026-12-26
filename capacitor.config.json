@@ -1,0 +1,21 @@
+{
+  "appId": "com.cadenceiqcycling.app",
+  "appName": "CadenceIQ",
+  "webDir": "dist",
+  "backgroundColor": "#0A1628",
+  "ios": {
+    "contentInset": "always",
+    "scheme": "CadenceIQ",
+    "limitsNavigationsToAppBoundDomains": false
+  },
+  "plugins": {
+    "BluetoothLe": {
+      "displayStrings": {
+        "scanning": "Looking for your trainer and sensors…",
+        "cancel": "Cancel",
+        "availableDevices": "Nearby devices",
+        "noDeviceFound": "No devices found"
+      }
+    }
+  }
+}
