@@ -3,8 +3,15 @@ import LandingWeek from './LandingWeek'
 
 const body = { color: 'var(--color-icon)' }
 const muted = { color: 'var(--color-text-muted)' }
-const row = 'max-w-[1200px] mx-auto px-5 min-[900px]:px-10 py-10 min-[900px]:py-12 grid grid-cols-1 min-[900px]:grid-cols-2 gap-10 min-[900px]:gap-16 items-center'
+const inner = 'max-w-[1200px] mx-auto px-5 min-[900px]:px-10 py-14 min-[900px]:py-16 grid grid-cols-1 min-[900px]:grid-cols-2 gap-10 min-[900px]:gap-16 items-center'
 const LEVEL = { good: ['--color-good', '--color-good-text'], medium: ['--color-medium', '--color-medium-text'], bad: ['--color-bad', '--color-bad-text'] }
+
+// The thin top rule on every example card (CIQ-300).
+const card = { backgroundColor: 'var(--color-surface)', border: 'var(--border)', borderTop: '3px solid var(--color-blue)' }
+
+function Eyebrow({ n, children }) {
+  return <p className="m-0 mb-2 text-[13px] font-semibold tracking-wide" style={{ color: 'var(--color-blue-text)' }}><span className="data-value">{n}</span> · {children}</p>
+}
 
 function Example({ children }) {
   return (
@@ -25,8 +32,9 @@ export default function LandingFeatures() {
         <p className="mt-4 max-w-[620px] text-[19px]" style={body}>You bring the legs. CadenceIQ keeps track of the rest: what to ride today, when to back off, and what on the bike needs attention.</p>
       </section>
 
-      <section className={row}>
+      <section><div className={inner}>
         <div>
+          <Eyebrow n="01">The week</Eyebrow>
           <h3 className="m-0 text-[30px] leading-[1.15]">Your week, every morning</h3>
           <p className="mt-3.5" style={body}>
             Open CadenceIQ and see what this week is for, whether you&apos;re getting fitter, how your body is taking it
@@ -35,14 +43,14 @@ export default function LandingFeatures() {
           </p>
           <p className="mt-3 text-[15px]" style={muted}>Asking a coach in your own words comes later.</p>
         </div>
-        <div className="rounded-[20px] p-6 min-[900px]:p-7" style={{ backgroundColor: 'var(--color-surface)' }}>
+        <div className="rounded-[20px] p-6 min-[900px]:p-7" style={card}>
           <Example>This week</Example>
           <LandingWeek />
         </div>
-      </section>
+      </div></section>
 
-      <section className={row}>
-        <div className="rounded-[20px] p-6 min-[900px]:p-7 order-2 min-[900px]:order-1" style={{ backgroundColor: 'var(--color-surface)' }}>
+      <section style={{ backgroundColor: 'var(--color-surface)', borderTop: 'var(--border)', borderBottom: 'var(--border)' }}><div className={inner}>
+        <div className="rounded-[20px] p-6 min-[900px]:p-7 order-2 min-[900px]:order-1" style={{ ...card, backgroundColor: 'var(--color-bg)' }}>
           <div className="flex justify-between items-baseline gap-3">
             <p className="display m-0 text-[20px]">Race bike</p>
             <span className="text-[12px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded" style={{ color: 'var(--color-text-muted)', backgroundColor: 'var(--color-bg)' }}>Example</span>
@@ -62,6 +70,7 @@ export default function LandingFeatures() {
           </ul>
         </div>
         <div className="order-1 min-[900px]:order-2">
+          <Eyebrow n="02">The garage</Eyebrow>
           <h3 className="m-0 text-[30px] leading-[1.15]">Your bike, down to the chain</h3>
           <p className="mt-3.5" style={body}>
             Add your bikes once and every ride counts against each part, so you hear about a worn chain or tyre before
@@ -69,10 +78,11 @@ export default function LandingFeatures() {
             what it costs against your budget before you buy.
           </p>
         </div>
-      </section>
+      </div></section>
 
-      <section className={`${row} pb-20 min-[900px]:pb-28`}>
+      <section><div className={`${inner} pb-20 min-[900px]:pb-28`}>
         <div>
+          <Eyebrow n="03">The season</Eyebrow>
           <h3 className="m-0 text-[30px] leading-[1.15]">A season that peaks on time</h3>
           <p className="mt-3.5" style={body}>
             Put your races in and the season plan builds toward the one that matters most: base, build, peak and a taper
@@ -80,7 +90,7 @@ export default function LandingFeatures() {
             be on race morning. Have a plan from a coach or a book? Upload it and it goes on your calendar.
           </p>
         </div>
-        <div className="rounded-[20px] p-6 min-[900px]:p-7" style={{ backgroundColor: 'var(--color-surface)' }}>
+        <div className="rounded-[20px] p-6 min-[900px]:p-7" style={card}>
           <Example>Weekly hours, example season</Example>
           <div role="img" aria-label="Weekly training hours building from January to a June A race, easing off before each race" className="mt-4 h-[150px] flex items-end gap-[3px]">
             {EXAMPLE_WEEKS.map((w, i) => (
@@ -93,7 +103,7 @@ export default function LandingFeatures() {
             <span className="flex items-center gap-2"><span className="w-3 h-3 rounded-[3px]" style={{ backgroundColor: 'var(--color-pink)' }} />Race week</span>
           </div>
         </div>
-      </section>
+      </div></section>
     </>
   )
 }

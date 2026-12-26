@@ -1,8 +1,25 @@
+import { EXAMPLE_RECOVERY } from './landingData'
 import JoinForm from './JoinForm'
 import OpenAppLinks from './OpenAppLinks'
 
 const onNavyMuted = { color: 'rgb(var(--rgb-white) / 0.75)' }
 const faint = { color: 'var(--color-faint)' }
+
+// Seven mornings of recovery as a line ending on today (an example, from landingData.js).
+function RecoveryLine() {
+  const w = 280, h = 44, pad = 4
+  const lo = Math.min(...EXAMPLE_RECOVERY) - 5, hi = Math.max(...EXAMPLE_RECOVERY) + 5
+  const pts = EXAMPLE_RECOVERY.map((v, i) => [pad + (i * (w - 2 * pad)) / (EXAMPLE_RECOVERY.length - 1), h - pad - ((v - lo) / (hi - lo)) * (h - 2 * pad)])
+  const line = pts.map(p => p.join(',')).join(' ')
+  const [lx, ly] = pts[pts.length - 1]
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-11 mt-4" role="img" aria-label="Recovery over the last seven mornings, ending at 72">
+      <polygon points={`${pad},${h} ${line} ${w - pad},${h}`} fill="rgb(var(--rgb-good) / 0.15)" />
+      <polyline points={line} fill="none" stroke="var(--color-good)" strokeWidth="2" strokeLinejoin="round" />
+      <circle cx={lx} cy={ly} r="4" fill="var(--color-good)" />
+    </svg>
+  )
+}
 
 function ExampleTag({ dark }) {
   return (
@@ -34,7 +51,7 @@ export default function LandingHero({ signup, onClosed, signedInAs }) {
         )}
       </div>
 
-      <div className="relative min-[900px]:min-h-[540px]" aria-label="An example morning in CadenceIQ" role="group">
+      <div className="relative min-[900px]:min-h-[600px]" aria-label="An example morning in CadenceIQ" role="group">
         <div aria-hidden="true" className="hidden min-[900px]:block absolute rounded-full pointer-events-none"
           style={{ left: -250, top: 40, width: 760, height: 760, border: '34px solid transparent', borderTopColor: 'var(--color-blue)', transform: 'rotate(45deg)' }} />
         <div aria-hidden="true" className="hidden min-[900px]:block absolute rounded-full pointer-events-none"
@@ -49,7 +66,8 @@ export default function LandingHero({ signup, onClosed, signedInAs }) {
             <span className="display text-[56px] leading-none" style={{ color: 'var(--color-good)' }}>72</span>
             <span className="text-[15px]" style={onNavyMuted}>From Whoop</span>
           </div>
-          <div className="grid grid-cols-3 gap-2 mt-5">
+          <RecoveryLine />
+          <div className="grid grid-cols-3 gap-2 mt-4">
             <div><p className="m-0 text-[14px]" style={faint}>HRV</p><p className="mt-0.5 text-[22px] font-bold" style={{ color: 'var(--color-good)' }}>64 ↑</p></div>
             <div><p className="m-0 text-[14px]" style={faint}>Sleep</p><p className="mt-0.5 text-[22px] font-bold" style={{ color: 'var(--color-bad)' }}>5.9 h ↓</p></div>
             <div><p className="m-0 text-[14px]" style={faint}>Resting HR</p><p className="mt-0.5 text-[22px] font-bold">48 →</p></div>
@@ -57,7 +75,7 @@ export default function LandingHero({ signup, onClosed, signedInAs }) {
           <span className="inline-block mt-5 font-bold text-[15px] px-3.5 py-1.5 rounded-full" style={{ backgroundColor: 'var(--color-pink)', color: 'var(--color-navy)' }}>Race in 5 days</span>
         </div>
 
-        <div className="relative min-[900px]:absolute min-[900px]:right-0 min-[900px]:top-[270px] min-[900px]:w-[360px] mt-4 min-[900px]:mt-0 rounded-[20px] p-6"
+        <div className="relative min-[900px]:absolute min-[900px]:right-0 min-[900px]:top-[330px] min-[900px]:w-[360px] mt-4 min-[900px]:mt-0 rounded-[20px] p-6"
           style={{ backgroundColor: 'var(--color-surface)', color: 'var(--color-text)', boxShadow: '0 24px 48px rgb(var(--rgb-black) / 0.35)' }}>
           <div className="flex items-center justify-between gap-2">
             <p className="m-0 text-[15px]" style={{ color: 'var(--color-text-muted)' }}>Today</p>
