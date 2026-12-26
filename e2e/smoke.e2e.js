@@ -1132,6 +1132,9 @@ test.describe('signed in', () => {
     const hero = page.getByTestId('analytics-hero')
     await expect(hero.getByText('Fitness (CTL)')).toBeVisible()
     await expect(hero.getByText('Form (TSB)')).toBeVisible()
+    // CIQ-298: the lines say what they are where they end.
+    await expect(page.locator('.recharts-wrapper').first().getByText(/^CTL \d+$/)).toBeVisible()
+    await expect(page.locator('.recharts-wrapper').first().getByText(/^ATL \d+$/)).toBeVisible()
     // CIQ-201: the power curve from the rides that keep their best efforts.
     await page.getByRole('tab', { name: 'Performance' }).click()
     await expect(page.getByText('Power curve')).toBeVisible()
