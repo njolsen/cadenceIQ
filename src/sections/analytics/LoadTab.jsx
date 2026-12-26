@@ -7,6 +7,8 @@ import {
   Tooltip, ReferenceLine, ReferenceArea,
   CartesianGrid,
 } from 'recharts'
+import { ChartLine, ChartColumn } from 'lucide-react'
+import CardHeader from '../../components/CardHeader'
 import { tint } from '../../lib/colors'
 import { loadEstimates, estimateText, estimateHint } from '../../lib/tss'
 import CiqTooltip from './CiqTooltip'
@@ -64,20 +66,19 @@ export default function LoadTab({ pmc, range, ctlTarget = null, rides = [] }) {
     <div className="space-y-4">
       {/* PMC chart */}
       <div className="card p-5">
-        <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
-          <div className="min-w-0">
-            <p className="section-title">Performance management chart</p>
-            {estimates.text && (
-              <p className="text-[12px]" data-testid="load-estimates" style={{ color: 'var(--color-text-muted)' }}>
-                {estimates.text}{estimates.hint ? ` ${estimates.hint}` : ''}
-              </p>
-            )}
-            {ctlTarget && (
-              <p className="text-[12px]" style={{ color: 'var(--color-text-muted)' }}>
-                Target CTL <span className="data-value">{ctlTarget.target}</span> by {shortDate(ctlTarget.peakDate)}, about <span className="data-value">{Math.round(ctlTarget.raceCtl)}</span> on race day ({shortDate(ctlTarget.raceDate)}){gap ? `: today ${gap.text}` : ''}
-              </p>
-            )}
-          </div>
+        <div className="flex items-start justify-between mb-3 flex-wrap gap-2">
+          <CardHeader icon={ChartLine} title="Performance management chart" as="h3" hint={(estimates.text || ctlTarget) && (
+            <>
+              {estimates.text && (
+                <span className="block" data-testid="load-estimates">{estimates.text}{estimates.hint ? ` ${estimates.hint}` : ''}</span>
+              )}
+              {ctlTarget && (
+                <span className="block">
+                  Target CTL <span className="data-value">{ctlTarget.target}</span> by {shortDate(ctlTarget.peakDate)}, about <span className="data-value">{Math.round(ctlTarget.raceCtl)}</span> on race day ({shortDate(ctlTarget.raceDate)}){gap ? `: today ${gap.text}` : ''}
+                </span>
+              )}
+            </>
+          )} />
           <div className="flex items-center gap-1.5">
             {lines.map(({ key, name, color }) => (
               <button key={key}
@@ -121,8 +122,7 @@ export default function LoadTab({ pmc, range, ctlTarget = null, rides = [] }) {
 
       {/* Weekly TSS */}
       <div className="card p-5">
-        <p className="section-title mb-1">Weekly load (TSS)</p>
-        <p className="text-[12px] mb-3" style={{ color: 'var(--color-text-muted)' }}>This week is the darker bar.</p>
+        <CardHeader icon={ChartColumn} title="Weekly load (TSS)" as="h3" hint="This week is the darker bar." className="mb-3" />
         {weeklyData.length === 0 ? <EmptyChart /> : (
           <ResponsiveContainer width="100%" height={180}>
             <BarChart data={weeklyData} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>

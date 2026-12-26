@@ -1,5 +1,7 @@
 import { useState, useMemo } from 'react'
 import { ResponsiveContainer, BarChart, Bar, Cell, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts'
+import { ChartColumn } from 'lucide-react'
+import CardHeader from '../../components/CardHeader'
 import CiqTooltip from './CiqTooltip'
 import EmptyChart from './EmptyChart'
 import { AXIS_STYLE, GRID_PROPS, Y_TICKS } from './analyticsCharts'
@@ -18,8 +20,7 @@ export default function PerformanceTab({ activities, range, weight, today }) {
 
       {/* Weekly volume */}
       <div className="card p-5">
-        <div className="flex items-center justify-between mb-4">
-          <p className="section-title">Weekly volume</p>
+        <CardHeader icon={ChartColumn} title="Weekly volume" as="h3" className="mb-3" action={
           <div className="flex gap-1 p-0.5 rounded-lg" style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.07)' }}>
             {[{ k: 'tss', l: 'TSS' }, { k: 'hours', l: 'Hours' }].map(({ k, l }) => (
               <button key={k} onClick={() => setMetric(k)}
@@ -32,7 +33,7 @@ export default function PerformanceTab({ activities, range, weight, today }) {
               </button>
             ))}
           </div>
-        </div>
+        } />
         {weeklyData.every(w => w.rides === 0) ? <EmptyChart /> : (
           <ResponsiveContainer width="100%" height={180}>
             <BarChart data={weeklyData} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>

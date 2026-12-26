@@ -1,5 +1,8 @@
 import { useEffect } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import { CreditCard, Plug } from 'lucide-react'
+import CardHeader from '../../components/CardHeader'
+import SourceIcon from '../../components/connections/SourceIcon'
 import Logo from '../../components/Logo'
 import Avatar from '../../components/Avatar'
 import YourDataCard from '../../components/layout/YourDataCard'
@@ -19,13 +22,10 @@ const STATE_STYLE = {
   via: { label: 'Through other apps', color: 'var(--color-text-muted)', bg: 'var(--color-bg)' },
 }
 
-function Section({ id, title, children, action }) {
+function Section({ id, title, icon, children, action }) {
   return (
     <section id={id} className="rounded-2xl p-5 scroll-mt-4" style={{ backgroundColor: 'var(--color-surface)', border: 'var(--border)' }} aria-label={title}>
-      <div className="flex items-center justify-between gap-3 mb-3">
-        <h2 className="m-0 text-[18px]">{title}</h2>
-        {action}
-      </div>
+      <CardHeader icon={icon} title={title} size="lg" action={action} rule className="mb-4 pb-3" />
       {children}
     </section>
   )
@@ -110,7 +110,7 @@ export default function AccountPage() {
       </div>
 
       <main className="max-w-[880px] mx-auto px-5 py-8 grid gap-5">
-        <Section id="your-plan" title="Your plan"><PlanBody tier={tier} /></Section>
+        <Section id="your-plan" title="Your plan" icon={CreditCard}><PlanBody tier={tier} /></Section>
 
         {SHOW_PRICING && (
           <section id="plans" aria-label="Compare plans" className="scroll-mt-4">
@@ -119,16 +119,22 @@ export default function AccountPage() {
           </section>
         )}
 
-        <Section title="Connected apps"
+        <Section title="Connected apps" icon={Plug}
           action={<Link to={`/athlete?${SETTINGS_PARAM}=connections`} className="text-[15px] font-semibold whitespace-nowrap">Manage connections</Link>}>
           <ul className="m-0 p-0 list-none grid gap-2">
             {apps.map(r => {
               const st = STATE_STYLE[r.state]
               return (
                 <li key={r.key} className="flex items-center justify-between gap-3 py-1.5" style={{ borderBottom: 'var(--border)' }}>
-                  <div className="min-w-0">
-                    <p className="m-0 text-[15px] font-semibold">{r.name}</p>
-                    <p className="m-0 text-[13px] truncate" style={muted}>{r.line}</p>
+                  <div className="min-w-0 flex items-center gap-3">
+                    <span className="relative shrink-0" style={{ color: 'var(--color-icon)' }} aria-hidden="true">
+                      <SourceIcon name={r.icon} size={20} />
+                      {r.state === 'connected' && <span className="absolute -right-0.5 -bottom-0.5 w-2 h-2 rounded-full" style={{ backgroundColor: 'var(--color-good)', border: '1.5px solid var(--color-surface)' }} />}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="m-0 text-[15px] font-semibold">{r.name}</p>
+                      <p className="m-0 text-[13px] truncate" style={muted}>{r.line}</p>
+                    </div>
                   </div>
                   {st && <span className="text-[12px] font-semibold px-2.5 py-1 rounded shrink-0" style={{ color: st.color, backgroundColor: st.bg }}>{st.label}</span>}
                 </li>

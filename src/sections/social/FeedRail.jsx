@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { CalendarDays, Trophy, UserPlus, Users } from 'lucide-react'
+import CardHeader from '../../components/CardHeader'
 import Avatar from '../../components/Avatar'
 import MemberFriend from './MemberFriend'
 import { eventWhen, memberName } from './groups'
@@ -34,8 +35,8 @@ export default function FeedRail({ userId, groups, friends, rosters, upcoming, o
         </section>
       )}
 
-      <section className={`card px-4 py-3 space-y-2 ${more}`} aria-label="Suggested friends">
-        <h2 className="section-title">Suggested friends</h2>
+      <section className={`card p-4 space-y-3 ${more}`} aria-label="Suggested friends">
+        <CardHeader icon={UserPlus} title="Suggested friends" tone="grey" />
         {suggested.map(m => (
           <div key={m.userId} className="flex items-center gap-2 text-sm">
             <Avatar firstName={m.firstName} lastName={m.lastInitial} avatarUrl={m.avatarUrl} size={28} />
@@ -54,8 +55,8 @@ export default function FeedRail({ userId, groups, friends, rosters, upcoming, o
       </section>
 
       {upcoming.length > 0 && (
-        <section className={`card px-4 py-3 space-y-2 ${more}`} aria-label="Coming up">
-          <h2 className="section-title inline-flex items-center gap-1.5"><CalendarDays size={14} strokeWidth={1.75} aria-hidden="true" /> Coming up</h2>
+        <section className={`card p-4 space-y-3 ${more}`} aria-label="Coming up">
+          <CardHeader icon={CalendarDays} title="Coming up" tone="grey" />
           {upcoming.slice(0, SHOWN).map(e => (
             <button key={e.id} type="button" className="block w-full text-left" onClick={() => onOpenEvent(e.id)}>
               <span className="block text-sm font-medium truncate">{e.title}</span>
