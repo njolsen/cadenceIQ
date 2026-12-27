@@ -93,12 +93,21 @@ export default function SocialSection() {
   const shown = view ?? tab
   // The header's numbers; a dash until a load finishes, never a made-up number (CIQ-296).
   const upcoming = events.data ? events.data.events.filter(e => e.startsAt >= eventsSince(now)).length : null
+  const loaded = friends.status !== 'loading' && friends.status !== 'idle'
+  // The app keeps its chips (CIQ-308).
   const requests = friends.status === 'ready' ? splitFriends(friends.list).incoming.length : null
-  const tiles = friends.status === 'loading' || friends.status === 'idle' ? null : [
+  const chips = loaded ? [
     { label: 'Requests', value: requests, tone: requests ? 'var(--color-medium)' : undefined },
     { label: 'Coming up', value: upcoming },
     { label: 'To answer', value: waiting, tone: waiting ? 'var(--color-medium)' : undefined },
-  ]
+  ] : null
+  // The website's header counts each thing once (CIQ-310): friend requests are in the feed's side
+  // card with its Answer button. A zero reads quiet; white is the count that needs you, never yellow.
+  const quiet = 'rgb(var(--rgb-white) / 0.55)'
+  const tiles = loaded ? [
+    { label: 'Coming up', value: upcoming, tone: upcoming === 0 ? quiet : undefined },
+    { label: 'To answer', value: waiting, tone: waiting === 0 ? quiet : undefined },
+  ] : null
 
   // …/social?ride=<id> is one ride's page (CIQ-248), so Back returns to the feed.
   const rideId = new URLSearchParams(location.search).get('ride')
@@ -113,7 +122,7 @@ export default function SocialSection() {
         {rideId && socialAvailable(userId) ? <RidePage key={rideId} rideId={rideId} onBack={() => navigate('/social')} /> : APP_LAYOUT ? (
         <>
           <h1 className="sr-only">Social</h1>
-          {socialAvailable(userId) && <CountChips tiles={tiles} />}
+          {socialAvailable(userId) && <CountChips tiles={chips} />}
           <div className="flex gap-4 mb-3 overflow-x-auto" role="tablist" aria-label="Social" style={{ borderBottom: 'var(--border)' }}>
             {APP_TABS.map(t => (
               <button key={t} role="tab" aria-selected={tab === t} onClick={() => { setTab(t); setSharing(false) }}
@@ -152,15 +161,21 @@ export default function SocialSection() {
         </>
         ) : (
         <>
-        <PageHero testId="social-hero" summaryTestId="social-hint" eyebrow="Your riding circle" title="Social"
-          summary={HINTS[shown]} tileCount={3} loading={socialAvailable(userId) && !tiles}
-          tiles={socialAvailable(userId) ? tiles : null} />
+        {/* A page that opens from the feed has no big header or counts, only where you are and the way back (CIQ-310). */}
+        {view ? <h1 className="sr-only">Social</h1> : (
+          <PageHero testId="social-hero" summaryTestId="social-hint" eyebrow="Your riding circle" title="Social"
+            summary={HINTS[shown]} tileCount={2} loading={socialAvailable(userId) && !tiles}
+            tiles={socialAvailable(userId) ? tiles : null} />
+        )}
         {view ? (
           <div className="flex items-center gap-3 mb-4">
-            <button type="button" className="btn-ghost text-xs inline-flex items-center gap-1 min-h-[36px]" onClick={() => setView(null)}>
-              <ArrowLeft size={14} strokeWidth={1.75} aria-hidden="true" /> {tab === 'Feed' ? 'Back to the feed' : 'Back to my profile'}
+            <button type="button" className="btn-ghost text-sm font-medium inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px]" onClick={() => setView(null)}>
+              <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" /> {tab === 'Feed' ? 'Back to the feed' : 'Back to my profile'}
             </button>
-            <h2 className="text-lg font-semibold">{view}</h2>
+            <div className="min-w-0">
+              <h2 className="text-lg font-semibold leading-tight">{view}</h2>
+              <p className="text-xs" style={{ color: 'var(--color-text-muted)' }} data-testid="social-hint">{HINTS[view]}</p>
+            </div>
           </div>
         ) : (
           <div className="flex gap-4 mb-5" role="tablist" aria-label="Social" style={{ borderBottom: 'var(--border)' }}>
@@ -178,7 +193,7 @@ export default function SocialSection() {
           : view === 'Friends' ? <FriendsTab userId={userId} friends={friends} inviteCode={friendCode} onInviteDone={() => setFriendCode(null)} />
           : view === 'Groups' ? <GroupsTab userId={userId} groups={groups} joinCode={joinCode} friends={friends} />
           : view === 'Scoreboard' ? <ScoreboardTab userId={userId} groups={groups} onOpenGroups={() => open('groups')} />
-          : tab === 'My profile' ? <ProfileTab userId={userId} groups={groups} events={events} social onOpen={open} />
+          : tab === 'My profile' ? <ProfileTab userId={userId} groups={groups} events={events} social />
           : <FeedTab userId={userId} groups={groups} friends={friends} events={events} onOpen={open} />}
         </>
         )}

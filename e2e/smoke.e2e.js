@@ -1282,13 +1282,16 @@ test.describe('signed in', () => {
     await page.goto('/social')
     await expect(page.getByRole('heading', { level: 1, name: 'Social' })).toBeVisible()
     await expect(page.getByTestId('social-hint')).toHaveText('Rides, events and deals from you, your groups and your friends.')
-    // CIQ-296: the navy header carries the counts.
-    await expect(page.getByTestId('social-hero').getByText('Requests')).toBeVisible()
+    // CIQ-296: the navy header carries the counts; friend requests are counted once, in the rail (CIQ-310).
+    await expect(page.getByTestId('social-hero').getByText('Coming up')).toBeVisible()
     await expect(page.getByTestId('social-hero').getByText('To answer')).toBeVisible()
+    await expect(page.getByTestId('social-hero').getByText('Requests')).toHaveCount(0)
     await expect(page.getByRole('tab')).toHaveText(['Feed', 'My profile'])
     const more = page.getByRole('navigation', { name: 'More in Social' })
     await more.getByRole('button', { name: 'Groups' }).click()
     await expect(page.getByTestId('groups-empty')).toBeVisible()
+    // CIQ-310: a sub-page's header is slim, with no counts.
+    await expect(page.getByTestId('social-hero')).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'New group' })).toHaveAttribute('aria-pressed', 'true')
     await page.getByRole('button', { name: 'Join with a code' }).click()
     await expect(page.getByRole('button', { name: 'Join with a code' })).toHaveAttribute('aria-pressed', 'true')
@@ -1297,6 +1300,8 @@ test.describe('signed in', () => {
     await expect(page.getByTestId('scoreboard-empty').getByRole('heading', { name: 'No points yet' })).toBeVisible()
     await page.getByRole('button', { name: 'Back to the feed' }).click()
     await page.getByRole('tab', { name: 'My profile' }).click()
+    // CIQ-310: My profile has no copy of the page links.
+    await expect(page.getByRole('button', { name: 'Scoreboard' })).toHaveCount(0)
     await expect(page.getByRole('region', { name: 'Your events' })).toContainText('No events yet')
     await expect(page.getByRole('region', { name: 'Your deals' })).toContainText('No deals yet')
   })
