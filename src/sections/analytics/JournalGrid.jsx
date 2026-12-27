@@ -11,10 +11,11 @@ const FILL = {
   followed: 'var(--color-good)',
   easier: 'var(--color-medium)',
   harder: 'var(--color-bad)',
-  rode: 'rgb(var(--rgb-blue) / 0.3)',
+  rode: 'rgb(var(--rgb-blue) / 0.45)',
   rest: 'rgb(var(--rgb-ink) / 0.07)',
 }
-const STATE_LABEL = { followed: 'Followed', easier: 'Easier', harder: 'Harder', rode: 'Rode, no advice saved', rest: 'Rest or nothing logged' }
+// The legend's words are short so it stays on one line; the day line says the long version.
+const STATE_LABEL = { followed: 'Followed', easier: 'Easier', harder: 'Harder', rode: 'No advice', rest: 'Rest' }
 const DAY_NAMES = ['Mon', '', 'Wed', '', 'Fri', '', '']
 
 // What one day was: advised, done, result, next morning. Used for the square's label and the
@@ -44,7 +45,7 @@ export default function JournalGrid({ rows, start, today }) {
     <div>
       <div className="flex gap-1.5 overflow-x-auto pb-1">
         <div className="grid grid-rows-7 gap-[3px] text-[10px] pr-0.5 shrink-0" style={muted} aria-hidden="true">
-          {DAY_NAMES.map((d, i) => <span key={i} className="h-3.5 leading-[14px]">{d}</span>)}
+          {DAY_NAMES.map((d, i) => <span key={i} className="h-5 sm:h-3.5 leading-5 sm:leading-[14px]">{d}</span>)}
         </div>
         <div role="grid" aria-label={`Your last ${weeks.flat().filter(Boolean).length} days against the advice`} className="flex gap-[3px]">
           {weeks.map(week => (
@@ -52,18 +53,18 @@ export default function JournalGrid({ rows, start, today }) {
               {week.map((c, i) => c ? (
                 <button key={c.date} role="gridcell" type="button" onClick={() => setPicked(p => (p === c.date ? null : c.date))}
                   title={dayText(c)} aria-label={dayText(c)} aria-pressed={picked === c.date}
-                  className="w-3.5 h-3.5 rounded-[3px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1"
+                  className="w-5 h-5 sm:w-3.5 sm:h-3.5 rounded-[3px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1"
                   style={{
                     backgroundColor: FILL[c.state],
                     outline: c.today ? '1.5px solid var(--color-pink)' : picked === c.date ? '1.5px solid var(--color-text)' : undefined,
                     outlineOffset: c.today || picked === c.date ? 1 : undefined,
                   }} />
-              ) : <span key={i} className="w-3.5 h-3.5" aria-hidden="true" />)}
+              ) : <span key={i} className="w-5 h-5 sm:w-3.5 sm:h-3.5" aria-hidden="true" />)}
             </div>
           ))}
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-[11px]" style={muted}>
+      <div className="flex items-center gap-x-3 mt-2 text-[11px] whitespace-nowrap overflow-x-auto" style={muted}>
         {Object.entries(STATE_LABEL).map(([k, label]) => (
           <span key={k} className="flex items-center gap-1">
             <span className="w-2.5 h-2.5 rounded-[2px]" style={{ backgroundColor: FILL[k] }} />{label}

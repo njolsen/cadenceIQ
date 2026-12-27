@@ -15,9 +15,9 @@ export const KIND_LABEL = { rest: 'Rest', easy: 'Easy', endurance: 'Endurance', 
 
 // How each adherence result is shown (journal rows, Overview recap).
 export const ADHERENCE_STYLE = {
-  followed: { label: 'Followed', color: 'var(--color-good-text)',   bg: 'rgb(var(--rgb-good) / 0.12)' },
-  easier:   { label: 'Easier',   color: 'var(--color-medium-text)', bg: 'rgb(var(--rgb-medium) / 0.14)' },
-  harder:   { label: 'Harder',   color: 'var(--color-bad-text)',    bg: 'rgb(var(--rgb-bad) / 0.10)' },
+  followed: { label: 'Followed', color: 'var(--color-good-text)',   bg: 'rgb(var(--rgb-good) / 0.16)' },
+  easier:   { label: 'Easier',   color: 'var(--color-medium-text)', bg: 'rgb(var(--rgb-medium) / 0.18)' },
+  harder:   { label: 'Harder',   color: 'var(--color-bad-text)',    bg: 'rgb(var(--rgb-bad) / 0.14)' },
 }
 
 const MIN_TRAINING_S = 20 * 60   // less than this in a day counts as rest

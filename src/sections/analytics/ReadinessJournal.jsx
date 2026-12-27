@@ -49,7 +49,7 @@ export default function ReadinessJournal({ userId, activities, today, timeOffPla
 
       <div className="card px-5 py-4">
         <p className="section-title mb-1">Last {JOURNAL_DAYS} days</p>
-        <p className="text-[15px] leading-snug mb-3">{journalHeadline(stats)}</p>
+        <p className="text-[18px] leading-snug mb-3">{journalHeadline(stats)}</p>
         {!enoughOutcomes && (
           <p className="text-[12px] -mt-2 mb-3" style={{ color: 'var(--color-text-muted)' }}>
             {hasWearable

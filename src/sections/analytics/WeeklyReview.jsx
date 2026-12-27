@@ -26,21 +26,23 @@ function Stat({ label, value, sub }) {
   )
 }
 
-// Monday to Sunday: what was done each day, tinted by whether it followed the advice.
+// Monday to Sunday: what was done each day, tinted by whether it followed the advice (CIQ-302).
+// The word says it too, so the colour is never the only signal.
 function DayStrip({ days, today }) {
   return (
     <div className="grid grid-cols-7 gap-1.5">
       {days.map((d, i) => {
         const a = d.adherence && ADHERENCE[d.adherence]
         return (
-          <div key={d.date} className="rounded-lg px-0.5 sm:px-1 py-1.5 text-center"
+          <div key={d.date} className="rounded-lg px-0.5 sm:px-1 py-2 text-center min-h-[64px]"
             style={{ backgroundColor: a ? a.bg : 'var(--color-bg)', opacity: d.future ? 0.45 : 1, outline: d.date === today ? '1.5px solid var(--color-pink)' : 'none' }}
             title={a ? `${KIND_LABEL[d.kind]} · ${a.label}` : KIND_LABEL[d.kind]}>
-            <p className="text-[10px] font-semibold" style={muted}>{DAY_LETTERS[i]}</p>
-            <p className="text-[10px] sm:text-[11px] font-medium truncate" style={{ color: d.seconds ? 'var(--color-text)' : 'var(--color-faint)' }}>{d.future ? '—' : (
+            <p className="text-[11px] font-semibold" style={muted}>{DAY_LETTERS[i]}</p>
+            <p className="text-[11px] sm:text-[12px] font-medium truncate" style={{ color: d.seconds ? 'var(--color-text)' : 'var(--color-faint)' }}>{d.future ? '—' : (
               <><span className="sm:hidden">{KIND_SHORT[d.kind] ?? KIND_LABEL[d.kind]}</span><span className="hidden sm:inline">{KIND_LABEL[d.kind]}</span></>
             )}</p>
-            <p className="data-value text-[10px]" style={{ color: a ? a.color : 'var(--color-faint)' }}>{d.tss ? d.tss : ' '}</p>
+            <p className="data-value text-[15px] font-semibold leading-tight" style={{ color: a ? a.color : 'var(--color-faint)' }}>{d.tss ? d.tss : ' '}</p>
+            <p className="text-[10px] font-semibold truncate" style={{ color: a ? a.color : 'transparent' }}>{a ? a.label : ' '}</p>
           </div>
         )
       })}
