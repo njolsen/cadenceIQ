@@ -1,21 +1,21 @@
 import { useState } from 'react'
-import { CalendarPlus, Settings2, Store, Tag } from 'lucide-react'
+import { Settings2 } from 'lucide-react'
 import Avatar from '../../components/Avatar'
 import { useProfile } from '../../context/ProfileContext'
 import DealForm from './deals/DealForm'
 import EventForm from './EventForm'
+import { KINDS } from './socialCreate'
 
-const KINDS = [
-  { key: 'event', label: 'Post an event', title: 'New event', Icon: CalendarPlus },
-  { key: 'link', label: 'Share a deal', title: 'Share a deal', Icon: Tag },
-  { key: 'listing', label: 'Sell my own', title: 'Sell my own', Icon: Store },
-]
 
 // The top of the feed: post an event, a deal found online or something of the rider's own, and
 // Ride sharing, which decides who sees the rider's rides here.
-export default function Composer({ groups, onEvent, onDeal, onSharing }) {
+// In the app (CIQ-308) the kinds are picked from the + menu: kind / onKind come from there and
+// there's no bar (bar false).
+export default function Composer({ groups, onEvent, onDeal, onSharing, kind: picked, onKind, bar = true }) {
   const { profile } = useProfile()
-  const [open, setOpen] = useState(null)
+  const [own, setOwn] = useState(null)
+  const open = onKind ? picked : own
+  const setOpen = onKind ?? setOwn
   const kind = KINDS.find(k => k.key === open)
   const done = () => setOpen(null)
 
@@ -29,6 +29,7 @@ export default function Composer({ groups, onEvent, onDeal, onSharing }) {
       </section>
     )
   }
+  if (!bar) return null
   return (
     <section className="card px-3 py-2 sm:px-4 sm:py-3 flex items-center gap-3" aria-label="Post to the feed">
       <span className="hidden sm:block"><Avatar firstName={profile.firstName} lastName={profile.lastName} avatarUrl={profile.avatarUrl} size={32} /></span>

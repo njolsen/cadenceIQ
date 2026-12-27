@@ -6,6 +6,7 @@ import MemberFriend from './MemberFriend'
 import { eventWhen, memberName } from './groups'
 import { splitFriends } from './friends'
 import { suggestedFriends } from './suggestions'
+import { APP_LAYOUT } from '../../lib/native'
 
 const muted = { color: 'var(--color-text-muted)' }
 const SHOWN = 3
@@ -23,6 +24,8 @@ export default function FeedRail({ userId, groups, friends, rosters, upcoming, o
     : []
   const reloadFriends = id => async () => { setAsked(a => [...a, id]); await friends.reload() }
   const top = part !== 'more' ? '' : 'hidden'
+  // The app has Groups, Friends and Scoreboard as tabs (CIQ-308).
+  const links = APP_LAYOUT ? 'hidden' : top
   // On a phone an empty suggestions card would only push the feed down.
   const more = part === 'top' ? 'hidden lg:block' : ''
 
@@ -66,7 +69,7 @@ export default function FeedRail({ userId, groups, friends, rosters, upcoming, o
         </section>
       )}
 
-      <nav className={`card px-3 py-2 lg:px-4 lg:py-3 flex flex-wrap gap-2 ${top}`} aria-label="More in Social">
+      <nav className={`card px-3 py-2 lg:px-4 lg:py-3 flex flex-wrap gap-2 ${links}`} aria-label="More in Social">
         {[['groups', 'Groups', Users], ['friends', 'Friends', UserPlus], ['scoreboard', 'Scoreboard', Trophy]].map(([view, label, Icon]) => (
           <button key={view} type="button" className="btn-ghost text-xs inline-flex items-center gap-1.5 min-h-[36px]" onClick={() => onOpen(view)}>
             <Icon size={14} strokeWidth={1.75} aria-hidden="true" /> {label}

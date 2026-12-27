@@ -20,6 +20,7 @@ import RideCard from './RideCard'
 import RideResultRow from './RideResultRow'
 import RideSharing from './RideSharing'
 import { feedByDay, feedItem, mergeFeed, reactionSummary, toggleReaction } from './feed'
+import { APP_LAYOUT } from '../../lib/native'
 
 const muted = { color: 'var(--color-text-muted)' }
 
@@ -28,7 +29,8 @@ const muted = { color: 'var(--color-text-muted)' }
 // groups' answers and shared races (CIQ-194), newest first, by day. Beside it, riders to add and
 // what's coming up. groups: useGroups(), friends: useFriends(); onOpen(view) leaves for groups,
 // friends or the scoreboard.
-export default function FeedTab({ userId, groups, friends, events, onOpen }) {
+// kind / onKind: what the app's + menu picked to post (CIQ-308).
+export default function FeedTab({ userId, groups, friends, events, onOpen, kind, onKind }) {
   const [sharing, setSharing] = useState(false)
   const [version, setVersion] = useState(0)
 
@@ -37,7 +39,7 @@ export default function FeedTab({ userId, groups, friends, events, onOpen }) {
       ? <RideSharing userId={userId} groups={groups} onDone={saved => { setSharing(false); if (saved) setVersion(v => v + 1) }} />
       : <p className="text-sm" style={muted}>Loading your groups…</p>
   }
-  return <Feed key={version} userId={userId} groups={groups} friends={friends} events={events} onOpen={onOpen} onSharing={() => setSharing(true)} />
+  return <Feed key={version} userId={userId} groups={groups} friends={friends} events={events} onOpen={onOpen} onSharing={() => setSharing(true)} kind={kind} onKind={onKind} />
 }
 
 function Failed({ error, onRetry }) {
@@ -49,7 +51,7 @@ function Failed({ error, onRetry }) {
   )
 }
 
-function Feed({ userId, groups, friends, events, onOpen, onSharing }) {
+function Feed({ userId, groups, friends, events, onOpen, onSharing, kind, onKind }) {
   const { profile } = useProfile()
   const rides = useLoad(userId, () => loadRideFeed())
   const groupKey = groups.status === 'ready' ? groups.list.map(g => g.id).join(',') : null
@@ -115,8 +117,9 @@ function Feed({ userId, groups, friends, events, onOpen, onSharing }) {
 
   return (
     <div className="grid gap-4 items-start lg:grid-cols-[minmax(0,1fr)_18rem]">
-      <div className="min-w-0">
-        <Composer groups={groups.list} onEvent={events.add} onDeal={deals.add} onSharing={onSharing} />
+      <div className={`min-w-0 ${APP_LAYOUT && !kind ? 'hidden' : ''}`}>
+        <Composer groups={groups.list} onEvent={events.add} onDeal={deals.add} onSharing={onSharing}
+          bar={!APP_LAYOUT} kind={kind} onKind={APP_LAYOUT ? onKind : undefined} />
       </div>
       <aside className="min-w-0 lg:col-start-2 lg:row-start-1 lg:row-span-2">
         <div className="hidden lg:block">{rail()}</div>
