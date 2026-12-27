@@ -417,7 +417,7 @@ export default function AthleteSection() {
             onPlanGuide={() => setShowPlanGuide(true)} />
         </div>
         {/* Calendar fills the remaining height, full width; on a phone it's one screen tall below the nav */}
-        <div className={`${APP_LAYOUT ? 'h-[calc(100dvh-56px-64px)]' : 'h-[calc(100dvh-56px)]'} shrink-0 sm:h-auto sm:flex-1 sm:shrink overflow-hidden ${APP_LAYOUT ? 'px-2 pb-2' : 'px-4 pb-4'}`}>
+        <div className={`${APP_LAYOUT ? 'app-calendar' : 'h-[calc(100dvh-56px)]'} shrink-0 sm:h-auto sm:flex-1 sm:shrink overflow-hidden ${APP_LAYOUT ? 'px-2 pb-2' : 'px-4 pb-4'}`}>
           <WeeklyCalendar
             todayDate={todayDate}
             seasonData={seasonData}

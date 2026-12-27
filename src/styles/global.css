@@ -107,3 +107,27 @@
 }
 .ciq-drive { left: 50%; transform: translateX(-50%); animation: ciq-drive linear both; }
 @media (prefers-reduced-motion: reduce) { .ciq-drive { animation: none; } }
+
+/* The iPhone app's status bar and home indicator (CIQ-307). The app fills the whole screen
+   (viewport-fit=cover), so these keep things clear of them. Only under html.ciq-app (set by
+   setUpAppScreen() in the app), so the website never changes. --safe-top / --safe-bottom can be
+   overridden to preview a phone's insets in a browser. */
+html.ciq-app {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+/* The top bar grows by the status bar, its navy behind the clock. */
+html.ciq-app .app-top { padding-top: var(--safe-top); height: calc(3.5rem + var(--safe-top)); }
+/* The tab bar sits above the home indicator. */
+html.ciq-app .app-bottom { padding-bottom: max(6px, var(--safe-bottom)); }
+/* The calendar fills the screen between the top bar and the tab bar (phone size). */
+html.ciq-app .app-calendar { height: calc(100dvh - 56px - 64px - var(--safe-top) - var(--safe-bottom)); }
+@media (min-width: 640px) { html.ciq-app .app-calendar { height: auto; } }
+/* Full-screen overlays (drawers, sheets, the ride view) stop short of both. */
+html.ciq-app .fixed.inset-0 { top: var(--safe-top); bottom: var(--safe-bottom); }
+/* Full-height screens outside the app shell (sign-in, consent, setup) start below the clock. */
+html.ciq-app .min-h-screen,
+html.ciq-app .h-screen:not(.app-shell) {
+  padding-top: calc(var(--safe-top) + 1rem);
+  padding-bottom: calc(var(--safe-bottom) + 1rem);
+}

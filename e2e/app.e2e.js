@@ -46,6 +46,33 @@ test.describe('the iPhone app', () => {
     await expect(tabs.getByRole('link', { name: 'Garage' })).toHaveAttribute('aria-current', 'page')
   })
 
+  // CIQ-307: on a real iPhone the status bar and home indicator take space at the top and bottom.
+  // Their sizes are set by hand here (a browser has none) and everything must stay on screen.
+  test('the tab bar and top bar stay clear of the status bar and home indicator', async ({ page }) => {
+    await page.addInitScript(() => {
+      document.addEventListener('DOMContentLoaded', () => {
+        document.documentElement.style.setProperty('--safe-top', '47px')
+        document.documentElement.style.setProperty('--safe-bottom', '34px')
+      })
+    })
+    for (const path of ['/athlete', '/social', '/equipment']) {
+      await page.goto(path)
+      await expect(page.locator('html')).toHaveClass(/ciq-app/)
+      const viewport = page.viewportSize()
+      const tabs = await page.getByTestId('bottom-tabs').boundingBox()
+      expect(tabs.y + tabs.height, `tab bar on screen at ${path}`).toBeLessThanOrEqual(viewport.height + 0.5)
+      expect(tabs.height, 'room for the home indicator').toBeGreaterThanOrEqual(34 + 48)
+      const title = await page.getByTestId('app-title').boundingBox()
+      expect(title.y, 'title below the status bar').toBeGreaterThanOrEqual(47)
+    }
+    // A full-screen overlay stops short of both: the coach panel.
+    await page.goto('/athlete')
+    await page.getByRole('button', { name: /Ask the coach/ }).first().click()
+    const panel = await page.getByRole('dialog').first().boundingBox()
+    expect(panel.y).toBeGreaterThanOrEqual(47)
+    expect(panel.y + panel.height).toBeLessThanOrEqual(page.viewportSize().height - 34 + 0.5)
+  })
+
   test('Feedback is in the avatar menu', async ({ page }) => {
     await page.goto('/athlete')
     await expect(page.getByTestId('week-overview')).toBeVisible()
@@ -86,6 +113,7 @@ test.describe('the website', () => {
     await page.goto('/athlete')
     await expect(page.getByTestId('week-overview')).toBeVisible()
     await expect(page.getByTestId('bottom-tabs')).toHaveCount(0)
+    await expect(page.locator('html')).not.toHaveClass(/ciq-app/)
     await expect(page.getByRole('link', { name: 'CadenceIQ, go to your Overview' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Feedback', exact: true })).toBeVisible()
   })

@@ -10,13 +10,13 @@ const ICONS = { '/athlete': Activity, '/social': Users, '/equipment': Bike }
 
 // The iPhone app's tab bar (CIQ-306): Athlete, Social and Garage at the bottom of the screen, an
 // icon over a short label, the active one in blue. Social carries the questions-waiting badge
-// (CIQ-295). It sits above the iPhone's home indicator (safe-area inset). App only (APP_LAYOUT).
+// (CIQ-295). It sits above the iPhone's home indicator (.app-bottom in global.css, CIQ-307). App only (APP_LAYOUT).
 export default function BottomTabBar() {
   const { user } = useAuth()
   const waiting = useQuestionsWaiting(user?.id ?? null)
   return (
-    <nav aria-label="Main" data-testid="bottom-tabs" className="shrink-0 grid grid-cols-3 px-3 pt-1.5"
-      style={{ backgroundColor: 'var(--color-surface)', borderTop: '1px solid var(--color-line)', paddingBottom: 'max(6px, env(safe-area-inset-bottom))' }}>
+    <nav aria-label="Main" data-testid="bottom-tabs" className="app-bottom shrink-0 grid grid-cols-3 px-3 pt-1.5"
+      style={{ backgroundColor: 'var(--color-surface)', borderTop: '1px solid var(--color-line)' }}>
       {NAV_ITEMS.map(({ to, short }) => {
         const Icon = ICONS[to]
         return (
