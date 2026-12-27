@@ -13,7 +13,7 @@ export default function AppShell() {
   return (
     // The trainer and sensors stay connected across pages (CIQ-198); the ride view uses them (CIQ-199).
     <DevicesProvider>
-    <div className="h-screen flex flex-col overflow-hidden" style={{ backgroundColor: 'var(--color-bg)' }}>
+    <div className="app-shell h-screen flex flex-col overflow-hidden" style={{ backgroundColor: 'var(--color-bg)' }}>
       <TopNav />
       <FtpBanner />
       <RateLimitNotice />

@@ -180,7 +180,7 @@ export default function TopNav() {
 
   return (
     <header
-      className={`h-14 ${APP_LAYOUT ? 'px-4' : 'px-3 sm:px-6'} gap-2 flex items-center justify-between shrink-0`}
+      className={`h-14 ${APP_LAYOUT ? 'app-top px-4' : 'px-3 sm:px-6'} gap-2 flex items-center justify-between shrink-0`}
       style={{ backgroundColor: 'var(--color-navy)', borderBottom: '0.5px solid rgb(var(--rgb-white) / 0.08)' }}
     >
       {/* The app (CIQ-306): the page's name here, the pages in the bottom tab bar */}

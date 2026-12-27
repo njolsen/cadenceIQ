@@ -14,6 +14,18 @@ function previewing() {
 }
 export const APP_LAYOUT = NATIVE || previewing()
 
+// The iPhone's status bar and home indicator (CIQ-307). In the app the page fills the whole screen
+// (viewport-fit=cover, with Capacitor's contentInset 'never'), and global.css keeps the top bar,
+// full-screen overlays and full-height screens clear of them, scoped to html.ciq-app so the website
+// never changes. Called once from main.jsx.
+export function setUpAppScreen(doc = document) {
+  if (!APP_LAYOUT) return
+  doc.documentElement.classList.add('ciq-app')
+  if (!NATIVE) return
+  const meta = doc.querySelector('meta[name=viewport]')
+  if (meta && !meta.content.includes('viewport-fit')) meta.content += ', viewport-fit=cover'
+}
+
 // The address links and email redirects should point at: the site itself, never capacitor://.
 export const webOrigin = () => (NATIVE ? WEB_ORIGIN : window.location.origin)
 
