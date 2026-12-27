@@ -2,6 +2,13 @@
 
 const CODE = /^[0-9a-f]{12}$/
 
+// Fired after the rider asks, answers, removes or blocks someone.
+export const FRIENDS_CHANGED = 'ciq:friends-changed'
+// How often the app looks for new friend requests while it's on screen (CIQ-315).
+export const REQUEST_CHECK_MS = 20000
+
+export const requestsLabel = n => `${n} friend request${n === 1 ? '' : 's'}`
+
 export const friendLink = (origin, code) => `${origin}/social?friend=${code}`
 
 // ?friend=<code> in the address → the code, or null.

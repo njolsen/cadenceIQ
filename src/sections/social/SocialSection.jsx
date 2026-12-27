@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { socialAvailable } from '../../services/socialApi'
@@ -14,7 +14,8 @@ import useFriends from './useFriends'
 import useGroups from './useGroups'
 import { joinCodeFromSearch, eventsSince } from './groups'
 import useEvents from './useEvents'
-import { friendCodeFromSearch, splitFriends } from './friends'
+import { friendCodeFromSearch, requestsLabel, splitFriends } from './friends'
+import useFriendRequests from '../../hooks/useFriendRequests'
 import PageHero from '../../components/PageHero'
 import CountBadge from '../../components/CountBadge'
 import useQuestionsWaiting from '../../hooks/useQuestionsWaiting'
@@ -60,6 +61,10 @@ export default function SocialSection() {
   const groups = useGroups(userId)
   const friends = useFriends(userId)
   const waiting = useQuestionsWaiting(userId) // on My profile's tab (CIQ-295)
+  // A request that arrives while Social is open shows without a reload (CIQ-315).
+  const asking = useFriendRequests(userId)
+  const reloadFriends = useEffectEvent(() => friends.reload())
+  useEffect(() => { if (asking.key) reloadFriends() }, [asking.key])
   // Events from friends and groups, loaded once for the header, the feed and My profile (CIQ-270).
   const events = useEvents(groups)
   const [now] = useState(() => Date.now())
@@ -112,9 +117,11 @@ export default function SocialSection() {
           <div className="flex gap-4 mb-3 overflow-x-auto" role="tablist" aria-label="Social" style={{ borderBottom: 'var(--border)' }}>
             {APP_TABS.map(t => (
               <button key={t} role="tab" aria-selected={tab === t} onClick={() => { setTab(t); setSharing(false) }}
-                aria-label={t === 'Profile' && waiting ? `${t}, ${waitingLabel(waiting)}` : undefined}
+                aria-label={t === 'Profile' && waiting ? `${t}, ${waitingLabel(waiting)}`
+                  : t === 'Friends' && asking.count ? `${t}, ${requestsLabel(asking.count)}` : undefined}
                 className={`tab-pill whitespace-nowrap -mb-px inline-flex items-center ${tab === t ? 'active' : ''}`}>
                 {t}{t === 'Profile' && <CountBadge count={waiting} testId="profile-questions-waiting" />}
+                {t === 'Friends' && <CountBadge count={asking.count} testId="friends-requests-waiting" />}
               </button>
             ))}
           </div>
