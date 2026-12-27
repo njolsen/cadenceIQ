@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { Users } from 'lucide-react'
-import SocialEmpty from './SocialEmpty'
+import EmptyState from '../../components/EmptyState'
+import { RidersDrawing } from '../../components/EmptyDrawings'
 import GarminNotice from '../../components/GarminNotice'
 import WahooNotice from '../../components/WahooNotice'
 import { useProfile } from '../../context/ProfileContext'
@@ -186,9 +186,9 @@ function Feed({ userId, groups, friends, events, onOpen, onSharing }) {
 
 function Empty({ onSharing }) {
   return (
-    <SocialEmpty icon={Users} title="Nothing here yet" testId="feed-empty"
-      actions={<button type="button" className="btn-primary text-xs" onClick={onSharing}>Share your rides</button>}>
-      <p>Your rides show here as you record or import them, with events and deals you or your riders post. Rides from groups and friends appear once they share them.</p>
-    </SocialEmpty>
+    <EmptyState drawing={<RidersDrawing />} title="Nothing here yet" testId="feed-empty"
+      actions={<button type="button" className="btn-primary text-[13px] px-4 py-2" onClick={onSharing}>Share your rides</button>}>
+      Your rides show here as you record or import them, with events and deals you or your riders post. Rides from groups and friends appear once they share them.
+    </EmptyState>
   )
 }

@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Activity, FlaskConical, Plus, Zap } from 'lucide-react'
+import { Activity, Plus, Zap } from 'lucide-react'
 import { useProfile } from '../../../context/ProfileContext'
 import { useLoad } from '../../../hooks/useLoad'
 import { LAB_CHANGED, loadLabTests, removeLabTest, saveLabTest, setRideTest, labFilesAvailable } from '../../../services/labTestsApi'
 import { sortTests } from '../../../lib/labTests'
+import EmptyState from '../../../components/EmptyState'
+import { FlaskDrawing } from '../../../components/EmptyDrawings'
 import LabTestForm from './LabTestForm'
 import LabTestCard from './LabTestCard'
 import LactateTestPanel from './LactateTestPanel'
@@ -104,11 +106,9 @@ export default function MyLabTab({ userId, units, today }) {
       )}
 
       {list.length === 0 && editing !== 'new' && (
-        <div className="card p-8 text-center space-y-2">
-          <FlaskConical size={22} strokeWidth={1.75} className="mx-auto" style={{ color: 'var(--color-icon)' }} />
-          <p className="text-sm font-semibold">No lab tests yet</p>
-          <p className="text-xs" style={muted}>Add a lactate test, VO2max test, RMR test or DEXA scan you’ve had done.</p>
-        </div>
+        <EmptyState drawing={<FlaskDrawing />} title="No lab tests yet" testId="lab-empty">
+          Add a lactate test, VO2max test, RMR test or DEXA scan you&apos;ve had done, or do a step test in the ride view.
+        </EmptyState>
       )}
 
       {list.map(test => editing === test.id ? (
