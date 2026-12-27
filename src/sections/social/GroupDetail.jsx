@@ -5,9 +5,10 @@ import GroupEvents from './GroupEvents'
 import PastRides from './PastRides'
 import GroupMembers from './GroupMembers'
 import TeamRaces from './TeamRaces'
+import InviteFriends from './InviteFriends'
 import { eventsSince } from './groups'
 
-// One group: header (invite, sharing, leave / delete), events, team race plans, members.
+// One group: header (invite code, sharing, leave / delete), inviting friends, events, team race plans, members.
 export default function GroupDetail({ userId, group, friends, onChanged, onGone }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
@@ -37,6 +38,7 @@ export default function GroupDetail({ userId, group, friends, onChanged, onGone 
 
       {data && (
         <>
+          <InviteFriends userId={userId} groupId={group.id} members={data.members} friends={friends} />
           <GroupEvents userId={userId} groupId={group.id} isOwner={isOwner} events={data.events}
             members={data.members} onChanged={reload} />
           <PastRides userId={userId} groupId={group.id} isOwner={isOwner} members={data.members} />

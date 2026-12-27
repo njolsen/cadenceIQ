@@ -1346,6 +1346,28 @@ test.describe('signed in', () => {
     await expect(page.getByRole('region', { name: 'Friend requests' })).toContainText('1 friend request')
   })
 
+  // CIQ-316: an invitation to a group, from a friend, joined from Social.
+  test('Social: a group invitation', async ({ page }) => {
+    let invites = [{ group_id: '77777777-7777-4777-8777-777777777777', group_name: 'Sunday club', first_name: 'Alex', last_initial: 'R', avatar_url: null, created_at: '2026-12-01T00:00:00Z' }]
+    const joined = []
+    await page.route(`${SUPABASE}/rest/v1/rpc/friends_list`, r => r.fulfill({ json: [] }))
+    await page.route(`${SUPABASE}/rest/v1/rpc/my_group_invites`, r => r.fulfill({ json: invites }))
+    await page.route(`${SUPABASE}/rest/v1/rpc/accept_group_invite`, r => {
+      joined.push(r.request().postDataJSON())
+      invites = []
+      return r.fulfill({ json: '77777777-7777-4777-8777-777777777777' })
+    })
+    await page.goto('/social')
+    await expect(page.getByTestId('nav-social-waiting')).toHaveText('1')
+    const card = page.getByRole('region', { name: 'Group invitations' })
+    await expect(card).toContainText('Alex R. invited you to Sunday club')
+    await card.getByRole('button', { name: 'Join' }).click()
+    await expect(card).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: 'Groups' })).toBeVisible()
+    await expect(page.getByTestId('nav-social-waiting')).toHaveCount(0)
+    expect(joined).toEqual([{ gid: '77777777-7777-4777-8777-777777777777' }])
+  })
+
   // CIQ-125: the feed shows shared rides with their route; kudos, comments and Ride sharing.
   test('Social', async ({ page }) => {
     await page.goto('/social')

@@ -12,9 +12,10 @@ import SocialEmpty from './SocialEmpty'
 import { ArrowLeft, ChevronRight, Settings2, Users } from 'lucide-react'
 import useFriends from './useFriends'
 import useGroups from './useGroups'
+import GroupInvites from './GroupInvites'
 import { joinCodeFromSearch, eventsSince } from './groups'
 import useEvents from './useEvents'
-import { friendCodeFromSearch, requestsLabel, splitFriends } from './friends'
+import { friendCodeFromSearch, invitesLabel, requestsLabel, splitFriends } from './friends'
 import useFriendRequests from '../../hooks/useFriendRequests'
 import PageHero from '../../components/PageHero'
 import CountBadge from '../../components/CountBadge'
@@ -61,6 +62,7 @@ export default function SocialSection() {
   const groups = useGroups(userId)
   const friends = useFriends(userId)
   const waiting = useQuestionsWaiting(userId) // on My profile's tab (CIQ-295)
+  const [joined, setJoined] = useState(null)  // the group just joined from an invitation
   // A request that arrives while Social is open shows without a reload (CIQ-315).
   const asking = useFriendRequests(userId)
   const reloadFriends = useEffectEvent(() => friends.reload())
@@ -91,6 +93,8 @@ export default function SocialSection() {
     window.scrollTo(0, 0)
   }
   const shown = view ?? tab
+  const invited = <GroupInvites userId={userId} invites={asking.invites}
+    onJoined={async gid => { await groups.reload(); setJoined(gid); open('groups') }} />
   // The header's numbers; a dash until a load finishes, never a made-up number (CIQ-296).
   const upcoming = events.data ? events.data.events.filter(e => e.startsAt >= eventsSince(now)).length : null
   const loaded = friends.status !== 'loading' && friends.status !== 'idle'
@@ -127,16 +131,19 @@ export default function SocialSection() {
             {APP_TABS.map(t => (
               <button key={t} role="tab" aria-selected={tab === t} onClick={() => { setTab(t); setSharing(false) }}
                 aria-label={t === 'Profile' && waiting ? `${t}, ${waitingLabel(waiting)}`
-                  : t === 'Friends' && asking.count ? `${t}, ${requestsLabel(asking.count)}` : undefined}
+                  : t === 'Friends' && asking.count ? `${t}, ${requestsLabel(asking.count)}`
+                  : t === 'Groups' && asking.invites.length ? `${t}, ${invitesLabel(asking.invites.length)}` : undefined}
                 className={`tab-pill whitespace-nowrap -mb-px inline-flex items-center ${tab === t ? 'active' : ''}`}>
                 {t}{t === 'Profile' && <CountBadge count={waiting} testId="profile-questions-waiting" />}
                 {t === 'Friends' && <CountBadge count={asking.count} testId="friends-requests-waiting" />}
+                {t === 'Groups' && <CountBadge count={asking.invites.length} testId="group-invites-waiting" />}
               </button>
             ))}
           </div>
+          {(tab === 'Feed' || tab === 'Groups') && invited}
           {!socialAvailable(userId) ? (tab === 'Profile' ? <ProfileTab userId={userId} groups={groups} /> : <SignedOut />)
             : tab === 'Friends' ? <FriendsTab userId={userId} friends={friends} inviteCode={friendCode} onInviteDone={() => setFriendCode(null)} />
-            : tab === 'Groups' ? <GroupsTab userId={userId} groups={groups} joinCode={joinCode} friends={friends} />
+            : tab === 'Groups' ? <GroupsTab key={joined ?? 'groups'} startId={joined} userId={userId} groups={groups} joinCode={joinCode} friends={friends} />
             : tab === 'Scoreboard' ? <ScoreboardTab userId={userId} groups={groups} onOpenGroups={() => open('groups')} />
             : tab === 'Profile' ? (sharing
               ? (groups.status === 'ready'
@@ -189,9 +196,10 @@ export default function SocialSection() {
           </div>
         )}
 
+        {(shown === 'Feed' || shown === 'Groups') && invited}
         {!socialAvailable(userId) ? (shown === 'My profile' ? <ProfileTab userId={userId} groups={groups} /> : <SignedOut />)
           : view === 'Friends' ? <FriendsTab userId={userId} friends={friends} inviteCode={friendCode} onInviteDone={() => setFriendCode(null)} />
-          : view === 'Groups' ? <GroupsTab userId={userId} groups={groups} joinCode={joinCode} friends={friends} />
+          : view === 'Groups' ? <GroupsTab key={joined ?? 'groups'} startId={joined} userId={userId} groups={groups} joinCode={joinCode} friends={friends} />
           : view === 'Scoreboard' ? <ScoreboardTab userId={userId} groups={groups} onOpenGroups={() => open('groups')} />
           : tab === 'My profile' ? <ProfileTab userId={userId} groups={groups} events={events} social />
           : <FeedTab userId={userId} groups={groups} friends={friends} events={events} onOpen={open} />}

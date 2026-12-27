@@ -5,8 +5,8 @@ import GroupDetail from './GroupDetail'
 import SocialEmpty from './SocialEmpty'
 
 // Groups: the rider's groups down the side, the open one beside it; create or join below the list.
-export default function GroupsTab({ userId, groups, joinCode, friends }) {
-  const [openId, setOpenId] = useState(null)
+export default function GroupsTab({ userId, groups, joinCode, friends, startId = null }) {
+  const [openId, setOpenId] = useState(startId)
   const { list, status, error, reload } = groups
 
   // The picked group while it's in the list (the one just created / joined), else the first.

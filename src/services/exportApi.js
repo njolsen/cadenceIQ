@@ -48,6 +48,8 @@ export const EXPORT_TABLES = [
   // Social (CIQ-55): groups the rider owns, their memberships, events they posted, their answers.
   { table: 'groups', order: ['id'] },
   { table: 'group_members', order: ['group_id'] },
+  // Invitations to groups, sent and received (CIQ-316).
+  { table: 'group_invites', either: ['user_id', 'invited_by'], order: ['group_id', 'user_id'] },
   { table: 'group_events', order: ['id'] },
   { table: 'group_event_rsvps', order: ['event_id'] },
   // Group rides (CIQ-251): routes and segments the rider added, and the scoring picks.
