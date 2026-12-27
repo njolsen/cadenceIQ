@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { Settings2 } from 'lucide-react'
 import Avatar from '../../components/Avatar'
 import { useProfile } from '../../context/ProfileContext'
 import DealForm from './deals/DealForm'
@@ -7,11 +6,11 @@ import EventForm from './EventForm'
 import { KINDS } from './socialCreate'
 
 
-// The top of the feed: post an event, a deal found online or something of the rider's own, and
-// Ride sharing, which decides who sees the rider's rides here.
+// The top of the feed: post an event, a deal found online or something of the rider's own. Ride
+// sharing, a setting, sits in the rail (CIQ-311).
 // In the app (CIQ-308) the kinds are picked from the + menu: kind / onKind come from there and
 // there's no bar (bar false).
-export default function Composer({ groups, onEvent, onDeal, onSharing, kind: picked, onKind, bar = true }) {
+export default function Composer({ groups, onEvent, onDeal, kind: picked, onKind, bar = true }) {
   const { profile } = useProfile()
   const [own, setOwn] = useState(null)
   const open = onKind ? picked : own
@@ -33,15 +32,13 @@ export default function Composer({ groups, onEvent, onDeal, onSharing, kind: pic
   return (
     <section className="card px-3 py-2 sm:px-4 sm:py-3 flex items-center gap-3" aria-label="Post to the feed">
       <span className="hidden sm:block"><Avatar firstName={profile.firstName} lastName={profile.lastName} avatarUrl={profile.avatarUrl} size={32} /></span>
-      <div className="flex flex-wrap gap-x-2 gap-y-1 flex-1">
+      {/* Three even buttons on a phone, 44 px tall; a plain row from sm up */}
+      <div className="grid grid-cols-3 gap-2 flex-1 sm:flex sm:flex-wrap sm:gap-x-2 sm:gap-y-1">
         {KINDS.map(k => (
-          <button key={k.key} type="button" className="btn-ghost text-xs inline-flex items-center gap-1.5 min-h-[36px]" onClick={() => setOpen(k.key)}>
-            <k.Icon size={14} strokeWidth={1.75} aria-hidden="true" /> {k.label}
+          <button key={k.key} type="button" className="btn-ghost text-[13px] sm:text-xs inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[36px] border-thin sm:border-0 px-1" onClick={() => setOpen(k.key)}>
+            <k.Icon size={14} strokeWidth={1.75} aria-hidden="true" className="shrink-0" /> {k.label}
           </button>
         ))}
-        <button type="button" className="btn-ghost text-xs inline-flex items-center gap-1.5 min-h-[36px] sm:ml-auto" onClick={onSharing}>
-          <Settings2 size={14} strokeWidth={1.75} aria-hidden="true" /> Ride sharing
-        </button>
       </div>
     </section>
   )

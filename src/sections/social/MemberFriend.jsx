@@ -25,5 +25,5 @@ export default function MemberFriend({ member, friends, onError }) {
       </button>
     )
   }
-  return <span className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>{WORDS[state]}</span>
+  return <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>{WORDS[state]}</span>
 }

@@ -39,7 +39,7 @@ export default function RideCharts({ data, at, onAt }) {
         <input type="range" className="w-full" min={0} max={x.length - 1} value={at ?? 0}
           aria-label="Move through the ride" aria-valuetext={axis(x[at ?? 0])}
           onChange={e => onAt(Number(e.target.value))} />
-        <p className="flex justify-between data-value text-[11px]" style={muted}>
+        <p className="flex justify-between data-value text-xs" style={muted}>
           <span>{axis(x[0])}</span><span>{axis(x.at(-1))}</span>
         </p>
       </div>

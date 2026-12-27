@@ -1380,7 +1380,9 @@ test.describe('signed in', () => {
     await expect(ride.getByRole('button', { name: /Kudos 3/ })).toHaveAttribute('aria-pressed', 'true')
     await ride.getByRole('button', { name: /Comments/ }).click()
     await expect(ride.getByText('Big day out')).toBeVisible()
-    await page.getByRole('button', { name: 'Ride sharing' }).click()
+    // CIQ-311: ride sharing is a setting in the rail, said in words, not one of the posts.
+    await expect(page.locator('[data-testid="sharing-state"]:visible')).toHaveText('Only you see your rides')
+    await page.getByRole('button', { name: 'Change who sees your rides' }).click()
     await expect(page.getByRole('radio', { name: /Only me/ })).toBeChecked()
     await expect(page.getByRole('group', { name: 'Hide near your start and finish' })).toBeVisible()
     await page.getByRole('button', { name: 'Cancel' }).click()

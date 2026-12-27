@@ -111,14 +111,14 @@ function Feed({ userId, groups, friends, events, onOpen, onSharing, kind, onKind
 
   const rail = part => (
     <FeedRail part={part} userId={userId} groups={groups} friends={friends} rosters={events.data?.rosters ?? {}}
-      upcoming={upcoming} onOpenEvent={setOpenId} onOpen={onOpen} />
+      upcoming={upcoming} onOpenEvent={setOpenId} onOpen={onOpen} onSharing={onSharing} />
   )
   const days = feedByDay(items)
 
   return (
     <div className="grid gap-4 items-start lg:grid-cols-[minmax(0,1fr)_18rem]">
       <div className={`min-w-0 ${APP_LAYOUT && !kind ? 'hidden' : ''}`}>
-        <Composer groups={groups.list} onEvent={events.add} onDeal={deals.add} onSharing={onSharing}
+        <Composer groups={groups.list} onEvent={events.add} onDeal={deals.add}
           bar={!APP_LAYOUT} kind={kind} onKind={APP_LAYOUT ? onKind : undefined} />
       </div>
       <aside className="min-w-0 lg:col-start-2 lg:row-start-1 lg:row-span-2">

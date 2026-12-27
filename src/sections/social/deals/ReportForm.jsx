@@ -33,7 +33,7 @@ export default function ReportForm({ onSend, onCancel }) {
         <textarea className="mt-1 w-full rounded px-2 py-1 text-sm" rows={2} maxLength={REPORT_NOTE_MAX} value={note}
           onChange={e => setNote(e.target.value)} style={{ border: 'var(--border)', backgroundColor: 'var(--color-surface)', color: 'var(--color-text)' }} />
       </label>
-      <p className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
+      <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
         Only CadenceIQ sees reports. Whoever posted it isn’t told who reported it.
       </p>
       {error && <p className="text-xs" role="alert" style={{ color: 'var(--color-bad-text)' }}>{error}</p>}
