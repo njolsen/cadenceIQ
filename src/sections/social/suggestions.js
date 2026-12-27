@@ -1,14 +1,22 @@
 import { friendState } from './friends'
 
-// Riders to suggest as friends: members of the rider's groups they haven't added, asked or
-// blocked. Only people they can already see in a group, each once. → [{ …member, groupName }]
-export function suggestedFriends(groups, rosters, friends, userId) {
-  const seen = new Map()
+// Riders to suggest as friends, each once, leaving out anyone already added, asked or blocked:
+// the other beta testers while the beta is on (CIQ-315), then members of the rider's groups.
+// → [{ …rider, groupName }] (groupName null for a tester who shares no group)
+export function suggestedFriends(testers, groups, rosters, friends, userId) {
+  const groupOf = new Map()
+  const members = []
   for (const g of groups) {
     for (const m of rosters[g.id] ?? []) {
-      if (m.userId === userId || seen.has(m.userId) || friendState(friends, m.userId)) continue
-      seen.set(m.userId, { ...m, groupName: g.name })
+      if (groupOf.has(m.userId)) continue
+      groupOf.set(m.userId, g.name)
+      members.push(m)
     }
+  }
+  const seen = new Map()
+  for (const r of [...testers, ...members]) {
+    if (r.userId === userId || seen.has(r.userId) || friendState(friends, r.userId)) continue
+    seen.set(r.userId, { ...r, groupName: groupOf.get(r.userId) ?? null })
   }
   return [...seen.values()]
 }

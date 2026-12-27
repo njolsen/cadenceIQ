@@ -15,8 +15,9 @@ import RideRecords from './RideRecords'
 
 // My profile (CIQ-55): the rider's own page. Who they are, what they posted (CIQ-294), their races
 // and results, and their best rides. Seen only by them: groups see first name, last initial and
-// photo, nothing else. social: false without an account, so there's nothing posted to show.
-export default function ProfileTab({ userId, groups, events, social }) {
+// photo, nothing else. social: false without an account, so there's nothing posted to show. onOpen: only the
+// iPhone app passes it, for its page links (CIQ-310: the website has them once, in the feed's rail).
+export default function ProfileTab({ userId, groups, events, social, onOpen }) {
   const { profile } = useProfile()
   const [races, setRaces] = useState({ list: [], status: 'loading' })
   const [rides, setRides] = useState({ list: [], status: 'loading' })
@@ -78,6 +79,13 @@ export default function ProfileTab({ userId, groups, events, social }) {
           <Lock size={12} strokeWidth={1.75} />
           Only you see this page. In a group, members see your first name, last initial and photo.
         </p>
+        {onOpen && (
+          <div className="flex flex-wrap gap-2 mt-3">
+            {[['groups', 'Groups'], ['friends', 'Friends'], ['scoreboard', 'Scoreboard']].map(([view, label]) => (
+              <button key={view} type="button" className="btn-ghost text-xs" onClick={() => onOpen(view)}>{label}</button>
+            ))}
+          </div>
+        )}
       </section>
 
       {social && <ProfilePosts userId={userId} groups={groups} events={events} />}

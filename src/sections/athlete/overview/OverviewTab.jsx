@@ -24,6 +24,7 @@ import { overviewHeader, fitnessSummary, weekSummary, bodySummary, todayBar } fr
 import { internalHealth, readinessSnapshot } from './readiness'
 import { dayChoices, pickOption, undoPickOption } from './dayChoices'
 import { fatigueCall, todaySwap } from './todayCall'
+import { APP_LAYOUT } from '../../../lib/native'
 
 const shiftDate = (iso, days) => {
   const d = new Date(iso + 'T12:00:00')
@@ -128,9 +129,9 @@ export default function OverviewTab({ todayDate, today, todayStatus, onRetryToda
   return (
     // On a phone the pinned today bar covers the page's end, so the room for it goes there, after the
     // notices, not between the sections (CIQ-285); the first-run panel has no bar.
-    <div className={`space-y-4 ${firstRun ? '' : swap ? 'pb-52 sm:pb-0' : 'pb-24 sm:pb-0'}`}>
+    <div className={`space-y-4 ${firstRun || APP_LAYOUT ? '' : swap ? 'pb-52 sm:pb-0' : 'pb-24 sm:pb-0'}`}>
       <WeekOverview {...glance} firstRun={firstRun} onOpenCalendar={onOpenCalendar} onBuildPlan={onBuildPlan} onUploadPlan={onUploadPlan} onCheckIn={checkIn} todayActions={todayActions} checkIn={todayCheckIn}>
-        <StageWeek stage={glance.stage} rings={glance.rings} details={stageDetails(glance.stage, strip)} onOpenCalendar={onOpenCalendar} onBuildPlan={onBuildPlan} onCheckIn={checkIn} />
+        {app => <StageWeek stage={glance.stage} rings={glance.rings} details={stageDetails(glance.stage, strip)} onOpenCalendar={onOpenCalendar} onBuildPlan={onBuildPlan} onCheckIn={checkIn} {...app} />}
       </WeekOverview>
       {morningOpen && ready && <MorningCheckIn day={today} save={onSaveToday} onClose={closeMorning} />}
       <TimeOffPlan timeOff={timeOff} today={todayDate} />

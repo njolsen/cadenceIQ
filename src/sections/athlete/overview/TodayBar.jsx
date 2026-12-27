@@ -13,7 +13,8 @@ const link = 'shrink-0 text-[14px] font-semibold'
 // today: todayBar(); swap: todaySwap() | null; busy: a pick is saving; onPick(option), onKeep(),
 // onUndo() (back to the plan after a pick); onBuildPlan / onOpenCalendar / onConnect;
 // pinned: false in the iPhone app (CIQ-306), where the bar stays in the Today section.
-export default function TodayBar({ today, swap = null, busy = false, onPick, onKeep, onUndo, onBuildPlan, onOpenCalendar, onConnect, pinned = true }) {
+// onHowAreYou: the app's one-line strip opens How are you today? from here (CIQ-308).
+export default function TodayBar({ today, swap = null, busy = false, onPick, onKeep, onUndo, onBuildPlan, onOpenCalendar, onConnect, pinned = true, onHowAreYou = null }) {
   const canRide = today.state === 'planned' && today.workout && rideable(today.workout)
   // No TSS on the bar: it has no Details to say what TSS is (CIQ-242).
   const detail = today.state === 'ridden'
@@ -40,12 +41,16 @@ export default function TodayBar({ today, swap = null, busy = false, onPick, onK
           <span className="block text-[11px] font-semibold tracking-wider uppercase" style={muted}>
             {today.state === 'ridden' ? 'Today · ridden' : 'Today'}
           </span>
-          <span className="block text-[15px] sm:text-[17px] font-bold leading-snug line-clamp-2">{today.name}{detail ? ` · ${detail}` : ''}</span>
+          <span className={`block text-[15px] sm:text-[17px] font-bold leading-snug ${pinned ? 'line-clamp-2' : 'truncate'}`}>{today.name}{detail ? ` · ${detail}` : ''}</span>
         </div>
         {today.picked && onUndo && (
           <button onClick={onUndo} disabled={busy} className="shrink-0 text-[13px] font-semibold underline disabled:opacity-50" style={muted}>Back to the plan</button>
         )}
         {action}
+        {onHowAreYou && (
+          <button onClick={onHowAreYou} data-testid="how-are-you" className="shrink-0 px-3 py-1.5 rounded-full text-[13px] font-semibold"
+            style={{ border: '1px solid rgb(var(--rgb-white) / 0.35)', color: 'var(--color-white)' }}>How are you?</button>
+        )}
       </div>
       {swap && (
         <div data-testid="today-swap" className="mt-2.5 pt-2.5 flex flex-col sm:flex-row sm:items-center gap-x-3 gap-y-2" style={{ borderTop: '1px solid rgb(var(--rgb-white) / 0.15)' }}>

@@ -1,4 +1,6 @@
-import { Flag } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { ChevronDown, Flag } from 'lucide-react'
+import { minutesText } from './todayPlan'
 import ComingWeeks from './ComingWeeks'
 import OverviewCard from './OverviewCard'
 import { FitnessLine, WeekBars, HrvLine, CheckDots } from './OverviewCharts'
@@ -45,9 +47,19 @@ function WeekHeader({ header }) {
 // bar stays pinned to the bottom and the check-in keeps the section's place in the page.
 // firstRun: no rides, no plan and no wearable (CIQ-283): one setup panel (FirstRun) and the
 // check-in, instead of the cards, the stage and the today bar.
+// children: the stage, or a function of what the app adds to it (CIQ-308: { chips, footer }).
 export default function WeekOverview({ header, fitness, week, body, today, checkedIn = false, firstRun = false, onOpenCalendar, onBuildPlan, onUploadPlan, onCheckIn = null, todayActions = {}, checkIn = null, children }) {
   // Tell us how you feel: the three-tap morning check-in (CIQ-240), else the day's check-in below.
   const tellUs = onCheckIn ?? toCheckIn
+  // The app keeps How are you today? out of sight until it's opened (CIQ-308): from the today
+  // strip's How are you?, or anything else that opens the check-in (openCheckIn()).
+  const [checkShown, setCheckShown] = useState(false)
+  useEffect(() => {
+    if (!APP_LAYOUT) return undefined
+    const toggled = e => { if (e.target?.id === CHECK_IN_ID) setCheckShown(e.target.open) }
+    document.addEventListener('toggle', toggled, true)
+    return () => document.removeEventListener('toggle', toggled, true)
+  }, [])
   if (firstRun) return (
     <div className="flex flex-col gap-4" data-testid="week-overview">
       <WeekHeader header={header} />
@@ -56,6 +68,7 @@ export default function WeekOverview({ header, fitness, week, body, today, check
     </div>
   )
   const compact = APP_LAYOUT
+  const stageOf = extra => (typeof children === 'function' ? children(extra) : children)
   const fitnessCard = (
         <OverviewCard testId="card-fitness" compact={compact} className={compact ? '' : 'order-3 sm:order-none'} title="Fitness"
           answer={fitness.answer} sub={fitness.sub} details={fitness.details}
@@ -79,22 +92,56 @@ export default function WeekOverview({ header, fitness, week, body, today, check
   )
   const todaySection = (
       <section aria-label="Today" data-testid="today-section" className={`${compact ? '' : 'order-last sm:order-none '}rounded-lg overflow-hidden`} style={{ backgroundColor: 'var(--color-navy)', color: 'var(--color-white)' }}>
-        <TodayBar today={today} {...todayActions} pinned={!compact} onOpenCalendar={onOpenCalendar} onBuildPlan={onBuildPlan} onConnect={openConnections} />
-        {checkIn && <div className={compact ? 'border-t' : 'sm:border-t'} style={{ borderColor: 'rgb(var(--rgb-white) / 0.12)' }}>{checkIn}</div>}
+        <TodayBar today={today} {...todayActions} pinned={!compact} onOpenCalendar={onOpenCalendar} onBuildPlan={onBuildPlan} onConnect={openConnections}
+          onHowAreYou={compact && checkIn && !checkShown ? toCheckIn : null} />
+        {checkIn && <div className={compact ? `border-t ${checkShown ? '' : 'hidden'}` : 'sm:border-t'} style={{ borderColor: 'rgb(var(--rgb-white) / 0.12)' }}>{checkIn}</div>}
       </section>
   )
 
-  // The iPhone app (CIQ-306): today first, in place (not pinned: the tab bar is at the bottom),
-  // then the week and its stage, then Fitness and Body side by side, all a little tighter.
-  if (compact) return (
-    <div className="flex flex-col gap-3" data-testid="week-overview">
-      <WeekHeader header={header} />
-      {todaySection}
-      {weekCard}
-      {children}
-      <div className="grid grid-cols-2 gap-3" data-testid="overview-pair">{fitnessCard}{bodyCard}</div>
-    </div>
-  )
+  // The iPhone app (CIQ-306, stage first since CIQ-308): today as one line, then the week's stage
+  // as the hero (the block and hours as chips; next week and Week details, which folds open the
+  // week's purpose, at its foot), then Fitness and Body side by side. No date header: the top bar
+  // and the stage say it.
+  if (compact) {
+    const next = week.upcoming[0]
+    const chips = [
+      week.state === 'ok' ? `${header.title === 'This week' ? '' : `${header.title} · `}${week.answer}` : null,
+      week.state === 'ok' ? week.sub.split(' · ')[0] : null,
+      header.race ? `${header.race.name} ${header.race.days === 0 ? 'today' : `in ${header.race.days}d`}` : null,
+    ].filter(Boolean)
+    const footer = week.state === 'none' ? null : (
+      <details className="group border-t pt-1" style={{ borderColor: 'var(--color-line)' }} data-testid="week-details">
+        <summary className="min-h-[40px] flex items-center gap-2 cursor-pointer list-none text-[13px] [&::-webkit-details-marker]:hidden">
+          <span className="flex-1 min-w-0 truncate" style={{ color: 'var(--color-text-muted)' }} data-testid="next-week">
+            {next ? <>{next.label} <span className="font-semibold" style={{ color: 'var(--color-text)' }}>{next.type}{next.hours > 0 ? ` · ${minutesText(Math.round(next.hours * 60))}` : ''}</span></> : null}
+          </span>
+          <span className="shrink-0 inline-flex items-center gap-1 font-semibold" style={{ color: 'var(--color-blue-text)' }}>
+            Week details <ChevronDown size={14} className="transition-transform group-open:rotate-180" aria-hidden="true" />
+          </span>
+        </summary>
+        <div className="pb-2 space-y-3" data-testid="card-week">
+          <div>
+            <p className="text-[17px] font-bold leading-tight">{week.answer}</p>
+            <p className="text-[13px]" style={{ color: 'var(--color-text-muted)' }}>{week.sub}</p>
+          </div>
+          {week.hours.some(b => b.hours > 0) && <WeekBars hours={week.hours} />}
+          {week.upcoming.length > 0 && <ComingWeeks weeks={week.upcoming} />}
+          {week.details.length > 0 && (
+            <ul className="space-y-1">{week.details.map(d => <li key={d} className="text-[13px]" style={{ color: 'var(--color-icon)' }}>{d}</li>)}</ul>
+          )}
+          <button onClick={onOpenCalendar} className="text-[13px] font-semibold" style={{ color: 'var(--color-blue-text)' }}>Open calendar</button>
+        </div>
+      </details>
+    )
+    return (
+      <div className="flex flex-col gap-3" data-testid="week-overview">
+        {todaySection}
+        {week.state === 'none' && weekCard}
+        {stageOf({ chips, footer })}
+        <div className="grid grid-cols-2 gap-3" data-testid="overview-pair">{fitnessCard}{bodyCard}</div>
+      </div>
+    )
+  }
 
   return (
     <div className="flex flex-col gap-4" data-testid="week-overview">
@@ -110,7 +157,7 @@ export default function WeekOverview({ header, fitness, week, body, today, check
         {bodyCard}
       </div>
 
-      <div className="order-2 sm:order-none">{children}</div>
+      <div className="order-2 sm:order-none">{stageOf({})}</div>
     </div>
   )
 }

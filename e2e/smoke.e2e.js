@@ -686,9 +686,10 @@ test.describe('signed in', () => {
       questions.push({ id: `q-${questions.length + 1}`, user_id: ME, created_at: new Date().toISOString(), ...row })
       return route.fulfill({ status: 201, body: '' })
     })
+    await page.route(`${SUPABASE}/rest/v1/rpc/friends_list`, route => route.fulfill({ json: [] })) // no friend request in the count
     await page.goto('/social')
     // CIQ-295: the question waiting on my listing is counted on Social and My profile.
-    await expect(page.getByTestId('nav-questions-waiting')).toHaveText('1')
+    await expect(page.getByTestId('nav-social-waiting')).toHaveText('1')
     await expect(page.getByRole('link', { name: 'Social, 1 question waiting for your answer' })).toBeVisible()
     await expect(page.getByTestId('profile-questions-waiting')).toHaveText('1')
 
@@ -715,7 +716,7 @@ test.describe('signed in', () => {
     await mine.getByRole('button', { name: 'Send' }).click()
     await expect(toggle).toHaveText('1 question')
     expect(posted[1]).toEqual({ deal_id: 'd-mine', body: 'Yes, it has standard rails.', parent_id: 'q-1' })
-    await expect(page.getByTestId('nav-questions-waiting')).toHaveCount(0)
+    await expect(page.getByTestId('nav-social-waiting')).toHaveCount(0)
     await expect(page.getByTestId('profile-questions-waiting')).toHaveCount(0)
   })
 
@@ -1315,13 +1316,34 @@ test.describe('signed in', () => {
       { user_id: ME, first_name: 'Test', last_initial: 'R', avatar_url: null, role: 'owner' },
       { user_id: '55555555-5555-4555-8555-555555555555', first_name: 'Priya', last_initial: 'N', avatar_url: null, role: 'member' },
     ] }))
+    await page.route(`${SUPABASE}/rest/v1/rpc/beta_riders`, r => r.fulfill({ json: [
+      { user_id: '66666666-6666-4666-8666-666666666666', first_name: 'Jo', last_initial: 'T', avatar_url: null },
+    ] }))
     await page.goto('/social')
     const card = page.getByRole('region', { name: 'Suggested friends' })
     await expect(card.getByText('Priya N.')).toBeVisible()
+    // CIQ-315: the other beta testers come first.
+    await expect(card.getByText('Jo T.')).toBeVisible()
+    await expect(card.getByText('Beta tester')).toBeVisible()
     await expect(card.getByText('In Tuesday crew')).toBeVisible()
     const asked = page.waitForRequest(`${SUPABASE}/rest/v1/rpc/request_friend`)
-    await card.getByRole('button', { name: 'Add friend' }).click()
+    await card.getByRole('button', { name: 'Add friend' }).first().click()
     await asked
+  })
+
+  // CIQ-315: a friend request that arrives while the app is open shows on Social by itself.
+  test('Social: a friend request arrives', async ({ page }) => {
+    let rows = []
+    await page.route(`${SUPABASE}/rest/v1/rpc/friends_list`, r => r.fulfill({ json: rows }))
+    await page.goto('/social')
+    await expect(page.getByRole('region', { name: 'Suggested friends' }).first()).toBeAttached()
+    await expect(page.getByTestId('nav-social-waiting')).toHaveCount(0)
+    rows = [{ user_id: '22222222-2222-4222-8222-222222222222', first_name: 'Alex', last_initial: 'R', avatar_url: null, state: 'incoming', since: '2026-12-01T00:00:00Z' }]
+    // The next check: here the tab coming back into view, without waiting for the timer.
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await expect(page.getByTestId('nav-social-waiting')).toHaveText('1')
+    await expect(page.getByRole('link', { name: 'Social, 1 friend request' })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Friend requests' })).toContainText('1 friend request')
   })
 
   // CIQ-125: the feed shows shared rides with their route; kudos, comments and Ride sharing.

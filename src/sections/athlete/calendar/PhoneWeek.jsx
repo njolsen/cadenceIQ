@@ -10,6 +10,13 @@ import { STATUS_LABEL } from '../overview/planAdjust'
 import { toIsoDate } from '../../../lib/dates'
 import { formatTss } from '../../../lib/tss'
 import { rideDistanceText, distanceToDisplay, distanceUnit } from '../../../lib/units'
+import { APP_LAYOUT } from '../../../lib/native'
+
+const weekRange = days => {
+  const f = d => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  const a = days[0], b = days[days.length - 1]
+  return a.getMonth() === b.getMonth() ? `${f(a)}–${b.getDate()}` : `${f(a)} – ${f(b)}`
+}
 
 const ROW = 'w-full min-h-[44px] flex items-center gap-2 text-left rounded px-2 py-1.5 min-w-0'
 
@@ -21,6 +28,18 @@ export default function PhoneWeek({ weekDays, today, totals, season, target, uni
   const { planTSS, planSecs, actTSS, actSecs, actMiles } = totals
   return (
     <div className="flex-1 min-w-0" data-testid="phone-week">
+      {/* The app (CIQ-308): the week's totals as one line */}
+      {APP_LAYOUT ? (
+        <div className="px-3 py-1.5 flex items-center gap-2" data-testid="week-line" style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', borderBottom: 'var(--border)' }}>
+          <p className="flex-1 min-w-0 truncate data-value text-[12px]" style={{ color: 'var(--color-text-muted)' }}>
+            <b style={{ color: 'var(--color-text)' }}>{weekRange(weekDays)}</b>
+            {season && <> · {season.label}{season.phase === 'race' ? '' : ` ${season.blockWeek}`}</>}
+            {(target?.tss ?? planTSS) > 0 ? <> · Plan {target?.tss ?? planTSS}</> : planSecs > 0 ? <> · Plan {(planSecs / 3600).toFixed(1)} h</> : null}
+            {actSecs > 0 && <> · Ridden <b style={{ color: 'var(--color-good-text)' }}>{actTSS > 0 ? `${actTSS} TSS · ` : ''}{(actSecs / 3600).toFixed(1)} h</b></>}
+          </p>
+          {canClear && <button onClick={() => onClearWeek(toIsoDate(weekDays[0]))} className="shrink-0 text-[12px] underline" style={{ color: 'var(--color-text-muted)' }}>Clear</button>}
+        </div>
+      ) : (
       <div className="px-3 py-2 flex flex-wrap items-center gap-x-4 gap-y-1" style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', borderBottom: 'var(--border)' }}>
         {(season || target) && <SeasonWeekTag week={season} target={target} />}
         <p className="data-value text-[13px]" style={{ color: 'var(--color-text-muted)' }}>
@@ -31,6 +50,7 @@ export default function PhoneWeek({ weekDays, today, totals, season, target, uni
         </p>
         {canClear && <button onClick={() => onClearWeek(toIsoDate(weekDays[0]))} className="ml-auto min-h-[32px] text-[12px] underline" style={{ color: 'var(--color-text-muted)' }}>Clear week</button>}
       </div>
+      )}
 
       {weekDays.map((date, di) => {
         const dateStr = toIsoDate(date)
