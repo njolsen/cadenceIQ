@@ -75,6 +75,16 @@ test.describe('the iPhone app', () => {
     expect(panel.y + panel.height).toBeLessThanOrEqual(page.viewportSize().height - 34 + 0.5)
   })
 
+  // CIQ-309: pinching, double-tapping or tapping into a field must not zoom the app.
+  test('the app does not zoom', async ({ page }) => {
+    await page.goto('/athlete')
+    await expect(page.getByTestId('week-overview')).toBeVisible()
+    const viewport = await page.locator('meta[name=viewport]').getAttribute('content')
+    expect(viewport).toContain('maximum-scale=1')
+    expect(viewport).toContain('user-scalable=no')
+    await expect(page.locator('html')).toHaveCSS('touch-action', 'manipulation')
+  })
+
   test('Feedback is in the avatar menu', async ({ page }) => {
     await page.goto('/athlete')
     await expect(page.getByTestId('week-overview')).toBeVisible()
@@ -170,6 +180,9 @@ test.describe('the website', () => {
     await expect(page.locator('html')).not.toHaveClass(/ciq-app/)
     await expect(page.getByRole('link', { name: 'CadenceIQ, go to your Overview' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Feedback', exact: true })).toBeVisible()
+    // The website still zooms (CIQ-309).
+    expect(await page.locator('meta[name=viewport]').getAttribute('content')).toBe('width=device-width, initial-scale=1.0')
+    await expect(page.locator('html')).not.toHaveCSS('touch-action', 'manipulation')
     // CIQ-308's app changes stay out of the website.
     await expect(page.getByTestId('app-logo')).toHaveCount(0)
     await expect(page.getByTestId('how-are-you')).toHaveCount(0)
