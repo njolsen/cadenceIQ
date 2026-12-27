@@ -122,9 +122,45 @@ begin
   select count(*) into n from public.friend_preview(code); if n > 0 then problems := problems || 'old link still works'; end if;
   reset role;
 
+  -- CIQ-315: beta testers see each other's names and can ask without a group; others can't.
+  insert into public.entitlements (user_id, tier, source) values (a, 'base', 'beta'), (c, 'base', 'beta');
+  update public.profiles set first_name = 'Casey' where id = c;
+  perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into n from public.beta_riders(); if n > 0 then problems := problems || 'non-tester lists testers'; end if;
+  reset role;
+
+  perform set_config('request.jwt.claims', json_build_object('sub', c, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into n from public.beta_riders() t where t.user_id = a and t.first_name = 'Alex' and t.last_initial = 'R';
+  if n <> 1 then problems := problems || 'tester misses a tester'; end if;
+  select count(*) into n from public.beta_riders() t where t.user_id in (b, c); if n > 0 then problems := problems || 'lists self or a non-tester'; end if;
+  r := public.request_friend(target => a); if r <> 'sent' then problems := problems || 'tester could not ask a tester'; end if;
+  begin
+    perform public.request_friend(target => b);
+    problems := problems || 'tester asked a non-tester without a group';
+  exception when others then null; end;
+  reset role;
+
+  -- A blocks C: neither lists the other, and C can't ask again.
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  perform public.block_rider(c);
+  select count(*) into n from public.beta_riders() t where t.user_id = c; if n > 0 then problems := problems || 'blocker still lists them'; end if;
+  reset role;
+
+  perform set_config('request.jwt.claims', json_build_object('sub', c, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into n from public.beta_riders() t where t.user_id = a; if n > 0 then problems := problems || 'blocked tester still lists them'; end if;
+  begin
+    perform public.request_friend(target => a);
+    problems := problems || 'blocked tester asked';
+  exception when others then null; end;
+  reset role;
+
   if cardinality(problems) > 0 then
     raise exception 'FRIENDS FAILED: %', array_to_string(problems, '; ');
   end if;
-  raise exception 'FRIENDS OK: stranger, request, accept, block and new code checked';
+  raise exception 'FRIENDS OK: stranger, request, accept, block, new code and beta testers checked';
 end
 $$;

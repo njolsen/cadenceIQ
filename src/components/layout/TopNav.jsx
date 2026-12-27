@@ -21,8 +21,7 @@ import { OPEN_SETTINGS, SETTINGS_PARAM } from '../../lib/connections'
 import { HOME_PATH, HOME_LABEL, goOverview } from '../../lib/nav'
 import { startTour } from '../../lib/tour'
 import CountBadge from '../CountBadge'
-import useQuestionsWaiting from '../../hooks/useQuestionsWaiting'
-import { waitingLabel } from '../../sections/social/deals/questions'
+import useSocialWaiting from '../../hooks/useSocialWaiting'
 
 import { NAV_ITEMS, pageTitle } from './navItems'
 import { APP_LAYOUT } from '../../lib/native'
@@ -119,9 +118,9 @@ export default function TopNav() {
   const { profile } = useProfile()
   const { user, signOut } = useAuth()
   const navigate = useNavigate()
-  // Questions waiting on the rider's own deals (CIQ-295), counted on Social.
+  // Friend requests (CIQ-315) and questions on the rider's deals (CIQ-295), counted on Social.
   // In the app the bottom tab bar counts them (CIQ-306), so this one doesn't load.
-  const waiting = useQuestionsWaiting(APP_LAYOUT ? null : user?.id ?? null)
+  const waiting = useSocialWaiting(APP_LAYOUT ? null : user?.id ?? null)
   const { pathname } = useLocation()
   const [dropOpen, setDropOpen] = useState(false)
   // Sent here from another page (the account page's Manage connections): ?settings=<section>
@@ -220,7 +219,7 @@ export default function TopNav() {
           <NavLink
             key={to}
             to={to}
-            aria-label={to === '/social' && waiting ? `${label}, ${waitingLabel(waiting)}` : undefined}
+            aria-label={to === '/social' ? waiting.label(label) : undefined}
             className="px-2 sm:px-1 flex items-center text-sm font-medium whitespace-nowrap transition-colors"
             style={({ isActive }) => ({
               color: isActive ? 'var(--color-white)' : 'rgb(var(--rgb-white) / 0.62)',
@@ -228,7 +227,7 @@ export default function TopNav() {
             })}
           >
             {label}
-            {to === '/social' && <CountBadge count={waiting} testId="nav-questions-waiting" />}
+            {to === '/social' && <CountBadge count={waiting.count} testId="nav-social-waiting" />}
           </NavLink>
         ))}
       </nav>
