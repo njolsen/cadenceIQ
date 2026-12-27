@@ -6,6 +6,7 @@ import CalendarEmpty from './CalendarEmpty'
 import MonthView from './MonthView'
 import { toggleDone } from './checkOff'
 import TodayRecommendation from './TodayRecommendation'
+import { APP_LAYOUT } from '../../../lib/native'
 import ClearWeek from './ClearWeek'
 import { weekDates, clearableItems } from './weekEdit'
 
@@ -159,8 +160,8 @@ export default function WeeklyCalendar({
       {/* ── FROZEN: everything above the day grid ── */}
       <div className="shrink-0">
 
-        {/* Yesterday → Today recommendation */}
-        <TodayRecommendation
+        {/* Yesterday → Today recommendation (not in the app, CIQ-308: the Overview has today) */}
+        {!APP_LAYOUT && <TodayRecommendation
           today={today}
           whoopLive={whoopLive}
           activityByDate={activityByDate}
@@ -171,9 +172,21 @@ export default function WeeklyCalendar({
           recoveryHistory={recoveryHistory}
           todayDate={todayDate}
           timeOff={timeOffNotes[todayDate] ?? null}
-        />
+        />}
 
-        {/* Month nav — centered; .fit upload on the right (its own row on a phone) */}
+        {/* Month nav — centered; .fit upload on the right (its own row on a phone; in the app an icon in the same row, CIQ-308) */}
+        {APP_LAYOUT ? (
+          <div className="relative flex items-center justify-center gap-2 py-1" style={{ borderBottom: 'var(--border)' }} data-testid="month-bar">
+            <button onClick={() => jumpMonth(-1)} aria-label="Previous month"
+              className="w-8 h-8 rounded-full flex items-center justify-center"
+              style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }}>‹</button>
+            <p className="font-semibold text-sm w-32 text-center">{MONTH_NAMES[displayMonth]} {displayYear}</p>
+            <button onClick={() => jumpMonth(1)} aria-label="Next month"
+              className="w-8 h-8 rounded-full flex items-center justify-center"
+              style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }}>›</button>
+            <div className="absolute right-2 top-1/2 -translate-y-1/2"><FitUpload ftp={athleteFtp} onUploaded={onActivitiesChanged} iconOnly /></div>
+          </div>
+        ) : (
         <div className="relative flex flex-wrap items-center justify-center gap-2 py-1.5" style={{ borderBottom: 'var(--border)' }}>
           <div className="order-last w-full flex justify-center sm:order-none sm:w-auto sm:absolute sm:right-3 sm:top-1/2 sm:-translate-y-1/2 sm:justify-end sm:max-w-[calc(50%-120px)]">
             <FitUpload ftp={athleteFtp} onUploaded={onActivitiesChanged} />
@@ -186,6 +199,7 @@ export default function WeeklyCalendar({
             className="w-6 h-6 rounded-full flex items-center justify-center"
             style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text-muted)' }}>›</button>
         </div>
+        )}
 
         {/* Day-of-week headers (the phone list names each day itself) */}
         <div className="hidden sm:flex items-stretch" style={{ borderBottom: '1px solid rgb(var(--rgb-ink) / 0.20)' }}>

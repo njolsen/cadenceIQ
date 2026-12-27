@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react'
-import { ChevronDown, Flag } from 'lucide-react'
+import { ChevronDown, ChevronRight, Flag } from 'lucide-react'
+import { APP_LAYOUT } from '../../../lib/native'
+import BottomSheet from '../../../components/BottomSheet'
 import { nextRace } from '../../../lib/races'
 import { PHASE_COLORS, planWeek } from '../season/seasonPlan'
 import { weekTarget } from '../season/weekTarget'
@@ -52,6 +54,28 @@ export default function CalendarHeader({ seasonData, plan, forecasts, trainingPl
   const [nextOpen, setNextOpen] = useState(false)
   const offerNext = onStartNextSeason && nextSeasonDue(season, today, seasonData.races) ? () => setNextOpen(true) : null
 
+  const [sheet, setSheet] = useState(false)
+  const strip = withDates => plan.weeks?.length > 0 && (
+    <div>
+      <div className="flex gap-px mt-2" role="img" data-testid={withDates ? 'season-strip-full' : undefined}
+        aria-label={plan.blocks.map(b => `${b.label} ${b.weeks} week${b.weeks === 1 ? '' : 's'}`).join(', ')}>
+        {plan.weeks.map(w => (
+          <span key={w.start} className={`flex-1 ${withDates ? 'h-2.5' : 'h-1.5'} rounded-sm`}
+            title={`${w.label} ${w.blockWeek} · ${shortDate(w.start)}${w.tss != null ? ` · ${w.tss} TSS` : ''}`}
+            style={{
+              backgroundColor: PHASE_COLORS[w.phase], opacity: w.easeOff ? 0.55 : 1,
+              outline: w.start === week?.start ? '1.5px solid var(--color-navy)' : 'none', outlineOffset: 1,
+            }} />
+        ))}
+      </div>
+      {withDates && (
+        <div className="flex justify-between mt-1 text-[11px] data-value" style={muted}>
+          <span>{shortDate(plan.weeks[0].start)}</span><span>{shortDate(plan.weeks.at(-1).start)}</span>
+        </div>
+      )}
+    </div>
+  )
+
   const details = (
     <div className="flex flex-col gap-2.5 pt-3 mt-2.5" style={{ borderTop: 'var(--border)' }}>
       <SeasonArc seasonData={seasonData} onSetupSeason={onOpenSeason} />
@@ -66,6 +90,65 @@ export default function CalendarHeader({ seasonData, plan, forecasts, trainingPl
         <PlanBar plan={trainingPlan} races={seasonData.races ?? []} today={today} ctl={ctl} onSaveCtlTarget={onSaveCtlTarget} />
       )}
     </div>
+  )
+
+  // The iPhone app (CIQ-308): one tappable line (this week's block and TSS, the next race) over
+  // the season's weeks; the rest opens in the Season sheet, so the calendar starts high.
+  if (APP_LAYOUT) return (
+    <>
+      <button type="button" onClick={() => setSheet(true)} data-testid="season-line" aria-haspopup="dialog"
+        className="card mb-2 w-full px-3 py-2 text-left block">
+        <span className="flex items-center gap-2 text-[13px] min-w-0">
+          <span className="min-w-0 truncate">
+            {season ? (
+              <><span className="font-semibold">{week ? `${week.label} wk ${week.blockWeek}/${week.blockWeeks}` : 'Season'}</span>
+                {doneTss != null && <span style={muted}> · <span className="data-value">{doneTss}</span> TSS</span>}</>
+            ) : <span className="font-semibold" style={link}>Set up your season</span>}
+          </span>
+          {race && (
+            <span className="shrink-0 font-semibold" style={{ color: 'var(--color-pink-text)' }}>
+              {race.name} · <span className="data-value">{race.days === 0 ? 'today' : `${race.days}d`}</span>
+            </span>
+          )}
+          <ChevronRight size={16} aria-hidden="true" className="ml-auto shrink-0" style={muted} />
+        </span>
+        {strip(false)}
+      </button>
+      {sheet && (
+        <BottomSheet title={season ? `Season · ${shortDate(season.start)} – ${shortDate(season.end)}` : 'Season'} onClose={() => setSheet(false)} testId="season-sheet">
+          <div className="max-h-[70vh] overflow-y-auto space-y-3 text-[13px]">
+            {strip(true)}
+            {week && (
+              <p style={muted}>
+                <span className="font-semibold" style={{ color: 'var(--color-text)' }}>{week.label}</span> · week {week.blockWeek} of {week.blockWeeks}{week.easeOff ? ', easier' : ''}
+                {doneTss != null && <> · <span className="data-value">{doneTss}</span>{target && <> / <span className="data-value">{target.tss}</span></>} TSS this week</>}
+              </p>
+            )}
+            {gap && <p style={muted}>CTL <span className="data-value font-semibold" style={{ color: 'var(--color-text)' }}>{gap.ctl}</span> · {gap.text}</p>}
+            <div className="pt-2" style={{ borderTop: 'var(--border)' }}>
+              <p className="label">Training plan</p>
+              <PlanBox plan={trainingPlan} progress={progress} workouts={workouts} activityByDate={activityByDate} today={today}
+                onRemovePlan={onRemovePlan} onBuildPlan={() => { setSheet(false); onBuildPlan() }} onUploadPlan={() => { setSheet(false); onUploadPlan() }} />
+            </div>
+            <div className="flex flex-col gap-2 pt-1">
+              <button type="button" className="btn-ghost border-thin w-full py-2 font-semibold" style={link} onClick={() => { setSheet(false); onOpenSeason() }}>
+                {season ? 'Season and races' : 'Set up your season'}
+              </button>
+              {offerNext && <button type="button" className="btn-ghost border-thin w-full py-2 font-semibold" style={link} onClick={() => { setSheet(false); offerNext() }}>Set up next season</button>}
+              <button type="button" onClick={toggle} aria-expanded={open} className="w-full py-2 font-semibold inline-flex items-center justify-center gap-1" style={muted}>
+                Plan details and target CTL
+                <ChevronDown size={14} aria-hidden="true" style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 150ms' }} />
+              </button>
+            </div>
+            {open && details}
+          </div>
+        </BottomSheet>
+      )}
+      {nextOpen && (
+        <NextSeasonModal season={season} races={seasonData.races ?? []} usual={usual} today={today}
+          onStart={onStartNextSeason} onClose={() => setNextOpen(false)} />
+      )}
+    </>
   )
 
   return (
@@ -106,19 +189,7 @@ export default function CalendarHeader({ seasonData, plan, forecasts, trainingPl
           </button>
         </span>
       </div>
-      {!open && plan.weeks?.length > 0 && (
-        <div className="flex gap-px mt-2" role="img"
-          aria-label={plan.blocks.map(b => `${b.label} ${b.weeks} week${b.weeks === 1 ? '' : 's'}`).join(', ')}>
-          {plan.weeks.map(w => (
-            <span key={w.start} className="flex-1 h-1.5 rounded-sm"
-              title={`${w.label} ${w.blockWeek} · ${shortDate(w.start)}${w.tss != null ? ` · ${w.tss} TSS` : ''}`}
-              style={{
-                backgroundColor: PHASE_COLORS[w.phase], opacity: w.easeOff ? 0.55 : 1,
-                outline: w.start === week?.start ? '1.5px solid var(--color-navy)' : 'none', outlineOffset: 1,
-              }} />
-          ))}
-        </div>
-      )}
+      {!open && strip(false)}
       <PlanBox plan={trainingPlan} progress={progress} workouts={workouts} activityByDate={activityByDate} today={today}
         onRemovePlan={onRemovePlan} onBuildPlan={onBuildPlan} onUploadPlan={onUploadPlan} />
       {open && details}

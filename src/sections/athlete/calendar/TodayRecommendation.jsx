@@ -73,7 +73,7 @@ export default function TodayRecommendation({ todayDate, today, whoopLive, activ
   if (!showYesterday && !shown) return null
 
   return (
-    <div className="px-4 py-2 flex flex-wrap sm:flex-nowrap items-center gap-x-4 gap-y-1.5 w-full min-w-0" style={{ borderBottom: 'var(--border)' }}>
+    <div data-testid="calendar-today" className="px-4 py-2 flex flex-wrap sm:flex-nowrap items-center gap-x-4 gap-y-1.5 w-full min-w-0" style={{ borderBottom: 'var(--border)' }}>
 
       {/* Yesterday (its own line on a phone) */}
       {showYesterday && (

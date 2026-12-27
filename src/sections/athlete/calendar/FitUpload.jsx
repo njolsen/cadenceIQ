@@ -11,7 +11,8 @@ const dayText = date => new Date(date + 'T12:00:00').toLocaleDateString('en-US',
 
 // "Upload .fit" button for rides from any device or app (Zwift, Rouvy, MyWhoosh exports, CIQ-128):
 // any number of files, one after another, with progress, a line of counts and each file's result.
-export default function FitUpload({ ftp, onUploaded }) {
+// iconOnly: the app's month bar (CIQ-308), just the icon.
+export default function FitUpload({ ftp, onUploaded, iconOnly = false }) {
   const { user } = useAuth()
   const inputRef = useRef(null)
   const boxRef = useRef(null)
@@ -81,9 +82,10 @@ export default function FitUpload({ ftp, onUploaded }) {
         onChange={e => handleFiles(e.target.files)} />
       <button onClick={() => inputRef.current?.click()} disabled={busy}
         title="Add rides from any bike computer or app (Garmin, Wahoo, Zwift, Rouvy, MyWhoosh…): pick as many .fit files as you like"
-        className="shrink-0 px-2.5 py-1 rounded text-[11px] font-medium inline-flex items-center gap-1"
+        aria-label={iconOnly && !busy ? 'Upload .fit files' : undefined}
+        className={`shrink-0 rounded text-[11px] font-medium inline-flex items-center gap-1 ${iconOnly && !busy ? 'w-8 h-8 justify-center' : 'px-2.5 py-1'}`}
         style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-text)', opacity: busy ? 0.6 : 1 }}>
-        {busy ? progressText(progress.done, progress.total) : <><Upload size={12} strokeWidth={1.75} aria-hidden="true" /> Upload .fit files</>}
+        {busy ? progressText(progress.done, progress.total) : iconOnly ? <Upload size={16} strokeWidth={1.75} aria-hidden="true" /> : <><Upload size={12} strokeWidth={1.75} aria-hidden="true" /> Upload .fit files</>}
       </button>
       {result && open && createPortal(
         <div role="region" aria-label="Upload results" className="fixed z-50 w-80 max-w-[90vw] rounded p-2 text-[12px]"

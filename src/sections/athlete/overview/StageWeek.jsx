@@ -13,8 +13,13 @@ import { APP_LAYOUT } from '../../../lib/native'
 // when there's no plan (CIQ-242).
 const PLANNED_OPACITY = 0.38
 const H = 120, PHONE_H = 90, EDGE = 14, FLOOR = 6, TOP = 8
+// The iPhone app (CIQ-308): the stage is the Overview's hero, so its profile is taller.
+const APP_H = 150
 
-export default function StageWeek({ stage, rings = null, details = [], onOpenCalendar, onBuildPlan = null, onCheckIn = null }) {
+// In the app (CIQ-308): chips (the block and the week's hours) under the title, each day's name
+// (a star on key days) and time under its slice in place of the day list, and footer (next week
+// and Week details) in place of Details.
+export default function StageWeek({ stage, rings = null, details = [], onOpenCalendar, onBuildPlan = null, onCheckIn = null, chips = [], footer = null }) {
   const legend = rings ? ringLegend(rings) : null
   const max = Math.max(1, ...stage.days.map(d => d.load))
   const heightOf = (d, h) => (d.load > 0 ? Math.max(FLOOR, (d.load / max) * (h - TOP)) : FLOOR / 2)
@@ -23,9 +28,17 @@ export default function StageWeek({ stage, rings = null, details = [], onOpenCal
     <section data-testid="stage-week" data-tour="week" className={`card ${APP_LAYOUT ? 'p-3' : 'p-4 sm:px-6'} flex flex-col gap-3`}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
         <div className="flex flex-wrap items-baseline gap-x-3">
-          <h3 className="text-[18px] font-bold" style={{ color: 'var(--color-text)' }}>This week's stage</h3>
+          <h3 className="text-[18px] font-bold" style={{ color: 'var(--color-text)' }}>{APP_LAYOUT ? 'This week' : "This week's stage"}</h3>
           <span className="data-value text-[14px]" style={{ color: 'var(--color-text-muted)' }}>{stage.header}</span>
         </div>
+        {APP_LAYOUT && chips.length > 0 && (
+          <div className="w-full flex flex-wrap gap-1.5" data-testid="stage-chips">
+            {chips.map(c => (
+              <span key={c} className="rounded-full px-2.5 py-0.5 text-[12px] font-semibold data-value"
+                style={{ backgroundColor: 'var(--color-bg)', color: 'var(--color-text)' }}>{c}</span>
+            ))}
+          </div>
+        )}
         <div className="hidden sm:flex flex-wrap gap-x-3 gap-y-1 text-[12px]" style={{ color: 'var(--color-text-muted)' }}>
           {STAGE_LEGEND.map(l => (
             <span key={l.zone} className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm" style={{ background: `var(--zone-${l.zone})` }} />{l.label}</span>
@@ -37,15 +50,8 @@ export default function StageWeek({ stage, rings = null, details = [], onOpenCal
       <div className="grid grid-cols-7 gap-[2px]" role="img" aria-label={`This week as a stage profile. ${label}`}>
         {stage.days.map((d, i) => <DayColumn key={d.date} d={d} ring={rings?.[d.date] ?? null} prev={stage.days[i - 1]} next={stage.days[i + 1]} heightOf={heightOf} onCheckIn={onCheckIn} />)}
       </div>
-      {/* The iPhone app (CIQ-306): the list folds behind a tap, so the week fits the screen */}
-      {APP_LAYOUT && stage.days.some(d => d.session) ? (
-        <details className="group -mt-1" data-testid="stage-days">
-          <summary className="min-h-[40px] flex items-center gap-1.5 cursor-pointer list-none text-[14px] font-semibold [&::-webkit-details-marker]:hidden" style={{ color: 'var(--color-blue-text)' }}>
-            <ChevronDown size={14} className="transition-transform group-open:rotate-180" aria-hidden="true" />Day by day
-          </summary>
-          <DayList days={stage.days} />
-        </details>
-      ) : <DayList days={stage.days} />}
+      {/* The iPhone app (CIQ-308): each column carries its day and time, so no list */}
+      {!APP_LAYOUT && <DayList days={stage.days} />}
       {legend && <p className="sm:hidden text-[12px]" style={{ color: 'var(--color-text-muted)' }}>Rings: {legend}</p>}
       {!stage.plan && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="stage-empty">
@@ -53,7 +59,8 @@ export default function StageWeek({ stage, rings = null, details = [], onOpenCal
           {onBuildPlan && <button onClick={onBuildPlan} className="text-[13px] font-semibold" style={{ color: 'var(--color-blue-text)' }}>Build my plan</button>}
         </div>
       )}
-      {(details.length > 0 || onOpenCalendar) && (
+      {footer}
+      {!footer && (details.length > 0 || onOpenCalendar) && (
         <details className="group border-t pt-1" style={{ borderColor: 'var(--color-line)' }}>
           <summary className="min-h-[40px] flex items-center gap-1.5 cursor-pointer list-none text-[14px] font-semibold [&::-webkit-details-marker]:hidden" style={{ color: 'var(--color-blue-text)' }}>
             <ChevronDown size={14} className="transition-transform group-open:rotate-180" aria-hidden="true" />Details
@@ -114,8 +121,23 @@ function DayColumn({ d, ring, prev, next, heightOf, onCheckIn }) {
   }
   return (
     <div className="flex flex-col items-stretch min-w-0" data-testid={`stage-${d.dow}`}>
-      <div className="hidden sm:block">{svg(H)}</div>
-      <div className="sm:hidden">{svg(PHONE_H)}</div>
+      {APP_LAYOUT ? svg(APP_H) : <>
+        <div className="hidden sm:block">{svg(H)}</div>
+        <div className="sm:hidden">{svg(PHONE_H)}</div>
+      </>}
+      {APP_LAYOUT ? (
+        <div className="flex flex-col items-center gap-0.5 pt-1.5 text-center">
+          <span className="text-[12px] font-bold whitespace-nowrap" style={{ color: d.today ? 'var(--color-pink-text)' : 'var(--color-text)' }}>
+            {d.today ? 'Today' : d.dow}{d.key && <Star size={9} strokeWidth={2} fill="currentColor" className="inline ml-0.5 -mt-0.5" data-testid="stage-key" aria-label="Key session" />}
+          </span>
+          <span className="h-4 flex items-center data-value text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
+            {d.done && <Check size={10} strokeWidth={3} aria-label="Done" style={{ color: 'var(--color-good-text)' }} />}{d.time}
+          </span>
+          {ring && (d.today && onCheckIn
+            ? <button onClick={onCheckIn} className="pt-0.5 rounded-full" aria-label="Morning check-in" data-testid="ring-check-in"><Ring ring={ring} size={30} /></button>
+            : <div className="pt-0.5"><Ring ring={ring} size={30} /></div>)}
+        </div>
+      ) : (
       <div className="flex flex-col items-center gap-0.5 pt-2 text-center">
         <span className="text-[13px] sm:text-[14px] font-bold" style={{ color: d.today ? 'var(--color-pink-text)' : 'var(--color-text)' }}>
           <span className="sm:hidden">{d.dow[0]}</span><span className="hidden sm:inline">{d.dow}{d.today ? ' · today' : ''}{d.key ? ' · Key' : ''}</span>
@@ -134,6 +156,7 @@ function DayColumn({ d, ring, prev, next, heightOf, onCheckIn }) {
             : <div className="pt-1">{rings}</div>
         })()}
       </div>
+      )}
     </div>
   )
 }
