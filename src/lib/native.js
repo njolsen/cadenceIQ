@@ -18,12 +18,24 @@ export const APP_LAYOUT = NATIVE || previewing()
 // (viewport-fit=cover, with Capacitor's contentInset 'never'), and global.css keeps the top bar,
 // full-screen overlays and full-height screens clear of them, scoped to html.ciq-app so the website
 // never changes. Called once from main.jsx.
+// No zooming in the app (CIQ-309): pinching, double-tapping or tapping into a field zoomed the web
+// view and broke the layout. The viewport is locked at 1 (which also stops iOS zooming into a
+// field whose text is under 16px), Safari's pinch gestures are cancelled, and touch-action in
+// global.css stops double-tap zoom. The website keeps zooming.
 export function setUpAppScreen(doc = document) {
   if (!APP_LAYOUT) return
   doc.documentElement.classList.add('ciq-app')
-  if (!NATIVE) return
   const meta = doc.querySelector('meta[name=viewport]')
-  if (meta && !meta.content.includes('viewport-fit')) meta.content += ', viewport-fit=cover'
+  if (meta) meta.content = appViewport(meta.content, NATIVE)
+  for (const g of ['gesturestart', 'gesturechange']) doc.addEventListener(g, e => e.preventDefault(), { passive: false })
+}
+
+// The viewport for the app: zoom locked; viewport-fit=cover only in the real app (CIQ-307).
+export function appViewport(content, native) {
+  const parts = content.split(',').map(p => p.trim()).filter(p => p && !/^(maximum-scale|minimum-scale|user-scalable|viewport-fit)=/.test(p))
+  parts.push('maximum-scale=1', 'user-scalable=no')
+  if (native) parts.push('viewport-fit=cover')
+  return parts.join(', ')
 }
 
 // The address links and email redirects should point at: the site itself, never capacitor://.

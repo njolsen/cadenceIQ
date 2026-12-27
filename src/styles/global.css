@@ -157,6 +157,8 @@
 html.ciq-app {
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  /* No double-tap zoom in the app (CIQ-309); taps and scrolling work as before. */
+  touch-action: manipulation;
 }
 /* The top bar grows by the status bar, its navy behind the clock. */
 html.ciq-app .app-top { padding-top: var(--safe-top); height: calc(3.5rem + var(--safe-top)); }
