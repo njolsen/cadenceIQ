@@ -82,4 +82,9 @@
   --space-8: 32px;
   --space-10: 40px;
   --space-12: 48px;
+
+  /* Motion (CIQ-303): short and quiet; everything respects prefers-reduced-motion (global.css) */
+  --motion-fast: 150ms;
+  --motion-draw: 400ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
 }

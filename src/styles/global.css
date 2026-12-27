@@ -16,7 +16,23 @@
     background-color: var(--color-bg);
     color: var(--color-text);
     -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
   }
+
+  /* One visible focus ring for everything you can tab to (CIQ-303): 2 px blue, only for the keyboard. */
+  :focus-visible {
+    outline: 2px solid var(--color-blue);
+    outline-offset: 2px;
+  }
+
+  /* Details dropdowns open smoothly where the browser can animate to auto height; elsewhere they just open. */
+  :root { interpolate-size: allow-keywords; }
+  details::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition: block-size var(--motion-fast) var(--ease-out), content-visibility var(--motion-fast) allow-discrete;
+  }
+  details[open]::details-content { block-size: auto; }
 
   /* Thin borders via CSS var so Tailwind border utilities stay clean */
   .border-thin {
@@ -39,6 +55,10 @@
   .btn-primary:hover {
     background-color: color-mix(in srgb, var(--color-blue-text) 85%, var(--color-navy));
   }
+  .btn-primary:active {
+    background-color: color-mix(in srgb, var(--color-blue-text) 70%, var(--color-navy));
+  }
+  .btn-primary:disabled, .btn-ghost:disabled { cursor: not-allowed; }
 
   .btn-ghost {
     @apply inline-flex items-center gap-2 px-3 py-2 rounded text-sm font-medium transition-colors;
@@ -46,6 +66,9 @@
   }
   .btn-ghost:hover {
     background-color: rgb(var(--rgb-ink) / 0.06);
+  }
+  .btn-ghost:active {
+    background-color: rgb(var(--rgb-ink) / 0.12);
   }
 
   /* Underline tabs (CIQ-99) */
@@ -95,6 +118,25 @@
     font-weight: 500;
     color: var(--color-text-muted);
     margin-left: 4px;
+  }
+}
+
+/* Draw-in (CIQ-303): a chart or ring appears once, left to right, about 400 ms. No count-up. */
+@keyframes ciq-draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.ciq-draw { animation: ciq-draw var(--motion-draw) var(--ease-out) both; }
+@keyframes ciq-ring { from { stroke-dasharray: 0 var(--ring-c); } }
+.ciq-ring { animation: ciq-ring var(--motion-draw) var(--ease-out) both; }
+
+/* A skeleton's slow tonal shimmer, the same shape as what's loading (CIQ-303). */
+@keyframes ciq-shimmer { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+.skeleton { animation: ciq-shimmer 1.8s ease-in-out infinite; }
+
+/* Reduced motion: no animation, states change at once. Applies everywhere, the ride view included. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
 

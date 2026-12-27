@@ -96,7 +96,7 @@ export default function LoadTab({ pmc, range, ctlTarget = null, rides = [] }) {
           </div>
         </div>
         {pmcData.length === 0 ? <EmptyChart /> : (
-          <ResponsiveContainer width="100%" height={240}>
+          <div className="ciq-draw"><ResponsiveContainer width="100%" height={240}>
             <ComposedChart data={chartData} margin={{ top: 8, right: 64, left: -20, bottom: 0 }}>
               <defs>
                 <linearGradient id="ctl-fill" x1="0" y1="0" x2="0" y2="1">
@@ -116,7 +116,7 @@ export default function LoadTab({ pmc, range, ctlTarget = null, rides = [] }) {
               {ctlTarget && show.path && <Line type="linear" dataKey="path" name="Path" stroke="var(--color-navy)" strokeWidth={1.5} dot={false} strokeDasharray="6 4" connectNulls={false} activeDot={{ r: 3, fill: 'var(--color-navy)' }} isAnimationActive={false} />}
               {show.tsb && <Line type="monotone" dataKey="tsb" name="TSB" stroke="var(--color-icon)" strokeWidth={1.5} dot={false} strokeDasharray="4 2" activeDot={{ r: 4, fill: 'var(--color-icon)' }} isAnimationActive={false} label={endLabel(lastIndex, `TSB ${last.tsb}`, 'var(--color-icon)')} />}
             </ComposedChart>
-          </ResponsiveContainer>
+          </ResponsiveContainer></div>
         )}
       </div>
 

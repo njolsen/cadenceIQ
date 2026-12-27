@@ -18,7 +18,7 @@ function Tile({ label, value, tone, note }) {
 
 function SkeletonTile() {
   return (
-    <div className="rounded-lg px-3 py-2.5 h-[66px]" aria-hidden="true" style={{ backgroundColor: soft(0.06), border: `1px solid ${soft(0.1)}` }} />
+    <div className="skeleton rounded-lg px-3 py-2.5 h-[66px]" aria-hidden="true" style={{ backgroundColor: soft(0.06), border: `1px solid ${soft(0.1)}` }} />
   )
 }
 
