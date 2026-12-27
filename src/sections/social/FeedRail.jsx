@@ -6,6 +6,7 @@ import MemberFriend from './MemberFriend'
 import { eventWhen, memberName } from './groups'
 import { splitFriends } from './friends'
 import { suggestedFriends } from './suggestions'
+import RideSharingCard from './RideSharingCard'
 import { APP_LAYOUT } from '../../lib/native'
 
 const muted = { color: 'var(--color-text-muted)' }
@@ -16,7 +17,7 @@ const SUGGESTED = 5 // then Show all
 // friends and the scoreboard. upcoming: events still to come, soonest first.
 // part, for a phone, where the feed must lead: 'top' (requests and links, above it) or 'more'
 // (suggestions and coming up, after its first day). Beside the feed on a wide screen, both.
-export default function FeedRail({ userId, groups, friends, rosters, upcoming, onOpenEvent, onOpen, part }) {
+export default function FeedRail({ userId, groups, friends, rosters, upcoming, onOpenEvent, onOpen, onSharing, part }) {
   const [error, setError] = useState(null)
   const [asked, setAsked] = useState([]) // suggestions added here stay listed as 'Request sent'
   const [all, setAll] = useState(false)
@@ -48,7 +49,7 @@ export default function FeedRail({ userId, groups, friends, rosters, upcoming, o
             <Avatar firstName={m.firstName} lastName={m.lastInitial} avatarUrl={m.avatarUrl} size={28} />
             <span className="flex-1 min-w-0">
               <span className="block truncate">{memberName(m)}</span>
-              <span className="block text-[11px] truncate" style={muted}>{m.groupName ? `In ${m.groupName}` : 'Beta tester'}</span>
+              <span className="block text-xs truncate" style={muted}>{m.groupName ? `In ${m.groupName}` : 'Beta tester'}</span>
             </span>
             <MemberFriend member={m} friends={{ ...friends, reload: reloadFriends(m.userId) }} onError={setError} />
           </div>
@@ -58,7 +59,7 @@ export default function FeedRail({ userId, groups, friends, rosters, upcoming, o
             {all ? 'Show fewer' : `Show all ${riders.length}`}
           </button>
         )}
-        {!suggested.length && <p className="text-xs" style={muted}>Riders in your groups show here. You can also send someone your friend link.</p>}
+        {!suggested.length && <p className="text-xs" style={muted}>Nobody to suggest yet.</p>}
         {error && <p className="text-xs" role="alert" style={{ color: 'var(--color-bad-text)' }}>{error}</p>}
         <button type="button" className="text-xs inline-flex items-center gap-1" style={{ color: 'var(--color-blue-text)' }} onClick={() => onOpen('friends')}>
           <UserPlus size={12} strokeWidth={1.75} aria-hidden="true" /> Invite a friend
@@ -71,11 +72,13 @@ export default function FeedRail({ userId, groups, friends, rosters, upcoming, o
           {upcoming.slice(0, SHOWN).map(e => (
             <button key={e.id} type="button" className="block w-full text-left" onClick={() => onOpenEvent(e.id)}>
               <span className="block text-sm font-medium truncate">{e.title}</span>
-              <span className="block text-[11px] data-value" style={muted}>{eventWhen(e.startsAt)}</span>
+              <span className="block text-xs data-value" style={muted}>{eventWhen(e.startsAt)}</span>
             </button>
           ))}
         </section>
       )}
+
+      <div className={APP_LAYOUT ? 'hidden' : more}><RideSharingCard userId={userId} groups={groups.list} onSharing={onSharing} /></div>
 
       <nav className={`card px-3 py-2 lg:px-4 lg:py-3 flex flex-wrap gap-2 ${links}`} aria-label="More in Social">
         {[['groups', 'Groups', Users], ['friends', 'Friends', UserPlus], ['scoreboard', 'Scoreboard', Trophy]].map(([view, label, Icon]) => (

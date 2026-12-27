@@ -43,7 +43,7 @@ export default function GroupsTab({ userId, groups, joinCode, friends }) {
                     }}>
                     <Users size={14} strokeWidth={1.75} style={{ color: 'var(--color-icon)' }} />
                     <span className="truncate flex-1">{g.name}</span>
-                    {g.mine.role === 'owner' && <span className="text-[10px]" style={{ color: 'var(--color-text-muted)' }}>Owner</span>}
+                    {g.mine.role === 'owner' && <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>Owner</span>}
                   </button>
                 </li>
               ))}

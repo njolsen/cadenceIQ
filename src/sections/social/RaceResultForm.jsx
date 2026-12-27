@@ -3,7 +3,7 @@ import { cleanResult, formatRaceTime, parseRaceTime } from '../../lib/raceResult
 
 const input = 'w-full rounded px-2 py-1 text-sm data-value'
 const inputStyle = { border: 'var(--border)', backgroundColor: 'var(--color-surface)' }
-const label = 'block text-[11px]'
+const label = 'block text-xs'
 const labelStyle = { color: 'var(--color-text-muted)' }
 
 // Place, field size, finish time and a note for one race. onSave(result | null) (null clears it).

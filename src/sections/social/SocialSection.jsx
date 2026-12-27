@@ -118,7 +118,7 @@ export default function SocialSection() {
 
   return (
     <div style={{ backgroundColor: 'var(--color-bg)', minHeight: '100%' }}>
-      <div className={`max-w-5xl mx-auto ${APP_LAYOUT ? 'px-3 py-3' : 'px-4 sm:px-6 py-5'}`}>
+      <div className={`max-w-5xl mx-auto ${APP_LAYOUT ? 'px-3 py-3' : 'px-4 sm:px-6 pt-5 pb-16'}`}>
         {rideId && socialAvailable(userId) ? <RidePage key={rideId} rideId={rideId} onBack={() => navigate('/social')} /> : APP_LAYOUT ? (
         <>
           <h1 className="sr-only">Social</h1>

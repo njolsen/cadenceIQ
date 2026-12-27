@@ -35,7 +35,7 @@ export default function ProfileRaces({ races, status, today, onRetry, onSaveResu
               <li key={r.id} className="px-5 py-2 flex items-center gap-3 text-sm" style={{ borderTop: 'var(--border)' }}>
                 <span className="data-value text-xs w-24 shrink-0" style={{ color: 'var(--color-text-muted)' }}>{day(r.date)}</span>
                 <span className="flex-1 min-w-0 truncate">{r.name}</span>
-                <span className="text-[11px] shrink-0" style={{ color: r.priority === 'A Race' ? 'var(--color-pink-text)' : 'var(--color-text-muted)' }}>
+                <span className="text-xs shrink-0" style={{ color: r.priority === 'A Race' ? 'var(--color-pink-text)' : 'var(--color-text-muted)' }}>
                   {r.priority.charAt(0)}
                 </span>
               </li>
@@ -97,7 +97,7 @@ function Result({ result, className }) {
 }
 
 const Sub = ({ children }) => (
-  <p className="px-5 pt-2 pb-1 text-[11px]" style={{ borderTop: 'var(--border)', color: 'var(--color-text-muted)' }}>{children}</p>
+  <p className="px-5 pt-2 pb-1 text-xs" style={{ borderTop: 'var(--border)', color: 'var(--color-text-muted)' }}>{children}</p>
 )
 const Note = ({ children }) => (
   <p className="px-5 py-3 text-sm" style={{ borderTop: 'var(--border)', color: 'var(--color-text-muted)' }}>{children}</p>

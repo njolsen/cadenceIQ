@@ -23,7 +23,7 @@ export default function GroupMembers({ userId, groupId, isOwner, members, friend
           <li key={m.userId} className="px-5 py-2 flex items-center gap-3 text-sm" style={{ borderTop: 'var(--border)' }}>
             <Avatar firstName={m.firstName} lastName={m.lastInitial} avatarUrl={m.avatarUrl} size={28} />
             <span className="flex-1 min-w-0 truncate">{m.userId === userId ? `${memberName(m)} (you)` : memberName(m)}</span>
-            {m.role === 'owner' && <span className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>Owner</span>}
+            {m.role === 'owner' && <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>Owner</span>}
             {m.userId !== userId && <MemberFriend member={m} friends={friends} onError={setError} />}
             {isOwner && m.userId !== userId && (
               <button className="text-xs underline" style={{ color: 'var(--color-bad-text)' }} onClick={() => remove(m)}>Remove</button>
