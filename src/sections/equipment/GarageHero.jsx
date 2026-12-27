@@ -14,7 +14,7 @@ function HealthRing({ healthy, size = 76 }) {
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={soft(0.12)} strokeWidth="6" />
         {healthy != null && (
-          <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth="6" strokeLinecap="round"
+          <circle className="ciq-ring" cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth="6" strokeLinecap="round" style={{ '--ring-c': c }}
             strokeDasharray={`${(c * healthy) / 100} ${c}`} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
         )}
       </svg>

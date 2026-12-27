@@ -11,7 +11,7 @@ export function FitnessLine({ points }) {
   const [lx, ly] = xy(points.at(-1), points.length - 1)
   return (
     <div>
-      <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-[70px]" role="img" aria-label={`Fitness over 8 weeks, from ${Math.round(points[0].ctl)} to ${Math.round(points.at(-1).ctl)}`}>
+      <svg viewBox={`0 0 ${w} ${h}`} className="ciq-draw w-full h-[70px]" role="img" aria-label={`Fitness over 8 weeks, from ${Math.round(points[0].ctl)} to ${Math.round(points.at(-1).ctl)}`}>
         <polygon points={`${pad},${h} ${line} ${w - pad},${h}`} fill="rgb(var(--rgb-blue) / 0.1)" />
         <polyline points={line} fill="none" stroke="var(--color-blue)" strokeWidth="2" strokeLinejoin="round" />
         <circle cx={lx} cy={ly} r="4.5" fill="var(--color-pink)" />

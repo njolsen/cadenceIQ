@@ -1154,6 +1154,19 @@ test.describe('signed in', () => {
     await expect(page.getByRole('button', { name: 'Hide every day' })).toBeVisible()
   })
 
+  // CIQ-303: the charts draw in once, the range selector's block slides, and reduced motion turns the motion off.
+  test('Analytics: motion', async ({ page }) => {
+    await page.goto('/athlete')
+    await page.getByRole('tab', { name: 'Analytics', exact: true }).click()
+    const draw = page.locator('.ciq-draw').first()
+    await expect(draw).toBeVisible()
+    expect(await draw.evaluate(el => getComputedStyle(el).animationDuration)).toBe('0.4s')
+    await page.getByRole('button', { name: '12W' }).click()
+    await expect(page.getByRole('button', { name: '12W' })).toHaveAttribute('aria-pressed', 'true')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    expect(await draw.evaluate(el => parseFloat(getComputedStyle(el).animationDuration))).toBeLessThan(0.001)
+  })
+
   // CIQ-255: Analytics worked out partly from a Wahoo ride says so, with a link to Wahoo; without one, nothing.
   test('Analytics: Wahoo attribution', async ({ page }) => {
     await page.goto('/athlete')

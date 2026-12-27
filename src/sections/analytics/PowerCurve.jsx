@@ -42,7 +42,7 @@ export default function PowerCurve({ activities, range, today, weight }) {
               </div>
             ))}
           </div>
-          <ResponsiveContainer width="100%" height={160}>
+          <div className="ciq-draw"><ResponsiveContainer width="100%" height={160}>
             <AreaChart data={curve} margin={{ top: 20, right: 24, left: -20, bottom: 0 }}>
               <defs>
                 <linearGradient id="curve-fill" x1="0" y1="0" x2="0" y2="1">
@@ -58,7 +58,7 @@ export default function PowerCurve({ activities, range, today, weight }) {
                 label={({ x, y, value, index }) => (x != null && value != null && LABELLED.includes(curve[index]?.secs)
                   ? <text x={x} y={y} dy={-9} textAnchor="middle" fontSize={12} fontWeight={600} fill="var(--color-blue-text)" className="data-value">{value} W</text> : null)} />
             </AreaChart>
-          </ResponsiveContainer>
+          </ResponsiveContainer></div>
         </>
       )}
     </div>
