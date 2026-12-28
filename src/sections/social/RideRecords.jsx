@@ -1,3 +1,5 @@
+import { Medal } from 'lucide-react'
+import CardHeader from '../../components/CardHeader'
 import GarminNotice from '../../components/GarminNotice'
 import WahooNotice from '../../components/WahooNotice'
 import RidesStatus from '../../components/RidesStatus'
@@ -11,12 +13,8 @@ export default function RideRecords({ rides, status, units, onRetry }) {
   const { records } = rideRecords(rides, units)
   return (
     <section className="card p-0 overflow-hidden">
-      <div className="px-5 py-3">
-        <p className="section-title">Ride records</p>
-        <p className="text-xs mt-0.5" style={{ color: 'var(--color-text-muted)' }}>
-          Your best rides of the last two years. NP is over the whole ride.
-        </p>
-      </div>
+      <CardHeader icon={Medal} title="Ride records" className="px-5 py-3"
+        hint="Your best rides of the last two years. NP is over the whole ride." />
       {status !== 'ready' && status !== 'saved' && (
         <div className="px-5 pb-3"><RidesStatus status={status} onRetry={onRetry} /></div>
       )}
