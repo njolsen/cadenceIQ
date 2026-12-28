@@ -70,7 +70,7 @@ async function main() {
   fs.writeFileSync(pub('manifest.webmanifest'), JSON.stringify({
     name: 'CadenceIQ',
     short_name: 'CadenceIQ',
-    description: 'Coaching that knows how you slept and what your bike needs.',
+    description: 'Your cycling, all in one place.',
     start_url: '/athlete',
     scope: '/',
     display: 'standalone',
