@@ -56,11 +56,11 @@ export default function ComponentRow({ comp, bike, ageBased, open, onToggle, onU
     <div>
       <button
         onClick={toggle}
-        className="w-full flex items-center gap-4 px-5 py-3 text-left transition-colors hover:bg-black/[0.015]"
+        className="w-full flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-2 sm:gap-4 px-5 py-3 text-left transition-colors hover:bg-black/[0.015]"
         style={{ borderTop: '0.5px solid rgb(var(--rgb-ink) / 0.07)', backgroundColor: open ? 'rgb(var(--rgb-ink) / 0.025)' : 'transparent' }}
       >
-        <span className="text-sm font-medium shrink-0" style={{ width: 188, color: 'var(--color-text)' }}>{comp.name}</span>
-        <div className="flex-1 h-1.5 rounded-full" style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.07)' }}>
+        <span className="text-sm font-medium grow basis-[calc(100%-10rem)] min-w-0 sm:grow-0 sm:basis-auto sm:shrink-0 sm:w-[188px]" style={{ color: 'var(--color-text)' }}>{comp.name}</span>
+        <div className="order-last sm:order-none basis-[calc(100%-9rem)] grow sm:basis-0 h-1.5 rounded-full" style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.07)' }}>
           <div className="h-1.5 rounded-full transition-all" style={{ width: `${pct}%`, backgroundColor: s.bar }} />
         </div>
         <span className="data-value text-xs shrink-0 text-right" style={{ width: 32, color: s.badge.text }}>
@@ -70,7 +70,7 @@ export default function ComponentRow({ comp, bike, ageBased, open, onToggle, onU
           style={{ backgroundColor: s.badge.bg, color: s.badge.text, minWidth: 72, textAlign: 'center' }}>
           {s.label}
         </span>
-        <span className="data-value text-[10px] shrink-0 text-right whitespace-nowrap" style={{ width: 120, color: 'var(--color-text-muted)' }}>
+        <span className="order-last sm:order-none data-value text-[10px] shrink-0 text-right whitespace-nowrap" style={{ width: 120, color: 'var(--color-text-muted)' }}>
           {ageBased
             ? (ageYears != null ? computeOwned(purchasedOn) : 'Set purchase date')
             : `${wear.estimated ? '~' : ''}${distanceToDisplay(wear.miles, units).toLocaleString('en-US')} / ${comp.limit != null ? distanceToDisplay(comp.limit, units).toLocaleString('en-US') : '—'} ${unit}`}

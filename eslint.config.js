@@ -39,9 +39,10 @@ export default [
     languageOptions: { sourceType: 'commonjs', globals: { ...globals.node } },
   },
   {
-    files: ['vite.config.js', 'tailwind.config.js', 'postcss.config.js', 'eslint.config.js', 'playwright.config.js', 'api/**/*.js', 'e2e/**/*.js'],
+    files: ['vite.config.js', 'tailwind.config.js', 'postcss.config.js', 'eslint.config.js', 'playwright.config.js', 'api/**/*.js', 'e2e/**/*.js', 'scripts/**/*.mjs'],
     languageOptions: { globals: { ...globals.node } },
   },
+  { files: ['**/*.mjs'], languageOptions: { sourceType: 'module', globals: { ...globals.node, ...globals.browser } } },
   // Playwright fixtures call use(), which isn't React's.
   { files: ['e2e/**/*.js'], rules: { 'react-hooks/rules-of-hooks': 'off' } },
   {
