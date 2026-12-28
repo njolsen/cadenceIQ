@@ -40,12 +40,14 @@ test.describe('signed out', () => {
 
   test('landing page', async ({ page }) => {
     await page.goto('/')
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Coaching that knows how you slept')
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Your cycling, all in one place')
     await expect(page.getByRole('link', { name: 'Sign in' }).first()).toBeVisible()
-    // CIQ-258: the example matches today's Overview (the week and the swap, not three choices).
-    await expect(page.getByRole('list', { name: "This week's sessions" })).toBeVisible()
-    await expect(page.getByText('Keep the plan')).toBeVisible()
-    await expect(page.getByText('Push yourself')).toHaveCount(0)
+    // The pictures are screenshots of the app (scripts/landing_shots.mjs), and they load.
+    for (const name of ['today', 'week', 'garage', 'season']) {
+      const img = page.locator(`img[src^="/landing/${name}"]`)
+      await img.scrollIntoViewIfNeeded()
+      await expect.poll(() => img.evaluate(el => el.complete && el.naturalWidth > 0)).toBe(true)
+    }
     // CIQ-300: Connects to is a grid of tiles, one per source, with its status.
     await expect(page.getByRole('heading', { name: 'Connects to what you already use' })).toBeVisible()
     await expect(page.getByRole('listitem').filter({ hasText: 'Garmin Connect' }).filter({ hasText: 'Available' }).first()).toBeVisible()

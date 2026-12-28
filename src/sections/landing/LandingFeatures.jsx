@@ -1,29 +1,28 @@
-import { EXAMPLE_PARTS, EXAMPLE_WEEKS, SEASON_MONTHS } from './landingData'
-import LandingWeek from './LandingWeek'
-
 const body = { color: 'var(--color-icon)' }
 const muted = { color: 'var(--color-text-muted)' }
 const inner = 'max-w-[1200px] mx-auto px-5 min-[900px]:px-10 py-14 min-[900px]:py-16 grid grid-cols-1 min-[900px]:grid-cols-2 gap-10 min-[900px]:gap-16 items-center'
-const LEVEL = { good: ['--color-good', '--color-good-text'], medium: ['--color-medium', '--color-medium-text'], bad: ['--color-bad', '--color-bad-text'] }
-
-// The thin top rule on every example card (CIQ-300).
-const card = { backgroundColor: 'var(--color-surface)', border: 'var(--border)', borderTop: '3px solid var(--color-blue)' }
 
 function Eyebrow({ n, children }) {
   return <p className="m-0 mb-2 text-[13px] font-semibold tracking-wide" style={{ color: 'var(--color-blue-text)' }}><span className="data-value">{n}</span> · {children}</p>
 }
 
-function Example({ children }) {
+// A screenshot of the app (public/landing, made by scripts/landing_shots.mjs with a made-up
+// rider): the wide one from 900px, else the phone's, so its words stay readable.
+function Shot({ name, size: [width, height], phone: [w, h], alt, className = '' }) {
   return (
-    <div className="flex items-baseline justify-between gap-3">
-      <p className="m-0 text-[15px]" style={muted}>{children}</p>
-      <span className="text-[12px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded" style={{ color: 'var(--color-text-muted)', backgroundColor: 'var(--color-bg)' }}>Example</span>
-    </div>
+    <figure className={`m-0 ${className}`}>
+      <picture>
+        <source media="(min-width: 900px)" srcSet={`/landing/${name}.webp`} width={width} height={height} />
+        <img src={`/landing/${name}-phone.webp`} width={w} height={h} alt={alt} loading="lazy"
+          className="block w-full max-w-[420px] min-[900px]:max-w-none mx-auto h-auto rounded-xl" style={{ border: 'var(--border)' }} />
+      </picture>
+      <figcaption className="mt-2 text-[13px] text-center min-[900px]:text-left" style={muted}>The app, with an example rider&apos;s data</figcaption>
+    </figure>
   )
 }
 
 // What CadenceIQ does, in three parts (CIQ-41): the week, the garage, the season.
-// Every claim is something the app does today; the pictures are examples.
+// Every claim is something the app does today; the pictures are the app's own screens with example data.
 export default function LandingFeatures() {
   return (
     <>
@@ -43,32 +42,11 @@ export default function LandingFeatures() {
           </p>
           <p className="mt-3 text-[15px]" style={muted}>Asking a coach in your own words comes later.</p>
         </div>
-        <div className="rounded-[20px] p-6 min-[900px]:p-7" style={card}>
-          <Example>This week</Example>
-          <LandingWeek />
-        </div>
+        <Shot name="week" size={[1274, 822]} phone={[654, 1338]} alt="This week's stage: each day's session drawn as a profile coloured by its zone, with each morning's recovery under it" />
       </div></section>
 
       <section style={{ backgroundColor: 'var(--color-surface)', borderTop: 'var(--border)', borderBottom: 'var(--border)' }}><div className={inner}>
-        <div className="rounded-[20px] p-6 min-[900px]:p-7 order-2 min-[900px]:order-1" style={{ ...card, backgroundColor: 'var(--color-bg)' }}>
-          <div className="flex justify-between items-baseline gap-3">
-            <p className="display m-0 text-[20px]">Race bike</p>
-            <span className="text-[12px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded" style={{ color: 'var(--color-text-muted)', backgroundColor: 'var(--color-bg)' }}>Example</span>
-          </div>
-          <ul className="mt-4 flex flex-col gap-4">
-            {EXAMPLE_PARTS.map(p => {
-              const [fill, text] = LEVEL[p.level]
-              return (
-                <li key={p.name}>
-                  <div className="flex justify-between gap-3 text-[16px]"><span className="font-medium">{p.name}</span><span className="font-bold" style={{ color: `var(${text})` }}>{p.status}</span></div>
-                  <div className="mt-1.5 h-2.5 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--color-bg)' }} role="img" aria-label={`${p.name}: ${p.status}`}>
-                    <div className="h-full rounded-full" style={{ width: `${p.pct}%`, backgroundColor: `var(${fill})` }} />
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
-        </div>
+        <Shot name="garage" size={[1194, 1110]} phone={[686, 1472]} className="order-2 min-[900px]:order-1" alt="A road bike in My Garage: a diagram and list of its parts with how worn each is, the rear tyre overdue and the chain due soon" />
         <div className="order-1 min-[900px]:order-2">
           <Eyebrow n="02">The garage</Eyebrow>
           <h3 className="m-0 text-[30px] leading-[1.15]">Your bike, down to the chain</h3>
@@ -90,19 +68,7 @@ export default function LandingFeatures() {
             be on race morning. Have a plan from a coach or a book? Upload it and it goes on your calendar.
           </p>
         </div>
-        <div className="rounded-[20px] p-6 min-[900px]:p-7" style={card}>
-          <Example>Weekly hours, example season</Example>
-          <div role="img" aria-label="Weekly training hours building from January to a June A race, easing off before each race" className="mt-4 h-[150px] flex items-end gap-[3px]">
-            {EXAMPLE_WEEKS.map((w, i) => (
-              <div key={i} className="flex-1 rounded-t-[3px]" style={{ height: `${w.height}%`, backgroundColor: w.race ? 'var(--color-pink)' : 'var(--color-blue)' }} />
-            ))}
-          </div>
-          <div className="grid grid-cols-9 mt-2 text-[13px]" style={muted}>{SEASON_MONTHS.map(m => <span key={m}>{m}</span>)}</div>
-          <div className="flex gap-5 mt-3.5 text-[14px]" style={body}>
-            <span className="flex items-center gap-2"><span className="w-3 h-3 rounded-[3px]" style={{ backgroundColor: 'var(--color-blue)' }} />Training week</span>
-            <span className="flex items-center gap-2"><span className="w-3 h-3 rounded-[3px]" style={{ backgroundColor: 'var(--color-pink)' }} />Race week</span>
-          </div>
-        </div>
+        <Shot name="season" size={[1274, 582]} phone={[654, 842]} alt="The season plan: base, build, peak and taper weeks leading to an A race, with this week's target and the form projected for race day" />
       </div></section>
     </>
   )

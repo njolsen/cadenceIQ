@@ -13,7 +13,7 @@ import { useAuth } from '../../context/AuthContext'
 import { loadSignupState } from '../../services/signupApi'
 import './landing.css'
 
-const TITLE = 'CadenceIQ: coaching that knows how you slept and what your bike needs'
+const TITLE = 'CadenceIQ: your cycling, all in one place'
 
 // The public front door (CIQ-41), shown at /: what CadenceIQ does, a way to create an account
 // while the owner has sign-up on (CIQ-95), else a waitlist, and the way in for riders who have
