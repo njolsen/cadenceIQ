@@ -119,7 +119,7 @@ function Feed({ userId, groups, friends, events, onOpen, onSharing, kind, onKind
     <div className="grid gap-4 items-start lg:grid-cols-[minmax(0,1fr)_18rem]">
       <div className={`min-w-0 ${APP_LAYOUT && !kind ? 'hidden' : ''}`}>
         <Composer groups={groups.list} onEvent={events.add} onDeal={deals.add}
-          bar={!APP_LAYOUT} kind={kind} onKind={APP_LAYOUT ? onKind : undefined} />
+          bar={!APP_LAYOUT} kind={kind} onKind={onKind} />
       </div>
       <aside className="min-w-0 lg:col-start-2 lg:row-start-1 lg:row-span-2">
         <div className="hidden lg:block">{rail()}</div>

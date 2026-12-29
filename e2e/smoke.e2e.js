@@ -1306,6 +1306,11 @@ test.describe('signed in', () => {
     await expect(page.getByRole('button', { name: 'Scoreboard' })).toHaveCount(0)
     await expect(page.getByRole('region', { name: 'Your events' })).toContainText('No events yet')
     await expect(page.getByRole('region', { name: 'Your deals' })).toContainText('No deals yet')
+    // CIQ-312: an empty card's next step opens that post's form in the feed.
+    await expect(page.getByRole('button', { name: 'Edit profile' })).toBeVisible()
+    await page.getByRole('region', { name: 'Your deals' }).getByRole('button', { name: 'Share a deal' }).click()
+    await expect(page.getByRole('tab', { name: 'Feed' })).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByRole('region', { name: 'Share a deal' })).toBeVisible()
   })
 
   // CIQ-294: a group-mate who isn't a friend yet is suggested, and can be added from the feed.

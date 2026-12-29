@@ -187,7 +187,7 @@ export default function SocialSection() {
         ) : (
           <div className="flex gap-4 mb-5" role="tablist" aria-label="Social" style={{ borderBottom: 'var(--border)' }}>
             {TABS.map(t => (
-              <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
+              <button key={t} role="tab" aria-selected={tab === t} onClick={() => { setTab(t); setKind(null) }}
                 aria-label={t === 'My profile' && waiting ? `${t}, ${waitingLabel(waiting)}` : undefined}
                 className={`tab-pill whitespace-nowrap -mb-px inline-flex items-center ${tab === t ? 'active' : ''}`}>
                 {t}{t === 'My profile' && <CountBadge count={waiting} testId="profile-questions-waiting" />}
@@ -201,8 +201,8 @@ export default function SocialSection() {
           : view === 'Friends' ? <FriendsTab userId={userId} friends={friends} inviteCode={friendCode} onInviteDone={() => setFriendCode(null)} />
           : view === 'Groups' ? <GroupsTab key={joined ?? 'groups'} startId={joined} userId={userId} groups={groups} joinCode={joinCode} friends={friends} />
           : view === 'Scoreboard' ? <ScoreboardTab userId={userId} groups={groups} onOpenGroups={() => open('groups')} />
-          : tab === 'My profile' ? <ProfileTab userId={userId} groups={groups} events={events} social />
-          : <FeedTab userId={userId} groups={groups} friends={friends} events={events} onOpen={open} />}
+          : tab === 'My profile' ? <ProfileTab userId={userId} groups={groups} events={events} social onPost={k => { setKind(k); setTab('Feed') }} />
+          : <FeedTab userId={userId} groups={groups} friends={friends} events={events} onOpen={open} kind={kind} onKind={setKind} />}
         </>
         )}
       </div>
