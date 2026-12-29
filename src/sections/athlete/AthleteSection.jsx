@@ -342,7 +342,7 @@ export default function AthleteSection() {
 
   const coachButton = (
     <>
-      <button onClick={() => setCoachOpen(true)} data-tour="coach" className="shrink-0 rounded px-3 sm:px-3.5 py-1.5 text-sm font-semibold" aria-label="Ask the coach"
+      <button onClick={() => setCoachOpen(true)} data-tour="coach" className={`shrink-0 ${APP_LAYOUT ? 'rounded' : 'rounded-full'} px-3 sm:px-4 py-1.5 text-sm font-semibold`} aria-label="Ask the coach"
         style={{ border: '1px solid rgb(var(--rgb-blue) / 0.4)', color: 'var(--color-blue-text)', backgroundColor: 'var(--color-surface)' }}><span className="sm:hidden">Coach</span><span className="hidden sm:inline">Ask the coach</span></button>
       <CoachPanel open={coachOpen} onClose={() => setCoachOpen(false)}
         onGo={key => (key === 'overview' ? setActiveTab('Overview') : key === 'calendar' ? setActiveTab('Training & Racing Calendar') : (setAnalyticsTab(key), setActiveTab('Analytics')))} />
@@ -378,7 +378,7 @@ export default function AthleteSection() {
         style={APP_LAYOUT ? undefined : { borderRadius: 'var(--radius-full)' }} role="tablist">{tabButtons}</div>
       <div className="pb-1.5 shrink-0 flex items-center gap-2 sm:gap-3">
         <RaceCategoryBadges categories={profile.raceCategories} className="hidden md:flex" />
-        {activeTab === 'Training & Racing Calendar' && <button onClick={() => startRide(FREE_RIDE)} className="shrink-0 rounded px-3 sm:px-3.5 py-1.5 text-sm font-semibold flex items-center gap-1.5" aria-label="Free ride"
+        {activeTab === 'Training & Racing Calendar' && <button onClick={() => startRide(FREE_RIDE)} className={`shrink-0 ${APP_LAYOUT ? 'rounded' : 'rounded-full'} px-3 sm:px-4 py-1.5 text-sm font-semibold flex items-center gap-1.5`} aria-label="Free ride"
           style={{ border: 'var(--border)', backgroundColor: 'var(--color-surface)' }}><Bike size={16} strokeWidth={1.75} aria-hidden="true" /><span className="hidden sm:inline">Free ride</span></button>}
         {coachButton}
       </div>

@@ -6,7 +6,7 @@ const COLS = { 2: 'grid-cols-2', 3: 'grid-cols-3', 4: 'grid-cols-2 sm:grid-cols-
 
 function Tile({ label, value, tone, note }) {
   return (
-    <div className="rounded-lg px-3 py-2.5 min-w-0" style={{ backgroundColor: soft(0.06), border: `1px solid ${soft(0.1)}` }}>
+    <div className={`${APP_LAYOUT ? 'rounded-lg' : 'rounded-xl'} px-3 py-2.5 min-w-0`} style={{ backgroundColor: soft(APP_LAYOUT ? 0.06 : 0.08), border: `1px solid ${soft(0.12)}`, boxShadow: APP_LAYOUT ? undefined : `inset 0 1px 0 ${soft(0.1)}` }}>
       <p className="text-[10px] uppercase tracking-wider leading-snug" style={{ color: soft(0.55) }}>{label}</p>
       <p className="data-value text-[22px] font-semibold leading-tight mt-0.5 whitespace-nowrap" style={{ color: tone ?? 'var(--color-white)' }}>
         {value ?? '–'}
@@ -18,7 +18,7 @@ function Tile({ label, value, tone, note }) {
 
 function SkeletonTile() {
   return (
-    <div className="skeleton rounded-lg px-3 py-2.5 h-[66px]" aria-hidden="true" style={{ backgroundColor: soft(0.06), border: `1px solid ${soft(0.1)}` }} />
+    <div className="skeleton rounded-xl px-3 py-2.5 h-[66px]" aria-hidden="true" style={{ backgroundColor: soft(0.06), border: `1px solid ${soft(0.1)}` }} />
   )
 }
 
@@ -31,8 +31,8 @@ export default function PageHero({ eyebrow, title, as: Title = 'h1', summary, ti
   aside = null, motif = null, testId, summaryTestId }) {
   const count = loading ? tileCount : tiles?.length ?? 0
   return (
-    <header className={`rounded-xl overflow-hidden relative ${APP_LAYOUT ? 'px-4 py-3.5 mb-3' : 'px-5 sm:px-6 py-5 mb-6'}`} data-testid={testId}
-      style={{ backgroundColor: 'var(--color-navy)', color: 'var(--color-white)' }}>
+    <header className={`${APP_LAYOUT ? 'rounded-xl overflow-hidden relative px-4 py-3.5 mb-3' : 'today-hero px-5 sm:px-7 py-5 sm:py-6 mb-6'}`} data-testid={testId}
+      style={APP_LAYOUT ? { backgroundColor: 'var(--color-navy)', color: 'var(--color-white)' } : undefined}>
       {motif}
       <div className={`relative flex flex-wrap items-center ${APP_LAYOUT ? 'gap-3' : 'gap-5'}`}>
         <div className="min-w-0 flex-1 basis-64">
