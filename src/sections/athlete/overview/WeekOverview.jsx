@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ChevronDown, Flag } from 'lucide-react'
+import { Activity, CalendarRange, ChevronDown, Flag, HeartPulse } from 'lucide-react'
 import { minutesText } from './todayPlan'
 import ComingWeeks from './ComingWeeks'
 import OverviewCard from './OverviewCard'
@@ -8,6 +8,7 @@ import { CHECK_IN_ID } from './CheckIn'
 import { OPEN_SETTINGS } from '../../../lib/connections'
 import TodayBar from './TodayBar'
 import FirstRun from './FirstRun'
+import NextRaceCard from './NextRaceCard'
 import { openCheckIn } from './checkInLine'
 import { APP_LAYOUT } from '../../../lib/native'
 
@@ -19,7 +20,7 @@ const toCheckIn = () => {
 }
 
 // The date, the plan's block and week, the next race in pink.
-function WeekHeader({ header }) {
+function WeekHeader({ header, raceCard = false }) {
   return (
     <header className="order-first sm:order-none flex items-end justify-between gap-3 flex-wrap px-1">
       <div>
@@ -27,7 +28,7 @@ function WeekHeader({ header }) {
         <h2 className="text-[24px] sm:text-[30px] font-bold leading-tight tracking-tight">{header.title}</h2>
       </div>
       {header.race && (
-        <p className="flex items-center gap-1.5 text-[14px] font-semibold" style={{ color: 'var(--color-pink-text)' }}>
+        <p className={`flex items-center gap-1.5 text-[14px] font-semibold ${raceCard ? 'sm:hidden' : ''}`} style={{ color: 'var(--color-pink-text)' }}>
           <Flag size={15} strokeWidth={1.75} aria-hidden="true" />
           {header.race.name} {header.race.days === 0 ? 'today' : `in ${header.race.days} day${header.race.days === 1 ? '' : 's'}`}
         </p>
@@ -64,26 +65,26 @@ export default function WeekOverview({ header, fitness, week, body, today, check
     <div className="flex flex-col gap-4" data-testid="week-overview">
       <WeekHeader header={header} />
       <FirstRun onConnect={openConnections} onBuildPlan={onBuildPlan} onUploadPlan={onUploadPlan} onCheckIn={tellUs} />
-      {checkIn && <section aria-label="Today" data-testid="today-section" className="rounded-lg overflow-hidden" style={{ backgroundColor: 'var(--color-navy)', color: 'var(--color-white)' }}>{checkIn}</section>}
+      {checkIn && <section aria-label="Today" data-testid="today-section" className="today-hero">{checkIn}</section>}
     </div>
   )
   const compact = APP_LAYOUT
   const stageOf = extra => (typeof children === 'function' ? children(extra) : children)
   const fitnessCard = (
-        <OverviewCard testId="card-fitness" compact={compact} className={compact ? '' : 'order-3 sm:order-none'} title="Fitness"
+        <OverviewCard testId="card-fitness" compact={compact} className={compact ? '' : 'order-3 sm:order-none'} title="Fitness" icon={Activity}
           answer={fitness.answer} sub={fitness.sub} details={fitness.details}
           picture={fitness.state === 'ok' ? <FitnessLine points={fitness.points} /> : null}
           actions={fitness.rideDays === 0 ? [{ label: 'Connect where you ride', onClick: openConnections }] : []} />
   )
   const weekCard = (
-        <OverviewCard tour="glance" testId="card-week" compact={compact} className={compact ? '' : 'order-1 sm:order-none'} title="This week's purpose"
+        <OverviewCard tour="glance" testId="card-week" compact={compact} className={compact ? '' : 'order-1 sm:order-none'} title="This week's purpose" icon={CalendarRange}
           answer={week.answer} sub={week.sub} details={week.details}
           picture={week.hours.some(b => b.hours > 0) ? <WeekBars hours={week.hours} /> : null}
           extra={week.upcoming.length > 0 ? <ComingWeeks weeks={week.upcoming} /> : null}
           actions={week.state === 'none' ? [{ label: 'Build my plan', onClick: onBuildPlan }, { label: 'Upload my plan', onClick: onUploadPlan }] : []} />
   )
   const bodyCard = (
-        <OverviewCard testId="card-body" compact={compact} className={compact ? '' : 'order-4 sm:order-none'} title="Body status"
+        <OverviewCard testId="card-body" compact={compact} className={compact ? '' : 'order-4 sm:order-none'} title="Body status" icon={HeartPulse}
           answer={body.answer} sub={body.sub} details={body.details}
           picture={body.points.some(p => p.hrv != null) ? <HrvLine points={body.points} band={body.band} />
             : body.state === 'checkin' ? <CheckDots checks={body.checks} /> : null}
@@ -91,7 +92,7 @@ export default function WeekOverview({ header, fitness, week, body, today, check
             : body.state === 'checkin' ? [...(checkedIn ? [] : [{ label: 'Check in for today', onClick: tellUs }]), { label: 'Connect a wearable', onClick: openConnections }] : []} />
   )
   const todaySection = (
-      <section aria-label="Today" data-testid="today-section" className={`${compact ? '' : 'order-last sm:order-none '}rounded-lg overflow-hidden`} style={{ backgroundColor: 'var(--color-navy)', color: 'var(--color-white)' }}>
+      <section aria-label="Today" data-testid="today-section" className={compact ? 'rounded-lg overflow-hidden' : `today-hero order-last sm:order-none ${header.race ? 'sm:col-span-8' : 'sm:col-span-12'}`} style={compact ? { backgroundColor: 'var(--color-navy)', color: 'var(--color-white)' } : undefined}>
         <TodayBar today={today} {...todayActions} pinned={!compact} onOpenCalendar={onOpenCalendar} onBuildPlan={onBuildPlan} onConnect={openConnections}
           onHowAreYou={compact && checkIn && !checkShown ? toCheckIn : null} />
         {checkIn && <div className={compact ? `border-t ${checkShown ? '' : 'hidden'}` : 'sm:border-t'} style={{ borderColor: 'rgb(var(--rgb-white) / 0.12)' }}>{checkIn}</div>}
@@ -144,20 +145,23 @@ export default function WeekOverview({ header, fitness, week, body, today, check
   }
 
   return (
-    <div className="flex flex-col gap-4" data-testid="week-overview">
-      <WeekHeader header={header} />
+    <div className="flex flex-col gap-4 sm:gap-5" data-testid="week-overview">
+      <WeekHeader header={header} raceCard />
 
-      {/* On desktop today comes first (CIQ-282): the ride and the check-in sit right under the header; on a phone the section keeps its place after the cards, with the bar pinned to the bottom */}
-      {todaySection}
+      {/* Three full-width rows on a larger screen (CIQ-322): today first (CIQ-282) with the next race beside it, then the week's stage, then the three answers. On a phone the section keeps its place after the cards, with the bar pinned to the bottom */}
+      <div className="contents sm:grid sm:gap-5 sm:grid-cols-12">
+        {todaySection}
+        {header.race && <NextRaceCard race={header.race} />}
+      </div>
+
+      <div className="order-2 sm:order-1">{stageOf({})}</div>
 
       {/* On a phone the cards and the week interleave: this week, the week itself, fitness, body */}
-      <div className="contents sm:grid sm:gap-4 sm:grid-cols-3">
+      <div className="contents sm:grid sm:gap-5 sm:grid-cols-3 sm:order-2">
         {fitnessCard}
         {weekCard}
         {bodyCard}
       </div>
-
-      <div className="order-2 sm:order-none">{stageOf({})}</div>
     </div>
   )
 }

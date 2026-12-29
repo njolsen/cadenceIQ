@@ -21,7 +21,7 @@ export default function TodayBar({ today, swap = null, busy = false, onPick, onK
     ? [today.length, today.rides > 1 ? `${today.rides} rides` : null].filter(Boolean).join(' · ')
     : today.length
   const action = canRide ? (
-    <button onClick={() => startRide({ name: today.name, blocks: today.workout.blocks, tss: today.workout.tss, date: todayIso() })} className="btn-primary shrink-0 flex items-center gap-2 px-5 py-2.5 text-[14px] font-semibold">
+    <button onClick={() => startRide({ name: today.name, blocks: today.workout.blocks, tss: today.workout.tss, date: todayIso() })} className={`btn-primary shrink-0 flex items-center gap-2 px-5 py-2.5 text-[14px] font-semibold ${pinned ? 'sm:px-7 sm:py-3 sm:text-[15px]' : ''}`}>
       <Play size={16} strokeWidth={1.75} aria-hidden="true" /> Ride it
     </button>
   ) : today.state === 'none' ? (
@@ -34,14 +34,14 @@ export default function TodayBar({ today, swap = null, busy = false, onPick, onK
   const tone = swap?.kind === 'easier' ? 'var(--color-medium)' : 'var(--color-blue)'
 
   return (
-    <div data-testid="today-bar" data-tour="today" className={pinned ? 'fixed sm:static bottom-0 inset-x-0 z-20 sm:z-auto pl-4 pr-28 sm:px-6 py-3 sm:py-4' : 'px-4 py-3'}
-      style={{ backgroundColor: 'var(--color-navy)', color: 'var(--color-white)' }}>
+    <div data-testid="today-bar" data-tour="today" className={pinned ? 'today-bar-pinned fixed sm:static bottom-0 inset-x-0 z-20 sm:z-auto pl-4 pr-28 sm:px-7 py-3 sm:py-6' : 'px-4 py-3'}
+      style={{ ...(pinned ? null : { backgroundColor: 'var(--color-navy)' }), color: 'var(--color-white)' }}>
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
           <span className="block text-[11px] font-semibold tracking-wider uppercase" style={muted}>
             {today.state === 'ridden' ? 'Today · ridden' : 'Today'}
           </span>
-          <span className={`block text-[15px] sm:text-[17px] font-bold leading-snug ${pinned ? 'line-clamp-2' : 'truncate'}`}>{today.name}{detail ? ` · ${detail}` : ''}</span>
+          <span className={`block text-[15px] ${pinned ? 'sm:text-[26px] sm:tracking-tight' : 'sm:text-[17px]'} font-bold leading-snug ${pinned ? 'line-clamp-2' : 'truncate'}`}>{today.name}{detail ? ` · ${detail}` : ''}</span>
         </div>
         {today.picked && onUndo && (
           <button onClick={onUndo} disabled={busy} className="shrink-0 text-[13px] font-semibold underline disabled:opacity-50" style={muted}>Back to the plan</button>
