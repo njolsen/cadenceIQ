@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import Avatar from '../../components/Avatar'
 import { useLoad } from '../../hooks/useLoad'
-import { previewFriendCode, requestFriend } from '../../services/friendsApi'
-import { memberName } from './groups'
+import { followRider, previewFollowCode } from '../../services/followsApi'
+import { memberName } from './events'
 
-// Someone's friend link was followed: who it is, and Send request (nothing is sent without it).
-export default function FriendFromLink({ code, onSent, onClose }) {
-  const who = useLoad(code, () => previewFriendCode(code))
+// Someone's follow link was opened: who it is, and Send request (nothing is sent without it).
+export default function FollowFromLink({ code, onSent, onClose }) {
+  const who = useLoad(code, () => previewFollowCode(code))
   const [result, setResult] = useState(null)
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -15,7 +15,7 @@ export default function FriendFromLink({ code, onSent, onClose }) {
     setBusy(true)
     setError(null)
     try {
-      setResult(await requestFriend({ invite: code }))
+      setResult(await followRider({ invite: code }))
       await onSent()
     } catch (err) { setError(err.message) }
     setBusy(false)
@@ -24,18 +24,18 @@ export default function FriendFromLink({ code, onSent, onClose }) {
   const rider = who.value
   const muted = { color: 'var(--color-text-muted)' }
   return (
-    <section className="card px-5 py-4 flex items-center gap-3 flex-wrap text-sm" aria-label="Friend link">
-      {who.status === 'loading' && <span style={muted}>Reading the friend link…</span>}
+    <section className="card px-5 py-4 flex items-center gap-3 flex-wrap text-sm" aria-label="Follow link">
+      {who.status === 'loading' && <span style={muted}>Reading the link…</span>}
       {who.status === 'error' && <span style={{ color: 'var(--color-bad-text)' }}>{who.error} <button className="underline" onClick={who.reload}>Retry</button></span>}
-      {who.status === 'ready' && !rider && <span style={muted}>That friend link didn’t match anyone. Ask for a new one.</span>}
-      {rider?.isMe && <span style={muted}>That’s your own friend link. Send it to someone else.</span>}
+      {who.status === 'ready' && !rider && <span style={muted}>That link didn’t match anyone. Ask for a new one.</span>}
+      {rider?.isMe && <span style={muted}>That’s your own link. Send it to someone else.</span>}
       {rider && !rider.isMe && (
         <>
           <Avatar firstName={rider.firstName} lastName={rider.lastInitial} avatarUrl={rider.avatarUrl} size={36} />
           <span className="flex-1 min-w-0">
-            {result === 'friends' ? `You and ${memberName(rider)} are friends.`
-              : result === 'sent' ? `Request sent to ${memberName(rider)}.`
-                : `Add ${memberName(rider)} as a friend?`}
+            {result === 'following' ? `You already follow ${memberName(rider)}.`
+              : result === 'sent' ? `Request sent to ${memberName(rider)}. You’ll follow them once they approve.`
+                : `Ask to follow ${memberName(rider)}?`}
           </span>
           {!result && <button className="btn-primary text-xs" disabled={busy} onClick={send}>Send request</button>}
         </>

@@ -6,15 +6,12 @@ import { loadSharing } from '../../services/feedApi'
 const muted = { color: 'var(--color-text-muted)' }
 
 // Who sees the rider's rides in the feed, in words, with the way to change it (CIQ-311): a setting
-// beside the feed, not one of the posts. groups: useGroups().list.
-export default function RideSharingCard({ userId, groups, onSharing }) {
+// beside the feed, not one of the posts.
+export default function RideSharingCard({ userId, onSharing }) {
   const settings = useLoad(userId ? `sharing:${userId}` : null, () => loadSharing(userId))
-  const to = settings.status === 'ready'
-    ? [settings.value.friends && 'friends', groups.some(g => g.mine.shareRides) && 'groups'].filter(Boolean)
-    : null
   const words = settings.status === 'error' ? 'Couldn’t load your sharing'
-    : to === null ? 'Loading…'
-    : to.length ? `Sharing with ${to.join(' and ')}` : 'Only you see your rides'
+    : settings.status !== 'ready' ? 'Loading…'
+    : settings.value.friends ? 'Sharing with your followers' : 'Only you see your rides'
 
   return (
     <section className="card p-4 space-y-2" aria-label="Ride sharing">

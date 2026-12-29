@@ -7,7 +7,7 @@ import { routeWords } from './rideWords'
 const select = 'w-full rounded px-2.5 py-1.5 text-sm'
 const style = { border: 'var(--border)', backgroundColor: 'var(--color-surface)' }
 
-// Where the ride goes: a route the group already has, a .gpx file, or one of the rider's own
+// Where the ride goes: a route used before, a .gpx file, or one of the rider's own
 // rides. onChosen(makeRoute) where makeRoute() resolves the saved route's id.
 export default function RoutePicker({ userId, groupId, routes, units, busy, onChosen }) {
   const rides = useLoad(userId, () => loadMyRoutedRides(userId))
@@ -44,7 +44,7 @@ export default function RoutePicker({ userId, groupId, routes, units, busy, onCh
       <p className="label">Add the route</p>
       {routes.length > 0 && (
         <label className="block text-xs" style={{ color: 'var(--color-text-muted)' }}>
-          {groupId ? 'One your group has ridden' : 'One you’ve used before'}
+          One you’ve used before
           <select className={select} style={style} value="" disabled={busy}
             onChange={e => { const r = routes.find(x => x.id === e.target.value); if (r) onChosen(async () => r.id) }}>
             <option value="">Choose…</option>

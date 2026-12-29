@@ -16,7 +16,7 @@ export const CONDITIONS = [
   { key: 'fair', label: 'Fair' }, { key: 'for_parts', label: 'For parts' },
 ]
 export const AUDIENCES = [
-  { key: 'friends', label: 'My friends', hint: 'Riders you’ve accepted as friends.' },
+  { key: 'friends', label: 'My followers', hint: 'Riders you’ve approved to follow you.' },
   { key: 'everyone', label: 'Every CadenceIQ rider', hint: 'Anyone signed in to CadenceIQ. Not the open web.' },
 ]
 export const LIMITS = { title: 120, brand: 60, area: 60, note: 1000, url: 500, price: 99999 }

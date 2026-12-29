@@ -32,15 +32,25 @@ async function positionsOf(body) {
   return trackPositions(Buffer.isBuffer(buf) ? buf.toString('utf8') : '')
 }
 
+// Who may add a ride file: whoever can see the event. That's its poster and the riders they
+// approved as followers (CIQ-317), or for an event posted in a group, its members.
+async function canRide(db, userId, event) {
+  if (event.user_id === userId) return true
+  if (event.group_id) {
+    return Boolean(ok(await db.from('group_members').select('user_id').eq('group_id', event.group_id).eq('user_id', userId).maybeSingle()))
+  }
+  return Boolean(ok(await db.from('follows').select('follower_id')
+    .eq('follower_id', userId).eq('followee_id', event.user_id).eq('status', 'accepted').maybeSingle()))
+}
+
 async function addTimes(db, userId, eventId, body, now = Date.now()) {
   const gone = () => refuse(404, 'That ride isn’t there any more.')
   if (!UUID.test(eventId)) throw gone()
   const event = ok(await db.from('group_events')
-    .select('id, group_id, kind, starts_at, group_event_segments(segment_id, group_segments(line))')
+    .select('id, user_id, group_id, kind, starts_at, group_event_segments(segment_id, group_segments(line))')
     .eq('id', eventId).maybeSingle())
   if (!event || event.kind !== 'ride') throw gone()
-  const member = ok(await db.from('group_members').select('user_id').eq('group_id', event.group_id).eq('user_id', userId).maybeSingle())
-  if (!member) throw gone()
+  if (!await canRide(db, userId, event)) throw gone()
   const picked = event.group_event_segments ?? []
   if (!picked.length) throw refuse(400, 'This ride has no scoring segments.')
   const { timeSegment, scoringWindow, isFinal } = await loadScore()

@@ -1,38 +1,40 @@
 import { useState } from 'react'
-import { setOnScoreboard } from '../../services/scoreboardApi'
-import { memberKey } from '../../lib/scoreboard'
+import { useLoad } from '../../hooks/useLoad'
+import { loadSharing, setOnScoreboard } from '../../services/feedApi'
 
-// Off until the rider turns it on, group by group (CIQ-249).
-export default function ScoreboardOptIn({ userId, groups, optedIn, onChanged }) {
-  const [busy, setBusy] = useState(false)
+const muted = { color: 'var(--color-text-muted)' }
+
+// Whether the rider's points show to others (CIQ-249): off until they turn it on.
+export default function ScoreboardOptIn({ userId, onChanged, bare }) {
+  const saved = useLoad(userId ? `board-optin:${userId}` : null, () => loadSharing(userId))
+  const [on, setOn] = useState(null) // as tapped
   const [error, setError] = useState(null)
+  const checked = on ?? saved.value?.onScoreboard ?? false
 
-  async function change(groupId, on) {
-    setBusy(true)
+  async function change(e) {
+    const next = e.target.checked
+    setOn(next)
     setError(null)
     try {
-      await setOnScoreboard(groupId, userId, on)
-      await onChanged()
+      await setOnScoreboard(userId, next)
+      onChanged?.()
     } catch (err) {
+      setOn(!next)
       setError(err.message)
-    } finally {
-      setBusy(false)
     }
   }
 
   return (
-    <section className="card px-5 py-4 space-y-2">
-      <p className="section-title">Show me on the scoreboard</p>
-      <p className="text-[12px]" style={{ color: 'var(--color-text-muted)' }}>
-        Your points from a group’s rides show to that group only while this is on. Your times still show in each ride’s results.
-      </p>
-      {groups.map(g => (
-        <label key={g.id} className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={optedIn.has(memberKey(g.id, userId))} disabled={busy} onChange={e => change(g.id, e.target.checked)} />
-          {g.name}
-        </label>
-      ))}
-      {error && <p className="text-xs" role="alert" style={{ color: 'var(--color-bad-text)' }}>{error}</p>}
+    <section className={`${bare ? '' : 'card'} px-5 py-4 space-y-2`} aria-label="Your place on the scoreboard">
+      <label className="flex items-start gap-3 cursor-pointer">
+        <input type="checkbox" className="mt-1" checked={checked} disabled={saved.status !== 'ready'} onChange={change} />
+        <span className="text-sm">Show me on the scoreboard
+          <span className="block text-[12px]" style={muted}>Riders who can see an event you were timed on see your points from it.</span>
+        </span>
+      </label>
+      {(error ?? (saved.status === 'error' && saved.error)) && (
+        <p className="text-xs" role="alert" style={{ color: 'var(--color-bad-text)' }}>{error ?? saved.error}</p>
+      )}
     </section>
   )
 }

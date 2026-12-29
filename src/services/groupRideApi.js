@@ -29,8 +29,8 @@ const routeFromRow = r => ({
     .sort((a, b) => a.startM - b.startM),
 })
 
-// The group's saved routes, newest first, each with its segments. No group: the rider's own
-// routes for events posted outside one.
+// The routes for an event: its group's (events posted in one before CIQ-318), else the rider's
+// own, newest first, each with its segments.
 export async function loadRoutes(groupId, userId) {
   let q = supabase.from('group_routes').select(ROUTE_COLUMNS)
   q = groupId ? q.eq('group_id', groupId) : q.is('group_id', null).eq('user_id', userId)
@@ -129,8 +129,8 @@ export async function loadRideRoute(userId, rideId) {
 }
 
 // Group rides with scoring segments that started in the last `days`, newest first (CIQ-252).
-export async function loadRecentRides({ groupId, days = 30, before = new Date().toISOString() } = {}) {
-  const events = await loadEvents({ since: new Date(Date.now() - days * 86400000).toISOString(), groupId })
+export async function loadRecentRides({ days = 30, before = new Date().toISOString() } = {}) {
+  const events = await loadEvents({ since: new Date(Date.now() - days * 86400000).toISOString() })
   return events.filter(e => e.kind === 'ride' && e.segmentIds.length && e.startsAt < before).reverse()
 }
 

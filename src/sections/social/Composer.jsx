@@ -5,12 +5,11 @@ import DealForm from './deals/DealForm'
 import EventForm from './EventForm'
 import { KINDS } from './socialCreate'
 
-
 // The top of the feed: post an event, a deal found online or something of the rider's own. Ride
 // sharing, a setting, sits in the rail (CIQ-311).
 // In the app (CIQ-308) the kinds are picked from the + menu: kind / onKind come from there and
 // there's no bar (bar false).
-export default function Composer({ groups, onEvent, onDeal, kind: picked, onKind, bar = true }) {
+export default function Composer({ onEvent, onDeal, kind: picked, onKind, bar = true }) {
   const { profile } = useProfile()
   const [own, setOwn] = useState(null)
   const open = onKind ? picked : own
@@ -23,7 +22,7 @@ export default function Composer({ groups, onEvent, onDeal, kind: picked, onKind
       <section className="card p-0 overflow-hidden" aria-label={kind.title}>
         <p className="section-title px-5 py-3">{kind.title}</p>
         {open === 'event'
-          ? <EventForm groups={groups} onSave={async (row, groupId) => { await onEvent(row, groupId); done() }} onCancel={done} />
+          ? <EventForm onSave={async row => { await onEvent(row); done() }} onCancel={done} />
           : <DealForm kind={open} onSave={async (row, photos) => { await onDeal(row, photos); done() }} onCancel={done} />}
       </section>
     )

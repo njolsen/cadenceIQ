@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { addPart, loadParts } from '../../../services/partsApi'
 import { addDeal, loadDeals, loadMyReports, markSold, removeDeal, renewDeal, reportDeal, updateDeal } from '../../../services/dealsApi'
-import { blockRider } from '../../../services/friendsApi'
+import { blockRider } from '../../../services/followsApi'
 import { dealPhotoUrls, deleteDealPhotos, saveDealPhotos } from '../../../services/dealPhotosApi'
 import { loadQuestions, postQuestion, removeQuestion } from '../../../services/dealQuestionsApi'
-import { memberName } from '../groups'
+import { memberName } from '../events'
 import { onWishlist, photosChanged, wishlistFromDeal } from './deals'
 import { QUESTIONS_CHANGED } from './questions'
 
@@ -96,9 +96,9 @@ export default function useDeals(userId) {
       await reportDeal(deal.id, reason, note)
       setReported(r => new Set([...r, deal.id]))
     },
-    // Blocking hides each other's deals, groups' shared rides and friend requests both ways.
+    // Blocking hides each other's deals, events, rides and follows both ways.
     onBlock: () => act(deal, () => blockRider(deal.userId),
-      `Block ${memberName(data?.riders[deal.userId])}? You won’t see each other’s deals, and any friendship between you ends. You can unblock them in Friends.`),
+      `Block ${memberName(data?.riders[deal.userId])}? You won’t see each other’s deals, and neither of you follows the other any more. You can unblock them in Riders.`),
     onSold: () => act(deal, () => markSold(deal.id, deal.status !== 'sold')),
     onRenew: () => act(deal, () => renewDeal(deal.id)),
     // Its photos first, so a listing is never deleted with its photos still stored (CIQ-278).

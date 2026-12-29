@@ -1,6 +1,7 @@
 import { toIsoDate } from '../../lib/dates'
 
-// Pure helpers for Social's groups and events (CIQ-55). Network calls are in services/socialApi.js.
+// Pure helpers for Social's events (CIQ-55, without groups since CIQ-318). Network calls are in
+// services/socialApi.js.
 
 // What an event is (CIQ-270). 'social' and 'other' are events posted before these three.
 export const EVENT_KINDS = [
@@ -47,41 +48,14 @@ function speedRow(form, units) {
 
 export const BIKEREG = /^https:\/\/(www\.)?bikereg\.com\//i
 
-export const LIMITS = { groupName: 60, groupDescription: 500, title: 80, location: 120, details: 1000, url: 500 }
-const CODE = /^[0-9a-f]{12}$/
+export const LIMITS = { title: 80, location: 120, details: 1000, url: 500 }
 
-// 'Alex R.', 'Alex', or 'A rider' when they haven't entered a name. What other members see.
+// 'Alex R.', 'Alex', or 'A rider' when they haven't entered a name. What other riders see.
 export function memberName(m) {
   const first = String(m?.firstName ?? '').trim()
   const initial = String(m?.lastInitial ?? '').trim()
   if (!first) return initial ? `${initial}.` : 'A rider'
   return initial ? `${first} ${initial}.` : first
-}
-
-// An invite code from what was pasted: the code itself, with spaces or capitals, or a whole
-// invite link (…?join=<code>). → the 12-character code, or null.
-export function cleanCode(text) {
-  const t = String(text ?? '').trim()
-  const fromLink = t.match(/[?&]join=([0-9a-fA-F]{12})\b/)
-  const code = (fromLink ? fromLink[1] : t.replace(/[\s-]/g, '')).toLowerCase()
-  return CODE.test(code) ? code : null
-}
-
-export const inviteLink = (origin, code) => `${origin}/social?join=${code}`
-
-// ?join=<code> in the address → the code, or null.
-export function joinCodeFromSearch(search) {
-  const value = new URLSearchParams(search ?? '').get('join')
-  return value ? cleanCode(value) : null
-}
-
-export function cleanGroup({ name, description }) {
-  const n = String(name ?? '').trim()
-  const d = String(description ?? '').trim()
-  if (!n) return { error: 'Give the group a name.' }
-  if (n.length > LIMITS.groupName) return { error: `Keep the name under ${LIMITS.groupName} characters.` }
-  if (d.length > LIMITS.groupDescription) return { error: `Keep the description under ${LIMITS.groupDescription} characters.` }
-  return { group: { name: n, description: d } }
 }
 
 // ── events ──────────────────────────────────────────────────────────────────
@@ -144,7 +118,7 @@ export function eventWhen(startsAt, locale) {
   return `${day} · ${time}`
 }
 
-// Who answered what, with names from the group's roster. → { going, maybe, mine }
+// Who answered what, with names from the riders on the events. → { going, maybe, mine }
 export function rsvpSummary(event, roster, me) {
   const byId = new Map((roster ?? []).map(m => [m.userId, m]))
   const names = status => (event.rsvps ?? [])
@@ -166,20 +140,4 @@ export function eventsByDay(events) {
     days.get(date).push(e)
   }
   return [...days].map(([date, list]) => ({ date, events: list }))
-}
-
-// Team race plans: members' shared races, the same race (name + date) once, with who's going.
-// → [{ key, name, date, priority, location, riders: [names] }] by date
-export function teamRaces(races, roster, me) {
-  const byId = new Map((roster ?? []).map(m => [m.userId, m]))
-  const merged = new Map()
-  for (const r of races ?? []) {
-    if (!byId.has(r.userId)) continue
-    const key = `${r.date}|${r.name.trim().toLowerCase()}`
-    if (!merged.has(key)) merged.set(key, { key, name: r.name, date: r.date, priority: r.priority, location: r.location, riders: [] })
-    const who = r.userId === me ? 'You' : memberName(byId.get(r.userId))
-    const entry = merged.get(key)
-    if (!entry.riders.includes(who)) entry.riders.push(who)
-  }
-  return [...merged.values()].sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name))
 }

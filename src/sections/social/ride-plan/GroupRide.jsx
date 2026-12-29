@@ -16,14 +16,13 @@ const muted = { color: 'var(--color-text-muted)' }
 
 // An event's route, and a group ride's scoring segments, under it (CIQ-251, CIQ-270). Everyone
 // who sees the event sees them; whoever posted the ride picks the route, marks segments and repeats it weekly,
-// until it starts. From then on it shows the results (CIQ-252). Only a group ride in a group
-// scores. organiser: the poster or the
-// group's owner, who can void a segment.
-export default function GroupRide({ event, roster, userId, canPlan, organiser, onChanged }) {
+// until it starts. From then on it shows the results (CIQ-252); only a group ride scores. The
+// poster can void a segment. riders: names for the results.
+export default function GroupRide({ event, riders, userId, canPlan, onChanged }) {
   const { profile } = useProfile()
   const units = profile.units
   const routes = useLoad(`${event.groupId}:${event.routeId}`, () => loadRoutes(event.groupId, userId), { keep: true })
-  const scores = event.kind === 'ride' && Boolean(event.groupId)
+  const scores = event.kind === 'ride'
   const [shown, setShown] = useState(null)   // segment id marked on the map
   const [marking, setMarking] = useState(null) // the new segment being marked: its part of the line
   const [pick, setPick] = useState(null)     // the last tap on the map
@@ -31,8 +30,8 @@ export default function GroupRide({ event, roster, userId, canPlan, organiser, o
   const [error, setError] = useState(null)
   const [now] = useState(() => new Date().toISOString())
 
-  // A friend's route on an event outside a group isn't in the rider's own list, so it's read by id.
-  const others = useLoad(!event.groupId && !canPlan ? event.routeId : null, () => loadRoute(event.routeId))
+  // Someone else's route isn't in the rider's own list, so it's read by id.
+  const others = useLoad(!canPlan ? event.routeId : null, () => loadRoute(event.routeId))
   const route = routes.value?.find(r => r.id === event.routeId) ?? others.value ?? null
   const open = useMemo(() => (route ? openRoute(route) : null), [route])
   const chosen = route?.segments.find(s => s.id === shown)
@@ -79,7 +78,7 @@ export default function GroupRide({ event, roster, userId, canPlan, organiser, o
           <p className="text-xs"><span className="font-semibold">{route.name}</span> <span className="data-value" style={muted}>{routeWords(route, units)}</span></p>
           {scores && started && event.segmentIds.length > 0 && (
             <RideResults event={event} segments={route.segments.filter(s => event.segmentIds.includes(s.id))}
-              roster={roster} userId={userId} organiser={organiser} onChanged={onChanged} />
+              riders={riders} userId={userId} organiser={event.userId === userId} onChanged={onChanged} />
           )}
           {scores && event.segmentIds.length > 0 && (
             <p className="text-[12px]" style={muted}>Obey traffic laws. No segment time is worth running a light or stop sign: you ride at your own risk.</p>

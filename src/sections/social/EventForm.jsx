@@ -1,19 +1,17 @@
 import { useState } from 'react'
 import { todayIso } from '../../lib/dates'
 import { useProfile } from '../../context/ProfileContext'
-import { CATEGORIES, EVENT_KINDS, emptyEventForm, eventRow, eventToForm, LIMITS, speedUnit } from './groups'
+import { CATEGORIES, EVENT_KINDS, emptyEventForm, eventRow, eventToForm, LIMITS, speedUnit } from './events'
 
 const input = 'w-full rounded px-2.5 py-1.5 text-sm'
 const inputStyle = { border: 'var(--border)', backgroundColor: 'var(--color-surface)' }
 const label = 'block text-xs'
 const labelStyle = { color: 'var(--color-text-muted)' }
 
-// Add or edit an event. onSave(row, groupId) resolves when saved; throws to show an error.
-// groups: given when a new event can go to friends or to one of them (groupId null = friends).
-export default function EventForm({ event, groups, onSave, onCancel }) {
+// Add or edit an event. onSave(row) resolves when saved; throws to show an error.
+export default function EventForm({ event, onSave, onCancel }) {
   const { units } = useProfile().profile
   const [form, setForm] = useState(() => (event ? eventToForm(event, units) : emptyEventForm(todayIso())))
-  const [groupId, setGroupId] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const set = key => e => setForm(f => ({ ...f, [key]: e.target.value }))
@@ -24,21 +22,12 @@ export default function EventForm({ event, groups, onSave, onCancel }) {
     if (problem) { setError(problem); return }
     setBusy(true)
     setError(null)
-    try { await onSave(row, groupId || null) } catch (err) { setError(err.message); setBusy(false) }
+    try { await onSave(row) } catch (err) { setError(err.message); setBusy(false) }
   }
 
   return (
     <form onSubmit={submit} className="px-5 py-4 space-y-2.5" style={{ borderTop: 'var(--border)', backgroundColor: 'rgb(var(--rgb-blue) / 0.03)' }}>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-        {groups && (
-          <label className={`${label} sm:col-span-2`} style={labelStyle}>
-            Who sees it
-            <select className={input} style={inputStyle} value={groupId} onChange={e => setGroupId(e.target.value)}>
-              <option value="">My friends</option>
-              {groups.map(g => <option key={g.id} value={g.id}>{g.name} (group members)</option>)}
-            </select>
-          </label>
-        )}
         <label className={`${label} sm:col-span-2`} style={labelStyle}>
           Title
           <input className={input} style={inputStyle} value={form.title} maxLength={LIMITS.title} onChange={set('title')}

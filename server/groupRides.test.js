@@ -22,12 +22,12 @@ const gpx = (type = 'cycling') => `<?xml version="1.0"?><gpx><trk><type>${type}<
 const file = text => gzipSync(Buffer.from(text))
 
 // A stand-in for the service-key client.
-function fakeDb({ member = true, others = [] } = {}) {
+function fakeDb({ member = true, others = [], ev = event } = {}) {
   const writes = []
   const from = name => {
     let action = 'select', row
     const q = {
-      maybeSingle: async () => ({ data: name === 'group_events' ? event : member ? { user_id: 'me' } : null, error: null }),
+      maybeSingle: async () => ({ data: name === 'group_events' ? ev : member ? { user_id: 'me' } : null, error: null }),
       then: resolve => {
         if (action !== 'select') writes.push({ name, action, row })
         resolve({ data: action === 'select' ? others : null, error: null })
@@ -48,6 +48,12 @@ describe('addTimes', () => {
     expect(db.writes.map(w => w.action)).toEqual(['delete', 'insert'])
     expect(db.writes[1].row[0]).toMatchObject({ event_id: EVENT, segment_id: 's1', group_id: 'g', user_id: 'me' })
     expect(db.writes[1].row[0].elapsed_s).toBeCloseTo(100, 0)
+  })
+  it('takes an event outside a group from its poster and their followers only', async () => {
+    const ev = { ...event, group_id: null, user_id: 'poster' }
+    expect(await addTimes(fakeDb({ ev }), 'me', EVENT, file(gpx()), NOW)).toEqual({ timed: 1, of: 1 })
+    expect(await addTimes(fakeDb({ ev, member: false }), 'poster', EVENT, file(gpx()), NOW)).toEqual({ timed: 1, of: 1 })
+    await expect(addTimes(fakeDb({ ev, member: false }), 'me', EVENT, file(gpx()), NOW)).rejects.toMatchObject({ status: 404 })
   })
   it('refuses a stranger, a late file, a virtual ride and someone else’s file', async () => {
     await expect(addTimes(fakeDb({ member: false }), 'me', EVENT, file(gpx()), NOW)).rejects.toMatchObject({ status: 404 })

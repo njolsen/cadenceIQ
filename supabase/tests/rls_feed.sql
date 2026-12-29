@@ -29,14 +29,23 @@ begin
     values (a, 'upload', '1', 'cycling', current_date, now() - interval '2 hours', 3600);
   select count(*) into n from public.ride_feed(b); if n > 0 then problems := problems || 'seen before sharing'; end if;
 
+  -- Group sharing is off while groups are away (CIQ-318): only an approved follower sees.
   update public.group_members set share_rides = true where group_id = gid and user_id = a;
-  update public.group_members set share_rides_since = now() - interval '1 day' where group_id = gid and user_id = a;
+  select count(*) into n from public.ride_feed(b); if n > 0 then problems := problems || 'group member sees a ride'::text; end if;
+  insert into public.ride_sharing (user_id, share_friends) values (a, true);
+  -- (the trigger stamps the start; set it behind the trigger's back for the test)
+  alter table public.ride_sharing disable trigger stamp_share_friends;
+  update public.ride_sharing set friends_since = now() - interval '1 day' where user_id = a;
+  alter table public.ride_sharing enable trigger stamp_share_friends;
+  insert into public.follows (follower_id, followee_id) values (b, a);
+  select count(*) into n from public.ride_feed(b); if n > 0 then problems := problems || 'unapproved follower sees a ride'::text; end if;
+  update public.follows set status = 'accepted' where follower_id = b;
   insert into public.activities (user_id, source, external_id, sport, date, start_time, moving_time_s, route)
     values (a, 'zwift', '2', 'cycling', current_date, now() - interval '2 hours' + interval '1 minute', 3600, 'abc');
   insert into public.activities (user_id, source, external_id, sport, date, start_time)
     values (a, 'garmin', '3', 'cycling', current_date, now() - interval '5 hours'),
            (a, 'strava', '4', 'cycling', current_date, now() - interval '8 hours');
-  select count(*) into n from public.ride_feed(b); if n <> 1 then problems := problems || format('member sees %s rides, not 1', n); end if;
+  select count(*) into n from public.ride_feed(b); if n <> 1 then problems := problems || format('follower sees %s rides, not 1', n); end if;
   select r.id into ride from public.ride_feed(b) r where r.source = 'zwift';
   if ride is null then problems := problems || 'wrong copy chosen'; end if;
   select count(*) into n from public.ride_feed(c); if n > 0 then problems := problems || 'stranger sees a ride'; end if;
@@ -45,15 +54,11 @@ begin
   select count(*) into n from public.ride_feed(a) r where r.shared and r.source in ('garmin', 'strava');
   if n > 0 then problems := problems || 'private source marked shared'; end if;
 
-  -- friends see it only once A shares with friends too, and only rides from then on
-  insert into public.friendships (user_id, friend_id, status) values (a, c, 'accepted');
-  insert into public.ride_sharing (user_id, share_friends) values (a, true);
-  select count(*) into n from public.ride_feed(c); if n > 0 then problems := problems || 'friend sees an earlier ride'; end if;
-  -- (the trigger keeps the stamp on update; set it behind the trigger's back for the test)
-  alter table public.ride_sharing disable trigger stamp_share_friends;
-  update public.ride_sharing set friends_since = now() - interval '1 day' where user_id = a;
-  alter table public.ride_sharing enable trigger stamp_share_friends;
-  select count(*) into n from public.ride_feed(c, 'friends'); if n <> 1 then problems := problems || 'friend misses the ride'; end if;
+  -- A following C shows C nothing of A's; C following A does.
+  insert into public.follows (follower_id, followee_id, status) values (a, c, 'accepted');
+  select count(*) into n from public.ride_feed(c); if n > 0 then problems := problems || 'followed rider sees the follower''s rides'::text; end if;
+  insert into public.follows (follower_id, followee_id, status) values (c, a, 'accepted');
+  select count(*) into n from public.ride_feed(c, 'friends'); if n <> 1 then problems := problems || 'follower misses the ride'::text; end if;
 
   update public.activities set feed_hidden = true where user_id = a and external_id = '1';
   select count(*) into n from public.ride_feed(b); if n > 0 then problems := problems || 'hidden ride seen'; end if;
@@ -95,6 +100,6 @@ begin
   if cardinality(problems) > 0 then
     raise exception 'FEED FAILED: %', array_to_string(problems, '; ');
   end if;
-  raise exception 'FEED OK: groups, friends, sources, copies, hiding, blocks and direct access checked';
+  raise exception 'FEED OK: followers, sources, copies, hiding, blocks and direct access checked';
 end
 $$;

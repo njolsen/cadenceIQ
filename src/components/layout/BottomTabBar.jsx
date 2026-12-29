@@ -8,7 +8,7 @@ import { NAV_ITEMS } from './navItems'
 const ICONS = { '/athlete': Activity, '/social': Users, '/equipment': Bike }
 
 // The iPhone app's tab bar (CIQ-306): Athlete, Social and Garage at the bottom of the screen, an
-// icon over a short label, the active one in blue. Social carries the badge for friend requests
+// icon over a short label, the active one in blue. Social carries the badge for follow requests
 // and questions waiting (CIQ-295, CIQ-315). It sits above the iPhone's home indicator (.app-bottom in global.css, CIQ-307). App only (APP_LAYOUT).
 export default function BottomTabBar() {
   const { user } = useAuth()

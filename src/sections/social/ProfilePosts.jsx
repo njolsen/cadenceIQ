@@ -8,7 +8,7 @@ const muted = { color: 'var(--color-text-muted)' }
 
 // What the rider has posted (CIQ-294): their events, upcoming or from the last 90 days, and every
 // deal and listing of theirs, ended and removed ones too. Posting happens in the feed.
-export default function ProfilePosts({ userId, groups, events }) {
+export default function ProfilePosts({ userId, events }) {
   const deals = useDeals(userId)
   const [editing, setEditing] = useState(null)
   const [now] = useState(() => Date.now())
@@ -18,7 +18,7 @@ export default function ProfilePosts({ userId, groups, events }) {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
       <Section title="Your events" load={events} empty="No events yet. Post one from the feed.">
-        {myEvents.map(e => <FeedEvent key={e.id} event={e} events={events} userId={userId} groups={groups} now={now} />)}
+        {myEvents.map(e => <FeedEvent key={e.id} event={e} events={events} userId={userId} now={now} />)}
       </Section>
       <Section title="Your deals" load={deals} empty="No deals yet. Share one or sell something from the feed.">
         {myDeals.map(d => (

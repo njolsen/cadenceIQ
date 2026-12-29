@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
-  cleanCode, cleanGroup, emptyEventForm, eventRow, eventsByDay, eventToForm, inviteLink,
-  joinCodeFromSearch, kindLabel, memberName, rsvpSummary, speedWords, teamRaces,
-} from './groups'
+  emptyEventForm, eventRow, eventsByDay, eventToForm,
+  kindLabel, memberName, rsvpSummary, speedWords,
+} from './events'
 
 const roster = [
   { userId: 'a', firstName: 'Alex', lastInitial: 'R' },
@@ -16,29 +16,6 @@ describe('memberName', () => {
     expect(memberName(roster[1])).toBe('Sam')
     expect(memberName(roster[2])).toBe('A rider')
     expect(memberName({ lastInitial: 'Q' })).toBe('Q.')
-  })
-})
-
-describe('invite codes', () => {
-  it('accepts the code with spaces and capitals, or a whole link', () => {
-    expect(cleanCode(' 0A1B 2C3D-4E5F ')).toBe('0a1b2c3d4e5f')
-    expect(cleanCode('https://cadenceiqcycling.com/social?join=0a1b2c3d4e5f')).toBe('0a1b2c3d4e5f')
-    expect(cleanCode('nope')).toBeNull()
-    expect(cleanCode('0a1b2c3d4e5')).toBeNull()
-  })
-  it('builds and reads the link', () => {
-    const link = inviteLink('https://x.test', '0a1b2c3d4e5f')
-    expect(link).toBe('https://x.test/social?join=0a1b2c3d4e5f')
-    expect(joinCodeFromSearch('?join=0A1B2C3D4E5F')).toBe('0a1b2c3d4e5f')
-    expect(joinCodeFromSearch('?other=1')).toBeNull()
-  })
-})
-
-describe('cleanGroup', () => {
-  it('needs a name and keeps within limits', () => {
-    expect(cleanGroup({ name: '  ' }).error).toMatch(/name/)
-    expect(cleanGroup({ name: 'x'.repeat(61) }).error).toMatch(/60/)
-    expect(cleanGroup({ name: ' Tuesday crew ', description: ' Hills ' }).group).toEqual({ name: 'Tuesday crew', description: 'Hills' })
   })
 })
 
@@ -71,7 +48,7 @@ describe('eventRow', () => {
 })
 
 describe('rsvpSummary', () => {
-  it('names who is going, says You, and skips people no longer in the group', () => {
+  it('names who is going, says You, and skips people it can’t name', () => {
     const event = { rsvps: [{ userId: 'a', status: 'going' }, { userId: 'b', status: 'maybe' }, { userId: 'gone', status: 'going' }] }
     expect(rsvpSummary(event, roster, 'a')).toEqual({ going: ['You'], maybe: ['Sam'], mine: 'going' })
     expect(rsvpSummary({ rsvps: [] }, roster, 'a').mine).toBeNull()
@@ -88,20 +65,6 @@ describe('eventsByDay', () => {
     ])
     expect(days.map(d => d.date)).toEqual(['2026-12-14', '2026-12-15'])
     expect(days[1].events.map(e => e.id)).toEqual([3, 2])
-  })
-})
-
-describe('teamRaces', () => {
-  it('lists the same race once with everyone going', () => {
-    const races = [
-      { userId: 'b', name: 'Snake Alley', date: '2027-05-30', priority: 'A' },
-      { userId: 'a', name: 'snake alley ', date: '2027-05-30', priority: 'B' },
-      { userId: 'a', name: 'Early crit', date: '2027-03-01', priority: 'C' },
-      { userId: 'gone', name: 'Hidden', date: '2027-04-01', priority: 'A' },
-    ]
-    const list = teamRaces(races, roster, 'a')
-    expect(list.map(r => r.name)).toEqual(['Early crit', 'Snake Alley'])
-    expect(list[1].riders).toEqual(['Sam', 'You'])
   })
 })
 
