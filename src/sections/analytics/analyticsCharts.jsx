@@ -23,6 +23,20 @@ export function endLabel(index, text, color) {
   }
 }
 
+// A line's last point with a soft halo (CIQ-323): use as a <Line dot>, with `index` the last
+// point; every other point draws nothing. color: the line's fill colour (a var() token).
+export function glowDot(index, color) {
+  return function GlowDot({ cx, cy, index: i }) {
+    if (i !== index || cx == null || cy == null) return <g key={i} />
+    return (
+      <g key={i} aria-hidden="true">
+        <circle cx={cx} cy={cy} r={8} fill={color} fillOpacity={0.2} />
+        <circle cx={cx} cy={cy} r={4} fill={color} stroke="var(--color-white)" strokeWidth={1.5} />
+      </g>
+    )
+  }
+}
+
 // The PMC series comes from lib/pmc.js (shared with the nightly job); this only picks the range.
 export function visiblePmc(series, days) {
   const from = addDays(todayIso(), -days)

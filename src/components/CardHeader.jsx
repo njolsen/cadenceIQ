@@ -1,11 +1,11 @@
 import { useId } from 'react'
 
-// The one header every panel shares (CIQ-299, from My Garage's sections): a 32 px tonal icon chip,
+// The one header every panel shares (CIQ-299, from My Garage's sections): a 32 px tonal glass icon chip (a soft gradient, a hairline ring),
 // the title with an optional count, an optional hint under it and an action on the right.
 // rule: a hairline under it. tone: 'blue' for action areas, 'grey' otherwise (never a status colour). Icons are lucide.
 const TONES = {
-  blue: { bg: 'rgb(var(--rgb-blue) / 0.1)', color: 'var(--color-blue-text)' },
-  grey: { bg: 'rgb(var(--rgb-ink) / 0.06)', color: 'var(--color-icon)' },
+  blue: { bg: 'linear-gradient(180deg, rgb(var(--rgb-blue) / 0.16), rgb(var(--rgb-blue) / 0.08))', ring: 'rgb(var(--rgb-blue) / 0.18)', color: 'var(--color-blue-text)' },
+  grey: { bg: 'linear-gradient(180deg, rgb(var(--rgb-ink) / 0.09), rgb(var(--rgb-ink) / 0.04))', ring: 'rgb(var(--rgb-ink) / 0.1)', color: 'var(--color-icon)' },
 }
 
 export default function CardHeader({ icon: Icon, title, count, hint, action, tone = 'blue', as: Heading = 'h2', id: given, size = 'md', rule = false, className = '' }) {
@@ -16,7 +16,7 @@ export default function CardHeader({ icon: Icon, title, count, hint, action, ton
     <div className={`flex items-start justify-between gap-3 ${className}`} style={rule ? { borderBottom: 'var(--border)' } : undefined}>
       <div className="min-w-0 flex items-start gap-2.5">
         {Icon && (
-          <span className="w-8 h-8 rounded-lg inline-flex items-center justify-center shrink-0" aria-hidden="true" style={{ backgroundColor: t.bg, color: t.color }}>
+          <span className="w-8 h-8 rounded-lg inline-flex items-center justify-center shrink-0" aria-hidden="true" style={{ background: t.bg, color: t.color, boxShadow: `inset 0 0 0 1px ${t.ring}, inset 0 1px 0 rgb(var(--rgb-white) / 0.6)` }}>
             <Icon size={16} strokeWidth={1.75} />
           </span>
         )}
