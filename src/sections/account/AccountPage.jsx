@@ -24,7 +24,7 @@ const STATE_STYLE = {
 
 function Section({ id, title, icon, children, action }) {
   return (
-    <section id={id} className="rounded-2xl p-5 scroll-mt-4" style={{ backgroundColor: 'var(--color-surface)', border: 'var(--border)' }} aria-label={title}>
+    <section id={id} className="card card-accent p-5 sm:p-6 scroll-mt-4" aria-label={title}>
       <CardHeader icon={icon} title={title} size="lg" action={action} rule className="mb-4 pb-3" />
       {children}
     </section>
@@ -90,12 +90,12 @@ export default function AccountPage() {
   const name = [profile.firstName, profile.lastName].filter(Boolean).join(' ')
   const apps = rows.filter(r => r.kind === 'oauth' || r.kind === 'key' || r.kind === 'local')
   const launch = (
-    <Link to="/athlete" className="landing-btn px-4 py-2 rounded-lg font-semibold no-underline whitespace-nowrap text-[15px]">Launch CadenceIQ</Link>
+    <Link to="/athlete" className="landing-btn px-5 py-2 rounded-full font-semibold no-underline whitespace-nowrap text-[15px]">Launch CadenceIQ</Link>
   )
 
   return (
     <div className="landing min-h-screen">
-      <div style={{ backgroundColor: 'var(--color-navy)', color: 'var(--color-white)' }}>
+      <div style={{ backgroundColor: 'var(--color-navy)', color: 'var(--color-white)', backgroundImage: 'radial-gradient(50% 140% at 90% -20%, rgb(var(--rgb-blue) / 0.4), transparent 60%), radial-gradient(35% 100% at 0% 130%, rgb(var(--rgb-pink) / 0.2), transparent 65%)' }}>
         <header className="max-w-[880px] mx-auto px-5 py-5 flex items-center justify-between gap-4">
           <Link to="/" aria-label="CadenceIQ home"><Logo onDark height={26} className="h-5 sm:h-[26px] w-auto" /></Link>
           {launch}

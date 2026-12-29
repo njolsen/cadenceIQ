@@ -15,7 +15,7 @@ export default function FuelTracker({ fuel }) {
   const at = share => BOTTOM - share * (BOTTOM - TOP)
   const eat = Boolean(fuel.reminder)
   return (
-    <section aria-label="Fuel" className="rounded-md px-4 py-3 flex items-center gap-4" style={shade}>
+    <section aria-label="Fuel" className="rounded-2xl px-4 py-3 flex items-center gap-4" style={shade}>
       <svg viewBox="0 0 60 110" className="h-[92px] shrink-0" role="img" aria-label={`Fuel bottle: ${fuel.byNow} g by now`}>
         <defs><clipPath id={clip}><path d={BODY} /></clipPath></defs>
         <path d="M24 4 H36 V10 H24 Z M18 11 H42 Q46 11 46 15 V20 H14 V15 Q14 11 18 11 Z" fill="rgb(var(--rgb-white) / 0.5)" />

@@ -74,7 +74,7 @@ export default function RideZones({ zones, live, target, inZone }) {
   const lt = zones.lt
   const marksOf = key => [['LT1', lt?.lt1?.[key]], ['LT2', lt?.lt2?.[key]]].filter(([, v]) => v > 0).map(([label, value]) => ({ label, value }))
   return (
-    <div className="rounded-md p-3 sm:p-4 grid gap-5 sm:grid-cols-2" style={{ backgroundColor: 'rgb(var(--rgb-white) / 0.06)' }}>
+    <div className="rounded-2xl p-3 sm:p-4 grid gap-5 sm:grid-cols-2" style={{ backgroundColor: 'rgb(var(--rgb-white) / 0.06)' }}>
       <ZoneBar title="Power zone" zones={zones.power} value={live.power3s ?? live.power} target={target} marks={marksOf('watts')} unit="W"
         seconds={inZone.power} missing="Add your FTP in Profile to see your power zones." />
       <ZoneBar title="Heart rate zone" zones={zones.hr} value={live.hr} marks={marksOf('hr')} unit="bpm"

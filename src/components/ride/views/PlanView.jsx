@@ -27,7 +27,7 @@ export default function PlanView({ ride, ftp }) {
   const diff = target != null && live.power3s != null ? Math.round(live.power3s - target) : null
   return (
     <>
-      <div className="rounded-md p-3 sm:p-4" style={shade}>
+      <div className="rounded-2xl p-3 sm:p-4" style={shade}>
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <p className="text-[13px] flex items-center gap-4" style={dim}>
             <span className="flex items-center gap-1.5"><span className="w-4 h-[3px] rounded-full" style={{ backgroundColor: 'var(--color-white)' }} />You</span>
