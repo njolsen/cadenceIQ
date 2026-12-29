@@ -10,13 +10,11 @@ export default function OverviewCard({ title, icon: Icon = null, answer, sub, pi
   const muted = 'var(--color-text-muted)'
   const link = 'var(--color-blue-text)'
   return (
-    <section aria-labelledby={id} data-testid={testId} data-tour={tour} className={`card relative overflow-hidden ${compact ? 'px-4 pt-3 pb-1 min-w-0' : 'px-5 pt-5 pb-2'} flex flex-col ${className}`}>
-      {/* The website's accent line along the top edge (CIQ-322) */}
-      {!compact && <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px]" style={{ background: 'linear-gradient(90deg, var(--color-blue), rgb(var(--rgb-blue) / 0))' }} />}
+    <section aria-labelledby={id} data-testid={testId} data-tour={tour} className={`card ${compact ? '' : 'card-accent'} ${compact ? 'px-4 pt-3 pb-1 min-w-0' : 'px-5 pt-5 pb-2'} flex flex-col ${className}`}>
       <div className="flex items-center gap-2.5">
         {!compact && Icon && (
           <span className="w-8 h-8 rounded-lg inline-flex items-center justify-center shrink-0" aria-hidden="true"
-            style={{ backgroundColor: 'rgb(var(--rgb-blue) / 0.1)', color: 'var(--color-blue-text)' }}>
+            style={{ background: 'linear-gradient(180deg, rgb(var(--rgb-blue) / 0.16), rgb(var(--rgb-blue) / 0.08))', boxShadow: 'inset 0 0 0 1px rgb(var(--rgb-blue) / 0.18)', color: 'var(--color-blue-text)' }}>
             <Icon size={16} strokeWidth={1.75} />
           </span>
         )}

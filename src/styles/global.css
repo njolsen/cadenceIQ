@@ -64,6 +64,19 @@
     .card, .glass-float { border: 1px solid CanvasText; }
   }
 
+  /* An accent line along a panel's top edge (CIQ-323): the role colour (--accent, blue by
+     default) fading out to the right. Add it to a .card. */
+  .card-accent { position: relative; overflow: hidden; }
+  .card-accent::before {
+    content: '';
+    position: absolute; inset: 0 0 auto 0; height: 3px;
+    background: linear-gradient(90deg, var(--accent, var(--color-blue)), rgb(var(--rgb-blue) / 0));
+    pointer-events: none;
+  }
+  /* A soft glow under a chart line (CIQ-323), in the line's own colour. */
+  .glow-blue { filter: drop-shadow(0 3px 5px rgb(var(--rgb-blue) / 0.3)); }
+  .glow-pink { filter: drop-shadow(0 3px 5px rgb(var(--rgb-pink) / 0.28)); }
+
   /* Today as the Overview's one bold surface (CIQ-322): navy glass with a blue and a pink glow
      inside the card only; the page behind stays flat. The today bar inside it is clear on a
      larger screen and navy when pinned to the bottom of a phone. */

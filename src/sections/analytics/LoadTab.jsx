@@ -13,7 +13,7 @@ import { tint } from '../../lib/colors'
 import { loadEstimates, estimateText, estimateHint } from '../../lib/tss'
 import CiqTooltip from './CiqTooltip'
 import EmptyChart from './EmptyChart'
-import { AXIS_STYLE, GRID_PROPS, Y_TICKS, endLabel, visiblePmc, groupByWeek, tickInterval } from './analyticsCharts'
+import { AXIS_STYLE, GRID_PROPS, Y_TICKS, endLabel, glowDot, visiblePmc, groupByWeek, tickInterval } from './analyticsCharts'
 import { pathOn, pathPoints } from '../../lib/ctlPath'
 import { loadNow } from './analyticsTiles'
 import { addDays } from '../../lib/pmc'
@@ -65,7 +65,7 @@ export default function LoadTab({ pmc, range, ctlTarget = null, rides = [] }) {
   return (
     <div className="space-y-4">
       {/* PMC chart */}
-      <div className="card p-5">
+      <div className="card card-accent p-5">
         <div className="flex items-start justify-between mb-3 flex-wrap gap-2">
           <CardHeader icon={ChartLine} title="Performance management chart" as="h3" hint={(estimates.text || ctlTarget) && (
             <>
@@ -111,8 +111,8 @@ export default function LoadTab({ pmc, range, ctlTarget = null, rides = [] }) {
               {show.tsb && hi > 0 && <ReferenceArea y1={0} y2={hi} fill="rgb(var(--rgb-good) / 0.07)" ifOverflow="hidden" />}
               {show.tsb && lo < FATIGUED && <ReferenceArea y1={lo} y2={FATIGUED} fill="rgb(var(--rgb-bad) / 0.07)" ifOverflow="hidden" />}
               <ReferenceLine y={0} stroke="rgb(var(--rgb-ink) / 0.18)" strokeDasharray="3 3" />
-              {show.ctl && <Area type="monotone" dataKey="ctl" name="CTL" stroke="var(--color-blue)" strokeWidth={2} fill="url(#ctl-fill)" dot={false} activeDot={{ r: 4, fill: 'var(--color-blue)' }} isAnimationActive={false} label={endLabel(lastIndex, `CTL ${last.ctl}`, 'var(--color-blue-text)')} />}
-              {show.atl && <Line type="monotone" dataKey="atl" name="ATL" stroke="var(--color-pink)" strokeWidth={2} dot={false} activeDot={{ r: 4, fill: 'var(--color-pink)' }} isAnimationActive={false} label={endLabel(lastIndex, `ATL ${last.atl}`, 'var(--color-pink-text)')} />}
+              {show.ctl && <Area type="monotone" dataKey="ctl" name="CTL" className="glow-blue" stroke="var(--color-blue)" strokeWidth={2} fill="url(#ctl-fill)" dot={glowDot(lastIndex, 'var(--color-blue)')} activeDot={{ r: 4, fill: 'var(--color-blue)' }} isAnimationActive={false} label={endLabel(lastIndex, `CTL ${last.ctl}`, 'var(--color-blue-text)')} />}
+              {show.atl && <Line type="monotone" dataKey="atl" name="ATL" className="glow-pink" stroke="var(--color-pink)" strokeWidth={2} dot={glowDot(lastIndex, 'var(--color-pink)')} activeDot={{ r: 4, fill: 'var(--color-pink)' }} isAnimationActive={false} label={endLabel(lastIndex, `ATL ${last.atl}`, 'var(--color-pink-text)')} />}
               {ctlTarget && show.path && <Line type="linear" dataKey="path" name="Path" stroke="var(--color-navy)" strokeWidth={1.5} dot={false} strokeDasharray="6 4" connectNulls={false} activeDot={{ r: 3, fill: 'var(--color-navy)' }} isAnimationActive={false} />}
               {show.tsb && <Line type="monotone" dataKey="tsb" name="TSB" stroke="var(--color-icon)" strokeWidth={1.5} dot={false} strokeDasharray="4 2" activeDot={{ r: 4, fill: 'var(--color-icon)' }} isAnimationActive={false} label={endLabel(lastIndex, `TSB ${last.tsb}`, 'var(--color-icon)')} />}
             </ComposedChart>
@@ -121,7 +121,7 @@ export default function LoadTab({ pmc, range, ctlTarget = null, rides = [] }) {
       </div>
 
       {/* Weekly TSS */}
-      <div className="card p-5">
+      <div className="card card-accent p-5">
         <CardHeader icon={ChartColumn} title="Weekly load (TSS)" as="h3" hint="This week is the darker bar." className="mb-3" />
         {weeklyData.length === 0 ? <EmptyChart /> : (
           <ResponsiveContainer width="100%" height={180}>

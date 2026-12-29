@@ -19,7 +19,7 @@ export default function PerformanceTab({ activities, range, weight, today }) {
       <PowerCurve activities={activities} range={range} today={today} weight={weight} />
 
       {/* Weekly volume */}
-      <div className="card p-5">
+      <div className="card card-accent p-5">
         <CardHeader icon={ChartColumn} title="Weekly volume" as="h3" className="mb-3" action={
           <div className="flex gap-1 p-0.5 rounded-lg" style={{ backgroundColor: 'rgb(var(--rgb-ink) / 0.07)' }}>
             {[{ k: 'tss', l: 'TSS' }, { k: 'hours', l: 'Hours' }].map(({ k, l }) => (
