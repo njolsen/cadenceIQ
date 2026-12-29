@@ -41,15 +41,34 @@
 }
 
 @layer components {
-  /* A flat panel: white, one hairline, no shadow (CIQ-99). */
+  /* A frosted glass panel (CIQ-320, was the flat CIQ-99 panel): translucent white, a light edge,
+     an inner highlight and a soft lift. Solid white where transparency is turned down. */
   .card {
-    @apply bg-white rounded-xl;
-    border: var(--border);
+    background: var(--glass-fill);
+    border: var(--glass-border);
+    border-radius: var(--radius-panel);
+    box-shadow: var(--glass-shadow);
+  }
+  /* A glass surface that floats over content (the top navigation), where the blur shows. */
+  .glass-float {
+    background: var(--glass-fill);
+    border: var(--glass-border);
+    box-shadow: var(--glass-shadow);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .card, .glass-float { background: var(--color-white); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  }
+  @media (forced-colors: active) {
+    .card, .glass-float { border: 1px solid CanvasText; }
   }
 
   .btn-primary {
-    @apply inline-flex items-center gap-2 px-4 py-2 rounded text-sm font-semibold transition-colors;
+    @apply inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold transition-colors;
     background-color: var(--color-blue-text);
+    background-image: linear-gradient(180deg, rgb(var(--rgb-white) / 0.16), transparent);
+    box-shadow: var(--glow-blue);
     color: var(--color-white);
   }
   .btn-primary:hover {
@@ -60,8 +79,16 @@
   }
   .btn-primary:disabled, .btn-ghost:disabled { cursor: not-allowed; }
 
+  /* The picked segment of a glass segmented control (CIQ-321): the primary button's look. */
+  .btn-primary-fill {
+    background-color: var(--color-blue-text);
+    background-image: linear-gradient(180deg, rgb(var(--rgb-white) / 0.16), transparent);
+    box-shadow: var(--glow-blue);
+    color: var(--color-white);
+  }
+
   .btn-ghost {
-    @apply inline-flex items-center gap-2 px-3 py-2 rounded text-sm font-medium transition-colors;
+    @apply inline-flex items-center gap-2 px-3 py-2 rounded-full text-sm font-medium transition-colors;
     color: var(--color-text-muted);
   }
   .btn-ghost:hover {

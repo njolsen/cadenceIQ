@@ -64,13 +64,22 @@
   --radius-lg:  6px;
   --radius-xl:  8px;
   --radius-full: 9999px;
+  --radius-panel: 18px; /* glass panels (CIQ-320) */
 
   /* Borders */
   --border: 1px solid var(--color-border);
 
   /* Shadows */
-  --shadow-sm: none; /* panels are flat (CIQ-99); overlays use --shadow-md */
+  --shadow-sm: none; /* flat things stay flat; glass panels use --glass-shadow, overlays --shadow-md */
   --shadow-md: 0 4px 16px rgb(var(--rgb-ink) / 0.08);
+
+  /* Frosted glass (CIQ-320): white at 50 to 80%, a light edge, an inner highlight, a soft lift.
+     The page behind stays the flat grey above; no coloured glows. */
+  --glass-fill: linear-gradient(145deg, rgb(var(--rgb-white) / 0.82), rgb(var(--rgb-white) / 0.5));
+  --glass-border: 1px solid rgb(var(--rgb-white) / 0.9);
+  --glass-shadow: 0 12px 34px rgb(var(--rgb-navy) / 0.10), inset 0 1px 0 rgb(var(--rgb-white)), inset 0 -1px 0 rgb(var(--rgb-navy) / 0.04);
+  --glass-blur: blur(22px) saturate(160%);
+  --glow-blue: 0 8px 20px rgb(var(--rgb-blue) / 0.40), inset 0 1px 0 rgb(var(--rgb-white) / 0.5);
 
   /* Spacing scale */
   --space-1: 4px;
