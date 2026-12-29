@@ -10,7 +10,7 @@ export default function RangeSelector({ range, onRange, maxDays = null }) {
   const anyLocked = RANGES.some(locked)
   return (
     <div className="flex items-center gap-2">
-      <div className="relative grid rounded overflow-hidden" style={{ border: 'var(--border)', gridTemplateColumns: `repeat(${RANGES.length}, minmax(0, 1fr))` }}>
+      <div className="relative grid rounded-full overflow-hidden" style={{ border: 'var(--border)', gridTemplateColumns: `repeat(${RANGES.length}, minmax(0, 1fr))` }}>
         {/* The selected range's navy block slides to the one picked (CIQ-303). */}
         <span aria-hidden="true" className="absolute inset-y-0 left-0 pointer-events-none"
           style={{ width: `${100 / RANGES.length}%`, backgroundColor: 'var(--color-navy)', transform: `translateX(${Math.max(0, RANGES.findIndex(r => r.label === range.label)) * 100}%)`, transition: 'transform var(--motion-fast) var(--ease-out)' }} />
