@@ -21,7 +21,7 @@ describe('memberName', () => {
 
 describe('eventRow', () => {
   const now = new Date('2026-12-13T12:00:00')
-  const form = { ...emptyEventForm('2026-12-14'), title: ' Hill reps ', location: 'Café' }
+  const form = { ...emptyEventForm('2026-12-14'), title: ' Hill reps ', location: 'Café', start: [26.25, -81.8] }
 
   it('builds a row in local time', () => {
     const { row } = eventRow(form, 'imperial', now)
@@ -39,6 +39,11 @@ describe('eventRow', () => {
     expect(eventRow({ ...form, url: 'http://x.test' }, 'imperial', now).error).toMatch(/https/)
     expect(eventRow({ ...form, kind: 'party' }, 'imperial', now).error).toMatch(/kind/)
     expect(eventRow({ ...form, url: 'https://bikereg.com/x' }, 'imperial', now).row.url).toBe('https://bikereg.com/x')
+  })
+  it('wants a start point, except on an event posted before there were any', () => {
+    expect(eventRow({ ...form, start: null }, 'imperial', now).error).toMatch(/where it starts/)
+    expect(eventRow({ ...form, start: null }, 'imperial', now, { needStart: false }).row).toMatchObject({ start_lat: null, start_lng: null })
+    expect(eventRow(form, 'imperial', now).row).toMatchObject({ start_lat: 26.25, start_lng: -81.8 })
   })
   it('round-trips through the form', () => {
     const { row } = eventRow(form, 'imperial', now)
@@ -75,7 +80,7 @@ it('labels kinds', () => {
 
 describe('tags, intensity and speed (CIQ-270)', () => {
   const now = new Date('2026-12-14T12:00:00')
-  const form = { ...emptyEventForm('2026-12-20'), title: 'Airport loop' }
+  const form = { ...emptyEventForm('2026-12-20'), title: 'Airport loop', start: [26.25, -81.8] }
   const row = patch => eventRow({ ...form, ...patch }, 'imperial', now)
 
   it('saves speeds in metres per second and reads them back', () => {

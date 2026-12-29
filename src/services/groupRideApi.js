@@ -96,6 +96,7 @@ export async function repeatWeekly(event, weeks) {
     group_id: event.groupId, title: event.title, kind: event.kind, starts_at: startsAt,
     location: event.location || null, details: event.details || null, url: event.url || null,
     category: event.category, speed_min: event.speedMin, speed_max: event.speedMax,
+    start_lat: event.start?.[0] ?? null, start_lng: event.start?.[1] ?? null,
   }))).select('id')
   if (error) throw fail('Couldn’t post the weekly rides', error)
   const ids = data.map(d => d.id)

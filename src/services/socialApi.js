@@ -5,7 +5,7 @@ import { supabase } from './supabase'
 // riders they follow (CIQ-317), and any posted in a group they're still a member of. Another
 // rider is first name, last initial and photo only (event_riders()). Signed-in only.
 
-const EVENT_COLUMNS = 'id, group_id, user_id, title, kind, starts_at, location, details, url, created_at, route_id, category, speed_min, speed_max, group_event_segments(segment_id, voided)'
+const EVENT_COLUMNS = 'id, group_id, user_id, title, kind, starts_at, location, details, url, created_at, route_id, category, speed_min, speed_max, start_lat, start_lng, group_event_segments(segment_id, voided)'
 
 export const socialAvailable = userId => Boolean(supabase && userId)
 
@@ -23,16 +23,25 @@ export const eventFromRow = e => ({
   id: e.id, groupId: e.group_id, userId: e.user_id, title: e.title, kind: e.kind,
   startsAt: e.starts_at, location: e.location ?? '', details: e.details ?? '', url: e.url ?? '',
   createdAt: e.created_at, category: e.category ?? null,
+  start: e.start_lat == null ? null : [e.start_lat, e.start_lng],
   speedMin: e.speed_min == null ? null : Number(e.speed_min), speedMax: e.speed_max == null ? null : Number(e.speed_max),
   routeId: e.route_id ?? null, segmentIds: (e.group_event_segments ?? []).map(s => s.segment_id),
   voidedIds: (e.group_event_segments ?? []).filter(s => s.voided).map(s => s.segment_id),
 })
 
-// Events from `since` (ISO instant) on that the rider can see, with everyone's answers.
+// The rider's own list from `since` (ISO instant) on, with everyone's answers: theirs, followed
+// riders', their groups' and any they answered (my_events()).
 // → [{ ...event, rsvps: [{ userId, status }] }]
 export async function loadEvents({ since }) {
-  const { data, error } = await supabase.from('group_events').select(EVENT_COLUMNS).gte('starts_at', since).order('starts_at').limit(200)
+  const { data, error } = await supabase.rpc('my_events', { since }).select(EVENT_COLUMNS)
   if (error) throw fail('Couldn’t load events', error)
+  return withAnswers(data.map(eventFromRow))
+}
+
+// Events starting within radiusM of [lat, lon] (CIQ-329), from anyone.
+export async function loadNearbyEvents({ center, radiusM, since }) {
+  const { data, error } = await supabase.rpc('events_near', { lat: center[0], lng: center[1], radius_m: radiusM, since }).select(EVENT_COLUMNS)
+  if (error) throw fail('Couldn’t search for events', error)
   return withAnswers(data.map(eventFromRow))
 }
 

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { todayIso } from '../../lib/dates'
 import { useProfile } from '../../context/ProfileContext'
+import StartPicker from './StartPicker'
 import { CATEGORIES, EVENT_KINDS, emptyEventForm, eventRow, eventToForm, LIMITS, speedUnit } from './events'
 
 const input = 'w-full rounded px-2.5 py-1.5 text-sm'
@@ -14,11 +15,13 @@ export default function EventForm({ event, onSave, onCancel }) {
   const [form, setForm] = useState(() => (event ? eventToForm(event, units) : emptyEventForm(todayIso())))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
+  // An event posted before start points can be edited without gaining one.
+  const needStart = !event || Boolean(event.start)
   const set = key => e => setForm(f => ({ ...f, [key]: e.target.value }))
 
   async function submit(e) {
     e.preventDefault()
-    const { row, error: problem } = eventRow(form, units)
+    const { row, error: problem } = eventRow(form, units, new Date(), { needStart })
     if (problem) { setError(problem); return }
     setBusy(true)
     setError(null)
@@ -84,6 +87,8 @@ export default function EventForm({ event, onSave, onCancel }) {
             placeholder={form.kind === 'race' ? 'https://www.bikereg.com/…' : 'https://…'} inputMode="url" />
         </label>
       </div>
+      <StartPicker value={form.start} routeId={event?.routeId} optional={!needStart}
+        onChange={start => setForm(f => ({ ...f, start }))} />
       {error && <p className="text-xs" style={{ color: 'var(--color-bad-text)' }}>{error}</p>}
       <div className="flex gap-2">
         <button className="btn-primary text-xs" disabled={busy}>{busy ? 'Saving…' : event ? 'Save event' : 'Post event'}</button>

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CalendarDays, Trophy, UserPlus } from 'lucide-react'
+import { CalendarDays, MapPinned, Trophy, UserPlus } from 'lucide-react'
 import CardHeader from '../../components/CardHeader'
 import Avatar from '../../components/Avatar'
 import FollowButton from './FollowButton'
@@ -14,7 +14,7 @@ const SHOWN = 3
 const SUGGESTED = 5 // then Show all
 
 // Beside the feed: follow requests to approve, riders to follow, what's coming up, and the way to
-// Riders and the scoreboard. upcoming: events still to come, soonest first.
+// Find events, Riders and the scoreboard. upcoming: events still to come, soonest first.
 // part, for a phone, where the feed must lead: 'top' (requests and links, above it) or 'more'
 // (suggestions and coming up, after its first day). Beside the feed on a wide screen, both.
 export default function FeedRail({ userId, follows, upcoming, onOpenEvent, onOpen, onSharing, part }) {
@@ -81,7 +81,7 @@ export default function FeedRail({ userId, follows, upcoming, onOpenEvent, onOpe
       <div className={APP_LAYOUT ? 'hidden' : more}><RideSharingCard userId={userId} onSharing={onSharing} /></div>
 
       <nav className={`card px-3 py-2 lg:px-4 lg:py-3 flex flex-wrap gap-2 ${links}`} aria-label="More in Social">
-        {[['riders', 'Riders', UserPlus], ['scoreboard', 'Scoreboard', Trophy]].map(([view, label, Icon]) => (
+        {[['events', 'Find events', MapPinned], ['riders', 'Riders', UserPlus], ['scoreboard', 'Scoreboard', Trophy]].map(([view, label, Icon]) => (
           <button key={view} type="button" className="btn-ghost text-xs inline-flex items-center gap-1.5 min-h-[36px]" onClick={() => onOpen(view)}>
             <Icon size={14} strokeWidth={1.75} aria-hidden="true" /> {label}
           </button>

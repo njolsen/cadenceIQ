@@ -35,6 +35,12 @@ const planToday = page => page.route(`${SUPABASE}/rest/v1/workouts**`, route => 
     structure: { blocks: [{ id: 1, type: 'warmup', durationMin: 10, ftpPct: 55 }, { id: 2, type: 'recovery', durationMin: 40, ftpPct: 68 }, { id: 3, type: 'cooldown', durationMin: 10, ftpPct: 50 }], totalMin: 60, tss: 45 } }] })
   : route.fallback()))
 
+// The events a rider has: their own list (my_events()) and the table the scoreboard reads.
+async function serveEvents(page, rows) {
+  await page.route(`${SUPABASE}/rest/v1/rpc/my_events**`, route => route.fulfill({ json: rows }))
+  await page.route(`${SUPABASE}/rest/v1/group_events**`, route => (route.request().method() === 'GET' ? route.fulfill({ json: rows }) : route.fallback()))
+}
+
 test.describe('signed out', () => {
   test.use({ signedIn: false })
 
@@ -498,11 +504,10 @@ test.describe('signed in', () => {
   // CIQ-269 / CIQ-270: a posted event's card in the feed and in My profile: what it is, how hard and
   // fast, the description, the route on a map and as a download.
   test('Social: an event with its details and route, in the feed and in My profile', async ({ page }) => {
-    const rows = body => route => (route.request().method() === 'GET' ? route.fulfill({ json: body }) : route.fallback())
     const starts = new Date(Date.now() + 2 * 86400e3).toISOString()
-    await page.route(`${SUPABASE}/rest/v1/group_events**`, rows([{ id: 'e1', group_id: null, user_id: ME, title: 'Airport loop', kind: 'invite', starts_at: starts,
+    await serveEvents(page, [{ id: 'e1', group_id: null, user_id: ME, title: 'Airport loop', kind: 'invite', starts_at: starts,
       location: 'Coffee shop', details: 'Easy out, hard home.', url: null, created_at: new Date().toISOString(), route_id: 'r1',
-      category: 'B', speed_min: '8.494', speed_max: '9.388', group_event_segments: [] }]))
+      category: 'B', speed_min: '8.494', speed_max: '9.388', group_event_segments: [] }])
     await page.route(`${SUPABASE}/rest/v1/rpc/event_riders`, route => route.fulfill({ json: [{ user_id: ME, first_name: 'Test', last_initial: 'R', avatar_url: null }] }))
     await page.route(`${SUPABASE}/rest/v1/group_routes**`, route => {
       const row = { id: 'r1', group_id: null, user_id: ME, name: 'Airport loop', line: '_p~iF~ps|U_ulLnnqC_mqNvxq`@', elevations: null, length_m: 30000, climb_m: null, group_segments: [] }
@@ -529,7 +534,9 @@ test.describe('signed in', () => {
   })
 
   // CIQ-270: an event is posted from the feed, for friends, with its tag, intensity and speed.
-  test('Social: post an event', async ({ page }) => {
+  test('Social: post an event', async ({ page, context }) => {
+    await context.grantPermissions(['geolocation'])
+    await context.setGeolocation({ latitude: 26.25134, longitude: -81.8064 })
     let posted = null
     await page.route(`${SUPABASE}/rest/v1/group_events**`, route => {
       if (route.request().method() !== 'POST') return route.fulfill({ json: [] })
@@ -546,9 +553,35 @@ test.describe('signed in', () => {
     await expect(page.getByText(/needs its BikeReg link/)).toBeVisible()
     await page.getByLabel('BikeReg link').fill('https://www.bikereg.com/turkey-cross')
     await page.getByRole('button', { name: 'Post event' }).click()
+    await expect(page.getByText(/Say where it starts/)).toBeVisible()
+    await page.getByRole('button', { name: 'Use my location' }).click()
+    await expect(page.getByTestId('start-state')).toContainText('Start set')
+    await page.getByRole('button', { name: 'Post event' }).click()
     await expect(page.getByRole('button', { name: 'Post event' })).toHaveCount(0)
     expect(posted).toMatchObject({ group_id: null, kind: 'race', category: 'A', speed_max: null })
     expect(posted.speed_min).toBe(6.389) // 23 km/h: the test rider is metric
+    expect(posted).toMatchObject({ start_lat: 26.25134, start_lng: -81.8064 })
+  })
+
+  // CIQ-329: events are found by where they start, from any rider.
+  test('Social: find events nearby', async ({ page, context }) => {
+    await context.grantPermissions(['geolocation'])
+    await context.setGeolocation({ latitude: 26.25, longitude: -81.8 })
+    let asked = null
+    await page.route(`${SUPABASE}/rest/v1/rpc/events_near**`, route => {
+      asked = route.request().postDataJSON()
+      return route.fulfill({ json: [{ id: 'n1', group_id: null, user_id: '33333333-3333-4333-8333-333333333333', title: 'Hour of power', kind: 'ride',
+        starts_at: new Date(Date.now() + 86400e3).toISOString(), location: 'Coffee shop', details: null, url: null, created_at: new Date().toISOString(),
+        route_id: null, category: null, speed_min: null, speed_max: null, start_lat: 26.3, start_lng: -81.8, group_event_segments: [] }] })
+    })
+    await page.goto('/social')
+    await page.getByRole('button', { name: 'Find events' }).click()
+    await expect(page.getByText('Where do you ride?')).toBeVisible()
+    await page.getByRole('button', { name: 'Use my location' }).click()
+    await expect(page.getByRole('article', { name: 'Hour of power' })).toBeVisible()
+    await expect(page.getByText('Starts 5.6 km away')).toBeVisible()
+    await expect(page.getByRole('article', { name: 'Hour of power' }).getByRole('button', { name: 'Going' })).toBeVisible()
+    expect(asked).toMatchObject({ lat: 26.25, lng: -81.8, radius_m: 40000 })
   })
 
   // CIQ-275: bike deals: the empty state, posting a deal found online, and a friend's listing
@@ -1290,7 +1323,7 @@ test.describe('signed in', () => {
     await expect(page.getByRole('tab')).toHaveText(['Feed', 'My profile'])
     const more = page.getByRole('navigation', { name: 'More in Social' })
     // CIQ-318: no groups.
-    await expect(more.getByRole('button')).toHaveText(['Riders', 'Scoreboard'])
+    await expect(more.getByRole('button')).toHaveText(['Find events', 'Riders', 'Scoreboard'])
     await more.getByRole('button', { name: 'Riders' }).click()
     await expect(page.getByRole('heading', { level: 2, name: 'Your follow link' })).toBeVisible()
     // CIQ-310: a sub-page's header is slim, with no counts.
@@ -1388,7 +1421,7 @@ test.describe('signed in', () => {
     const route = routeFromPoints(points)
     const segment = { id: 's1', user_id: ME, name: 'The wall', start_m: 400, end_m: 1600, line: route.line, grade: 4.5 }
     const serve = (table, rows) => page.route(`${SUPABASE}/rest/v1/${table}?**`, r => (r.request().method() === 'GET' ? r.fulfill({ json: rows }) : r.fallback()))
-    await serve('group_events', [{ id: 'e1', group_id: null, user_id: ME, title: 'Saturday hills', kind: 'ride', starts_at: new Date(Date.now() + 2 * 86400e3).toISOString(),
+    await serveEvents(page, [{ id: 'e1', group_id: null, user_id: ME, title: 'Saturday hills', kind: 'ride', starts_at: new Date(Date.now() + 2 * 86400e3).toISOString(),
       location: null, details: null, url: null, created_at: '2026-12-01T00:00:00Z', route_id: 'r1', group_event_segments: [{ segment_id: 's1' }] }])
     await serve('group_routes', [{ id: 'r1', group_id: null, user_id: ME, name: 'Canyon loop', line: route.line, elevations: route.elevations,
       length_m: route.lengthM, climb_m: route.climbM, created_at: '2026-12-01T00:00:00Z', group_segments: [segment] }])
@@ -1418,7 +1451,7 @@ test.describe('signed in', () => {
     await page.route(`${SUPABASE}/rest/v1/rpc/event_riders`, r => r.fulfill({ json: [
       { user_id: ME, first_name: 'Test', last_initial: 'R', avatar_url: null },
       { user_id: 'u2', first_name: 'Sam', last_initial: 'K', avatar_url: null }] }))
-    await serve('group_events', [{ id: 'e1', group_id: null, user_id: ME, title: 'Saturday hills', starts_at: new Date(Date.now() - 5 * 86400e3).toISOString(),
+    await serveEvents(page, [{ id: 'e1', group_id: null, user_id: ME, title: 'Saturday hills', starts_at: new Date(Date.now() - 5 * 86400e3).toISOString(),
       group_event_segments: [{ segment_id: 's1', voided: false }] }])
     await serve('group_ride_times', [{ event_id: 'e1', segment_id: 's1', user_id: ME, elapsed_s: '247.3' }, { event_id: 'e1', segment_id: 's1', user_id: 'u2', elapsed_s: '251.0' }])
 
@@ -1443,7 +1476,7 @@ test.describe('signed in', () => {
   test('Social: a finished group ride and its results', async ({ page }) => {
     const route = routeFromPoints(Array.from({ length: 21 }, (_, i) => ({ lat: 40 + i * 0.001, lon: -111, ele: 1500 + i * 5 })))
     const serve = (table, rows) => page.route(`${SUPABASE}/rest/v1/${table}?**`, r => (r.request().method() === 'GET' ? r.fulfill({ json: rows }) : r.fallback()))
-    await serve('group_events', [{ id: 'e1', group_id: null, user_id: ME, title: 'Saturday hills', kind: 'ride', starts_at: new Date(Date.now() - 86400e3).toISOString(),
+    await serveEvents(page, [{ id: 'e1', group_id: null, user_id: ME, title: 'Saturday hills', kind: 'ride', starts_at: new Date(Date.now() - 86400e3).toISOString(),
       location: null, details: null, url: null, created_at: '2026-12-01T00:00:00Z', route_id: 'r1', group_event_segments: [{ segment_id: 's1', voided: false }] }])
     await page.route(`${SUPABASE}/rest/v1/rpc/event_riders`, r => r.fulfill({ json: [
       { user_id: ME, first_name: 'Test', last_initial: 'R', avatar_url: null },

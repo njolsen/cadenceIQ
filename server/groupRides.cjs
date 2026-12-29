@@ -32,10 +32,17 @@ async function positionsOf(body) {
   return trackPositions(Buffer.isBuffer(buf) ? buf.toString('utf8') : '')
 }
 
-// Who may add a ride file: whoever can see the event. That's its poster and the riders they
-// approved as followers (CIQ-317), or for an event posted in a group, its members.
+const blocked = async (db, a, b) =>
+  Boolean(ok(await db.from('rider_blocks').select('user_id').eq('user_id', a).eq('blocked_id', b).maybeSingle()))
+
+// Who may add a ride file: whoever can see the event. An event with a start point is open to any
+// rider the poster hasn't blocked, and who hasn't blocked them (CIQ-330). Without one it's the
+// poster and their followers (CIQ-317), or for an event posted in a group, its members.
 async function canRide(db, userId, event) {
   if (event.user_id === userId) return true
+  if (event.start_lat != null) {
+    return !await blocked(db, userId, event.user_id) && !await blocked(db, event.user_id, userId)
+  }
   if (event.group_id) {
     return Boolean(ok(await db.from('group_members').select('user_id').eq('group_id', event.group_id).eq('user_id', userId).maybeSingle()))
   }
@@ -47,21 +54,30 @@ async function addTimes(db, userId, eventId, body, now = Date.now()) {
   const gone = () => refuse(404, 'That ride isn’t there any more.')
   if (!UUID.test(eventId)) throw gone()
   const event = ok(await db.from('group_events')
-    .select('id, user_id, group_id, kind, starts_at, group_event_segments(segment_id, group_segments(line))')
+    .select('id, user_id, group_id, kind, starts_at, start_lat, route_id, group_event_segments(segment_id, group_segments(line, start_m))')
     .eq('id', eventId).maybeSingle())
   if (!event || event.kind !== 'ride') throw gone()
   if (!await canRide(db, userId, event)) throw gone()
   const picked = event.group_event_segments ?? []
   if (!picked.length) throw refuse(400, 'This ride has no scoring segments.')
-  const { timeSegment, scoringWindow, isFinal } = await loadScore()
+  const { timeSegment, routeShare, scoringWindow, isFinal, SCORE } = await loadScore()
   if (now < scoringWindow(event.starts_at).from * 1000) throw refuse(400, 'This ride hasn’t started yet.')
   if (isFinal(event.starts_at, now)) throw refuse(409, 'The results are final: the deadline for adding rides has passed.')
 
   const points = await positionsOf(body)
   if (points.length < 2) throw refuse(400, 'There’s no GPS track in that file. Use the .fit, .gpx or .tcx file of your outdoor ride.')
   const window = scoringWindow(event.starts_at)
+  const route = event.route_id
+    ? ok(await db.from('group_routes').select('line').eq('id', event.route_id).maybeSingle())?.line
+    : null
+  if (route) {
+    const share = routeShare(points, route, window)
+    if (share < SCORE.ROUTE_SHARE) {
+      throw refuse(422, `That ride followed ${Math.round(share * 100)}% of this event’s route. It takes ${SCORE.ROUTE_SHARE * 100}% to count.`)
+    }
+  }
   const times = picked.flatMap(p => {
-    const t = timeSegment(points, p.group_segments?.line, window)
+    const t = timeSegment(points, p.group_segments?.line, window, { route, startM: p.group_segments?.start_m })
     return t ? [{ segmentId: p.segment_id, elapsedS: t.elapsedS, startedAt: new Date(t.startedAt * 1000).toISOString() }] : []
   })
   if (!times.length) throw refuse(422, 'That file doesn’t go through any scoring segment at the time of this ride.')
@@ -78,6 +94,8 @@ async function addTimes(db, userId, eventId, body, now = Date.now()) {
     event_id: eventId, segment_id: t.segmentId, group_id: event.group_id, user_id: userId,
     elapsed_s: t.elapsedS, started_at: t.startedAt,
   }))))
+  // Riding it is joining it.
+  ok(await db.from('group_event_rsvps').upsert({ event_id: eventId, user_id: userId, status: 'going' }, { onConflict: 'event_id,user_id' }))
   return { timed: times.length, of: picked.length }
 }
 

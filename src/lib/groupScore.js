@@ -11,6 +11,10 @@ export const SCORE = {
   MAX_GAP_S: 15,       // no crossing is read across a longer gap in the recording
   HEADING_M: 30,       // the stretch that gives a gate its direction
   MAX_SPEED_MS: 25,    // faster than this over a whole segment isn't a bike
+  // Following the event's route (CIQ-330)
+  ROUTE_SHARE: 0.8,    // this much of the route, in order, or the file isn't this ride
+  LOOK_M: 500,         // how far ahead in the ride the next route point is looked for
+  SAME_PASS: 0.02,     // two laps this close in how well they fit: the earlier one counts
   // The ride's window, around the event's start time
   EARLY_MIN: 15,
   LATE_H: 8,
@@ -96,17 +100,57 @@ function follows(track, start, end, check) {
   })
 }
 
-// The rider's first time through a segment inside the window.
+const trackOf = (points, flat) => (points ?? [])
+  .filter(p => Number.isFinite(p.t) && Number.isFinite(p.lat) && Number.isFinite(p.lon))
+  .map(p => { const [x, y] = flat(p.lat, p.lon); return { t: p.t, x, y } })
+
+// How many of the route's points (flat, in order) the track goes by, in order. A point not found
+// is missed; the further the ride then goes without one, the further ahead the next is looked for,
+// so a rider who cut a corner or joined late picks the route up again.
+function followed(check, track) {
+  let at = 0, hits = 0, misses = 0
+  for (const p of check) {
+    const reach = SCORE.LOOK_M + misses * SCORE.CHECK_EVERY_M * 1.5
+    let gone = 0, found = false
+    for (let i = at + 1; i < track.length && gone <= reach; i++) {
+      if (toLeg(p, track[i - 1], track[i]) <= SCORE.NEAR_M) { at = i - 1; found = true; break }
+      gone += Math.hypot(track[i].x - track[i - 1].x, track[i].y - track[i - 1].y)
+    }
+    if (found) { hits += 1; misses = 0 } else misses += 1
+  }
+  return hits
+}
+
+const flatLine = (line, flat) => decodeRoute(line).map(([lat, lon]) => flat(lat, lon))
+
+// The share (0–1) of a route the ride followed, in order, inside the window.
+export function routeShare(points, line, { from, to }) {
+  const shape = decodeRoute(line)
+  if (shape.length < 2) return 0
+  const flat = projector(shape[0])
+  const check = [flat(...shape[0]), ...checkpoints(flatLine(line, flat)).points]
+  return followed(check, trackOf(points, flat).filter(p => p.t >= from && p.t <= to)) / check.length
+}
+
+// The route's points from `startM` back to its start, nearest first.
+function before(line, flat, startM) {
+  const path = flatLine(line, flat)
+  const points = [path[0], ...checkpoints(path).points]
+  return points.slice(0, Math.floor(startM / SCORE.CHECK_EVERY_M) + 1).reverse()
+}
+
+// The rider's time through a segment inside the window.
 //   points: [{ t (Unix s), lat, lon }] in time order; line: the segment's encoded polyline
+//   on: { route (encoded polyline), startM (where the segment starts on it) }. A lapped route
+//   passes a segment more than once: the time taken is the pass whose ride up to it best matches
+//   the route up to the segment. Without `on`, the first pass.
 //   → { elapsedS (0.1 s), startedAt (Unix s) } or null
-export function timeSegment(points, line, { from, to }) {
+export function timeSegment(points, line, { from, to }, on = null) {
   const shape = decodeRoute(line)
   if (shape.length < 2) return null
   const flat = projector(shape[0])
   const seg = shape.map(([lat, lon]) => flat(lat, lon))
-  const track = (points ?? [])
-    .filter(p => Number.isFinite(p.t) && Number.isFinite(p.lat) && Number.isFinite(p.lon))
-    .map(p => { const [x, y] = flat(p.lat, p.lon); return { t: p.t, x, y } })
+  const track = trackOf(points, flat)
   // The heading at each end, from the point HEADING_M in.
   const inward = (list, dist) => list.find((_, i) => i && dist(list[0], list[i]) >= SCORE.HEADING_M) ?? list[list.length - 1]
   const flatDist = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1])
@@ -116,16 +160,27 @@ export function timeSegment(points, line, { from, to }) {
   const check = checkpoints(seg)
   const starts = crossings(track, startGate).filter(c => c.t >= from && c.t <= to)
   if (!starts.length) return null
+  const passes = []
   for (const end of crossings(track, endGate)) {
     // The latest start before this finish that rode the segment: waiting at the line doesn't count.
     for (let s = starts.length - 1; s >= 0; s--) {
       const start = starts[s]
       if (start.t >= end.t) continue
+      if (passes.length && start.t <= passes[passes.length - 1].start.t) break
       if (check.length / (end.t - start.t) > SCORE.MAX_SPEED_MS) continue
-      if (follows(track, start, end, check)) return { elapsedS: Math.round((end.t - start.t) * 10) / 10, startedAt: start.t }
+      if (follows(track, start, end, check)) { passes.push({ start, end }); break }
     }
+    if (passes.length && !on?.route) break
   }
-  return null
+  if (!passes.length) return null
+  let pick = passes[0]
+  if (on?.route && passes.length > 1) {
+    const back = before(on.route, flat, on.startM ?? 0)
+    const fits = passes.map(p => followed(back, [p.start, ...track.slice(0, p.start.i).filter(q => q.t >= from).reverse()]))
+    const best = Math.max(...fits)
+    pick = passes[fits.findIndex(f => f >= best - back.length * SCORE.SAME_PASS)]
+  }
+  return { elapsedS: Math.round((pick.end.t - pick.start.t) * 10) / 10, startedAt: pick.start.t }
 }
 
 // Places for an already sorted list: equal entries share one and the next is skipped.

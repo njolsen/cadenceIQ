@@ -7,6 +7,7 @@ import RidePage from './RidePage'
 import ProfileTab from './ProfileTab'
 import ScoreboardTab from './ScoreboardTab'
 import RidersTab from './RidersTab'
+import NearbyTab from './NearbyTab'
 import SocialEmpty from './SocialEmpty'
 import { ArrowLeft, ChevronRight, Settings2, Users } from 'lucide-react'
 import useFollows from './useFollows'
@@ -30,13 +31,14 @@ import { KINDS, OPEN_SOCIAL_CREATE } from './socialCreate'
 // follow, and only first name, last initial, photo and what they chose to show (CIQ-125). Deals
 // (CIQ-275) can also go to every signed-in rider. No health data unless they turn heart rate on.
 const TABS = ['Feed', 'My profile']
-const VIEWS = { riders: 'Riders', scoreboard: 'Scoreboard' }
+const VIEWS = { events: 'Events', riders: 'Riders', scoreboard: 'Scoreboard' }
 // The app (CIQ-308): every page is a tab, and posting is in the top bar's + menu.
-const APP_TABS = ['Feed', 'Riders', 'Scoreboard', 'Profile']
+const APP_TABS = ['Feed', 'Events', 'Riders', 'Scoreboard', 'Profile']
 // The header's line (CIQ-260): what's on screen, in one sentence.
 const HINTS = {
   Feed: 'Rides, events and deals from you and the riders you follow.',
   'My profile': 'Your points, followers, posts, races and best rides.',
+  Events: 'Rides and races starting near you, from any rider.',
   Riders: 'Who you follow, who follows you, and riders to add.',
   Scoreboard: 'Points from scored group rides, for riders who turned it on.',
 }
@@ -130,6 +132,7 @@ export default function SocialSection() {
             ))}
           </div>
           {!socialAvailable(userId) ? (tab === 'Profile' ? <ProfileTab userId={userId} /> : <SignedOut />)
+            : tab === 'Events' ? <NearbyTab userId={userId} />
             : tab === 'Riders' ? <RidersTab userId={userId} follows={follows} inviteCode={followCode} onInviteDone={() => setFollowCode(null)} />
             : tab === 'Scoreboard' ? <ScoreboardTab userId={userId} />
             : tab === 'Profile' ? (sharing
@@ -182,6 +185,7 @@ export default function SocialSection() {
         )}
 
         {!socialAvailable(userId) ? (shown === 'My profile' ? <ProfileTab userId={userId} /> : <SignedOut />)
+          : view === 'Events' ? <NearbyTab userId={userId} />
           : view === 'Riders' ? <RidersTab userId={userId} follows={follows} inviteCode={followCode} onInviteDone={() => setFollowCode(null)} />
           : view === 'Scoreboard' ? <ScoreboardTab userId={userId} />
           : tab === 'My profile' ? <ProfileTab userId={userId} follows={follows} events={events} social onOpen={open} onPost={k => { setKind(k); setTab('Feed') }} />
