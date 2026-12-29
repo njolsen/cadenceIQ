@@ -180,10 +180,13 @@ export default function TopNav() {
   }
 
   return (
+    // The website (CIQ-321): a floating glass pill on the page grey, as wide as the page below it.
+    // The app keeps its navy bar (CIQ-326 brings the look to it).
     <header
-      className={`h-14 ${APP_LAYOUT ? 'app-top px-4' : 'px-3 sm:px-6'} gap-2 flex items-center justify-between shrink-0`}
-      style={{ backgroundColor: 'var(--color-navy)', borderBottom: '0.5px solid rgb(var(--rgb-white) / 0.08)' }}
+      className={APP_LAYOUT ? 'h-14 app-top px-4 gap-2 flex items-center justify-between shrink-0' : 'relative z-30 px-3 sm:px-6 pt-3 sm:pt-4 pb-1 shrink-0'}
+      style={APP_LAYOUT ? { backgroundColor: 'var(--color-navy)', borderBottom: '0.5px solid rgb(var(--rgb-white) / 0.08)' } : undefined}
     >
+      <div className={APP_LAYOUT ? 'contents' : 'glass-float rounded-full h-14 sm:max-w-[69rem] w-full mx-auto flex items-center justify-between gap-2 pl-4 sm:pl-5 pr-2'}>
       {/* The app (CIQ-306): the page's name here, the pages in the bottom tab bar */}
       {APP_LAYOUT ? (
         <>
@@ -209,21 +212,22 @@ export default function TopNav() {
       <Link to={HOME_PATH} aria-label={HOME_LABEL} title="Your Overview" onClick={goHome}
         className="shrink-0 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
         style={{ outlineColor: 'var(--color-blue)' }}>
-        <Logo onDark markOnly height={28} className="sm:hidden" />
-        <Logo onDark height={24} className="hidden sm:block" />
+        <Logo markOnly height={28} className="sm:hidden" />
+        <Logo height={24} className="hidden sm:block" />
       </Link>
 
       {/* Primary nav */}
-      <nav className="flex items-stretch self-stretch gap-1 sm:gap-4">
+      <nav className="flex-1 flex items-center justify-center gap-1">
         {NAV_ITEMS.map(({ to, label }) => (
           <NavLink
             key={to}
             to={to}
             aria-label={to === '/social' ? waiting.label(label) : undefined}
-            className="px-2 sm:px-1 flex items-center text-sm font-medium whitespace-nowrap transition-colors"
+            className="px-3 sm:px-5 py-2 flex items-center rounded-full text-sm font-medium whitespace-nowrap transition-colors"
             style={({ isActive }) => ({
-              color: isActive ? 'var(--color-white)' : 'rgb(var(--rgb-white) / 0.62)',
-              boxShadow: isActive ? 'inset 0 -2px 0 var(--color-pink)' : 'none',
+              color: isActive ? 'var(--color-white)' : 'var(--color-icon)',
+              backgroundColor: isActive ? 'var(--color-navy)' : 'transparent',
+              boxShadow: isActive ? '0 6px 16px rgb(var(--rgb-navy) / 0.28)' : 'none',
             })}
           >
             {label}
@@ -240,11 +244,13 @@ export default function TopNav() {
           onClick={() => setDropOpen(o => !o)}
           aria-label="Your menu" aria-expanded={dropOpen}
           className="rounded-full transition-all"
-          style={{ outline: dropOpen ? '2px solid rgb(var(--rgb-white) / 0.50)' : '2px solid rgb(var(--rgb-white) / 0.22)', outlineOffset: 2 }}
+          style={APP_LAYOUT
+            ? { outline: dropOpen ? '2px solid rgb(var(--rgb-white) / 0.50)' : '2px solid rgb(var(--rgb-white) / 0.22)', outlineOffset: 2 }
+            : { outline: dropOpen ? '2px solid var(--color-blue)' : '2px solid transparent', outlineOffset: 2 }}
         >
           <Avatar
             firstName={profile.firstName} lastName={profile.lastName} avatarUrl={profile.avatarUrl}
-            size={32} bgColor="rgb(var(--rgb-white) / 0.18)"
+            size={36} bgColor={APP_LAYOUT ? 'rgb(var(--rgb-white) / 0.18)' : 'var(--color-navy)'}
           />
         </button>
 
@@ -303,6 +309,8 @@ export default function TopNav() {
         )}
       </div>
 
+      </div>
+      {/* Outside the glass bar: its backdrop blur would pin these full-screen overlays to the bar */}
       {panel === 'profile'  && <ProfileModal  onClose={() => setPanel(null)} />}
       {panel === 'settings' && <SettingsModal section={section} onClose={() => setPanel(null)} />}
     </header>
