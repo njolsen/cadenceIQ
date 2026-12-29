@@ -24,7 +24,7 @@ export default function PowerCurve({ activities, range, today, weight }) {
   const curve = powerCurve(activities, { days: range.days, today, weight })
   const n = curveRideCount(activities, { days: range.days, today })
   return (
-    <div className="card p-5">
+    <div className="card card-accent p-5">
       <CardHeader icon={Zap} title="Power curve" as="h3" className="mb-3"
         hint={curve && `Best of ${n} ${n === 1 ? 'ride' : 'rides'}, last ${range.long}`} />
       {!curve ? (
@@ -54,7 +54,7 @@ export default function PowerCurve({ activities, range, today, weight }) {
               <XAxis dataKey="label" tick={AXIS_STYLE} tickLine={false} axisLine={false} />
               <YAxis tick={AXIS_STYLE} tickLine={false} axisLine={false} domain={[0, 'auto']} tickCount={Y_TICKS + 1} />
               <Tooltip content={CurveTip} />
-              <Area type="monotone" dataKey="watts" name="Best power" stroke="var(--color-blue)" strokeWidth={2} fill="url(#curve-fill)" dot={{ r: 3, fill: 'var(--color-blue)' }} connectNulls isAnimationActive={false}
+              <Area type="monotone" dataKey="watts" name="Best power" className="glow-blue" stroke="var(--color-blue)" strokeWidth={2} fill="url(#curve-fill)" dot={{ r: 3, fill: 'var(--color-blue)' }} connectNulls isAnimationActive={false}
                 label={({ x, y, value, index }) => (x != null && value != null && LABELLED.includes(curve[index]?.secs)
                   ? <text x={x} y={y} dy={-9} textAnchor="middle" fontSize={12} fontWeight={600} fill="var(--color-blue-text)" className="data-value">{value} W</text> : null)} />
             </AreaChart>

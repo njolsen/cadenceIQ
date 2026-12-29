@@ -129,7 +129,7 @@ export default function MonthView({ todayDate, months, dividerRefs, todayRowRef,
                             onClick={() => copiedItem ? onPasteToDay(dateStr) : onDaySelect(dateStr)}
                             className="relative flex flex-col text-left transition-colors group min-w-0 px-1 sm:px-2.5 pt-2.5 pb-12 sm:pb-8 min-h-[130px] sm:min-h-[140px]"
                             style={{
-                              backgroundColor: copiedItem ? 'rgb(var(--rgb-blue) / 0.05)' : isToday ? 'rgb(var(--rgb-pink) / 0.04)' : isSecondaryMonth ? 'rgb(var(--rgb-ink) / 0.025)' : 'var(--color-white)',
+                              backgroundColor: copiedItem ? 'rgb(var(--rgb-blue) / 0.05)' : isToday ? 'rgb(var(--rgb-pink) / 0.04)' : isSecondaryMonth ? 'rgb(var(--rgb-ink) / 0.025)' : 'rgb(var(--rgb-white) / 0.5)',
                               borderRight: '1px solid rgb(var(--rgb-ink) / 0.20)',
                               borderTop: timeOffNotes[dateStr]?.status ? '2px solid rgb(var(--rgb-bad) / 0.4)' : undefined,
                               cursor: copiedItem ? 'copy' : 'pointer',

@@ -16,7 +16,7 @@ export default function GarageSection({ icon: Icon, title, count, hint, action, 
 // The small "+ Add …" button the section headers share (CIQ-268: the action colour).
 export function AddButton({ children, onClick }) {
   return (
-    <button onClick={onClick} className="text-[11px] font-semibold px-3 py-1.5 rounded-lg transition-colors"
+    <button onClick={onClick} className="text-[11px] font-semibold px-3.5 py-1.5 rounded-full transition-colors"
       style={{ backgroundColor: 'rgb(var(--rgb-blue) / 0.12)', color: 'var(--color-blue-text)' }}>{children}</button>
   )
 }
