@@ -26,9 +26,9 @@ export default {
         DEFAULT: '4px',
         md: '4px',
         lg: '4px',
-        xl: '6px',
-        '2xl': '6px',
-        '3xl': '8px',
+        xl: '14px',
+        '2xl': '18px',
+        '3xl': '22px',
         full: '9999px',
       },
       borderWidth: {

@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Trophy } from 'lucide-react'
+import { Flag, Trophy } from 'lucide-react'
+import CardHeader from '../../components/CardHeader'
 import { resultText, resultTone, splitRaces } from '../../lib/raceResults'
 import RaceResultForm from './RaceResultForm'
 
@@ -16,7 +17,7 @@ export default function ProfileRaces({ races, status, today, onRetry, onSaveResu
 
   return (
     <section className="card p-0 overflow-hidden">
-      <p className="section-title px-5 py-3">Races and results</p>
+      <CardHeader icon={Flag} title="Races and results" count={status === 'ready' && races.length > 0 ? races.length : undefined} className="px-5 py-3" />
 
       {status === 'loading' && <Note>Loading races…</Note>}
       {status === 'error' && (

@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { Users } from 'lucide-react'
+import CardHeader from '../../components/CardHeader'
 import { removeFollower } from '../../services/followsApi'
 import RiderRow from './RiderRow'
 import FollowButton from './FollowButton'
@@ -28,6 +30,7 @@ export default function FollowLists({ userId, follows, block }) {
 
   return (
     <section className="card p-0 overflow-hidden" aria-label="Followers and following">
+      <CardHeader icon={Users} title="Following and followers" rule className="px-5 py-3" />
       <div className="grid grid-cols-2">
         {lists.map(l => (
           <button key={l.key} type="button" aria-pressed={tab === l.key} onClick={() => setTab(l.key)} className="px-5 py-3 text-left"

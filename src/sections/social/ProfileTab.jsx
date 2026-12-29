@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Lock } from 'lucide-react'
+import { Lock, Pencil } from 'lucide-react'
 import Avatar from '../../components/Avatar'
 import RaceCategoryBadges from '../../components/RaceCategoryBadges'
 import { OPEN_PROFILE } from '../../components/layout/ProfileModal'
@@ -19,7 +19,7 @@ import RideRecords from './RideRecords'
 // and results, and their best rides. Seen only by them: groups see first name, last initial and
 // photo, nothing else (followers also get what they share). social: false without an account, so there's nothing posted to show. onOpen: only the
 // iPhone app passes it, for its page links (CIQ-310: the website has them once, in the feed's rail).
-export default function ProfileTab({ userId, follows, events, social, onOpen }) {
+export default function ProfileTab({ userId, follows, events, social, onOpen, onPost }) {
   const { profile } = useProfile()
   const [races, setRaces] = useState({ list: [], status: 'loading' })
   const [rides, setRides] = useState({ list: [], status: 'loading' })
@@ -67,13 +67,15 @@ export default function ProfileTab({ userId, follows, events, social, onOpen }) 
             {profile.location && <p className="text-sm" style={{ color: 'var(--color-text-muted)' }}>{profile.location}</p>}
             <RaceCategoryBadges categories={profile.raceCategories} className="mt-2" />
           </div>
-          <button className="btn-ghost text-xs shrink-0" onClick={() => window.dispatchEvent(new Event(OPEN_PROFILE))}>Edit profile</button>
+          <button className="btn-ghost border-thin text-xs shrink-0 inline-flex items-center gap-1.5 min-h-[36px]" onClick={() => window.dispatchEvent(new Event(OPEN_PROFILE))}>
+            <Pencil size={14} strokeWidth={1.75} aria-hidden="true" /> Edit profile
+          </button>
         </div>
         <div className="grid grid-cols-3 mt-4 pt-3" style={{ borderTop: 'var(--border)' }}>
           {stats.map(s => (
             <div key={s.label}>
-              <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>{s.label}</p>
-              <p className="data-value text-base font-semibold">{s.value}</p>
+              <p className="label">{s.label}</p>
+              <p className="readout-value">{s.value}</p>
             </div>
           ))}
         </div>
@@ -97,7 +99,7 @@ export default function ProfileTab({ userId, follows, events, social, onOpen }) 
         </div>
       )}
 
-      {social && <ProfilePosts userId={userId} events={events} />}
+      {social && <ProfilePosts userId={userId} events={events} onPost={onPost} />}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
         <ProfileRaces races={races.list} status={races.status} today={todayIso()} onRetry={retryRaces} onSaveResult={saveResult} />
