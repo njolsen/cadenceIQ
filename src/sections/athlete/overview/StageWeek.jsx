@@ -12,7 +12,7 @@ import { APP_LAYOUT } from '../../../lib/native'
 // today's ring opens the morning check-in (CIQ-240); onBuildPlan: the empty state's one step
 // when there's no plan (CIQ-242).
 const PLANNED_OPACITY = 0.38
-const H = 120, PHONE_H = 90, EDGE = 14, FLOOR = 6, TOP = 8
+const H = 170, PHONE_H = 90, EDGE = 14, FLOOR = 6, TOP = 8
 // The iPhone app (CIQ-308): the stage is the Overview's hero, so its profile is taller.
 const APP_H = 150
 
@@ -25,7 +25,7 @@ export default function StageWeek({ stage, rings = null, details = [], onOpenCal
   const heightOf = (d, h) => (d.load > 0 ? Math.max(FLOOR, (d.load / max) * (h - TOP)) : FLOOR / 2)
   const label = stage.days.map(d => `${d.dow}${d.today ? ' (today)' : ''}: ${d.session ?? 'nothing'}${d.done ? ', done' : d.planned ? ', planned' : ''}${d.key ? ', key' : ''}`).join('; ')
   return (
-    <section data-testid="stage-week" data-tour="week" className={`card ${APP_LAYOUT ? 'p-3' : 'p-4 sm:px-6'} flex flex-col gap-3`}>
+    <section data-testid="stage-week" data-tour="week" className={`card ${APP_LAYOUT ? 'p-3' : 'p-4 sm:px-7 sm:py-6'} flex flex-col gap-3`}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
         <div className="flex flex-wrap items-baseline gap-x-3">
           <h3 className="text-[18px] font-bold" style={{ color: 'var(--color-text)' }}>{APP_LAYOUT ? 'This week' : "This week's stage"}</h3>
@@ -138,7 +138,8 @@ function DayColumn({ d, ring, prev, next, heightOf, onCheckIn }) {
             : <div className="pt-0.5"><Ring ring={ring} size={30} /></div>)}
         </div>
       ) : (
-      <div className="flex flex-col items-center gap-0.5 pt-2 text-center">
+      <div className={`flex flex-col items-center gap-0.5 pt-2 text-center ${d.today ? 'rounded-xl' : ''}`}
+        style={d.today ? { boxShadow: '0 0 0 1.5px var(--color-pink)', backgroundColor: 'rgb(var(--rgb-pink) / 0.05)', margin: '6px 2px 0', paddingBottom: 6 } : { margin: '6px 2px 0', paddingBottom: 6 }}>
         <span className="text-[13px] sm:text-[14px] font-bold" style={{ color: d.today ? 'var(--color-pink-text)' : 'var(--color-text)' }}>
           <span className="sm:hidden">{d.dow[0]}</span><span className="hidden sm:inline">{d.dow}{d.today ? ' · today' : ''}{d.key ? ' · Key' : ''}</span>
         </span>
