@@ -7,7 +7,7 @@ export default function Tile({ label, value, unit, big = false, accent, note = n
   // A tabular figure is about half as wide as it is tall.
   const wide = Math.round(170 / Math.max(text.length, 2.4))
   return (
-    <div className="rounded-md px-3 py-2.5 flex flex-col text-center" style={shade}>
+    <div className="rounded-2xl px-3 py-2.5 flex flex-col text-center" style={{ ...shade, boxShadow: 'inset 0 0 0 1px rgb(var(--rgb-white) / 0.07), inset 0 1px 0 rgb(var(--rgb-white) / 0.1)' }}>
       <span className="text-[14px] text-left" style={dim}>{label}</span>
       <span className={`relative grow shrink-0 ${big ? 'basis-[104px] sm:basis-[140px]' : 'basis-[64px] sm:basis-[76px]'}`} style={{ containerType: 'size' }}>
         <span className="absolute inset-0 flex items-center justify-center data-value font-semibold leading-none whitespace-nowrap"

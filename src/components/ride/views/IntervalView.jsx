@@ -31,7 +31,7 @@ export default function IntervalView({ ride, ftp }) {
       : effort ? 'Effort' : 'Easy'
   return (
     <div className="grid gap-3 sm:gap-4 md:grid-cols-[1.2fr_1fr] items-stretch">
-      <div className="rounded-md p-4 flex flex-col items-center gap-4" style={shade}>
+      <div className="rounded-2xl p-4 flex flex-col items-center gap-4" style={shade}>
         {set && (
           <div className="w-full flex flex-col items-center gap-2">
             <p className="data-value font-semibold text-[24px] leading-none" style={{ color: 'var(--color-white)' }}>{title}</p>
@@ -79,7 +79,7 @@ export default function IntervalView({ ride, ftp }) {
           </div>
         </div>
         {open && (
-          <div className="rounded-md p-3 text-[13px]" style={shade}>
+          <div className="rounded-2xl p-3 text-[13px]" style={shade}>
             {laps.length ? (
               <table className="w-full data-value" aria-label="Laps">
                 <tbody>

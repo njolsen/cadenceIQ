@@ -37,7 +37,7 @@ export default function DashboardView({ ride, ftp, zones }) {
       </div>
       <RideZones zones={zones} live={live} target={target} inZone={ride.inZone} />
       {!open && (
-        <div className="rounded-md p-3" style={shade}>
+        <div className="rounded-2xl p-3" style={shade}>
           <RideProfile steps={steps} length={length} t={t} />
           <div className="flex justify-between text-[12px] mt-1 data-value" style={dim}>
             <span>{clock(t)}</span><span>{clock(length)}</span>

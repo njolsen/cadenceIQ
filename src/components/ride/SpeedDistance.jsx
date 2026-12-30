@@ -14,7 +14,7 @@ export default function SpeedDistance({ ride }) {
   return (
     <dl className="grid grid-cols-3 gap-2 sm:gap-3">
       {items.map(([label, value, unit]) => (
-        <div key={label} className="rounded-md px-2 sm:px-3 py-2 text-center" style={shade}>
+        <div key={label} className="rounded-2xl px-2 sm:px-3 py-2 text-center" style={shade}>
           <dt className="text-[13px]" style={dim}>{label}</dt>
           <dd className="data-value font-semibold leading-none mt-1 text-[28px] sm:text-[40px]" style={{ color: 'var(--color-white)' }}>
             {value}<span className="text-[13px] font-normal ml-1" style={dim}>{unit}</span>

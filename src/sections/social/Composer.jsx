@@ -34,7 +34,7 @@ export default function Composer({ onEvent, onDeal, kind: picked, onKind, bar = 
       {/* Three even buttons on a phone, 44 px tall; a plain row from sm up */}
       <div className="grid grid-cols-3 gap-2 flex-1 sm:flex sm:flex-wrap sm:gap-x-2 sm:gap-y-1">
         {KINDS.map(k => (
-          <button key={k.key} type="button" className="btn-ghost text-[13px] sm:text-xs inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[36px] border-thin sm:border-0 px-1" onClick={() => setOpen(k.key)}>
+          <button key={k.key} type="button" className="btn-ghost text-[13px] sm:text-xs inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[36px] border-thin px-3" onClick={() => setOpen(k.key)}>
             <k.Icon size={14} strokeWidth={1.75} aria-hidden="true" className="shrink-0" /> {k.label}
           </button>
         ))}

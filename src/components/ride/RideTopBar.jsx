@@ -11,7 +11,7 @@ export default function RideTopBar({ name, view, open, onView, onMenu, onEnd }) 
       <span className="sm:hidden"><Logo onDark markOnly height={24} /></span>
       <span className="hidden sm:block"><Logo onDark height={24} /></span>
       <p className="flex-1 min-w-0 text-[13px] font-medium truncate" style={dim}>{name}</p>
-      <div className="order-last md:order-none basis-full md:basis-auto flex rounded-md overflow-hidden" role="group" aria-label="View"
+      <div className="order-last md:order-none basis-full md:basis-auto flex rounded-full overflow-hidden" role="group" aria-label="View"
         style={{ border: '1px solid rgb(var(--rgb-white) / 0.14)' }}>
         {VIEWS.map(({ key, label, freeLabel, Icon }) => (
           <button key={key} onClick={() => onView(key)} aria-pressed={view === key}
