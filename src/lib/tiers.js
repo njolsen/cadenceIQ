@@ -137,7 +137,7 @@ export const FEATURES = [
   { key: 'timeOff', name: 'Time off: sick or injured, the plan works around it', tier: 'free', stories: ['CIQ-181', 'CIQ-182'] },
   { key: 'garage', name: 'My Garage: bikes, parts, wear and fits', blurb: 'Every bike in your garage, with its parts, wear and fits.', tier: 'free', limit: { free: 2, base: null, peak: null }, per: 'bikes', stories: ['CIQ-11', 'CIQ-54'] },
   { key: 'partsDigest', name: 'A weekly email of parts to replace', tier: 'free', stories: ['CIQ-91'] },
-  { key: 'social', name: 'Social: groups, events and the group feed', tier: 'free', stories: ['CIQ-55', 'CIQ-194'] },
+  { key: 'social', name: 'Social: following, events and the feed', tier: 'free', stories: ['CIQ-55', 'CIQ-317'] },
   { key: 'coachChat', name: 'Ask the AI coach', blurb: 'Ask the coach about your training, from your own numbers.', tier: 'free', ai: true, limit: { free: 3, base: 100, peak: 150 }, per: 'questions a month', stories: ['CIQ-72'] },
   // Base: your coach every morning.
   { key: 'weeklyReview', name: 'A written review of every week', blurb: 'Every finished week, the coach writes what went well, what to watch and what next week needs.', tier: 'base', ai: true, stories: ['CIQ-74', 'CIQ-154'] },

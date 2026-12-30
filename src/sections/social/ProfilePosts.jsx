@@ -10,7 +10,7 @@ const muted = { color: 'var(--color-text-muted)' }
 
 // What the rider has posted (CIQ-294): their events, upcoming or from the last 90 days, and every
 // deal and listing of theirs, ended and removed ones too. Posting happens in the feed.
-export default function ProfilePosts({ userId, groups, events, onPost }) {
+export default function ProfilePosts({ userId, events, onPost }) {
   const deals = useDeals(userId)
   const [editing, setEditing] = useState(null)
   const [now] = useState(() => Date.now())
@@ -21,7 +21,7 @@ export default function ProfilePosts({ userId, groups, events, onPost }) {
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
       <Section title="Your events" icon={CalendarDays} load={events} count={myEvents.length}
         empty="No events yet." post={{ kind: 'event', label: 'Post an event' }} onPost={onPost}>
-        {myEvents.map(e => <FeedEvent key={e.id} event={e} events={events} userId={userId} groups={groups} now={now} />)}
+        {myEvents.map(e => <FeedEvent key={e.id} event={e} events={events} userId={userId} now={now} />)}
       </Section>
       <Section title="Your deals" icon={Tag} load={deals} count={myDeals.length}
         empty="No deals yet." post={{ kind: 'link', label: 'Share a deal' }} onPost={onPost}>

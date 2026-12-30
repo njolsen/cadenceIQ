@@ -118,7 +118,7 @@ export default function TopNav() {
   const { profile } = useProfile()
   const { user, signOut } = useAuth()
   const navigate = useNavigate()
-  // Friend requests (CIQ-315) and questions on the rider's deals (CIQ-295), counted on Social.
+  // Follow requests (CIQ-317) and questions on the rider's deals (CIQ-295), counted on Social.
   // In the app the bottom tab bar counts them (CIQ-306), so this one doesn't load.
   const waiting = useSocialWaiting(APP_LAYOUT ? null : user?.id ?? null)
   const { pathname } = useLocation()

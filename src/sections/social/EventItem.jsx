@@ -5,19 +5,19 @@ import EventRoute from './EventRoute'
 import EventTags from './EventTags'
 import RsvpButtons from './RsvpButtons'
 import GroupRide from './ride-plan/GroupRide'
-import { BIKEREG, eventWhen, rsvpSummary } from './groups'
+import { BIKEREG, eventWhen, rsvpSummary } from './events'
 
 // One event: what, how hard, when, where, who's going, my answer, its route, and Edit / Delete
-// when allowed. roster: the group's members, or for an event outside a group who's on it.
-export default function EventItem({ event, roster, userId, isOwner, past, startOpen, canEdit, canDelete, onEdit, onDelete, onChanged }) {
+// when allowed. riders: who's on the events (names).
+export default function EventItem({ event, riders, userId, past, startOpen, canEdit, canDelete, onEdit, onDelete, onChanged }) {
   const { units } = useProfile().profile
   const [showRide, setShowRide] = useState(Boolean(startOpen))
   const [now] = useState(() => Date.now())
   // Any event can have a route; whoever posted it sets it. A group ride's can score (CIQ-251).
   const canPlan = event.userId === userId
   const hasRide = Boolean(event.routeId) || canPlan
-  const scores = event.kind === 'ride' && Boolean(event.groupId)
-  const { going, maybe, mine } = rsvpSummary(event, roster, userId)
+  const scores = event.kind === 'ride'
+  const { going, maybe, mine } = rsvpSummary(event, riders, userId)
 
   return (
     <li className="px-5 py-3 space-y-1.5" style={{ borderTop: 'var(--border)' }}>
@@ -60,7 +60,7 @@ export default function EventItem({ event, roster, userId, isOwner, past, startO
         </button>
       )}
       {hasRide && showRide && (
-        <GroupRide event={event} roster={roster} userId={userId} canPlan={canPlan} organiser={canPlan || isOwner} onChanged={onChanged} />
+        <GroupRide event={event} riders={riders} userId={userId} canPlan={canPlan} onChanged={onChanged} />
       )}
       {(canEdit || canDelete) && (
         <div className="flex gap-3 text-xs">

@@ -54,11 +54,11 @@ begin
 
   perform set_config('request.jwt.claims', json_build_object('sub', f, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  perform public.request_friend(invite => code);
+  perform public.follow_rider(invite => code);
   reset role;
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  perform public.accept_friend(f);
+  perform public.accept_follow(f);
   reset role;
 
   perform set_config('request.jwt.claims', json_build_object('sub', f, 'role', 'authenticated')::text, true);

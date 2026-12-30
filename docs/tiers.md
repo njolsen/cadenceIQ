@@ -31,7 +31,7 @@ done (CIQ-165) and added to both.
 | Time off: sick or injured, the plan works around it | Yes | Yes | Yes |
 | My Garage: bikes, parts, wear and fits · bikes | 2 | Unlimited | Unlimited |
 | A weekly email of parts to replace | Yes | Yes | Yes |
-| Social: groups, events and the group feed | Yes | Yes | Yes |
+| Social: following, events and the feed | Yes | Yes | Yes |
 | Ask the AI coach · questions a month | 3 | 100 | 150 |
 | A written review of every week | — | Yes | Yes |
 | AI reads any plan file, or builds your plan · plans a season | — | 2 | Unlimited |
@@ -58,7 +58,7 @@ until the owner says yes.
 | Feature | Proposed | Why |
 |---|---|---|
 | Ride analysis: step by step, the power curve, routes and the ride page | Free | A rider's own numbers |
-| Social: ride feed, friends, group rides, scoring and the scoreboard | Free | Only worth something if everyone in a group can use it |
+| Social: ride feed, following, group rides, scoring and the scoreboard | Free | Only worth something if everyone riding together can use it |
 | The Overview's week cards, morning check-in and recovery rings | Free | The daily screen |
 | PT and mobility, dragging and clearing on the calendar, plan settings at upload | Free | Part of the calendar and plan upload already in Free |
 | My Lab: keeping lab tests and reading reports | Free | No AI, small files |

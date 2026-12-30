@@ -152,7 +152,7 @@ test.describe('the iPhone app', () => {
   test('Social: pages are tabs and posting is in the + menu', async ({ page }) => {
     await page.goto('/social')
     const tabs = page.getByRole('tablist', { name: 'Social' })
-    for (const t of ['Feed', 'Groups', 'Friends', 'Scoreboard', 'Profile']) await expect(tabs.getByRole('tab', { name: new RegExp(`^${t}`) })).toBeVisible()
+    for (const t of ['Feed', 'Events', 'Riders', 'Scoreboard', 'Profile']) await expect(tabs.getByRole('tab', { name: new RegExp(`^${t}`) })).toBeVisible()
     await expect(page.getByTestId('social-chips')).toBeVisible()
     await expect(page.getByTestId('social-hint')).toHaveCount(0)
     // No row of post buttons on the feed: they're in Create.

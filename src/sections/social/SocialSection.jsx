@@ -2,21 +2,19 @@ import { useEffect, useEffectEvent, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { socialAvailable } from '../../services/socialApi'
-import GroupsTab from './GroupsTab'
 import FeedTab from './FeedTab'
 import RidePage from './RidePage'
 import ProfileTab from './ProfileTab'
 import ScoreboardTab from './ScoreboardTab'
-import FriendsTab from './FriendsTab'
+import RidersTab from './RidersTab'
+import NearbyTab from './NearbyTab'
 import SocialEmpty from './SocialEmpty'
 import { ArrowLeft, ChevronRight, Settings2, Users } from 'lucide-react'
-import useFriends from './useFriends'
-import useGroups from './useGroups'
-import GroupInvites from './GroupInvites'
-import { joinCodeFromSearch, eventsSince } from './groups'
+import useFollows from './useFollows'
+import { eventsSince } from './events'
 import useEvents from './useEvents'
-import { friendCodeFromSearch, invitesLabel, requestsLabel, splitFriends } from './friends'
-import useFriendRequests from '../../hooks/useFriendRequests'
+import { followCodeFromSearch, requestsLabel, splitFollows } from './follows'
+import useFollowRequests from '../../hooks/useFollowRequests'
 import PageHero from '../../components/PageHero'
 import CountBadge from '../../components/CountBadge'
 import useQuestionsWaiting from '../../hooks/useQuestionsWaiting'
@@ -27,22 +25,22 @@ import RideSharing from './RideSharing'
 import { KINDS, OPEN_SOCIAL_CREATE } from './socialCreate'
 
 // Social (CIQ-55). The feed is home (CIQ-294): rides (CIQ-125), events and deals are posted and
-// read there, and My profile holds the rider's own. Friends (CIQ-253), groups and the group-ride
-// scoreboard (CIQ-249) open from the feed. Riders see each other only as friends or inside a group,
-// and only first name, last initial, photo, events, answers, races they chose to share and the
-// rides they chose to share, with what they chose to show (CIQ-125). Deals (CIQ-275) can also go
-// to every signed-in rider. No health data unless they turn heart rate on.
+// read there, and My profile holds the rider's own, with their points (CIQ-319) and followers.
+// Riders (CIQ-317) and the scoreboard (CIQ-249) open from the feed. Groups are away for now
+// (CIQ-318). A rider sees another's events and shared rides only once that rider approved their
+// follow, and only first name, last initial, photo and what they chose to show (CIQ-125). Deals
+// (CIQ-275) can also go to every signed-in rider. No health data unless they turn heart rate on.
 const TABS = ['Feed', 'My profile']
-const VIEWS = { friends: 'Friends', groups: 'Groups', scoreboard: 'Scoreboard' }
+const VIEWS = { events: 'Events', riders: 'Riders', scoreboard: 'Scoreboard' }
 // The app (CIQ-308): every page is a tab, and posting is in the top bar's + menu.
-const APP_TABS = ['Feed', 'Groups', 'Friends', 'Scoreboard', 'Profile']
+const APP_TABS = ['Feed', 'Events', 'Riders', 'Scoreboard', 'Profile']
 // The header's line (CIQ-260): what's on screen, in one sentence.
 const HINTS = {
-  Feed: 'Rides, events and deals from you, your groups and your friends.',
-  'My profile': 'Your posts, races, results and best rides.',
-  Friends: 'People you ride with, outside a group.',
-  Groups: 'Your club, team or crew: its rides, members and shared races.',
-  Scoreboard: 'Points from group rides, for riders who turned it on.',
+  Feed: 'Rides, events and deals from you and the riders you follow.',
+  'My profile': 'Your points, followers, posts, races and best rides.',
+  Events: 'Rides and races starting near you, from any rider.',
+  Riders: 'Who you follow, who follows you, and riders to add.',
+  Scoreboard: 'Points from scored group rides, for riders who turned it on.',
 }
 
 export default function SocialSection() {
@@ -50,25 +48,22 @@ export default function SocialSection() {
   const userId = user?.id ?? null
   const location = useLocation()
   const navigate = useNavigate()
-  // An invite link (…/social?join=<code>) opens Groups with the code filled in, then leaves the address.
-  const [joinCode] = useState(() => joinCodeFromSearch(location.search))
-  const [friendCode, setFriendCode] = useState(() => friendCodeFromSearch(location.search))
-  const start = joinCode ? 'Groups' : friendCode ? 'Friends' : null
+  // A rider's link (…/social?friend=<code>) opens Riders with it, then leaves the address.
+  const [followCode, setFollowCode] = useState(() => followCodeFromSearch(location.search))
+  const start = followCode ? 'Riders' : null
   const [tab, setTab] = useState(APP_LAYOUT && start ? start : 'Feed')
   const [view, setView] = useState(APP_LAYOUT ? null : start)
   const [creating, setCreating] = useState(false) // the app's Create sheet
   const [kind, setKind] = useState(null)          // what it picked to post
   const [sharing, setSharing] = useState(false)   // Ride sharing, from the app's Profile tab
-  const groups = useGroups(userId)
-  const friends = useFriends(userId)
+  const follows = useFollows(userId)
   const waiting = useQuestionsWaiting(userId) // on My profile's tab (CIQ-295)
-  const [joined, setJoined] = useState(null)  // the group just joined from an invitation
   // A request that arrives while Social is open shows without a reload (CIQ-315).
-  const asking = useFriendRequests(userId)
-  const reloadFriends = useEffectEvent(() => friends.reload())
-  useEffect(() => { if (asking.key) reloadFriends() }, [asking.key])
-  // Events from friends and groups, loaded once for the header, the feed and My profile (CIQ-270).
-  const events = useEvents(groups)
+  const asking = useFollowRequests(userId)
+  const reloadFollows = useEffectEvent(() => follows.reload())
+  useEffect(() => { if (asking.key) reloadFollows() }, [asking.key])
+  // Events loaded once for the header, the feed and My profile (CIQ-270).
+  const events = useEvents(userId)
   const [now] = useState(() => Date.now())
   // 'profile', or one of the pages that open from the feed.
   const open = where => {
@@ -93,19 +88,17 @@ export default function SocialSection() {
     window.scrollTo(0, 0)
   }
   const shown = view ?? tab
-  const invited = <GroupInvites userId={userId} invites={asking.invites}
-    onJoined={async gid => { await groups.reload(); setJoined(gid); open('groups') }} />
   // The header's numbers; a dash until a load finishes, never a made-up number (CIQ-296).
   const upcoming = events.data ? events.data.events.filter(e => e.startsAt >= eventsSince(now)).length : null
-  const loaded = friends.status !== 'loading' && friends.status !== 'idle'
+  const loaded = follows.status !== 'loading' && follows.status !== 'idle'
   // The app keeps its chips (CIQ-308).
-  const requests = friends.status === 'ready' ? splitFriends(friends.list).incoming.length : null
+  const requests = follows.status === 'ready' ? splitFollows(follows.list).requests.length : null
   const chips = loaded ? [
     { label: 'Requests', value: requests, tone: requests ? 'var(--color-medium)' : undefined },
     { label: 'Coming up', value: upcoming },
     { label: 'To answer', value: waiting, tone: waiting ? 'var(--color-medium)' : undefined },
   ] : null
-  // The website's header counts each thing once (CIQ-310): friend requests are in the feed's side
+  // The website's header counts each thing once (CIQ-310): follow requests are in the feed's side
   // card with its Answer button. A zero reads quiet; white is the count that needs you, never yellow.
   const quiet = 'rgb(var(--rgb-white) / 0.55)'
   const tiles = loaded ? [
@@ -117,8 +110,8 @@ export default function SocialSection() {
   const rideId = new URLSearchParams(location.search).get('ride')
 
   useEffect(() => {
-    if (joinCode || friendCode) navigate('/social', { replace: true })
-  }, [joinCode, friendCode, navigate])
+    if (followCode) navigate('/social', { replace: true })
+  }, [followCode, navigate])
 
   return (
     <div style={{ backgroundColor: 'var(--color-bg)', minHeight: '100%' }}>
@@ -131,24 +124,19 @@ export default function SocialSection() {
             {APP_TABS.map(t => (
               <button key={t} role="tab" aria-selected={tab === t} onClick={() => { setTab(t); setSharing(false) }}
                 aria-label={t === 'Profile' && waiting ? `${t}, ${waitingLabel(waiting)}`
-                  : t === 'Friends' && asking.count ? `${t}, ${requestsLabel(asking.count)}`
-                  : t === 'Groups' && asking.invites.length ? `${t}, ${invitesLabel(asking.invites.length)}` : undefined}
+                  : t === 'Riders' && asking.count ? `${t}, ${requestsLabel(asking.count)}` : undefined}
                 className={`tab-pill whitespace-nowrap -mb-px inline-flex items-center ${tab === t ? 'active' : ''}`}>
                 {t}{t === 'Profile' && <CountBadge count={waiting} testId="profile-questions-waiting" />}
-                {t === 'Friends' && <CountBadge count={asking.count} testId="friends-requests-waiting" />}
-                {t === 'Groups' && <CountBadge count={asking.invites.length} testId="group-invites-waiting" />}
+                {t === 'Riders' && <CountBadge count={asking.count} testId="follow-requests-waiting" />}
               </button>
             ))}
           </div>
-          {(tab === 'Feed' || tab === 'Groups') && invited}
-          {!socialAvailable(userId) ? (tab === 'Profile' ? <ProfileTab userId={userId} groups={groups} /> : <SignedOut />)
-            : tab === 'Friends' ? <FriendsTab userId={userId} friends={friends} inviteCode={friendCode} onInviteDone={() => setFriendCode(null)} />
-            : tab === 'Groups' ? <GroupsTab key={joined ?? 'groups'} startId={joined} userId={userId} groups={groups} joinCode={joinCode} friends={friends} />
-            : tab === 'Scoreboard' ? <ScoreboardTab userId={userId} groups={groups} onOpenGroups={() => open('groups')} />
+          {!socialAvailable(userId) ? (tab === 'Profile' ? <ProfileTab userId={userId} /> : <SignedOut />)
+            : tab === 'Events' ? <NearbyTab userId={userId} />
+            : tab === 'Riders' ? <RidersTab userId={userId} follows={follows} inviteCode={followCode} onInviteDone={() => setFollowCode(null)} />
+            : tab === 'Scoreboard' ? <ScoreboardTab userId={userId} />
             : tab === 'Profile' ? (sharing
-              ? (groups.status === 'ready'
-                ? <RideSharing userId={userId} groups={groups} onDone={() => setSharing(false)} />
-                : <p className="text-sm" style={{ color: 'var(--color-text-muted)' }}>Loading your groups…</p>)
+              ? <RideSharing userId={userId} onDone={() => setSharing(false)} />
               : (
                 <div className="space-y-4">
                   <button type="button" data-testid="ride-sharing-row" onClick={() => setSharing(true)}
@@ -160,10 +148,10 @@ export default function SocialSection() {
                     </span>
                     <ChevronRight size={16} aria-hidden="true" style={{ color: 'var(--color-text-muted)' }} />
                   </button>
-                  <ProfileTab userId={userId} groups={groups} events={events} social onOpen={open} />
+                  <ProfileTab userId={userId} follows={follows} events={events} social onOpen={open} />
                 </div>
               ))
-            : <FeedTab userId={userId} groups={groups} friends={friends} events={events} onOpen={open} kind={kind} onKind={setKind} />}
+            : <FeedTab userId={userId} follows={follows} events={events} onOpen={open} kind={kind} onKind={setKind} />}
           {creating && <CreateSheet onPick={create} onClose={() => setCreating(false)} />}
         </>
         ) : (
@@ -196,13 +184,12 @@ export default function SocialSection() {
           </div>
         )}
 
-        {(shown === 'Feed' || shown === 'Groups') && invited}
-        {!socialAvailable(userId) ? (shown === 'My profile' ? <ProfileTab userId={userId} groups={groups} /> : <SignedOut />)
-          : view === 'Friends' ? <FriendsTab userId={userId} friends={friends} inviteCode={friendCode} onInviteDone={() => setFriendCode(null)} />
-          : view === 'Groups' ? <GroupsTab key={joined ?? 'groups'} startId={joined} userId={userId} groups={groups} joinCode={joinCode} friends={friends} />
-          : view === 'Scoreboard' ? <ScoreboardTab userId={userId} groups={groups} onOpenGroups={() => open('groups')} />
-          : tab === 'My profile' ? <ProfileTab userId={userId} groups={groups} events={events} social onPost={k => { setKind(k); setTab('Feed') }} />
-          : <FeedTab userId={userId} groups={groups} friends={friends} events={events} onOpen={open} kind={kind} onKind={setKind} />}
+        {!socialAvailable(userId) ? (shown === 'My profile' ? <ProfileTab userId={userId} /> : <SignedOut />)
+          : view === 'Events' ? <NearbyTab userId={userId} />
+          : view === 'Riders' ? <RidersTab userId={userId} follows={follows} inviteCode={followCode} onInviteDone={() => setFollowCode(null)} />
+          : view === 'Scoreboard' ? <ScoreboardTab userId={userId} />
+          : tab === 'My profile' ? <ProfileTab userId={userId} follows={follows} events={events} social onOpen={open} onPost={k => { setKind(k); setTab('Feed') }} />
+          : <FeedTab userId={userId} follows={follows} events={events} onOpen={open} kind={kind} onKind={setKind} />}
         </>
         )}
       </div>
@@ -213,7 +200,7 @@ export default function SocialSection() {
 function SignedOut() {
   return (
     <SocialEmpty icon={Users} title="Sign in to ride with others">
-      <p>Friends, groups and events need an account, so there’s someone to share them with. Sign in on the hosted app to use them.</p>
+      <p>Following, events and the scoreboard need an account, so there’s someone to share them with. Sign in on the hosted app to use them.</p>
     </SocialEmpty>
   )
 }

@@ -1,27 +1,8 @@
 import { garminLabel } from '../../lib/garmin'
 import { toIsoDate } from '../../lib/dates'
-import { memberName, eventWhen } from './groups'
+import { memberName } from './events'
 
-// The Social feed: the groups' events from group_feed() (CIQ-194: the last 30 days of events
-// posted, who's going and races members share) and rides from the server (CIQ-125). Pure helpers.
-
-// A few fixed reactions, no comments. The icons are drawn by FeedRow.
-export const REACTIONS = [
-  { kind: 'nice', label: 'Nice' },
-  { kind: 'fire', label: 'Strong' },
-  { kind: 'cheer', label: 'Cheers' },
-]
-
-const PRIORITY = { A: 'A race', B: 'B race', C: 'C race' }
-
-// A row from group_feed() → a feed item.
-export function feedItem(r) {
-  return {
-    key: r.item_key, kind: r.kind, groupId: r.group_id, groupName: r.group_name ?? '',
-    userId: r.user_id, firstName: r.first_name ?? '', lastInitial: r.last_initial ?? '',
-    avatarUrl: r.avatar_url ?? null, at: r.at, detail: r.detail ?? {},
-  }
-}
+// The Social feed: rides from the server (CIQ-125), events and deals. Pure helpers.
 
 // '1h 30m', '45m'
 export function rideTime(seconds) {
@@ -33,9 +14,9 @@ export function rideTime(seconds) {
 const SOURCE_LABELS = { cadenceiq: 'Ridden in CadenceIQ', zwift: 'Zwift', upload: 'Uploaded file', manual: 'Added by hand', wahoo: 'Wahoo', strava: 'Strava' }
 const round1 = v => Math.round(v * 10) / 10
 
-// A ride card's line under the name: 'Ridden in CadenceIQ · Indoor · Tuesday crew · Friend'.
+// A ride card's line under the name: 'Ridden in CadenceIQ · Indoor · Following'.
 export function rideSubline(ride) {
-  return [ride.source === 'garmin' ? garminLabel(ride) : SOURCE_LABELS[ride.source], ride.indoor && 'Indoor', ...(ride.groups ?? []), ride.friend && 'Friend']
+  return [ride.source === 'garmin' ? garminLabel(ride) : SOURCE_LABELS[ride.source], ride.indoor && 'Indoor', ride.friend && 'Following']
     .filter(Boolean).join(' · ')
 }
 
@@ -63,26 +44,12 @@ export function rideStats(ride, units) {
   return out
 }
 
-// Rides (a page at a time) and the groups' events in one list by day. While older rides are
+// Rides (a page at a time) and the other posts in one list by day. While older rides are
 // still to load, events older than the oldest ride shown wait for them.
 export function mergeFeed(events, rides, more) {
   const rideItems = rides.map(r => ({ kind: 'ride', key: `ride:${r.id}`, at: r.at, ride: r }))
   const oldest = more && rides.length ? new Date(rides[rides.length - 1].at) : null
   return [...rideItems, ...events.filter(e => e.kind !== 'ride' && (!oldest || new Date(e.at) >= oldest))]
-}
-
-// What the row says after the name: { action, what, note }. 'is going to' · 'Tuesday hammer' · 'Sat 14 Dec · 7:00 am'.
-export function feedText(item, locale) {
-  const d = item.detail
-  switch (item.kind) {
-    case 'event': return { action: 'posted', what: d.title, note: d.startsAt ? eventWhen(d.startsAt, locale) : '' }
-    case 'rsvp': return { action: d.status === 'maybe' ? 'might go to' : 'is going to', what: d.title, note: d.startsAt ? eventWhen(d.startsAt, locale) : '' }
-    case 'race': {
-      const day = d.date ? new Date(`${d.date}T12:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' }) : ''
-      return { action: 'is racing', what: d.name, note: [PRIORITY[d.priority], day].filter(Boolean).join(' · ') }
-    }
-    default: return { action: '', what: '', note: '' }
-  }
 }
 
 export const actorName = item => memberName(item)
@@ -113,23 +80,4 @@ export function feedByDay(items, today = new Date()) {
     title: date === todayIso ? 'Today' : date === yesterdayIso ? 'Yesterday'
       : new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }),
   }))
-}
-
-// Reaction rows → { [itemKey]: { [kind]: { count, mine } } }
-export function reactionSummary(rows, me) {
-  const out = {}
-  for (const r of rows ?? []) {
-    const k = r.item_key ?? r.itemKey
-    const slot = ((out[k] ??= {})[r.kind] ??= { count: 0, mine: false })
-    slot.count += 1
-    if ((r.user_id ?? r.userId) === me) slot.mine = true
-  }
-  return out
-}
-
-// After the rider taps a reaction: the summary as it will be, before the save comes back.
-export function toggleReaction(summary, key, kind) {
-  const was = summary[key]?.[kind] ?? { count: 0, mine: false }
-  const now = was.mine ? { count: Math.max(0, was.count - 1), mine: false } : { count: was.count + 1, mine: true }
-  return { ...summary, [key]: { ...summary[key], [kind]: now } }
 }

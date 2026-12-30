@@ -3,7 +3,7 @@ import { dealError, reportRow } from '../sections/social/deals/deals'
 
 // Bike deals and listings (CIQ-275). Row-level security decides what comes back
 // (supabase/migrations/20261226110000_deals.sql): the rider's own deals, and others' active,
-// unexpired ones posted for everyone or for friends, never from a removed rider or across a block.
+// unexpired ones posted for everyone or for followers, never from a removed rider or across a block.
 // Names come through deal_riders(): first name, last initial, photo. Signed-in only.
 
 const DEAL_COLUMNS = 'id, user_id, kind, title, item_type, brand, price, was_price, url, condition, area, note, audience, status, expires_at, created_at, updated_at, removed_at, removed_reason, photos'

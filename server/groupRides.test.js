@@ -22,12 +22,16 @@ const gpx = (type = 'cycling') => `<?xml version="1.0"?><gpx><trk><type>${type}<
 const file = text => gzipSync(Buffer.from(text))
 
 // A stand-in for the service-key client.
-function fakeDb({ member = true, others = [] } = {}) {
+function fakeDb({ member = true, others = [], ev = event, route = null, block = false } = {}) {
   const writes = []
   const from = name => {
     let action = 'select', row
     const q = {
-      maybeSingle: async () => ({ data: name === 'group_events' ? event : member ? { user_id: 'me' } : null, error: null }),
+      maybeSingle: async () => ({
+        data: name === 'group_events' ? ev : name === 'group_routes' ? route && { line: route }
+          : name === 'rider_blocks' ? (block ? { user_id: 'x' } : null) : member ? { user_id: 'me' } : null,
+        error: null,
+      }),
       then: resolve => {
         if (action !== 'select') writes.push({ name, action, row })
         resolve({ data: action === 'select' ? others : null, error: null })
@@ -35,6 +39,7 @@ function fakeDb({ member = true, others = [] } = {}) {
     }
     for (const m of ['select', 'eq', 'neq']) q[m] = () => q
     q.insert = rows => { action = 'insert'; row = rows; return q }
+    q.upsert = rows => { action = 'upsert'; row = rows; return q }
     q.delete = () => { action = 'delete'; return q }
     return q
   }
@@ -45,9 +50,29 @@ describe('addTimes', () => {
   it('times the rider and replaces what they had', async () => {
     const db = fakeDb()
     expect(await addTimes(db, 'me', EVENT, file(gpx()), NOW)).toEqual({ timed: 1, of: 1 })
-    expect(db.writes.map(w => w.action)).toEqual(['delete', 'insert'])
+    expect(db.writes.map(w => w.action)).toEqual(['delete', 'insert', 'upsert'])
     expect(db.writes[1].row[0]).toMatchObject({ event_id: EVENT, segment_id: 's1', group_id: 'g', user_id: 'me' })
     expect(db.writes[1].row[0].elapsed_s).toBeCloseTo(100, 0)
+  })
+  it('takes an event outside a group from its poster and their followers only', async () => {
+    const ev = { ...event, group_id: null, user_id: 'poster' }
+    expect(await addTimes(fakeDb({ ev }), 'me', EVENT, file(gpx()), NOW)).toEqual({ timed: 1, of: 1 })
+    expect(await addTimes(fakeDb({ ev, member: false }), 'poster', EVENT, file(gpx()), NOW)).toEqual({ timed: 1, of: 1 })
+    await expect(addTimes(fakeDb({ ev, member: false }), 'me', EVENT, file(gpx()), NOW)).rejects.toMatchObject({ status: 404 })
+  })
+  it('takes any rider on an event with a start point, unless one blocked the other', async () => {
+    const ev = { ...event, group_id: null, user_id: 'poster', start_lat: 40 }
+    const db = fakeDb({ ev, member: false })
+    expect(await addTimes(db, 'me', EVENT, file(gpx()), NOW)).toEqual({ timed: 1, of: 1 })
+    expect(db.writes.at(-1)).toMatchObject({ name: 'group_event_rsvps', row: { user_id: 'me', status: 'going' } })
+    await expect(addTimes(fakeDb({ ev, block: true }), 'me', EVENT, file(gpx()), NOW)).rejects.toMatchObject({ status: 404 })
+  })
+  it('wants the file to follow the event’s route', async () => {
+    const ev = { ...event, route_id: 'r' }
+    const on = encodeRoute(Array.from({ length: 101 }, (_, i) => [40 + i * 0.00029, -105]))
+    const off = encodeRoute(Array.from({ length: 101 }, (_, i) => [40, -105 + i * 0.00029]))
+    expect(await addTimes(fakeDb({ ev, route: on }), 'me', EVENT, file(gpx()), NOW)).toEqual({ timed: 1, of: 1 })
+    await expect(addTimes(fakeDb({ ev, route: off }), 'me', EVENT, file(gpx()), NOW)).rejects.toMatchObject({ status: 422 })
   })
   it('refuses a stranger, a late file, a virtual ride and someone else’s file', async () => {
     await expect(addTimes(fakeDb({ member: false }), 'me', EVENT, file(gpx()), NOW)).rejects.toMatchObject({ status: 404 })

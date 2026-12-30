@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { previousBests, scoreRide, timeKey, scoringWindow, isFinal, timeSegment, timeText, SCORE } from './groupScore'
+import { previousBests, scoreRide, timeKey, scoringWindow, isFinal, routeShare, timeSegment, timeText, SCORE } from './groupScore'
 import { encodeRoute } from './route'
 
 // A road heading north from 40, -105: one point every 0.0001° (11.132 m).
@@ -106,5 +106,34 @@ describe('deadline and words', () => {
     expect(timeText(247.3)).toBe('4:07.3')
     expect(timeText(59.96)).toBe('1:00.0')
     expect(timeText(3729)).toBe('1:02:09')
+  })
+})
+
+describe('a lapped route (CIQ-327)', () => {
+  // Three laps of a north–south strip, going north on the west side and back on the east, a
+  // little faster each lap. One point a second.
+  const lap = [
+    ...Array.from({ length: 100 }, (_, i) => [40 + i * 0.0001, -105]),
+    ...Array.from({ length: 100 }, (_, i) => [40.01 - i * 0.0001, -104.998]),
+  ]
+  const route = encodeRoute([...lap, ...lap, ...lap, [40, -105]])
+  const segment = encodeRoute(lap.slice(40, 61))
+  const ride = []
+  let t = 0
+  for (const step of [1, 0.9, 0.8]) for (const [lat, lon] of lap) { ride.push({ t, lat, lon }); t += step }
+  ride.push({ t, lat: 40, lon: -105 })
+  const window = { from: 0, to: 1e6 }
+  const lapM = 2 * 1112 + 2 * 170
+
+  it('times the lap where the segment sits on the route', () => {
+    expect(timeSegment(ride, segment, window).startedAt).toBeCloseTo(40, 0)
+    const last = timeSegment(ride, segment, window, { route, startM: 2 * lapM + 445 })
+    expect(last.startedAt).toBeCloseTo(412, 0)
+    expect(last.elapsedS).toBeCloseTo(16, 0)
+  })
+  it('says how much of the route a ride followed', () => {
+    expect(routeShare(ride, route, window)).toBeGreaterThan(0.95)
+    expect(routeShare(ride.slice(0, 200), route, window)).toBeLessThan(0.6)
+    expect(routeShare([], route, window)).toBe(0)
   })
 })

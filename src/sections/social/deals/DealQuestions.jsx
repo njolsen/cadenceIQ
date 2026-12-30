@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { MessageCircle, ShieldCheck } from 'lucide-react'
 import Avatar from '../../../components/Avatar'
-import { memberName } from '../groups'
+import { memberName } from '../events'
 import { postedAgo } from './deals'
 import { QUESTION_MAX, SAFETY_NOTE, canAnswer, canAsk, canDelete, questionError, questionsLabel, threads } from './questions'
 

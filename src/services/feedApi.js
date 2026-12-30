@@ -33,14 +33,14 @@ export const removeComment = (rideId, id) => call(`/${rideId}/comments/${id}`, {
 export const setRideHidden = (rideId, hidden) => call(`/${rideId}/hidden`, { method: 'POST', body: { hidden } })
 export const loadRoutePreview = radius => call(`/preview?radius=${radius}`)
 
-export const DEFAULT_SHARING = { friends: false, showRoute: true, privacyM: 500, showPower: false, showHr: false }
+export const DEFAULT_SHARING = { friends: false, showRoute: true, privacyM: 500, showPower: false, showHr: false, onScoreboard: false }
 
 export async function loadSharing(userId) {
   const { data, error } = await supabase.from('ride_sharing')
-    .select('share_friends, show_route, privacy_m, show_power, show_hr').eq('user_id', userId).maybeSingle()
+    .select('share_friends, show_route, privacy_m, show_power, show_hr, on_scoreboard').eq('user_id', userId).maybeSingle()
   if (error) throw new Error('Couldn’t load your ride sharing')
   if (!data) return DEFAULT_SHARING
-  return { friends: data.share_friends, showRoute: data.show_route, privacyM: data.privacy_m, showPower: data.show_power, showHr: data.show_hr }
+  return { friends: data.share_friends, showRoute: data.show_route, privacyM: data.privacy_m, showPower: data.show_power, showHr: data.show_hr, onScoreboard: data.on_scoreboard }
 }
 
 export async function saveSharing(userId, s) {
@@ -49,4 +49,10 @@ export async function saveSharing(userId, s) {
     show_power: s.showPower, show_hr: s.showHr,
   }, { onConflict: 'user_id' })
   if (error) throw new Error('Couldn’t save your ride sharing')
+}
+
+// Show the rider on the scoreboard, or not (CIQ-249).
+export async function setOnScoreboard(userId, on) {
+  const { error } = await supabase.from('ride_sharing').upsert({ user_id: userId, on_scoreboard: on }, { onConflict: 'user_id' })
+  if (error) throw new Error('Couldn’t save the setting')
 }

@@ -1,4 +1,4 @@
-import { kindLabel, speedWords } from './groups'
+import { kindLabel, speedWords } from './events'
 
 const TAG = {
   race: { backgroundColor: 'rgb(var(--rgb-pink) / 0.1)', color: 'var(--color-pink-text)' },

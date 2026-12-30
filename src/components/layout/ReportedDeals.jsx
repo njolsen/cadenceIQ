@@ -4,7 +4,7 @@ import { loadReportedDeals, moderateDeal } from '../../services/dealsApi'
 import { dealPhotoUrls } from '../../services/dealPhotosApi'
 import DealPhotos from '../../sections/social/deals/DealPhotos'
 import { REPORT_REASONS, reasonsLine, topReason } from '../../sections/social/deals/deals'
-import { memberName } from '../../sections/social/groups'
+import { memberName } from '../../sections/social/events'
 
 const when = iso => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 

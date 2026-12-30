@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { useLoad } from '../../../hooks/useLoad'
 import { addRideFile, loadRideTimes, removeMyTimes, setTimeRemoved, setVoided } from '../../../services/groupRideApi'
 import { SCORE, deadline, isFinal, previousBests, scoreRide, timeKey, timeText } from '../../../lib/groupScore'
-import { memberName } from '../groups'
+import { memberName } from '../events'
 
 const muted = { color: 'var(--color-text-muted)' }
 
@@ -12,15 +12,17 @@ const bonusWords = r => [
 ].filter(Boolean).join(', ')
 
 // A started group ride's results (CIQ-252): the standings, each segment's times, and adding
-// your own ride file until the deadline. roster: the group's members; only they are shown.
-export default function RideResults({ event, segments, roster, userId, organiser, onChanged }) {
+// your own ride file until the deadline. riders: names (event_riders()).
+export default function RideResults({ event, segments, riders, userId, organiser, onChanged }) {
   const times = useLoad(event.id, () => loadRideTimes(event.id, event.segmentIds), { keep: true })
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState(null) // { bad, text }
   const [now] = useState(() => Date.now())
   const file = useRef(null)
 
-  const names = new Map((roster ?? []).map(m => [m.userId, m.userId === userId ? 'You' : memberName(m)]))
+  const known = times.value?.times ?? []
+  // The rider's own time may be newer than the names loaded with the event.
+  const names = new Map(known.map(t => [t.userId, t.userId === userId ? 'You' : memberName(riders.find(r => r.userId === t.userId))]))
   const final = isFinal(event.startsAt, now)
 
   async function change(work) {
@@ -50,7 +52,6 @@ export default function RideResults({ event, segments, roster, userId, organiser
   }
   if (!times.value) return <p className="text-xs" style={muted}>Loading the results…</p>
 
-  const known = times.value.times.filter(t => names.has(t.userId))
   const struck = times.value.removed
   const { standings, segments: ranked } = scoreRide({
     segments, times: known, voided: event.voidedIds,
@@ -155,7 +156,7 @@ export default function RideResults({ event, segments, roster, userId, organiser
               onChange={e => { const picked = e.target.files?.[0]; e.target.value = ''; if (picked) add(picked) }} />
           </div>
           <p className="text-[12px]" style={muted}>
-            The .fit, .gpx or .tcx of your ride. It’s read for your times on these segments; only the times are kept, and everyone in the group sees them.
+            The .fit, .gpx or .tcx of your ride. It’s read for your times on these segments; only the times are kept, and everyone who can see this event sees them.
             Open until {deadline(event.startsAt).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}.
           </p>
         </div>

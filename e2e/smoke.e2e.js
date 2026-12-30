@@ -35,6 +35,12 @@ const planToday = page => page.route(`${SUPABASE}/rest/v1/workouts**`, route => 
     structure: { blocks: [{ id: 1, type: 'warmup', durationMin: 10, ftpPct: 55 }, { id: 2, type: 'recovery', durationMin: 40, ftpPct: 68 }, { id: 3, type: 'cooldown', durationMin: 10, ftpPct: 50 }], totalMin: 60, tss: 45 } }] })
   : route.fallback()))
 
+// The events a rider has: their own list (my_events()) and the table the scoreboard reads.
+async function serveEvents(page, rows) {
+  await page.route(`${SUPABASE}/rest/v1/rpc/my_events**`, route => route.fulfill({ json: rows }))
+  await page.route(`${SUPABASE}/rest/v1/group_events**`, route => (route.request().method() === 'GET' ? route.fulfill({ json: rows }) : route.fallback()))
+}
+
 test.describe('signed out', () => {
   test.use({ signedIn: false })
 
@@ -498,11 +504,10 @@ test.describe('signed in', () => {
   // CIQ-269 / CIQ-270: a posted event's card in the feed and in My profile: what it is, how hard and
   // fast, the description, the route on a map and as a download.
   test('Social: an event with its details and route, in the feed and in My profile', async ({ page }) => {
-    const rows = body => route => (route.request().method() === 'GET' ? route.fulfill({ json: body }) : route.fallback())
     const starts = new Date(Date.now() + 2 * 86400e3).toISOString()
-    await page.route(`${SUPABASE}/rest/v1/group_events**`, rows([{ id: 'e1', group_id: null, user_id: ME, title: 'Airport loop', kind: 'invite', starts_at: starts,
+    await serveEvents(page, [{ id: 'e1', group_id: null, user_id: ME, title: 'Airport loop', kind: 'invite', starts_at: starts,
       location: 'Coffee shop', details: 'Easy out, hard home.', url: null, created_at: new Date().toISOString(), route_id: 'r1',
-      category: 'B', speed_min: '8.494', speed_max: '9.388', group_event_segments: [] }]))
+      category: 'B', speed_min: '8.494', speed_max: '9.388', group_event_segments: [] }])
     await page.route(`${SUPABASE}/rest/v1/rpc/event_riders`, route => route.fulfill({ json: [{ user_id: ME, first_name: 'Test', last_initial: 'R', avatar_url: null }] }))
     await page.route(`${SUPABASE}/rest/v1/group_routes**`, route => {
       const row = { id: 'r1', group_id: null, user_id: ME, name: 'Airport loop', line: '_p~iF~ps|U_ulLnnqC_mqNvxq`@', elevations: null, length_m: 30000, climb_m: null, group_segments: [] }
@@ -529,7 +534,9 @@ test.describe('signed in', () => {
   })
 
   // CIQ-270: an event is posted from the feed, for friends, with its tag, intensity and speed.
-  test('Social: post an event', async ({ page }) => {
+  test('Social: post an event', async ({ page, context }) => {
+    await context.grantPermissions(['geolocation'])
+    await context.setGeolocation({ latitude: 26.25134, longitude: -81.8064 })
     let posted = null
     await page.route(`${SUPABASE}/rest/v1/group_events**`, route => {
       if (route.request().method() !== 'POST') return route.fulfill({ json: [] })
@@ -538,7 +545,6 @@ test.describe('signed in', () => {
     })
     await page.goto('/social')
     await page.getByRole('button', { name: 'Post an event' }).click()
-    await expect(page.getByLabel('Who sees it')).toHaveValue('')
     await page.getByLabel('Title').fill('Turkey cross')
     await page.getByLabel('Tag').selectOption('race')
     await page.getByLabel(/Intensity/).selectOption('A')
@@ -547,9 +553,35 @@ test.describe('signed in', () => {
     await expect(page.getByText(/needs its BikeReg link/)).toBeVisible()
     await page.getByLabel('BikeReg link').fill('https://www.bikereg.com/turkey-cross')
     await page.getByRole('button', { name: 'Post event' }).click()
+    await expect(page.getByText(/Say where it starts/)).toBeVisible()
+    await page.getByRole('button', { name: 'Use my location' }).click()
+    await expect(page.getByTestId('start-state')).toContainText('Start set')
+    await page.getByRole('button', { name: 'Post event' }).click()
     await expect(page.getByRole('button', { name: 'Post event' })).toHaveCount(0)
     expect(posted).toMatchObject({ group_id: null, kind: 'race', category: 'A', speed_max: null })
     expect(posted.speed_min).toBe(6.389) // 23 km/h: the test rider is metric
+    expect(posted).toMatchObject({ start_lat: 26.25134, start_lng: -81.8064 })
+  })
+
+  // CIQ-329: events are found by where they start, from any rider.
+  test('Social: find events nearby', async ({ page, context }) => {
+    await context.grantPermissions(['geolocation'])
+    await context.setGeolocation({ latitude: 26.25, longitude: -81.8 })
+    let asked = null
+    await page.route(`${SUPABASE}/rest/v1/rpc/events_near**`, route => {
+      asked = route.request().postDataJSON()
+      return route.fulfill({ json: [{ id: 'n1', group_id: null, user_id: '33333333-3333-4333-8333-333333333333', title: 'Hour of power', kind: 'ride',
+        starts_at: new Date(Date.now() + 86400e3).toISOString(), location: 'Coffee shop', details: null, url: null, created_at: new Date().toISOString(),
+        route_id: null, category: null, speed_min: null, speed_max: null, start_lat: 26.3, start_lng: -81.8, group_event_segments: [] }] })
+    })
+    await page.goto('/social')
+    await page.getByRole('button', { name: 'Find events' }).click()
+    await expect(page.getByText('Where do you ride?')).toBeVisible()
+    await page.getByRole('button', { name: 'Use my location' }).click()
+    await expect(page.getByRole('article', { name: 'Hour of power' })).toBeVisible()
+    await expect(page.getByText('Starts 5.6 km away')).toBeVisible()
+    await expect(page.getByRole('article', { name: 'Hour of power' }).getByRole('button', { name: 'Going' })).toBeVisible()
+    expect(asked).toMatchObject({ lat: 26.25, lng: -81.8, radius_m: 40000 })
   })
 
   // CIQ-275: bike deals: the empty state, posting a deal found online, and a friend's listing
@@ -688,7 +720,7 @@ test.describe('signed in', () => {
       questions.push({ id: `q-${questions.length + 1}`, user_id: ME, created_at: new Date().toISOString(), ...row })
       return route.fulfill({ status: 201, body: '' })
     })
-    await page.route(`${SUPABASE}/rest/v1/rpc/friends_list`, route => route.fulfill({ json: [] })) // no friend request in the count
+    await page.route(`${SUPABASE}/rest/v1/rpc/follows_list`, route => route.fulfill({ json: [] })) // no follow request in the count
     await page.goto('/social')
     // CIQ-295: the question waiting on my listing is counted on Social and My profile.
     await expect(page.getByTestId('nav-social-waiting')).toHaveText('1')
@@ -1279,31 +1311,31 @@ test.describe('signed in', () => {
     await expect(card.getByRole('button', { name: 'Retire this bike' })).toBeVisible()
   })
 
-  // CIQ-294: the feed is home; groups, friends and the scoreboard open from it.
+  // CIQ-294: the feed is home; riders and the scoreboard open from it.
   test('Social header and empty states', async ({ page }) => {
     await page.goto('/social')
     await expect(page.getByRole('heading', { level: 1, name: 'Social' })).toBeVisible()
-    await expect(page.getByTestId('social-hint')).toHaveText('Rides, events and deals from you, your groups and your friends.')
-    // CIQ-296: the navy header carries the counts; friend requests are counted once, in the rail (CIQ-310).
+    await expect(page.getByTestId('social-hint')).toHaveText('Rides, events and deals from you and the riders you follow.')
+    // CIQ-296: the navy header carries the counts; follow requests are counted once, in the rail (CIQ-310).
     await expect(page.getByTestId('social-hero').getByText('Coming up')).toBeVisible()
     await expect(page.getByTestId('social-hero').getByText('To answer')).toBeVisible()
     await expect(page.getByTestId('social-hero').getByText('Requests')).toHaveCount(0)
     await expect(page.getByRole('tab')).toHaveText(['Feed', 'My profile'])
     const more = page.getByRole('navigation', { name: 'More in Social' })
-    await more.getByRole('button', { name: 'Groups' }).click()
-    await expect(page.getByTestId('groups-empty')).toBeVisible()
+    // CIQ-318: no groups.
+    await expect(more.getByRole('button')).toHaveText(['Find events', 'Riders', 'Scoreboard'])
+    await more.getByRole('button', { name: 'Riders' }).click()
+    await expect(page.getByRole('heading', { level: 2, name: 'Your follow link' })).toBeVisible()
     // CIQ-310: a sub-page's header is slim, with no counts.
     await expect(page.getByTestId('social-hero')).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'New group' })).toHaveAttribute('aria-pressed', 'true')
-    await page.getByRole('button', { name: 'Join with a code' }).click()
-    await expect(page.getByRole('button', { name: 'Join with a code' })).toHaveAttribute('aria-pressed', 'true')
     await page.getByRole('button', { name: 'Back to the feed' }).click()
     await more.getByRole('button', { name: 'Scoreboard' }).click()
     await expect(page.getByTestId('scoreboard-empty').getByRole('heading', { name: 'No points yet' })).toBeVisible()
     await page.getByRole('button', { name: 'Back to the feed' }).click()
     await page.getByRole('tab', { name: 'My profile' }).click()
-    // CIQ-310: My profile has no copy of the page links.
-    await expect(page.getByRole('button', { name: 'Scoreboard' })).toHaveCount(0)
+    // CIQ-319 / CIQ-317: points and followers on My profile.
+    await expect(page.getByRole('region', { name: 'Your scoreboard' })).toContainText('No points this season')
+    await expect(page.getByRole('region', { name: 'Followers and following' })).toContainText('You aren’t following anyone yet.')
     await expect(page.getByRole('region', { name: 'Your events' })).toContainText('No events yet')
     await expect(page.getByRole('region', { name: 'Your deals' })).toContainText('No deals yet')
     // CIQ-312: an empty card's next step opens that post's form in the feed.
@@ -1313,66 +1345,33 @@ test.describe('signed in', () => {
     await expect(page.getByRole('region', { name: 'Share a deal' })).toBeVisible()
   })
 
-  // CIQ-294: a group-mate who isn't a friend yet is suggested, and can be added from the feed.
-  test('Social: suggested friends', async ({ page }) => {
-    const gid = '44444444-4444-4444-8444-444444444444'
-    const serve = (table, rows) => page.route(`${SUPABASE}/rest/v1/${table}?**`, r => (r.request().method() === 'GET' ? r.fulfill({ json: rows }) : r.fallback()))
-    await serve('groups', [{ id: gid, user_id: ME, name: 'Tuesday crew', description: null, invite_code: '0123456789ab', created_at: '2026-12-01T00:00:00Z' }])
-    await serve('group_members', [{ group_id: gid, role: 'owner', share_races: false, share_rides: false }])
-    await page.route(`${SUPABASE}/rest/v1/rpc/group_roster`, r => r.fulfill({ json: [
-      { user_id: ME, first_name: 'Test', last_initial: 'R', avatar_url: null, role: 'owner' },
-      { user_id: '55555555-5555-4555-8555-555555555555', first_name: 'Priya', last_initial: 'N', avatar_url: null, role: 'member' },
-    ] }))
+  // CIQ-317: the other beta testers are suggested, and can be followed from the feed.
+  test('Social: riders to follow', async ({ page }) => {
     await page.route(`${SUPABASE}/rest/v1/rpc/beta_riders`, r => r.fulfill({ json: [
       { user_id: '66666666-6666-4666-8666-666666666666', first_name: 'Jo', last_initial: 'T', avatar_url: null },
     ] }))
     await page.goto('/social')
-    const card = page.getByRole('region', { name: 'Suggested friends' })
-    await expect(card.getByText('Priya N.')).toBeVisible()
-    // CIQ-315: the other beta testers come first.
+    const card = page.getByRole('region', { name: 'Riders to follow' })
     await expect(card.getByText('Jo T.')).toBeVisible()
     await expect(card.getByText('Beta tester')).toBeVisible()
-    await expect(card.getByText('In Tuesday crew')).toBeVisible()
-    const asked = page.waitForRequest(`${SUPABASE}/rest/v1/rpc/request_friend`)
-    await card.getByRole('button', { name: 'Add friend' }).first().click()
-    await asked
+    const asked = page.waitForRequest(`${SUPABASE}/rest/v1/rpc/follow_rider`)
+    await card.getByRole('button', { name: 'Follow Jo T.' }).click()
+    expect((await asked).postDataJSON()).toMatchObject({ target: '66666666-6666-4666-8666-666666666666' })
   })
 
-  // CIQ-315: a friend request that arrives while the app is open shows on Social by itself.
-  test('Social: a friend request arrives', async ({ page }) => {
+  // CIQ-315: a follow request that arrives while the app is open shows on Social by itself.
+  test('Social: a follow request arrives', async ({ page }) => {
     let rows = []
-    await page.route(`${SUPABASE}/rest/v1/rpc/friends_list`, r => r.fulfill({ json: rows }))
+    await page.route(`${SUPABASE}/rest/v1/rpc/follows_list`, r => r.fulfill({ json: rows }))
     await page.goto('/social')
-    await expect(page.getByRole('region', { name: 'Suggested friends' }).first()).toBeAttached()
+    await expect(page.getByRole('region', { name: 'Riders to follow' }).first()).toBeAttached()
     await expect(page.getByTestId('nav-social-waiting')).toHaveCount(0)
-    rows = [{ user_id: '22222222-2222-4222-8222-222222222222', first_name: 'Alex', last_initial: 'R', avatar_url: null, state: 'incoming', since: '2026-12-01T00:00:00Z' }]
+    rows = [{ user_id: '22222222-2222-4222-8222-222222222222', first_name: 'Alex', last_initial: 'R', avatar_url: null, following: null, follower: 'pending', blocked: false, since: '2026-12-01T00:00:00Z' }]
     // The next check: here the tab coming back into view, without waiting for the timer.
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
     await expect(page.getByTestId('nav-social-waiting')).toHaveText('1')
-    await expect(page.getByRole('link', { name: 'Social, 1 friend request' })).toBeVisible()
-    await expect(page.getByRole('region', { name: 'Friend requests' })).toContainText('1 friend request')
-  })
-
-  // CIQ-316: an invitation to a group, from a friend, joined from Social.
-  test('Social: a group invitation', async ({ page }) => {
-    let invites = [{ group_id: '77777777-7777-4777-8777-777777777777', group_name: 'Sunday club', first_name: 'Alex', last_initial: 'R', avatar_url: null, created_at: '2026-12-01T00:00:00Z' }]
-    const joined = []
-    await page.route(`${SUPABASE}/rest/v1/rpc/friends_list`, r => r.fulfill({ json: [] }))
-    await page.route(`${SUPABASE}/rest/v1/rpc/my_group_invites`, r => r.fulfill({ json: invites }))
-    await page.route(`${SUPABASE}/rest/v1/rpc/accept_group_invite`, r => {
-      joined.push(r.request().postDataJSON())
-      invites = []
-      return r.fulfill({ json: '77777777-7777-4777-8777-777777777777' })
-    })
-    await page.goto('/social')
-    await expect(page.getByTestId('nav-social-waiting')).toHaveText('1')
-    const card = page.getByRole('region', { name: 'Group invitations' })
-    await expect(card).toContainText('Alex R. invited you to Sunday club')
-    await card.getByRole('button', { name: 'Join' }).click()
-    await expect(card).toHaveCount(0)
-    await expect(page.getByRole('heading', { name: 'Groups' })).toBeVisible()
-    await expect(page.getByTestId('nav-social-waiting')).toHaveCount(0)
-    expect(joined).toEqual([{ gid: '77777777-7777-4777-8777-777777777777' }])
+    await expect(page.getByRole('link', { name: 'Social, 1 follow request' })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Follow requests' })).toContainText('1 follow request')
   })
 
   // CIQ-125: the feed shows shared rides with their route; kudos, comments and Ride sharing.
@@ -1417,18 +1416,14 @@ test.describe('signed in', () => {
 
   // CIQ-251: the poster of a group ride sees its route and marks a segment that scores.
   test('Social: a group ride and its segments', async ({ page }) => {
-    const gid = '44444444-4444-4444-8444-444444444444'
     // Due north, up for 2 km, then down.
     const points = Array.from({ length: 41 }, (_, i) => ({ lat: 40 + i * 0.001, lon: -111, ele: i <= 20 ? 1500 + i * 5 : 1600 - (i - 20) * 10 }))
     const route = routeFromPoints(points)
     const segment = { id: 's1', user_id: ME, name: 'The wall', start_m: 400, end_m: 1600, line: route.line, grade: 4.5 }
     const serve = (table, rows) => page.route(`${SUPABASE}/rest/v1/${table}?**`, r => (r.request().method() === 'GET' ? r.fulfill({ json: rows }) : r.fallback()))
-    await serve('groups', [{ id: gid, user_id: ME, name: 'Tuesday crew', description: null, invite_code: '0123456789ab', created_at: '2026-12-01T00:00:00Z' }])
-    await serve('group_members', [{ group_id: gid, role: 'owner', share_races: false, share_rides: false }])
-    await serve('group_events', [{ id: 'e1', group_id: gid, user_id: ME, title: 'Saturday hills', kind: 'ride', starts_at: new Date(Date.now() + 2 * 86400e3).toISOString(),
+    await serveEvents(page, [{ id: 'e1', group_id: null, user_id: ME, title: 'Saturday hills', kind: 'ride', starts_at: new Date(Date.now() + 2 * 86400e3).toISOString(),
       location: null, details: null, url: null, created_at: '2026-12-01T00:00:00Z', route_id: 'r1', group_event_segments: [{ segment_id: 's1' }] }])
-    await page.route(`${SUPABASE}/rest/v1/rpc/group_roster`, r => r.fulfill({ json: [{ user_id: ME, first_name: 'Test', last_initial: 'R', avatar_url: null, role: 'owner' }] }))
-    await serve('group_routes', [{ id: 'r1', group_id: gid, user_id: ME, name: 'Canyon loop', line: route.line, elevations: route.elevations,
+    await serve('group_routes', [{ id: 'r1', group_id: null, user_id: ME, name: 'Canyon loop', line: route.line, elevations: route.elevations,
       length_m: route.lengthM, climb_m: route.climbM, created_at: '2026-12-01T00:00:00Z', group_segments: [segment] }])
 
     await page.goto('/social')
@@ -1451,40 +1446,42 @@ test.describe('signed in', () => {
   })
 
   test('Social: the scoreboard', async ({ page }) => {
-    const gid = '44444444-4444-4444-8444-444444444444'
     const serve = (table, rows) => page.route(`${SUPABASE}/rest/v1/${table}?**`, r => (r.request().method() === 'GET' ? r.fulfill({ json: rows }) : r.fallback()))
-    await serve('groups', [{ id: gid, user_id: ME, name: 'Tuesday crew', description: null, invite_code: '0123456789ab', created_at: '2026-12-01T00:00:00Z' }])
-    await serve('group_members', [{ group_id: gid, user_id: ME, role: 'owner', share_races: false, share_rides: false, on_scoreboard: true },
-      { group_id: gid, user_id: 'u2', role: 'member', share_races: false, share_rides: false, on_scoreboard: true }])
-    await page.route(`${SUPABASE}/rest/v1/rpc/group_roster`, r => r.fulfill({ json: [
-      { user_id: ME, first_name: 'Test', last_initial: 'R', avatar_url: null, role: 'owner' },
-      { user_id: 'u2', first_name: 'Sam', last_initial: 'K', avatar_url: null, role: 'member' }] }))
-    await serve('group_events', [{ id: 'e1', group_id: gid, title: 'Saturday hills', starts_at: new Date(Date.now() - 5 * 86400e3).toISOString(),
+    await page.route(`${SUPABASE}/rest/v1/rpc/scoreboard_riders`, r => r.fulfill({ json: [{ user_id: ME }, { user_id: 'u2' }] }))
+    await page.route(`${SUPABASE}/rest/v1/rpc/event_riders`, r => r.fulfill({ json: [
+      { user_id: ME, first_name: 'Test', last_initial: 'R', avatar_url: null },
+      { user_id: 'u2', first_name: 'Sam', last_initial: 'K', avatar_url: null }] }))
+    await serveEvents(page, [{ id: 'e1', group_id: null, user_id: ME, title: 'Saturday hills', starts_at: new Date(Date.now() - 5 * 86400e3).toISOString(),
       group_event_segments: [{ segment_id: 's1', voided: false }] }])
     await serve('group_ride_times', [{ event_id: 'e1', segment_id: 's1', user_id: ME, elapsed_s: '247.3' }, { event_id: 'e1', segment_id: 's1', user_id: 'u2', elapsed_s: '251.0' }])
 
     await page.goto('/social')
     await page.getByRole('navigation', { name: 'More in Social' }).getByRole('button', { name: 'Scoreboard' }).click()
     await page.getByLabel('Season').selectOption('all')
-    const board = page.getByRole('region', { name: 'Scoreboard' })
+    const board = page.getByRole('region', { name: 'Scoreboard', exact: true })
     await board.getByRole('button', { name: /You/ }).click()
     await expect(board.getByText('Saturday hills')).toBeVisible()
     await expect(board.getByRole('button', { name: /Sam K/ })).toBeVisible()
-    await expect(page.getByRole('checkbox', { name: 'Tuesday crew' })).toBeChecked()
+    await expect(page.getByRole('checkbox', { name: /Show me on the scoreboard/ })).not.toBeChecked()
+
+    // CIQ-319: the same points on My profile, with the ride they came from.
+    await page.getByRole('button', { name: 'Back to the feed' }).click()
+    await page.getByRole('tab', { name: 'My profile' }).click()
+    const mine = page.getByTestId('profile-scoreboard')
+    await mine.getByRole('button', { name: 'All time' }).click()
+    await expect(mine.getByRole('list', { name: 'Where your points came from' })).toContainText('Saturday hills')
+    await expect(mine.getByText('Best finish: 1st')).toBeVisible()
   })
 
   test('Social: a finished group ride and its results', async ({ page }) => {
-    const gid = '44444444-4444-4444-8444-444444444444'
     const route = routeFromPoints(Array.from({ length: 21 }, (_, i) => ({ lat: 40 + i * 0.001, lon: -111, ele: 1500 + i * 5 })))
     const serve = (table, rows) => page.route(`${SUPABASE}/rest/v1/${table}?**`, r => (r.request().method() === 'GET' ? r.fulfill({ json: rows }) : r.fallback()))
-    await serve('groups', [{ id: gid, user_id: ME, name: 'Tuesday crew', description: null, invite_code: '0123456789ab', created_at: '2026-12-01T00:00:00Z' }])
-    await serve('group_members', [{ group_id: gid, role: 'owner', share_races: false, share_rides: false }])
-    await serve('group_events', [{ id: 'e1', group_id: gid, user_id: ME, title: 'Saturday hills', kind: 'ride', starts_at: new Date(Date.now() - 86400e3).toISOString(),
+    await serveEvents(page, [{ id: 'e1', group_id: null, user_id: ME, title: 'Saturday hills', kind: 'ride', starts_at: new Date(Date.now() - 86400e3).toISOString(),
       location: null, details: null, url: null, created_at: '2026-12-01T00:00:00Z', route_id: 'r1', group_event_segments: [{ segment_id: 's1', voided: false }] }])
-    await page.route(`${SUPABASE}/rest/v1/rpc/group_roster`, r => r.fulfill({ json: [
-      { user_id: ME, first_name: 'Test', last_initial: 'R', avatar_url: null, role: 'owner' },
-      { user_id: 'u2', first_name: 'Sam', last_initial: 'K', avatar_url: null, role: 'member' }] }))
-    await serve('group_routes', [{ id: 'r1', group_id: gid, user_id: ME, name: 'Canyon loop', line: route.line, elevations: route.elevations,
+    await page.route(`${SUPABASE}/rest/v1/rpc/event_riders`, r => r.fulfill({ json: [
+      { user_id: ME, first_name: 'Test', last_initial: 'R', avatar_url: null },
+      { user_id: 'u2', first_name: 'Sam', last_initial: 'K', avatar_url: null }] }))
+    await serve('group_routes', [{ id: 'r1', group_id: null, user_id: ME, name: 'Canyon loop', line: route.line, elevations: route.elevations,
       length_m: route.lengthM, climb_m: route.climbM, created_at: '2026-12-01T00:00:00Z',
       group_segments: [{ id: 's1', user_id: ME, name: 'The wall', start_m: 400, end_m: 1600, line: route.line, grade: 4.5 }] }])
     await serve('group_ride_times', [{ event_id: 'e1', segment_id: 's1', user_id: ME, elapsed_s: '247.3' }, { event_id: 'e1', segment_id: 's1', user_id: 'u2', elapsed_s: '251.0' }])
@@ -1504,15 +1501,15 @@ test.describe('signed in', () => {
     await expect(page.getByText('Timed on 1 of 1 segment.')).toBeVisible()
   })
 
-  // CIQ-253: a friend link offers to send a request, with the requests waiting listed below.
-  test('Social: friends', async ({ page }) => {
+  // CIQ-317: a rider's link offers to ask to follow them, with requests to approve below.
+  test('Social: riders', async ({ page }) => {
     await page.goto('/social?friend=3f9a0c21b7d4')
-    await expect(page.getByRole('heading', { level: 2, name: 'Friends' }).first()).toBeVisible()
-    const link = page.getByRole('region', { name: 'Friend link', exact: true })
+    await expect(page.getByRole('heading', { level: 2, name: 'Riders' }).first()).toBeVisible()
+    const link = page.getByRole('region', { name: 'Follow link', exact: true })
     await link.getByRole('button', { name: 'Send request' }).click()
-    await expect(link.getByText('Request sent to Sam K.')).toBeVisible()
-    await expect(page.getByRole('region', { name: 'Friend requests' }).getByRole('button', { name: 'Accept' })).toBeVisible()
-    await expect(page.getByRole('textbox', { name: 'Friend link' })).toHaveValue(/social\?friend=3f9a0c21b7d4/)
+    await expect(link.getByText(/Request sent to Sam K\./)).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Follow requests' }).getByRole('button', { name: 'Approve' })).toBeVisible()
+    await expect(page.getByRole('textbox', { name: 'Follow link' })).toHaveValue(/social\?friend=3f9a0c21b7d4/)
   })
 
   test('Settings', async ({ page }) => {

@@ -6,7 +6,7 @@ import { exportRow } from '../lib/garmin'
 
 // Download my data (CIQ-35): everything CadenceIQ keeps about the signed-in rider, read in the
 // browser with their own session (row-level security limits it to their rows; the filter on
-// user_id also keeps an admin's export to their own feedback; a friendship is the rider's from
+// user_id also keeps an admin's export to their own feedback; a follow is the rider's from
 // either side), as one .zip:
 //   data.json        every table, as stored
 //   csv/<table>.csv  the same rows, one spreadsheet per table
@@ -60,7 +60,9 @@ export const EXPORT_TABLES = [
   { table: 'group_ride_removed_times', order: ['event_id', 'segment_id'] },
   // The feed's reactions the rider gave (CIQ-194).
   { table: 'group_feed_reactions', order: ['group_id', 'item_key'] },
-  // Friends (CIQ-253): requests both ways, riders the rider blocked, their invite code.
+  // Who follows whom (CIQ-317), both ways, riders the rider blocked and their link's code; the
+  // friendships from before stay until they're removed.
+  { table: 'follows', either: ['follower_id', 'followee_id'], order: ['follower_id', 'followee_id'] },
   { table: 'friendships', either: ['user_id', 'friend_id'], order: ['user_id', 'friend_id'] },
   { table: 'rider_blocks', order: ['blocked_id'] },
   { table: 'friend_codes', order: ['user_id'] },
