@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { CreditCard, Plug } from 'lucide-react'
+import { CreditCard, Database, KeyRound, Plug } from 'lucide-react'
 import CardHeader from '../../components/CardHeader'
 import SourceIcon from '../../components/connections/SourceIcon'
 import Logo from '../../components/Logo'
@@ -17,10 +17,6 @@ import { useTier } from '../../hooks/useTier'
 import '../landing/landing.css'
 
 const muted = { color: 'var(--color-text-muted)' }
-const STATE_STYLE = {
-  connected: { label: 'Connected', color: 'var(--color-good-text)', bg: 'rgb(var(--rgb-good) / 0.10)' },
-  via: { label: 'Through other apps', color: 'var(--color-text-muted)', bg: 'var(--color-bg)' },
-}
 
 function Section({ id, title, icon, children, action }) {
   return (
@@ -89,6 +85,10 @@ export default function AccountPage() {
 
   const name = [profile.firstName, profile.lastName].filter(Boolean).join(' ')
   const apps = rows.filter(r => r.kind === 'oauth' || r.kind === 'key' || r.kind === 'local')
+  // Connected apps lead with their dates; everything else is one line, not a row each (CIQ-314).
+  const connected = apps.filter(r => r.state === 'connected')
+  const through = apps.filter(r => r.state === 'via')
+  const others = apps.filter(r => r.state !== 'connected' && r.state !== 'via')
   const launch = (
     <Link to="/athlete" className="landing-btn px-5 py-2 rounded-full font-semibold no-underline whitespace-nowrap text-[15px]">Launch CadenceIQ</Link>
   )
@@ -121,36 +121,43 @@ export default function AccountPage() {
 
         <Section title="Connected apps" icon={Plug}
           action={<Link to={`/athlete?${SETTINGS_PARAM}=connections`} className="text-[15px] font-semibold whitespace-nowrap">Manage connections</Link>}>
-          <ul className="m-0 p-0 list-none grid gap-2">
-            {apps.map(r => {
-              const st = STATE_STYLE[r.state]
-              return (
-                <li key={r.key} className="flex items-center justify-between gap-3 py-1.5" style={{ borderBottom: 'var(--border)' }}>
-                  <div className="min-w-0 flex items-center gap-3">
-                    <span className="relative shrink-0" style={{ color: 'var(--color-icon)' }} aria-hidden="true">
-                      <SourceIcon name={r.icon} size={20} />
-                      {r.state === 'connected' && <span className="absolute -right-0.5 -bottom-0.5 w-2 h-2 rounded-full" style={{ backgroundColor: 'var(--color-good)', border: '1.5px solid var(--color-surface)' }} />}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="m-0 text-[15px] font-semibold">{r.name}</p>
-                      <p className="m-0 text-[13px] truncate" style={muted}>{r.line}</p>
-                    </div>
+          {connected.length > 0 && (
+            <ul className="m-0 p-0 list-none grid">
+              {connected.map(r => (
+                <li key={r.key} className="flex items-center gap-3 py-2.5" style={{ borderBottom: 'var(--border)' }}>
+                  <span className="relative shrink-0" style={{ color: 'var(--color-icon)' }} aria-hidden="true">
+                    <SourceIcon name={r.icon} size={20} />
+                    <span className="absolute -right-0.5 -bottom-0.5 w-2 h-2 rounded-full" style={{ backgroundColor: 'var(--color-good)', border: '1.5px solid var(--color-surface)' }} />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="m-0 text-[15px] font-semibold">{r.name}</p>
+                    <p className="m-0 text-[13px]" style={muted}>{r.line}</p>
                   </div>
-                  {st && <span className="text-[12px] font-semibold px-2.5 py-1 rounded shrink-0" style={{ color: st.color, backgroundColor: st.bg }}>{st.label}</span>}
                 </li>
-              )
-            })}
-          </ul>
+              ))}
+            </ul>
+          )}
+          {connected.length === 0 && <p className="m-0 text-[15px]" style={muted}>Nothing connected yet.</p>}
+          {others.length > 0 && (
+            <p className={`m-0 text-[14px] ${connected.length ? 'mt-3' : 'mt-2'}`} style={muted}>
+              <span className="font-semibold" style={{ color: 'var(--color-text)' }}>Not connected:</span> {others.map(r => r.name).join(', ')}
+            </p>
+          )}
+          {through.length > 0 && (
+            <p className="m-0 mt-1.5 text-[14px]" style={muted}>
+              <span className="font-semibold" style={{ color: 'var(--color-text)' }}>Through other apps:</span> {through.map(r => r.name).join(', ')}
+            </p>
+          )}
         </Section>
 
-        <section aria-label="Your data" className="rounded-2xl text-[15px]" style={{ backgroundColor: 'var(--color-surface)' }}><YourDataCard /></section>
+        <Section title="Your data" icon={Database}><YourDataCard framed={false} /></Section>
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {launch}
-          <Link to="/athlete?settings=password" className="text-[15px] font-semibold ml-auto" style={{ color: 'var(--color-blue-text)' }}>Change password</Link>
-          <button type="button" onClick={() => signOut()} className="text-[15px] font-semibold px-4 py-2 rounded-lg"
-            style={{ color: 'var(--color-text)', border: 'var(--border)', backgroundColor: 'var(--color-surface)' }}>Sign out</button>
-        </div>
+        <Section title="Sign-in" icon={KeyRound}>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+            <Link to="/athlete?settings=password" className="text-[15px] font-semibold" style={{ color: 'var(--color-blue-text)' }}>Change password</Link>
+            <button type="button" onClick={() => signOut()} className="btn-ghost text-[15px] min-h-11 sm:min-h-9">Sign out</button>
+          </div>
+        </Section>
       </main>
 
       <footer className="max-w-[880px] mx-auto px-5 pb-8 flex gap-5 text-[14px]">

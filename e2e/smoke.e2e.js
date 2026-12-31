@@ -2162,6 +2162,12 @@ test.describe('signed in', () => {
     const plan = page.getByRole('region', { name: 'Your plan' })
     await expect(plan.getByText('Free', { exact: true })).toBeVisible()
     await expect(plan.getByText(/free while it.s in beta/)).toBeVisible()
+    // CIQ-314: one Launch button, apps that aren't connected in one line, riders' words, Your data in the same panel look.
+    await expect(page.getByRole('link', { name: 'Launch CadenceIQ' })).toHaveCount(1)
+    await expect(page.getByText('Not connected:')).toBeVisible()
+    await expect(page.getByText(/this server/)).toHaveCount(0)
+    await expect(page.getByRole('region', { name: 'Your data' }).getByRole('button', { name: 'Download my data' })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Sign-in' }).getByRole('button', { name: 'Sign out' })).toBeVisible()
   })
 })
 
