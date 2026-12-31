@@ -18,7 +18,8 @@ export default function AppShell() {
       <FtpBanner />
       <RateLimitNotice />
       {/* A stable scrollbar gutter: pages that scroll and pages that don't line up the same (CIQ-121). */}
-      <main className="flex-1 overflow-auto" style={{ scrollbarGutter: 'stable' }}>
+      {/* On a phone the website's Feedback pill floats over the page, so the page ends above it (CIQ-332) */}
+      <main className={`flex-1 overflow-auto ${APP_LAYOUT ? '' : 'pb-16 sm:pb-0'}`} style={{ scrollbarGutter: 'stable' }}>
         <Outlet />
       </main>
       {/* The iPhone app (CIQ-306): the pages as tabs at the bottom; Feedback lives in the avatar menu */}
