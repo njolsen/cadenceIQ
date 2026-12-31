@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { approveFollow, blockRider, removeFollower, unblockRider } from '../../services/followsApi'
 import RiderRow from './RiderRow'
+import RiderMenu from './RiderMenu'
 import FollowButton from './FollowButton'
 import FollowLink from './FollowLink'
 import FollowFromLink from './FollowFromLink'
@@ -27,18 +28,18 @@ export default function RidersTab({ userId, follows, inviteCode, onInviteDone })
 
   const { requests, blocked } = splitFollows(list)
   const suggested = suggestedRiders(follows.testers, list, userId)
+  // Block is rare and cannot be taken back by a slip: it sits in a More menu and asks first (CIQ-313).
   const block = f => (
-    <button type="button" className="btn-ghost text-xs min-h-8" disabled={busy} style={{ color: 'var(--color-bad-text)' }}
-      onClick={() => run(() => blockRider(f.userId),
-        `Block ${memberName(f)}? Neither of you follows the other any more, and they won’t see your events, rides or deals. They aren’t told.`)}>
-      Block
-    </button>
+    <RiderMenu name={memberName(f)} busy={busy} actions={[{ label: 'Block…', onClick: () => run(() => blockRider(f.userId),
+      `Block ${memberName(f)}? Neither of you follows the other any more, and they won’t see your events, rides or deals. They aren’t told.`) }]} />
   )
+  // With nobody yet, the link is the page's one job, so it leads instead of waiting in a side column.
+  const bare = status === 'ready' && list.length === 0
 
   return (
-    <div className="flex flex-col lg:flex-row gap-5 items-start">
-      <aside className="w-full lg:w-72 shrink-0">
-        <FollowLink />
+    <div className={`flex flex-col gap-5 items-start ${bare ? '' : 'lg:flex-row'}`}>
+      <aside className={`w-full shrink-0 ${bare ? '' : 'lg:w-72'}`}>
+        <FollowLink lead={bare} />
       </aside>
 
       <div className="flex-1 min-w-0 w-full space-y-4">
@@ -58,8 +59,8 @@ export default function RidersTab({ userId, follows, inviteCode, onInviteDone })
               <Section title="Follow requests">
                 {requests.map(f => (
                   <RiderRow key={f.userId} rider={f}>
-                    <button className="btn-primary text-xs" disabled={busy} onClick={() => run(() => approveFollow(f.userId))}>Approve</button>
-                    <button type="button" className="btn-ghost text-xs min-h-8" disabled={busy}
+                    <button className="btn-primary text-xs min-h-11 sm:min-h-8" disabled={busy} onClick={() => run(() => approveFollow(f.userId))}>Approve</button>
+                    <button type="button" className="btn-ghost text-xs min-h-11 sm:min-h-8" disabled={busy}
                       onClick={() => run(() => removeFollower(userId, f.userId))}>Decline</button>
                     {block(f)}
                   </RiderRow>
@@ -98,7 +99,7 @@ export default function RidersTab({ userId, follows, inviteCode, onInviteDone })
 
 function Section({ title, children }) {
   return (
-    <section className="card p-0 overflow-hidden" aria-label={title}>
+    <section className="card p-0" aria-label={title}>
       <h2 className="section-title px-5 py-3">{title}</h2>
       <ul>{children}</ul>
     </section>

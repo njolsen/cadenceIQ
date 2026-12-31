@@ -29,7 +29,7 @@ export default function FollowLists({ userId, follows, block }) {
   }
 
   return (
-    <section className="card p-0 overflow-hidden" aria-label="Followers and following">
+    <section className="card p-0" aria-label="Followers and following">
       <CardHeader icon={Users} title="Following and followers" rule className="px-5 py-3" />
       <div className="grid grid-cols-2">
         {lists.map(l => (
@@ -52,7 +52,7 @@ export default function FollowLists({ userId, follows, block }) {
               <RiderRow key={f.userId} rider={f}>
                 <FollowButton rider={f} userId={userId} follows={follows} onError={setError} />
                 {tab === 'followers' && (
-                  <button type="button" className="btn-ghost text-xs min-h-8" aria-label={`Remove follower ${memberName(f)}`} onClick={() => remove(f)}>Remove</button>
+                  <button type="button" className="btn-ghost text-xs min-h-11 sm:min-h-8" aria-label={`Remove follower ${memberName(f)}`} onClick={() => remove(f)}>Remove</button>
                 )}
                 {block?.(f)}
               </RiderRow>
