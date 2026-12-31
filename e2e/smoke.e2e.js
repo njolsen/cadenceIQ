@@ -1510,6 +1510,11 @@ test.describe('signed in', () => {
     await link.getByRole('button', { name: 'Send request' }).click()
     await expect(link.getByText(/Request sent to Sam K\./)).toBeVisible()
     await expect(page.getByRole('region', { name: 'Follow requests' }).getByRole('button', { name: 'Approve' })).toBeVisible()
+    // CIQ-313: Block is not a button beside Approve: it waits in a More menu and still asks first.
+    const requests = page.getByRole('region', { name: 'Follow requests' })
+    await expect(requests.getByRole('button', { name: 'Block' })).toHaveCount(0)
+    await requests.getByRole('button', { name: /^More for/ }).click()
+    await expect(requests.getByRole('menuitem', { name: 'Block…' })).toBeVisible()
     await expect(page.getByRole('textbox', { name: 'Follow link' })).toHaveValue(/social\?friend=3f9a0c21b7d4/)
   })
 
