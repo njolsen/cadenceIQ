@@ -24,6 +24,8 @@
 	<string>CadenceIQ connects to your smart trainer, power meter and heart rate strap over Bluetooth during a ride. Readings stay on this device until you save the ride.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>CadenceIQ uses your location only when you tap Use my location or Find shops near me, to find rides, races and bike shops near you. It isn't tracked in the background.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>CadenceIQ only uses your location while the app is open, when you tap Use my location or Find shops near me, to find rides, races and bike shops near you. It never tracks you in the background.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
