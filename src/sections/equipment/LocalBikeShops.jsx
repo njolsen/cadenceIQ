@@ -1,13 +1,16 @@
 import { useState } from 'react'
+import { currentPosition } from '../../lib/geo'
+import { NATIVE } from '../../lib/native'
 
-// Nearby bike shops from OpenStreetMap (Overpass), found from the browser's location.
+// Nearby bike shops from OpenStreetMap (Overpass), found from the rider's location: the browser's
+// on the website, iOS's in the app (CIQ-331, lib/geo.js currentPosition).
 export default function LocalBikeShops() {
   const [state, setState] = useState({ status: 'idle', shops: [], city: '' })
 
   function findShops() {
     setState({ status: 'locating', shops: [], city: '' })
-    navigator.geolocation.getCurrentPosition(
-      async ({ coords: { latitude: lat, longitude: lon } }) => {
+    currentPosition().then(
+      async ([lat, lon]) => {
         setState(s => ({ ...s, status: 'loading' }))
         try {
           const query = `[out:json][timeout:15];(node["shop"="bicycle"](around:12000,${lat},${lon});way["shop"="bicycle"](around:12000,${lat},${lon}););out center 8;`
@@ -72,7 +75,7 @@ export default function LocalBikeShops() {
         </div>
       )}
       {state.status === 'denied' && (
-        <p className="text-xs py-4 text-center" style={{ color: 'var(--color-text-muted)' }}>Location access was denied. Enable it in your browser to use this feature.</p>
+        <p className="text-xs py-4 text-center" style={{ color: 'var(--color-text-muted)' }}>{NATIVE ? 'Location is off for CadenceIQ. Turn it on in Settings → CadenceIQ → Location.' : 'Location access was denied. Enable it in your browser to use this feature.'}</p>
       )}
       {state.status === 'error' && (
         <p className="text-xs py-4 text-center" style={{ color: 'var(--color-text-muted)' }}>Couldn't load shops. Check your connection and try again.</p>
