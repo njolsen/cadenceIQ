@@ -342,7 +342,7 @@ export default function AthleteSection() {
 
   const coachButton = (
     <>
-      <button onClick={() => setCoachOpen(true)} data-tour="coach" className={`shrink-0 ${APP_LAYOUT ? 'rounded' : 'rounded-full'} px-3 sm:px-4 py-1.5 text-sm font-semibold`} aria-label="Ask the coach"
+      <button onClick={() => setCoachOpen(true)} data-tour="coach" className="shrink-0 rounded-full px-3 sm:px-4 py-1.5 text-sm font-semibold" aria-label="Ask the coach"
         style={{ border: '1px solid rgb(var(--rgb-blue) / 0.4)', color: 'var(--color-blue-text)', backgroundColor: 'var(--color-surface)' }}><span className="sm:hidden">Coach</span><span className="hidden sm:inline">Ask the coach</span></button>
       <CoachPanel open={coachOpen} onClose={() => setCoachOpen(false)}
         onGo={key => (key === 'overview' ? setActiveTab('Overview') : key === 'calendar' ? setActiveTab('Training & Racing Calendar') : (setAnalyticsTab(key), setActiveTab('Analytics')))} />
@@ -358,10 +358,8 @@ export default function AthleteSection() {
           aria-selected={activeTab === tab}
           data-tour={TOUR_TARGET[tab]}
           onClick={() => { setActiveTab(tab); setAnalyticsTab('Load') }}
-          className={APP_LAYOUT
-            ? `tab-pill whitespace-nowrap -mb-px ${activeTab === tab ? 'active' : ''}`
-            : `whitespace-nowrap px-3 sm:px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${activeTab === tab ? 'btn-primary-fill' : ''}`}
-          style={APP_LAYOUT || activeTab === tab ? undefined : { color: 'var(--color-icon)' }}
+          className={`whitespace-nowrap px-3 sm:px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${activeTab === tab ? 'btn-primary-fill' : ''}`}
+          style={activeTab === tab ? undefined : { color: 'var(--color-icon)' }}
         >
           {tab === 'Training & Racing Calendar' ? <><span className="sm:hidden">Calendar</span><span className="hidden sm:inline">{tab}</span></> : tab}
         </button>
@@ -372,13 +370,13 @@ export default function AthleteSection() {
   // The page top is one row on every tab (tabs, the rider's race categories, Free ride (CIQ-228, on the calendar tab), Ask the coach), in the
   // same place, so switching tabs never moves the tabs (CIQ-121); the calendar starts high (CIQ-101).
   const pageTop = (
-    <div className={`flex items-end justify-between gap-2 sm:gap-4 ${APP_LAYOUT ? 'mb-3' : 'mb-4 items-center'}`} style={APP_LAYOUT ? { borderBottom: 'var(--border)' } : undefined}>
-      {/* The website (CIQ-321): the three tabs are a glass segmented control */}
-      <div className={APP_LAYOUT ? 'flex items-center gap-4 sm:gap-6 min-w-0 overflow-x-auto' : 'card flex items-center gap-1 p-1 min-w-0 overflow-x-auto'}
-        style={APP_LAYOUT ? undefined : { borderRadius: 'var(--radius-full)' }} role="tablist">{tabButtons}</div>
+    <div className={`flex items-end justify-between gap-2 sm:gap-4 ${APP_LAYOUT ? 'mb-3 items-center' : 'mb-4 items-center'}`}>
+      {/* The three tabs are a glass segmented control (website CIQ-321, app CIQ-326) */}
+      <div className="card flex items-center gap-1 p-1 min-w-0 overflow-x-auto"
+        style={{ borderRadius: 'var(--radius-full)' }} role="tablist">{tabButtons}</div>
       <div className="pb-1.5 shrink-0 flex items-center gap-2 sm:gap-3">
         <RaceCategoryBadges categories={profile.raceCategories} className="hidden md:flex" />
-        {activeTab === 'Training & Racing Calendar' && <button onClick={() => startRide(FREE_RIDE)} className={`shrink-0 ${APP_LAYOUT ? 'rounded' : 'rounded-full'} px-3 sm:px-4 py-1.5 text-sm font-semibold flex items-center gap-1.5`} aria-label="Free ride"
+        {activeTab === 'Training & Racing Calendar' && <button onClick={() => startRide(FREE_RIDE)} className="shrink-0 rounded-full px-3 sm:px-4 py-1.5 text-sm font-semibold flex items-center gap-1.5" aria-label="Free ride"
           style={{ border: 'var(--border)', backgroundColor: 'var(--color-surface)' }}><Bike size={16} strokeWidth={1.75} aria-hidden="true" /><span className="hidden sm:inline">Free ride</span></button>}
         {coachButton}
       </div>
