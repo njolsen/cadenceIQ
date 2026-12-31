@@ -48,7 +48,7 @@ export function activityRow(userId, a) {
     strain:           a.strain ?? null,
     device:           a.device ?? null,
     ...(cleanEfforts(a.best_efforts) ? { best_efforts: cleanEfforts(a.best_efforts) } : {}),
-    ...(a.route && a.source !== 'strava' ? { route: a.route } : {}),
+    ...(a.route ? { route: a.route } : {}),
     ...(a.series && a.source !== 'strava' ? { series: a.series } : {}),
   }
 }

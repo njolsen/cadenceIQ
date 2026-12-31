@@ -3,7 +3,8 @@ import SportIcon from './SportIcon'
 import DoneTick from './DoneTick'
 import SeasonWeekTag from './SeasonWeekTag'
 import { isCheckable } from './checkOff'
-import { dayPlan, COMPLETION_LABEL, COMPLETION_TONE } from './planCompletion.js'
+import PlanChecks from './PlanChecks'
+import { dayPlan, planChecks, COMPLETION_LABEL, COMPLETION_TONE } from './planCompletion.js'
 import { daySummary, itemMinutes, dayMinutes, shortMinutes, ITEM_TYPE_COLOR } from './calendarData'
 import { itemLabel } from './weekEdit'
 import { STATUS_LABEL } from '../overview/planAdjust'
@@ -114,11 +115,12 @@ export default function PhoneWeek({ weekDays, today, totals, season, target, uni
                           <span className="text-[14px] font-medium truncate" style={{ color: 'var(--color-text)', textDecoration: cleared ? 'line-through' : undefined }}>{label}</span>
                           {w.keySession && <Star size={13} strokeWidth={1.75} fill="currentColor" className="shrink-0" style={{ color: 'var(--color-icon)' }} aria-label="Key session" />}
                         </span>
-                      {!cleared && !easedTo && (
+                      {!cleared && !easedTo && !entry?.rides.length && (
                         <span className="block data-value text-[13px]" style={{ color: 'var(--color-text-muted)' }}>
-                          {entry?.rides.length ? `${daySummary(entry.rides).totalDuration}` : mins > 0 ? shortMinutes(mins) : ''}{w.tss > 0 ? `${mins > 0 || entry?.rides.length ? ' · ' : ''}${entry?.rides.length ? `${formatTss(daySummary(entry.rides).totalTSS)} / ${Math.round(w.tss)}` : `~${w.tss}`} TSS` : ''}
+                          {mins > 0 ? shortMinutes(mins) : ''}{w.tss > 0 ? `${mins > 0 ? ' · ' : ''}~${w.tss} TSS` : ''}
                         </span>
                       )}
+                        {entry?.rides.length > 0 && <PlanChecks full checks={planChecks(w, entry.rides)} className="text-[13px]" />}
                         {cleared && <span className="block text-[12px]" style={{ color: 'var(--color-text-muted)' }}>Cleared for time off</span>}
                         {easedTo && <span className="block text-[12px]" style={{ color: 'var(--color-text-muted)' }}>Eased to {easedTo}</span>}
                         {done && <span className="block text-[12px] font-semibold" style={{ color: `var(--color-${COMPLETION_TONE[done.level]}-text)` }}>

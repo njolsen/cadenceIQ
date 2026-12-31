@@ -70,7 +70,7 @@ async function upsertChunks(db, table, rows, onConflict) {
 
 async function syncStrava(db, userId, since) {
   const { data: profile } = await db.from('profiles').select('ftp').eq('id', userId).maybeSingle()
-  const { stravaActivityRow } = await import('../../src/lib/activityRows.js')
+  const { stravaActivityRow, upsertBatches } = await import('../../src/lib/activityRows.js')
   let history
   try {
     history = await asRider(userId, () => strava.getStravaHistory(since, profile?.ftp ?? null))
@@ -79,7 +79,8 @@ async function syncStrava(db, userId, since) {
     throw err
   }
   const rows = history.map(a => stravaActivityRow(userId, a))
-  await upsertChunks(db, 'activities', rows, 'user_id,source,external_id')
+  // Rows with and without a route apart, so one never blanks the other (lib/activityRows.js).
+  for (const batch of upsertBatches(rows)) await upsertChunks(db, 'activities', batch, 'user_id,source,external_id')
   return rows.length
 }
 

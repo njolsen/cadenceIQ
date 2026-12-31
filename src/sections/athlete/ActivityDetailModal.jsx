@@ -11,9 +11,8 @@ import StravaSegments from './StravaSegments'
 import RideFitDownload from './RideFitDownload'
 import RideSteps from './RideSteps'
 import WorkoutShape from './overview/WorkoutShape'
-import { plannedWorkout, minutesText } from './overview/todayPlan'
 import PlanCompletion from './calendar/PlanCompletion.jsx'
-import { completionText } from './calendar/planCompletion.js'
+import { completionText, planChecks, checkValue, RESULT_LABEL } from './calendar/planCompletion.js'
 
 function StatRow({ label, value, unit }) {
   if (value == null || value === 0 || value === '') return null
@@ -41,7 +40,7 @@ function StravaLink({ act }) {
 
 // The planned workout a ride was ridden against (CIQ-210): how it went, its shape, plan vs ridden.
 function PlannedPart({ planned, day, onClose }) {
-  const plan = plannedWorkout(planned.workout)
+  const checks = planChecks(planned.workout, day.all ?? [day.primary])
   return (
     <div className="px-5 py-3 space-y-2" style={{ borderBottom: 'var(--border)' }}>
       <div className="flex items-center justify-between gap-2">
@@ -49,16 +48,32 @@ function PlannedPart({ planned, day, onClose }) {
         <PlanCompletion completion={planned.completion} />
       </div>
       <WorkoutShape blocks={planned.workout.blocks} height={34} />
-      <div className="grid grid-cols-2 gap-2 text-[13px]">
-        <div>
-          <p className="label">Plan</p>
-          <p className="data-value font-semibold">{plan.minutes ? minutesText(plan.minutes) : '—'}{plan.tss != null ? ` · ${plan.tss} TSS` : ''}</p>
-        </div>
-        <div>
-          <p className="label">Ridden</p>
-          <p className="data-value font-semibold">{day.totalDuration} · {formatTss(day.totalTSS, day.tssEstimated)} TSS</p>
-        </div>
-      </div>
+      {checks.length > 0 ? (
+        <table className="w-full text-[13px]" aria-label="Plan against ride">
+          <thead>
+            <tr className="text-left text-[12px]" style={{ color: 'var(--color-text-muted)' }}>
+              <th className="font-normal" />
+              <th className="font-normal text-right">Plan</th>
+              <th className="font-normal text-right">Ridden</th>
+              <th className="font-normal text-right">Result</th>
+            </tr>
+          </thead>
+          <tbody>
+            {checks.map(c => (
+              <tr key={c.key} style={{ borderTop: '0.5px solid rgb(var(--rgb-ink) / 0.06)' }}>
+                <td className="py-1">{c.label}</td>
+                <td className="data-value text-right">{checkValue(c.key, c.planned)}</td>
+                <td className="data-value text-right font-semibold">{c.key === 'tss' && day.tssEstimated ? '~' : ''}{checkValue(c.key, c.done)}</td>
+                <td className="text-right font-semibold" style={{ color: `var(--color-${c.tone}-text)` }}>
+                  {RESULT_LABEL[c.result]}{c.result !== 'met' ? ` ${Math.round(Math.abs(c.ratio - 1) * 100)}%` : ''}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <p className="data-value text-[13px] font-semibold">Ridden {day.totalDuration}</p>
+      )}
       <p className="text-[12px]" style={{ color: 'var(--color-text-muted)' }}>{completionText(planned.completion)}</p>
       {planned.edit && (
         <button onClick={() => { onClose(); planned.edit() }} className="btn-ghost text-[12px] px-2.5 py-1">Open the planned workout</button>

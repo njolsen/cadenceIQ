@@ -54,6 +54,17 @@ begin
   select count(*) into n from public.ride_feed(a) r where r.shared and r.source in ('garmin', 'strava');
   if n > 0 then problems := problems || 'private source marked shared'; end if;
 
+  -- A Strava copy's route (CIQ-336) reaches its rider's card only, never a follower's.
+  update public.activities set route = null where user_id = a and external_id = '2';
+  insert into public.activities (user_id, source, external_id, sport, date, start_time, route)
+    values (a, 'strava', '5', 'cycling', current_date, now() - interval '2 hours', 'from-strava');
+  select count(*) into n from public.ride_feed(a) r where r.route = 'from-strava';
+  if n <> 1 then problems := problems || 'owner misses the Strava route'::text; end if;
+  select count(*) into n from public.ride_feed(b) r where r.route is not null;
+  if n > 0 then problems := problems || 'follower sees a Strava route'::text; end if;
+  delete from public.activities where user_id = a and external_id = '5';
+  update public.activities set route = 'abc' where user_id = a and external_id = '2';
+
   -- A following C shows C nothing of A's; C following A does.
   insert into public.follows (follower_id, followee_id, status) values (a, c, 'accepted');
   select count(*) into n from public.ride_feed(c); if n > 0 then problems := problems || 'followed rider sees the follower''s rides'::text; end if;

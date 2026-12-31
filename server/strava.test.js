@@ -57,11 +57,18 @@ describe('indoor platforms through Strava (CIQ-172)', () => {
   const { mapActivity } = require('./strava.cjs')
   const rideLoad = () => ({ tss: 50, tssEstimated: true, intensityFactor: null })
   const base = { id: 9, start_date: '2026-12-01T18:00:00Z', start_date_local: '2026-12-01T12:00:00Z', moving_time: 3600 }
-  const map = async a => mapActivity({ ...base, ...a }, 250, rideLoad, await import('../src/lib/indoorPlatforms.js'))
+  const map = async a => mapActivity({ ...base, ...a }, 250, rideLoad, await import('../src/lib/indoorPlatforms.js'), await import('../src/lib/route.js'))
 
   it('names the platform from the upload\'s file name or device', async () => {
     expect((await map({ sport_type: 'VirtualRide', external_id: 'MyWhoosh_123.fit' })).device).toBe('MyWhoosh')
     expect((await map({ sport_type: 'VirtualRide', device_name: 'ROUVY' })).device).toBe('Rouvy')
+  })
+
+  it('keeps an outdoor ride\'s route from the summary line, never an indoor one (CIQ-336)', async () => {
+    const line = { map: { summary_polyline: '_p~iF~ps|U_ulLnnqC_mqNvxq`@' } }
+    expect((await map({ sport_type: 'Ride', ...line })).route).toBeTruthy()
+    expect((await map({ sport_type: 'VirtualRide', ...line })).route).toBeNull()
+    expect((await map({ sport_type: 'Run', ...line })).route).toBeNull()
   })
 
   it('reads the title only on an indoor ride', async () => {

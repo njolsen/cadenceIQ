@@ -13,7 +13,7 @@ export const fromGarmin = act => Boolean(act) && (act.source === 'garmin' || (ac
 export const garminLabel = act => (fromGarmin(act) ? garminDevice(act) : null)
 
 // An indoor platform's name in `device` is no Garmin model (CIQ-172): plain 'Garmin' then.
-const garminDevice = act => (act?.device && !platformFromText(act.device) ? `Garmin ${act.device}` : 'Garmin')
+const garminDevice = act => (act?.device && !platformFromText(act.device) ? `Garmin ${act.device.replace(/^garmin\s+/i, '')}` : 'Garmin')
 
 // Any ride in a list (or a { date: [rides] } map) partly from Garmin.
 export function usesGarmin(rides) {

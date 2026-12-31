@@ -60,3 +60,7 @@ Rides that missed Strava (CIQ-210: the rider was connected before CadenceIQ coul
    owner, which can show the rider's Strava rides. It's the rider's choice (they can untick
    the picture), but if Strava reads "only to that rider" strictly, leave the picture out
    on screens with rides.
+
+## Routes (CIQ-336)
+
+An outdoor Strava ride keeps its route (Strava's summary line) so the rider sees a map of their own ride. It is shown only to them (`ride_feed()` gives others no Strava ride and borrows no Strava route for them), never sent to AI, and deleted with the Strava rows on disconnect.

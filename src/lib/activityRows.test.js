@@ -76,10 +76,10 @@ describe('rides without power, scored from heart rate (CIQ-243)', () => {
 describe('routes (CIQ-247)', () => {
   const ride = extra => ({ id: 'upload_1', source: 'upload', date: '2026-06-01', ...extra })
 
-  it('keeps a route, never a Strava one', () => {
+  it('keeps a route, from Strava too', () => {
     expect(activityRow('u', ride({ route: 'abc' })).route).toBe('abc')
     expect('route' in activityRow('u', ride({ route: null }))).toBe(false)
-    expect('route' in activityRow('u', ride({ source: 'strava', route: 'abc' }))).toBe(false)
+    expect(activityRow('u', ride({ source: 'strava', route: 'abc' })).route).toBe('abc')
   })
 
   it('upserts rows with and without one apart, so neither blanks the other', () => {
