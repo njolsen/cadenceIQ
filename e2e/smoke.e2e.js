@@ -2155,6 +2155,21 @@ test.describe('signed in', () => {
     expect(moderated).toEqual([{ target: 'd-bad', action: 'remove', reason: 'scam' }, { target: 'd-ok', action: 'keep', reason: null }])
   })
 
+  // CIQ-332: on a phone the page ends above the floating Feedback pill.
+  test('Feedback pill clears the last line on a phone', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'phone only')
+    await page.goto('/equipment')
+    await expect(page.getByRole('button', { name: 'Feedback' })).toBeVisible()
+    const gap = await page.evaluate(() => {
+      const m = document.querySelector('main')
+      m.scrollTop = m.scrollHeight
+      const pill = [...document.querySelectorAll('button')].find(b => b.textContent === 'Feedback').getBoundingClientRect()
+      const last = Math.max(...[...m.querySelectorAll('*')].filter(e => !e.children.length && e.getBoundingClientRect().height).map(e => e.getBoundingClientRect().bottom))
+      return pill.top - last
+    })
+    expect(gap).toBeGreaterThanOrEqual(0)
+  })
+
   test('Account', async ({ page }) => {
     await page.goto('/account')
     await expect(page.getByText('Launch CadenceIQ').first()).toBeVisible()
