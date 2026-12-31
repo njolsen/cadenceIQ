@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { awayWords, circle, currentPosition, distanceM, radiusChoices, roundPoint } from './geo'
+import { awayWords, circle, currentPosition, distanceM, pluginLocator, radiusChoices, roundPoint } from './geo'
 
 describe('geo', () => {
   it('measures and rounds', () => {
@@ -18,5 +18,18 @@ describe('geo', () => {
     await expect(currentPosition(found)).resolves.toEqual([26.2, -81.8])
     await expect(currentPosition({ getCurrentPosition: (_, no) => no() })).rejects.toThrow(/Tap the map/)
     await expect(currentPosition(null)).rejects.toThrow(/Tap the map/)
+  })
+})
+
+describe('pluginLocator (the app, CIQ-331)', () => {
+  it('gives the plugin the browser shape and rounds the point', async () => {
+    const asked = []
+    const plugin = { getCurrentPosition: async o => { asked.push(o); return { coords: { latitude: 26.123456, longitude: -81.765432 } } } }
+    await expect(currentPosition(pluginLocator(plugin))).resolves.toEqual([26.12346, -81.76543])
+    expect(asked[0]).toMatchObject({ timeout: 10000 })
+  })
+  it('a refused or failed plugin reads as no location', async () => {
+    const plugin = { getCurrentPosition: async () => { throw new Error('denied') } }
+    await expect(currentPosition(pluginLocator(plugin))).rejects.toThrow(/Tap the map/)
   })
 })
