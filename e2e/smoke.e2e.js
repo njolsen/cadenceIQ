@@ -1422,7 +1422,7 @@ test.describe('signed in', () => {
     const segment = { id: 's1', user_id: ME, name: 'The wall', start_m: 400, end_m: 1600, line: route.line, grade: 4.5 }
     const serve = (table, rows) => page.route(`${SUPABASE}/rest/v1/${table}?**`, r => (r.request().method() === 'GET' ? r.fulfill({ json: rows }) : r.fallback()))
     await serveEvents(page, [{ id: 'e1', group_id: null, user_id: ME, title: 'Saturday hills', kind: 'ride', starts_at: new Date(Date.now() + 2 * 86400e3).toISOString(),
-      location: null, details: null, url: null, created_at: '2026-12-01T00:00:00Z', route_id: 'r1', group_event_segments: [{ segment_id: 's1' }] }])
+      location: null, details: null, url: null, created_at: new Date().toISOString(), route_id: 'r1', group_event_segments: [{ segment_id: 's1' }] }])
     await serve('group_routes', [{ id: 'r1', group_id: null, user_id: ME, name: 'Canyon loop', line: route.line, elevations: route.elevations,
       length_m: route.lengthM, climb_m: route.climbM, created_at: '2026-12-01T00:00:00Z', group_segments: [segment] }])
 
@@ -1477,7 +1477,7 @@ test.describe('signed in', () => {
     const route = routeFromPoints(Array.from({ length: 21 }, (_, i) => ({ lat: 40 + i * 0.001, lon: -111, ele: 1500 + i * 5 })))
     const serve = (table, rows) => page.route(`${SUPABASE}/rest/v1/${table}?**`, r => (r.request().method() === 'GET' ? r.fulfill({ json: rows }) : r.fallback()))
     await serveEvents(page, [{ id: 'e1', group_id: null, user_id: ME, title: 'Saturday hills', kind: 'ride', starts_at: new Date(Date.now() - 86400e3).toISOString(),
-      location: null, details: null, url: null, created_at: '2026-12-01T00:00:00Z', route_id: 'r1', group_event_segments: [{ segment_id: 's1', voided: false }] }])
+      location: null, details: null, url: null, created_at: new Date().toISOString(), route_id: 'r1', group_event_segments: [{ segment_id: 's1', voided: false }] }])
     await page.route(`${SUPABASE}/rest/v1/rpc/event_riders`, r => r.fulfill({ json: [
       { user_id: ME, first_name: 'Test', last_initial: 'R', avatar_url: null },
       { user_id: 'u2', first_name: 'Sam', last_initial: 'K', avatar_url: null }] }))
