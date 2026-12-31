@@ -23,6 +23,7 @@
     "@capacitor-community/bluetooth-le": "^9.0.0",
     "@capacitor-community/keep-awake": "^9.0.0",
     "@capacitor/core": "^9.2.1",
+    "@capacitor/geolocation": "^9.0.1",
     "@capacitor/ios": "^9.2.1",
     "@supabase/supabase-js": "^2.120.1",
     "concurrently": "^10.1.0",

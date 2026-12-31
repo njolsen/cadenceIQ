@@ -1,6 +1,8 @@
 // Points on the ground as [lat, lon] (CIQ-328, CIQ-329). No geocoding service: a start or a search
 // centre comes from the rider's own location or a tap on the map.
 
+import { NATIVE } from './native'
+
 export function distanceM([lat1, lon1], [lat2, lon2]) {
   const rad = d => (d * Math.PI) / 180
   const a = Math.sin(rad(lat2 - lat1) / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(rad(lon2 - lon1) / 2) ** 2
@@ -29,11 +31,25 @@ export function awayWords(metres, units) {
   return `${n < 10 ? Math.round(n * 10) / 10 : Math.round(n)} ${units === 'metric' ? 'km' : 'mi'}`
 }
 
-// Where the rider is, asked of the browser only when they press the button.
-export function currentPosition(geolocation = globalThis.navigator?.geolocation) {
+// Where the rider is, asked only when they press the button: of the browser on the website, of iOS
+// in the iPhone app (CIQ-331, the official Capacitor plugin, When In Use only). Never saved here.
+// `geolocation` is anything with the browser's getCurrentPosition (the tests pass a fake one).
+const NO_LOCATION = 'Couldn’t get your location. Tap the map instead.'
+export async function currentPosition(geolocation) {
+  const geo = geolocation === undefined ? await locator() : geolocation
   return new Promise((resolve, reject) => {
-    const failed = () => reject(new Error('Couldn’t get your location. Tap the map instead.'))
-    if (!geolocation) { failed(); return }
-    geolocation.getCurrentPosition(p => resolve(roundPoint([p.coords.latitude, p.coords.longitude])), failed, { timeout: 10000, maximumAge: 300000 })
+    const failed = () => reject(new Error(NO_LOCATION))
+    if (!geo) { failed(); return }
+    geo.getCurrentPosition(p => resolve(roundPoint([p.coords.latitude, p.coords.longitude])), failed, { timeout: 10000, maximumAge: 300000 })
   })
+}
+
+// The app's plugin behind the browser's callback shape, so both paths are the same above.
+export const pluginLocator = plugin => ({
+  getCurrentPosition: (ok, no, options) => plugin.getCurrentPosition(options).then(ok, no),
+})
+
+async function locator() {
+  if (NATIVE) return import('@capacitor/geolocation').then(m => pluginLocator(m.Geolocation), () => null)
+  return globalThis.navigator?.geolocation ?? null
 }
