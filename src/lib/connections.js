@@ -133,7 +133,7 @@ export function connectionRows({ strava, whoop, google, zwift, garmin, apple, ou
       return { ...s, state: 'connected', line: st.name ? `Connected as ${st.name}${since}` : `Connected${since}`, canDisconnect: true, detail: detailFor(s.key, stravaSync, lastRuns[s.key], st), alert: streakAlert(lastRuns[s.key]?.failedNights, s.key === 'strava'),
         ...(reconnect ? { reconnect: true, hint: STRAVA_RECONNECT } : {}) }
     }
-    if (st.configured === false) return { ...s, state: 'not_set_up', line: 'Not set up on this server yet' }
+    if (st.configured === false) return { ...s, state: 'not_set_up', line: 'Not available yet' }
     if (s.key === 'strava' && st.full) return { ...s, state: 'full', line: STRAVA_FULL, instead: STRAVA_INSTEAD, waiting: Boolean(stravaWaiting) }
     const hint = s.key === 'strava' && st.limit == null ? STRAVA_LIMIT_HINT : null
     // A rider who asked to be told (CIQ-140) hears it here, the next time they look.
