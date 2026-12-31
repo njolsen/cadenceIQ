@@ -153,8 +153,7 @@ export default function WeeklyCalendar({
   }
 
   return (
-    <div className={`${empty ? '' : 'h-full '}flex flex-col overflow-hidden ${APP_LAYOUT ? 'rounded-xl' : 'card'}`}
-      style={APP_LAYOUT ? { backgroundColor: 'var(--color-white)', border: 'var(--border)' } : undefined}>
+    <div className={`${empty ? '' : 'h-full '}flex flex-col overflow-hidden card`}>
 
       {empty ? <CalendarEmpty onAdd={() => handleDayAdd(todayDate)} ftp={athleteFtp} onUploaded={onActivitiesChanged} /> : (<>
       {/* ── FROZEN: everything above the day grid ── */}

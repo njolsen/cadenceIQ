@@ -31,8 +31,7 @@ export default function PageHero({ eyebrow, title, as: Title = 'h1', summary, ti
   aside = null, motif = null, testId, summaryTestId }) {
   const count = loading ? tileCount : tiles?.length ?? 0
   return (
-    <header className={`${APP_LAYOUT ? 'rounded-xl overflow-hidden relative px-4 py-3.5 mb-3' : 'today-hero px-5 sm:px-7 py-5 sm:py-6 mb-6'}`} data-testid={testId}
-      style={APP_LAYOUT ? { backgroundColor: 'var(--color-navy)', color: 'var(--color-white)' } : undefined}>
+    <header className={`today-hero ${APP_LAYOUT ? 'px-4 py-3.5 mb-3' : 'px-5 sm:px-7 py-5 sm:py-6 mb-6'}`} data-testid={testId}>
       {motif}
       <div className={`relative flex flex-wrap items-center ${APP_LAYOUT ? 'gap-3' : 'gap-5'}`}>
         <div className="min-w-0 flex-1 basis-64">

@@ -222,6 +222,23 @@ html.ciq-app {
 html.ciq-app .app-top { padding-top: var(--safe-top); height: calc(3.5rem + var(--safe-top)); }
 /* The tab bar sits above the home indicator. */
 html.ciq-app .app-bottom { padding-bottom: max(6px, var(--safe-bottom)); }
+/* The glass look in the app (CIQ-326). The top bar stays navy behind the clock, with the Today
+   hero's blue and pink glow inside it; the tab bar is frosted glass that content scrolls under
+   (blur from .glass-float, solid white where blur is turned down or unsupported). */
+html.ciq-app .app-top-glass {
+  background-color: var(--color-navy);
+  background-image:
+    radial-gradient(50% 160% at 95% -40%, rgb(var(--rgb-blue) / 0.38), transparent 65%),
+    radial-gradient(35% 140% at 0% 160%, rgb(var(--rgb-pink) / 0.18), transparent 70%);
+  border-bottom: 1px solid rgb(var(--rgb-white) / 0.12);
+  box-shadow: 0 8px 22px rgb(var(--rgb-navy) / 0.16);
+  position: relative;
+  z-index: 20;
+}
+html.ciq-app .app-tabs { border-radius: 18px 18px 0 0; border-bottom: 0; }
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  html.ciq-app .app-tabs { background: var(--color-white); }
+}
 /* The calendar fills the screen between the top bar and the tab bar (phone size). */
 html.ciq-app .app-calendar { height: calc(100dvh - 56px - 64px - var(--safe-top) - var(--safe-bottom)); }
 @media (min-width: 640px) { html.ciq-app .app-calendar { height: auto; } }

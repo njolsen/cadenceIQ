@@ -14,8 +14,7 @@ export default function BottomTabBar() {
   const { user } = useAuth()
   const waiting = useSocialWaiting(user?.id ?? null)
   return (
-    <nav aria-label="Main" data-testid="bottom-tabs" className="app-bottom shrink-0 grid grid-cols-3 px-3 pt-1.5"
-      style={{ backgroundColor: 'var(--color-surface)', borderTop: '1px solid var(--color-line)' }}>
+    <nav aria-label="Main" data-testid="bottom-tabs" className="app-bottom app-tabs glass-float shrink-0 grid grid-cols-3 px-3 pt-1.5">
       {NAV_ITEMS.map(({ to, short }) => {
         const Icon = ICONS[to]
         return (

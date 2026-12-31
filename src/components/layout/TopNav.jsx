@@ -181,10 +181,10 @@ export default function TopNav() {
 
   return (
     // The website (CIQ-321): a floating glass pill on the page grey, as wide as the page below it.
-    // The app keeps its navy bar (CIQ-326 brings the look to it).
+    // The app keeps its navy bar with a glow inside it (CIQ-326).
     <header
-      className={APP_LAYOUT ? 'h-14 app-top px-4 gap-2 flex items-center justify-between shrink-0' : 'relative z-30 px-3 sm:px-6 pt-3 sm:pt-4 pb-1 shrink-0'}
-      style={APP_LAYOUT ? { backgroundColor: 'var(--color-navy)', borderBottom: '0.5px solid rgb(var(--rgb-white) / 0.08)' } : undefined}
+      className={APP_LAYOUT ? 'h-14 app-top app-top-glass px-4 gap-2 flex items-center justify-between shrink-0' : 'relative z-30 px-3 sm:px-6 pt-3 sm:pt-4 pb-1 shrink-0'}
+      
     >
       <div className={APP_LAYOUT ? 'contents' : 'glass-float rounded-full h-14 sm:max-w-[69rem] w-full mx-auto flex items-center justify-between gap-2 pl-4 sm:pl-5 pr-2'}>
       {/* The app (CIQ-306): the page's name here, the pages in the bottom tab bar */}
