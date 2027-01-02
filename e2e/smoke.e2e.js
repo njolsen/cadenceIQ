@@ -1413,9 +1413,12 @@ test.describe('signed in', () => {
     await expect(ride.getByRole('img', { name: /Power/ })).toBeVisible()
     await expect(ride.getByRole('img', { name: /Heart rate/ })).toHaveCount(0)
     await expect(ride.getByText(/start and finish is hidden/)).toBeVisible()
+    // CIQ-333: the charts say how to use them and show a value before the first touch.
+    await expect(ride.getByText('Slide to see each value')).toBeVisible()
     await ride.getByRole('slider', { name: 'Move through the ride' }).fill('50')
-    await expect(ride.getByText(/^at .* (mi|km): .* W$/)).toBeVisible()
+    await expect(ride.getByText(/^At .* (mi|km)$/)).toBeVisible()
     await expect(ride.getByRole('heading', { name: 'Best efforts' })).toBeVisible()
+    await expect(ride.getByRole('heading', { name: /Kudos and comments/ })).toBeVisible()
     await expect(ride.getByText('Big day out')).toBeVisible()
     await page.getByRole('button', { name: 'Back to the feed' }).click()
     await expect(page.getByRole('tab', { name: 'Feed' })).toHaveAttribute('aria-selected', 'true')
