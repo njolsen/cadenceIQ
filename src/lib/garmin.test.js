@@ -5,6 +5,7 @@ describe('Garmin attribution (CIQ-114)', () => {
   it('labels a Garmin ride with its device, or just Garmin', () => {
     expect(garminLabel({ source: 'garmin', device: 'Edge 840' })).toBe('Garmin Edge 840')
     expect(garminLabel({ source: 'garmin' })).toBe('Garmin')
+    expect(garminLabel({ source: 'garmin', device: 'Garmin Edge 540' })).toBe('Garmin Edge 540')
     expect(garminLabel({ source: 'strava' })).toBeNull()
   })
 

@@ -7,6 +7,9 @@ import { plannedWorkout } from '../overview/todayPlan'
 export const COMPLETION = {
   TO_PLAN: 0.85,
   SOME: 0.55,
+  // Intensity moves far less than time or TSS, so it has its own, tighter bands.
+  INTENSITY_MET: 0.93,
+  INTENSITY_SOME: 0.85,
 }
 
 // The status colour each level is drawn in (good / medium / bad tokens).
@@ -45,6 +48,39 @@ export function planCompletion(workout, { dayRides = [], dayWorkouts = [], past 
   const closeness = Math.max(0, 1 - Math.abs(1 - ratio))
   const level = closeness >= COMPLETION.TO_PLAN ? 'plan' : closeness >= COMPLETION.SOME ? 'some' : ratio > 1 ? 'more' : 'off'
   return { level, ratio, closeness, by: byTss ? 'tss' : 'time', done, planned }
+}
+
+const intensity = (tss, minutes) => (tss > 0 && minutes > 0 ? Math.sqrt(tss / (minutes / 60) / 100) : null)
+
+// Where the plan was met and where it wasn't (CIQ-337): time, TSS and intensity, each planned
+// against ridden. result: 'met' | 'under' | 'over'; tone = the status colour. A measure the plan
+// or the ride doesn't have is left out.
+export function planChecks(workout, rides = []) {
+  if (workout?.type !== 'bike' || !rides.length) return []
+  const plan = plannedWorkout(workout)
+  const tss = rides.reduce((s, r) => s + (Number(r.est_tss) || 0), 0)
+  const minutes = rides.reduce((s, r) => s + (Number(r.moving_time_s) || 0), 0) / 60
+  const check = (key, label, planned, done, met = COMPLETION.TO_PLAN, some = COMPLETION.SOME) => {
+    if (!(planned > 0) || !(done > 0)) return null
+    const ratio = done / planned
+    const closeness = 1 - Math.abs(1 - ratio)
+    const result = closeness >= met ? 'met' : ratio > 1 ? 'over' : 'under'
+    const tone = result === 'met' ? 'good' : closeness >= some || result === 'over' ? 'medium' : 'bad'
+    return { key, label, planned, done, ratio, result, tone }
+  }
+  return [
+    check('time', 'Time', plan.minutes && Math.round(plan.minutes), Math.round(minutes)),
+    check('tss', 'TSS', plan.tss, Math.round(tss)),
+    check('intensity', 'Intensity', intensity(plan.tss, plan.minutes), intensity(tss, minutes), COMPLETION.INTENSITY_MET, COMPLETION.INTENSITY_SOME),
+  ].filter(Boolean)
+}
+
+export const RESULT_LABEL = { met: 'Met', under: 'Under', over: 'Over' }
+
+// A check's value as written: time '4h 00m', TSS '187', intensity 'IF 0.68'.
+export function checkValue(key, v) {
+  if (key === 'time') return v >= 60 ? `${Math.floor(v / 60)}h ${String(v % 60).padStart(2, '0')}m` : `${v}m`
+  return key === 'intensity' ? v.toFixed(2) : String(Math.round(v))
 }
 
 // 'Rode 78 of 79 planned TSS: 99% of plan.'

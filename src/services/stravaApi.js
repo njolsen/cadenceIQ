@@ -1,7 +1,7 @@
 import { supabase } from './supabase'
 import { toIsoDate } from '../lib/dates'
 import { startConnect } from './oauthConnect'
-import { stravaActivityRow } from '../lib/activityRows'
+import { stravaActivityRow, upsertBatches } from '../lib/activityRows'
 import { apiFetch } from './apiFetch'
 
 // Strava connect (OAuth runs on the Express server, which keeps the tokens) and the
@@ -46,8 +46,10 @@ export async function importStravaHistory(userId, ftp) {
   if (!supabase || !userId) throw new Error('Sign in to save your ride history')
   const before = await stravaImportSummary(userId)
 
+  // Once per browser, the whole window again: rides saved before routes were kept get theirs.
+  const routesDone = `ciq_strava_routes_${userId}`
   let since
-  if (before.newest) {
+  if (before.newest && globalThis.localStorage?.getItem(routesDone)) {
     since = new Date(before.newest)
     since.setDate(since.getDate() - OVERLAP_DAYS)
   } else {
@@ -62,11 +64,16 @@ export async function importStravaHistory(userId, ftp) {
   if (!r.ok) throw new Error(body.error || "Can't reach the CadenceIQ server")
 
   const rows = (body.activities ?? []).map(a => stravaActivityRow(userId, a))
-  for (let i = 0; i < rows.length; i += CHUNK) {
-    const { error } = await supabase.from('activities')
-      .upsert(rows.slice(i, i + CHUNK), { onConflict: 'user_id,source,external_id' })
-    if (error) throw new Error(`Saved ${i} of ${rows.length} rides, then the save failed. Sync again to finish`)
+  let done = 0
+  for (const batch of upsertBatches(rows)) {
+    for (let i = 0; i < batch.length; i += CHUNK) {
+      const chunk = batch.slice(i, i + CHUNK)
+      const { error } = await supabase.from('activities').upsert(chunk, { onConflict: 'user_id,source,external_id' })
+      if (error) throw new Error(`Saved ${done} of ${rows.length} rides, then the save failed. Sync again to finish`)
+      done += chunk.length
+    }
   }
+  globalThis.localStorage?.setItem(routesDone, '1')
   return { saved: rows.length, summary: await stravaImportSummary(userId) }
 }
 

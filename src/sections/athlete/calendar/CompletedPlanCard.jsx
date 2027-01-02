@@ -1,7 +1,7 @@
 import SportIcon from './SportIcon'
 import PlanCompletion from './PlanCompletion.jsx'
-import { COMPLETION_TONE, COMPLETION_LABEL } from './planCompletion.js'
-import { formatTss } from '../../../lib/tss'
+import PlanChecks from './PlanChecks'
+import { COMPLETION_TONE, COMPLETION_LABEL, planChecks } from './planCompletion.js'
 import { garminLabel, fromGarmin } from '../../../lib/garmin'
 
 // A planned ride that was ridden, as one item on the calendar (CIQ-210): the workout's name, what
@@ -21,13 +21,8 @@ export default function CompletedPlanCard({ workout, label, ride, completion, on
         <span className="text-xs font-semibold truncate min-w-0" style={{ color: 'var(--color-text)' }}>{label}</span>
       </div>
       {garmin && <p className="text-[9px] sm:text-[10px] leading-tight truncate mt-0.5" style={{ color: 'var(--color-text-muted)' }}>{garminLabel(garmin)}</p>}
-      <p className="data-value text-[11px] sm:text-sm font-bold leading-tight mt-1" style={{ color: 'var(--color-text)' }}>{ride.totalDuration}</p>
-      <p className="data-value text-[10px] mt-0.5" style={{ color: 'var(--color-text-muted)' }}>
-        <span className="font-semibold" style={{ color: 'var(--color-text)' }}>{formatTss(ride.totalTSS, ride.tssEstimated)}</span>
-        {workout.tss > 0 && <span> / {Math.round(workout.tss)}</span>}
-        <span className="hidden sm:inline"> TSS</span>
-      </p>
       <PlanCompletion completion={completion} />
+      <PlanChecks checks={planChecks(workout, ride.all)} className="mt-1 text-[10px] sm:text-[11px] leading-snug" />
     </div>
   )
 }
