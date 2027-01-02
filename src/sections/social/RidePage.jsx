@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, MessageCircle, Zap } from 'lucide-react'
 import Avatar from '../../components/Avatar'
+import CardHeader from '../../components/CardHeader'
 import GarminNotice from '../../components/GarminNotice'
 import WahooNotice from '../../components/WahooNotice'
 import RouteMapBox from '../../components/RouteMapBox'
@@ -25,7 +26,7 @@ export default function RidePage({ rideId, onBack }) {
   const ride = useLoad(rideId, () => loadRide(rideId))
   return (
     <div className="space-y-4">
-      <button type="button" className="btn-ghost text-xs inline-flex items-center gap-1.5 min-h-[36px]" onClick={onBack}>
+      <button type="button" className="btn-ghost text-xs inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px]" onClick={onBack}>
         <ArrowLeft size={13} strokeWidth={1.75} /> Back to the feed
       </button>
       {ride.status === 'error' ? (
@@ -44,6 +45,7 @@ function Ride({ data, onChange }) {
   const { ride, series, np, efforts, shared } = data
   const [at, setAt] = useState(null)
   const [error, setError] = useState(null)
+  const [comments, setComments] = useState(null)
   const [now] = useState(() => Date.now())
   const name = ride.mine ? 'You' : actorName(ride)
 
@@ -77,7 +79,7 @@ function Ride({ data, onChange }) {
         {shared && <p className="text-[12px]" style={muted}>{ownerNote(shared, ride)}</p>}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px] items-start">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px] items-start">
         <div className="space-y-4 min-w-0">
           {pieces.length > 0 && (
             <div>
@@ -90,22 +92,23 @@ function Ride({ data, onChange }) {
           {ride.shape.length > 0 && pieces.length === 0 && (
             <div className="card p-4"><WorkoutShape blocks={ride.shape.map(s => ({ durationMin: s.dur, ftpPct: s.v * 100 }))} height={96} /></div>
           )}
-          {charts?.charts.length > 0
-            ? <RideCharts data={charts} at={at} onAt={setAt} />
-            : <p className="card px-4 py-3 text-sm" style={muted}>No charts for this ride: it was saved without its second-by-second recording.</p>}
           {best.length > 0 && (
-            <section className="card p-4">
-              <h3 className="section-title">Best efforts</h3>
+            <section className="card p-4 space-y-3" aria-labelledby="best-efforts">
+              <CardHeader id="best-efforts" as="h3" icon={Zap} title="Best efforts" />
               <RideStats stats={best.map(e => ({ label: e.label, value: String(e.watts), unit: 'W' }))} />
             </section>
           )}
         </div>
         <aside className="card overflow-hidden" aria-label="Kudos and comments">
-          <div className="px-4 py-3"><KudosButton ride={ride} onChange={onChange} onError={setError} /></div>
+          <CardHeader as="h3" icon={MessageCircle} title="Kudos and comments" count={comments} className="px-4 pt-4 pb-3"
+            action={<KudosButton ride={ride} onChange={onChange} onError={setError} />} />
           {error && <p className="text-xs px-4 pb-2" role="alert" style={{ color: 'var(--color-bad-text)' }}>{error}</p>}
-          <RideComments rideId={ride.id} now={now} onCount={() => {}} />
+          <RideComments rideId={ride.id} now={now} onCount={setComments} />
         </aside>
       </div>
+      {charts?.charts.length > 0
+        ? <RideCharts data={charts} at={at} onAt={setAt} />
+        : <p className="card px-4 py-3 text-sm" style={muted}>No charts for this ride: it was saved without its second-by-second recording.</p>}
     </article>
   )
 }

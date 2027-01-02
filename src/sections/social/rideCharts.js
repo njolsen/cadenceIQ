@@ -22,8 +22,8 @@ export function rideCharts(series, units) {
   const charts = [
     chart('alt', 'Elevation', metric ? 'm' : 'ft', 'var(--color-icon)', v => Math.round(metric ? v : v * 3.28084)),
     chart('speed', 'Speed', metric ? 'km/h' : 'mph', 'var(--color-blue)', v => Math.round(v * (metric ? 3.6 : 2.236936) * 10) / 10),
-    chart('power', 'Power', 'W', 'var(--color-medium-text)', v => Math.round(v)),
-    chart('hr', 'Heart rate', 'bpm', 'var(--color-bad)', v => Math.round(v)),
+    chart('power', 'Power', 'W', 'var(--color-navy)', v => Math.round(v)),
+    chart('hr', 'Heart rate', 'bpm', 'var(--color-pink)', v => Math.round(v)),
     chart('cad', 'Cadence', 'rpm', 'var(--color-faint)', v => Math.round(v)),
   ].filter(c => c && c.values.some(v => v != null))
   return { x, byDistance, axis, time: i => hms(series.t[i]), charts }
