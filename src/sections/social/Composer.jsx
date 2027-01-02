@@ -3,6 +3,7 @@ import Avatar from '../../components/Avatar'
 import { useProfile } from '../../context/ProfileContext'
 import DealForm from './deals/DealForm'
 import EventForm from './EventForm'
+import CardHeader from '../../components/CardHeader'
 import { KINDS } from './socialCreate'
 
 // The top of the feed: post an event, a deal found online or something of the rider's own. Ride
@@ -20,7 +21,7 @@ export default function Composer({ onEvent, onDeal, kind: picked, onKind, bar = 
   if (kind) {
     return (
       <section className="card p-0 overflow-hidden" aria-label={kind.title}>
-        <p className="section-title px-5 py-3">{kind.title}</p>
+        <CardHeader icon={kind.Icon} title={kind.title} className="px-5 py-3" />
         {open === 'event'
           ? <EventForm onSave={async row => { await onEvent(row); done() }} onCancel={done} />
           : <DealForm kind={open} onSave={async (row, photos) => { await onDeal(row, photos); done() }} onCancel={done} />}

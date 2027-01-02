@@ -545,6 +545,10 @@ test.describe('signed in', () => {
     })
     await page.goto('/social')
     await page.getByRole('button', { name: 'Post an event' }).click()
+    // CIQ-334: the form says what a post needs and marks the fields that are required.
+    await expect(page.getByText('A post needs a title and where it starts.')).toBeVisible()
+    await expect(page.getByText('Title (required)')).toBeVisible()
+    await expect(page.getByText('Start location (required)')).toBeVisible()
     await page.getByLabel('Title').fill('Turkey cross')
     await page.getByLabel('Tag').selectOption('race')
     await page.getByLabel(/Intensity/).selectOption('A')
@@ -609,6 +613,9 @@ test.describe('signed in', () => {
       audience: 'everyone', status: 'active', expires_at: new Date(now + 20 * 86400e3).toISOString(), created_at: new Date(now - 3600e3).toISOString() })
     await page.getByRole('button', { name: 'Share a deal' }).click()
     const form = page.getByTestId('deal-form')
+    // CIQ-334: the button that opened the form chose its kind, so the form has no second switch for it.
+    await expect(form.getByRole('radiogroup', { name: 'What are you posting' })).toHaveCount(0)
+    await expect(form.getByText('Link to the deal (required)')).toBeVisible()
     await form.getByLabel('Title').fill('Carbon wheels, 40% off')
     await form.getByLabel('What it is').selectOption('Wheels')
     await form.getByLabel(/Deal price/).fill('899')

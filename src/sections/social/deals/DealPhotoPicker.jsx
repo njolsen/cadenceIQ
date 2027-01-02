@@ -32,7 +32,7 @@ export default function DealPhotoPicker({ photos, urls = {}, onChange, disabled 
 
   return (
     <fieldset className="sm:col-span-2" data-testid="deal-photo-picker">
-      <legend className="block text-xs" style={{ color: 'var(--color-text-muted)' }}>
+      <legend className="block text-[13px]" style={{ color: 'var(--color-text-muted)' }}>
         Photos (optional, your own) · {photoCount(photos)}
       </legend>
       <div className="flex flex-wrap gap-2 mt-1">
