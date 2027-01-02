@@ -423,7 +423,8 @@ describe('the lookups', () => {
       const journal = JSON.parse((await runLookup(c, 'get_readiness_journal', { start: fixture.d(30) })).content)
       const ouraDay = journal.days.find(d => d.date === fixture.d(2))
       expect(ouraDay.readiness).toMatchObject({ score: 90, recovery: null, parts: [{ key: 'life', score: 90 }] })
-      expect(JSON.stringify(ouraDay)).not.toMatch(/31|46/)
+      // Only the readiness is checked: the day's date (2026-12-31 on some days) can contain the digits looked for.
+      expect(JSON.stringify(ouraDay.readiness)).not.toMatch(/31|46/)
       expect(journal.days.find(d => d.date === fixture.d(3)).readiness).toMatchObject({ score: 76, recovery: 70 })
     }
   })
@@ -577,7 +578,10 @@ describe('allowances and models by tier (CIQ-160)', () => {
     expect(r.status).toBe(429)
     const body = await r.json()
     expect(body).toMatchObject({ reason: 'allowance', off: true, allowance: { limit: 3, left: 0 } })
-    expect(body.error).toMatch(/^You've used your 3 questions this month\. They come back on January 1$/)
+    // They come back on the 1st of next month, whatever month it is.
+    const first = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() + 1, 1))
+    const back = first.toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' })
+    expect(body.error).toBe(`You've used your 3 questions this month. They come back on ${back}`)
     expect(made).toBe(1)
     const status = await (await fetch(`${base}/status`)).json()
     expect(status).toMatchObject({ on: false, reason: 'allowance', tier: 'free', allowance: { left: 0 }, plans: { limit: 0 } })

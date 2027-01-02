@@ -13,12 +13,12 @@ export default function StartPicker({ value, onChange, routeId, optional }) {
   const routeStart = route.value ? decodeRoute(route.value.line)[0] : null
   return (
     <fieldset className="space-y-2">
-      <legend className="text-xs mb-1" style={muted}>Start location{optional ? ' (optional)' : ''}</legend>
+      <legend className="text-[13px] mb-1.5" style={muted}>Start location <span className="text-[12px]">({optional ? 'optional' : 'required'})</span></legend>
       <LocationButtons onPick={onChange}>
         {routeStart && (
           <button type="button" className="btn-ghost text-xs" onClick={() => onChange(roundPoint(routeStart))}>Use the route’s start</button>
         )}
-        <span className="text-xs" style={muted} data-testid="start-state">{value ? 'Start set. Tap the map to move it.' : 'Or tap the map where it starts.'}</span>
+        <span className="text-[13px]" style={muted} data-testid="start-state">{value ? 'Start set. Tap the map to move it.' : 'Or tap the map where it starts.'}</span>
       </LocationButtons>
       <PointMapBox point={value} onPick={p => onChange(roundPoint(p))} />
       <p className="text-[12px]" style={muted}>
